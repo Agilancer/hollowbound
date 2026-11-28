@@ -300,13 +300,11 @@ export const game = {
     for (const a of vis) { if (a.kind === 'npc' && !a.sprite) { a.cls = a.heroSpec; a.equip = a.equip || kitFor(a.cls, 12); a.kind = 'hero'; heroSprite(a); a.kind = 'npc'; } drawActor(rd, a, light); }
     for (const e of G.effects) if (!e.back && !e.mid && !e.over) e.draw(rd);
     G.parts.draw(rd, true, vx0, vx1);
-    // in a boss fight the boss is drawn again over the spell effects, then its warnings over everything: the two
-    // things a player must read never drown in the party's fireworks
-    if (G.bossFight) for (const a of vis) if (a.boss && !a.dead) drawActor(rd, a, light);
     drawFront(rd, M);
     // the light pass (gfx/light.js): what spells, blasts and lamps light up, then back to plain drawing for labels
     rd.camera(cam.x + sx, cam.y + sy, cam.zoom).lit = true; drawLights(rd, M);
     rd.camera(cam.x + sx, cam.y + sy, cam.zoom);
+    if (G.bossFight) for (const a of vis) if (a.boss && !a.dead) drawActor(rd, a, light);     // the boss, true-coloured, over the party's spells
     for (const e of G.effects) if (e.over) e.draw(rd);              // boss warnings: over everything, untouched by the light pass
     G._tags = []; for (const a of vis) if (a.kind === 'npc') drawOverlay(rd, a); for (const a of vis) if (a.isPlayer) drawOverlay(rd, a); for (const a of vis) if (a.kind !== 'npc' && !a.isPlayer) drawOverlay(rd, a);
     drawFloaters(rd);
