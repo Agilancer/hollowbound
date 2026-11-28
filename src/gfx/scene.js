@@ -121,7 +121,7 @@ export async function buildScene(M) {
     const pick = p.small && fl.length ? fl[Math.floor(r() * fl.length)] : !p.small && fb.length && r() < 0.6 ? fb[Math.floor(r() * fb.length)] : !p.small && fl.length && len <= 420 ? fl[Math.floor(r() * fl.length)] : null;
     if (pick) { const q = pick.q, sp = propSprite({ ...q, h: 100 }); sp.k = pick.k; S.platSprites.push({ s: sp, x: (p.x1 + p.x2) / 2, y: p.y, k: pick.k, ax: pick.L && pick.L.kit ? pick.W / 2 : q.anchor ? q.anchor[0] : q.rect[2] / 2, ay: pick.ay, legs: pick.L || null, ext: pick.ext || 0 }); continue; }
     // any other length: the theme's own ledge art, its two ends kept and its middle repeated (never a bare plank)
-    const free = LS.filter(q => q.rect && !LEGS[pieceKey(q)]);
+    const free = LS.filter(q => q.rect && !LEGS[pieceKey(q)] && q.rect[3] - (q.anchor ? q.anchor[1] : 8) <= 112);      // a deep chunk of cliff repeated would read as a hanging wall
     if (free.length) {
       const q = free[Math.floor(r() * free.length)], W = q.rect[2], cap = Math.round(W * 0.28), mid = W - cap * 2, want = len + 16;
       const n = Math.max(0, Math.round((want / 0.85 - cap * 2) / mid)), tw = cap * 2 + n * mid, k = want / tw;

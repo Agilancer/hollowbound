@@ -123,7 +123,7 @@ export function drawDrop(rd, d) {
   const bob = d.landed ? Math.sin(G.time * 3 + d.seed) * 3 : 0, al = d.t < 2 ? d.t / 2 : 1;
   if (d.kind === 'gold') { const n = d.amount > 200 ? 3 : d.amount > 40 ? 2 : 1; for (let i = 0; i < n; i++) rd.quad(SHAPES.coin, d.x - 8 + (i - (n - 1) / 2) * 9, d.y - 17 - bob - (i % 2) * 4, 16, 16, [1, 1, 1, al]); return; }
   const c = d.color;
-  if (d.rarity >= 2) { const gs = 46 + d.rarity * 8; rd.quad(SHAPES.glow, d.x - gs / 2, d.y - 14 - gs / 2 - bob, gs, gs, [c[0], c[1], c[2], 0.5 * al], null, 1); if (d.rarity >= 3) rd.quad(SHAPES.pillar, d.x - 9, d.y - 150, 18, 150, [c[0], c[1], c[2], 0.5 * al], null, 1); }
+  if (d.rarity >= 2) { const gs = 46 + d.rarity * 8; rd.quad(SHAPES.glow, d.x - gs / 2, d.y - 14 - gs / 2 - bob, gs, gs, [c[0], c[1], c[2], 0.5 * al], null, 1); { const ph = 90 + d.rarity * 30, pa = (0.32 + d.rarity * 0.07) * (0.8 + 0.2 * Math.sin(G.time * 4 + d.seed)); rd.quad(SHAPES.pillar, d.x - 9, d.y - ph, 18, ph, [c[0], c[1], c[2], pa * al], null, 1); } }
   const m = [Math.cos(d.rot), Math.sin(d.rot), -Math.sin(d.rot), Math.cos(d.rot), d.x, d.y - 14 - bob];
   if (d.icon && d.icon.layer >= 0) rd.affine(d.icon, m, -13, -13, 26, 26, [1, 1, 1, al]);
   else rd.affine(SHAPES.shard, m, -6, -12, 12, 24, [c[0], c[1], c[2], al]);

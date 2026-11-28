@@ -90,7 +90,7 @@ export const actions = {
     G.player.recompute(); audio.sfx('equip'); emit('bag'); return true;
   },
   unequip(slot) { const c = G.char, it = c.equip[slot]; if (!it || c.bag.length >= c.bagMax || slot === 'weapon' && false) return; delete c.equip[slot]; c.bag.push(it); G.player.recompute(); emit('bag'); },
-  autoEquip(it) { const c = G.char; if (!c.autoGear || !canEquip(it, c.cls)) return; if (itemScore(it) > itemScore(c.equip[it.slot]) * 1.02) { this.equip(it.id); emit('toast', { text: 'Equipped ' + it.name, kind: 'item', rarity: it.rarity }); } },
+  autoEquip(it) { const c = G.char; if (!c.autoGear || !canEquip(it, c.cls)) return; const was = itemScore(c.equip[it.slot]), now = itemScore(it); if (now > was * 1.02) { this.equip(it.id); emit('toast', { text: `Equipped ${it.name}  (+${Math.max(1, Math.round(now - was))} Power)`, kind: 'item', rarity: it.rarity }); audio.sfx('equip', { vol: 0.6 }); } },
   dropItem(id) { const c = G.char, i = c.bag.findIndex(it => it.id === id); if (i >= 0) { c.bag.splice(i, 1); emit('bag'); } },
 
   // ---------------------------------------------------------------- skills
