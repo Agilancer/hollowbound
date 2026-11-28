@@ -10,7 +10,8 @@
 //   windows.js   window manager, tooltips, modals   dialog.js   NPC talk, services, gate, death
 //   win_hero.js  bag, hero sheet, skills            touch.js    virtual stick and buttons
 //   win_world.js quests, world map, party, guild    title.js    title, hero and class select
-//   win_misc.js  bestiary, settings
+//   win_misc.js  bestiary, settings                 ticker.js   the notice bar across the top
+//   padnav.js    the gamepad in menus, glyph hints
 import { G } from '../state.js';
 import { down, typing, setTyping, KEYMAP } from '../core/input.js';
 import { U, h } from './dom.js';
@@ -19,6 +20,7 @@ import { initHud, hudEvent, hudFrame } from './hud.js';
 import { initChat, chatEvent, chatFrame, chatShow } from './chat.js';
 import { initDialog, dialogEvent, dialogFrame } from './dialog.js';
 import { initTouch, touchFrame } from './touch.js';
+import { initPadNav, padFrame } from './padnav.js';
 import { initTitle, titleEvent, titleReady, titleFatal } from './title.js';
 import './win_hero.js';
 import { initWorld } from './win_world.js';
@@ -39,7 +41,7 @@ function act(a) {
 export function initUI() {
   const root = document.getElementById('ui');
   U.chatShow = chatShow;
-  initTitle(root); initHud(root); initChat(root); initWindows(root); initDialog(root); initTouch(root); initWorld();
+  initTitle(root); initHud(root); initChat(root); initWindows(root); initDialog(root); initTouch(root); initWorld(); initPadNav();
 
   // keys that open things (edge-polled in frame() too, for the gamepad)
   addEventListener('keydown', (e) => {
@@ -72,6 +74,7 @@ export function initUI() {
         for (let i = 0; i < ev.length; i++) { const e = ev[i]; try { titleEvent(e); hudEvent(e); chatEvent(e); winEvent(e); dialogEvent(e); } catch (err) { console.error('ui event', e.type, err); } }
         ev.length = 0;
       }
+      padFrame();
       if (G.mode !== 'play') return;
       if (!typing) for (const a of UI_ACTIONS) { const d = !!down[a]; if (d && !prev[a] && !byKey[a]) act(a); if (!d) byKey[a] = false; prev[a] = d; }
       hudFrame(dt); chatFrame(dt); dialogFrame(dt); touchFrame(dt); winFrame(dt);

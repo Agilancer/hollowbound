@@ -42,6 +42,11 @@ draws to a texture and reads it back onto a 2D canvas (`src/gpu/renderer.js`); l
   (without drawing) when the tab is hidden or minimised, and time the page spent frozen (mobile background, sleep)
   is replayed fast with sfx hushed (`G.clock.away`, HUD "Catching up" with Skip, capped at 30 min).
 - `src/ui/` DOM HUD, windows and touch controls. The UI reads `G` and `G.events` and calls `G.game.*`.
+  `ticker.js` the notice bar across the top (ported from Velscour): toasts ride it, and any module can
+  `emit('notice', { head, rest, kind })` with kind `warn|quest|loot|auto|info` (warn = red bar + flash, max once per 5 s).
+  `padnav.js` the gamepad in menus (spatial focus ring, A/B/Y/LB/RB) and the `body.pad` glyph hints; the pad's
+  gameplay mapping, deadzone and `rumble()` live in `src/core/input.js` (`pollPad`, `PAD_GLYPH`).
+  `touch.js` floating stick, the right-hand button arc, iOS gesture guards (no pinch / double-tap zoom / rubber-band).
 
 ## Rules of thumb
 - World units: the hero is ~100 tall; Velscour tiles are 62 units (`TILE`); Velscour creature heights ×1.8.
