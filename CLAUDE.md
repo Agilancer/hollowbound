@@ -13,7 +13,9 @@ node tools/check_nav.mjs                 # every foothold of every map reachable
 node tools/check_bot.mjs [mapId]         # the hero Bot walks/jumps/climbs to every foothold and back with the real physics
 node tools/check_raid.mjs [ids] [shots] [field]  # every scripted boss with a party on auto-play (needs the server): kill time, deaths and their causes, phases, abilities
 python3 tools/extract_newgfx.py          # cut assets/newgfx sheets into assets/env/new (sprites.json, tiles.json); needs numpy, scipy, Pillow
-python3 tools/themes_new/gen.py          # spec.py + base.json -> src/data/themes.js (which sprite/tile goes in which area)
+python3 tools/themes_new/gen.py          # spec.py + base.json -> bake.py -> assets/env/baked/*.webp + src/data/themes.js (~30 s)
+python3 tools/themes_new/lineup.py OUT [themes]   # every prop/ledge/ladder of a theme at its in-game height beside a 100-unit hero bar
+node tools/shots/shoot.mjs OUT map1,map2 [0.2,0.7] [w] [h] ['&ui']   # headless map screenshots (hero placed at those fractions of the width)
 node tools/gen_bestiary.mjs /path/to/velscour   # rebuild assets/bestiary.json from Velscour's data modules
 ```
 Headless Chromium in the cloud container cannot present a WebGPU canvas. Add `?offscreen` and the renderer
@@ -61,5 +63,13 @@ draws to a texture and reads it back onto a 2D canvas (`src/gpu/renderer.js`); l
 - Art has no animation frames (slimes excepted): all motion is transform-based in `gfx/draw.js`.
 - Never recolour or refit hero gear by hand: change data in Velscour and re-copy.
 - Environment art is the side-view set in `assets/env/new` (cut from `assets/newgfx`); do not put isometric props back.
+- The game never draws `assets/env/new` directly: `tools/themes_new/bake.py` re-cuts every prop, ledge, ladder and tile a theme
+  uses onto ONE pixel grid (2 world units per art pixel), hard alpha, graded and quantised toward Velscour's master ramps,
+  moonlit rim, packed into `assets/env/baked/<theme>_N.webp`. Change heights/placement in `spec.py` and re-run gen.py.
+- Prop placement (`scene.js` placeProps): `floor` set pieces stand on ground only, `ground` pieces on any foothold they fit;
+  nothing overlaps another piece, a ledge, a ladder, a portal or a townsperson; back-wall architecture may tuck its top
+  behind a ledge; `wall` fixtures hang at one height on interior walls; `hang` lanterns drop on a chain from long ledges.
+  Open-air themes repeat their tall pieces in a hazy parallax band behind the play space. Ledges are 3-slices of the theme's
+  ledge art; ladders are one baked rung period stacked from the floor up (no seams).
 - Spells leave from the weapon tip (`muzzle()` in `skillrun.js`, from the held-gear data); dragon breath from the mouth.
 - Assets under `assets/` come from the velscour, bellmourn and bm repos (see `tools/`); keep additions lean.

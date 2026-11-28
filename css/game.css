@@ -663,3 +663,17 @@ body.touch #pad{width:270px;height:262px}
 }
 @media (orientation:portrait) and (max-width:420px){ body.touch #stick{width:160px}body.touch #pad{transform:scale(.86);transform-origin:100% 100%} }
 @media (prefers-reduced-motion:reduce){ .tb.held{animation:none} #mm,#buffs,#tracker,#party,#boss,#away,#toasts,body.touch #menu{transition:none} }
+
+/* ---- hit combo (hud.js): right of centre, under the boss bar; pops on every hit, a draining timer underneath */
+#combo { position: fixed; right: calc(12px + env(safe-area-inset-right, 0px)); top: 34%; z-index: 12; pointer-events: none; text-align: right;
+  font-family: Cinzel, Georgia, serif; color: #f4e3a6; text-shadow: 0 2px 0 #000, 0 0 12px rgba(0,0,0,.8); transform-origin: 100% 50%; }
+#combo.hide { display: none; }
+#combo b { display: block; font-size: 54px; font-weight: 900; line-height: .9; letter-spacing: -.02em; }
+#combo small { display: block; font-size: 12px; letter-spacing: .32em; font-weight: 700; color: #dcbf6a; }
+#combo i { display: block; height: 3px; margin-top: 4px; margin-left: auto; width: var(--w, 100%); max-width: 120px; background: linear-gradient(90deg, transparent, #dcbf6a); }
+#combo[data-tier="2"] b { color: #ffc458; } #combo[data-tier="3"] b { color: #ff8a3a; text-shadow: 0 2px 0 #000, 0 0 18px rgba(255,110,30,.7); }
+#combo[data-tier="4"] b { color: #ff4a2e; text-shadow: 0 2px 0 #000, 0 0 24px rgba(255,60,20,.9); }
+#combo.pop b { animation: comboPop .18s cubic-bezier(.2,1.6,.4,1); }
+@keyframes comboPop { from { transform: scale(1.35); } to { transform: scale(1); } }
+body.touch #combo b { font-size: 38px; } body.touch #combo { top: 26%; }
+@media (prefers-reduced-motion: reduce) { #combo.pop b { animation: none; } }

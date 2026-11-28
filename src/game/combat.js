@@ -87,6 +87,18 @@ export function drawFloaters(rd) {
 }
 
 /** Apply damage. opts: { el, crit, kb (0..), dir, sk, stun, freeze, slow, burn, poison, bleed, leech, silent } */
+/** The hit combo: every blow you (or your summons) land within 2.6 s of the last keeps it going; kills count triple.
+ * When it lapses, a combo of 25+ pays a little gold and the HUD says how it went (G.combo, hud.js). */
+export function combo(n) {
+  const C = G.combo || (G.combo = { n: 0, t: 0, best: 0 });
+  C.n += n; C.t = 2.6; C.best = Math.max(C.best, C.n); C.bump = G.time;
+}
+export function tickCombo(dt) {
+  const C = G.combo; if (!C || C.t <= 0) return;
+  C.t -= dt; if (C.t > 0) return;
+  if (C.n >= 25 && G.char) { const g = Math.round(C.n * (2 + G.char.lvl * 0.6)); G.char.gold += g; emit('comboEnd', { n: C.n, gold: g }); emit('bag'); }
+  C.n = 0;
+}
 export function hit(src, tgt, amount, opts = {}) {
   if (!tgt || tgt.dead || tgt.kind === 'npc') return 0;
   if (tgt.inv > 0 && !opts.dot) return 0;
@@ -144,6 +156,7 @@ export function hit(src, tgt, amount, opts = {}) {
     if (root.cls === 'barbarian') root.mp = Math.min(100, root.mp + 6);
   }
   if (mine && tgt.kind === 'mob' && (opts.crit || tgt.hp <= 0) && !opts.dot) { G.hitStop = Math.max(G.hitStop || 0, tgt.boss ? 0.07 : tgt.hp <= 0 ? 0.045 : 0.035); G.cam.shake = Math.max(G.cam.shake, opts.crit ? 4.5 : 3); }
+  if (mine && tgt.kind === 'mob' && amt > 0 && !opts.dot) combo(tgt.hp <= 0 ? 3 : 1);              // the hit counter (HUD)
   if (tgt.raid) tgt.raid.onHit(src, amt, opts);                                          // break bars of great casts
   if (tgt.hp <= 0) die(tgt, src, opts);
   return amt;

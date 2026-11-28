@@ -79,13 +79,15 @@ export function initHud(root) {
   el.bossCast = h('div.boss-cast.hide', el.castFill, el.castBrk, el.castName, el.castTime);
   el.bossInfo = h('div.boss-info'); el.raidMark = h('div.raid-mark.hide');
   el.boss = h('div#boss.hide', el.bossName, h('div.boss-bar', el.bossFill, el.bossPct), el.bossCast, el.bossInfo, el.raidMark);
+  el.comboN = h('b'); el.comboL = h('small', 'HIT COMBO'); el.comboT = h('i');
+  el.combo = h('div#combo.hide', el.comboN, el.comboL, el.comboT);
   el.toasts = h('div#toasts'); el.flourish = h('div#flourish.hide'); el.taunt = h('div#taunt.hide');
   el.hint = h('button#hint.hide', { type: 'button', onclick: () => { const po = G.game.portalNear(); if (el.hint._portal && po) G.game.usePortal(po); else G.game.interact(); } });
   // replaying time spent in the background (core/loop.js)
   el.awayTxt = h('span.away-t');
   el.away = h('div#away.hide', h('span.away-rune'), el.awayTxt, h('button.away-skip', { type: 'button', title: 'Stop catching up and carry on from here', onclick: () => G.clock && G.clock.skip() }, 'Skip'));
   el.fade = h('div#fade', h('div.fade-in', h('div.fade-rune'), el.fadeName = h('div.fade-name'), h('div.fade-sub', 'travelling')));
-  el.root = h('div#hud.hide', el.mm, el.buffs, el.tracker, el.party, el.boss, el.toasts, el.flourish, el.taunt, el.hint, el.away, el.menu, el.bar, el.xp);
+  el.root = h('div#hud.hide', el.mm, el.buffs, el.tracker, el.party, el.boss, el.combo, el.toasts, el.flourish, el.taunt, el.hint, el.away, el.menu, el.bar, el.xp);
   root.put(el.root, el.fade); initTicker(root);
   U.toast = toast; U.flourish = flourish; U.hudShow = (on) => el.root.classList.toggle('hide', !on);
   U.refreshHud = () => { last.sig = last.party = last.buffs = null; };
@@ -124,6 +126,7 @@ export function hudEvent(e) {
     case 'started': el.root.classList.remove('hide'); last.sig = last.party = last.buffs = null; mm = null; identity(); break;
     case 'loading': if (e.on) { setText(el.fadeName, e.name || ''); el.fade.classList.add('on'); } else el.fade.classList.remove('on'); break;
     case 'mapChanged': mm = null; break;
+    case 'comboEnd': emit_notice(`${e.n} hit combo`, `+${e.gold} gold`); break;
     case 'toast': if (!tickToast(e)) toast(e.text, e.kind, e.rarity); break;
     case 'notice': if (!tickHeadline(e.head || e.text, e.rest || '', e.kind)) toast((e.head || e.text) + (e.rest ? ' — ' + e.rest : ''), e.kind === 'warn' ? 'boss' : e.kind === 'quest' ? 'quest' : null); break;
     case 'auto': if (!e.on) tickLine('Auto-play off: the hero is yours again.', 'auto'); break;
@@ -146,8 +149,12 @@ function identity() {
 
 // ------------------------------------------------------------------ frame
 const last = {};
+const emit_notice = (head, rest) => { if (!tickHeadline(head, rest, 'loot')) toast(head + ' · ' + rest, 'item'); };
 export function hudFrame(dt) {
   const P = G.player, c = G.char; if (!P || !c || G.mode !== 'play') return;
+  { const C = G.combo, on = !!(C && C.n >= 5 && C.t > 0); setCls(el.combo, 'hide', !on);
+    if (on) { if (el.combo._n !== C.n) { el.combo._n = C.n; setText(el.comboN, String(C.n)); el.combo.dataset.tier = C.n >= 100 ? 4 : C.n >= 50 ? 3 : C.n >= 25 ? 2 : 1; el.combo.classList.remove('pop'); void el.combo.offsetWidth; el.combo.classList.add('pop'); }
+      setVar(el.comboT, '--w', Math.round(C.t / 2.6 * 100) + '%'); } }
   // status
   const hp = Math.max(0, Math.ceil(P.hp)), mp = Math.floor(P.mp);
   setVar(el.hp.fill, '--w', Math.round(P.hp / P.maxHp * 200) / 2 + '%'); setText(el.hp.txt, hp + ' / ' + P.maxHp);

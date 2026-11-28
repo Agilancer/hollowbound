@@ -7,7 +7,7 @@ import { audio } from '../core/audio.js';
 import { Hero, autoSpend, grantSkills } from './actor.js';
 import { Bot, tickMob } from './brain.js';
 import { cast, ready, tickSummon } from './skillrun.js';
-import { tickDots, tickDrops, heal, floater, levelFx, sfxAt, tickFloaters, drawFloaters } from './combat.js';
+import { tickDots, tickDrops, heal, floater, levelFx, sfxAt, tickFloaters, drawFloaters, tickCombo } from './combat.js';
 import { tickLights, drawLights, clearLights } from '../gfx/light.js';
 import { SKILLS, xpToNext, CLASSES, classWeapon } from '../data/game.js';
 import { loadMap, tickMap, bossAdds, MAP_BY_ID, DUNGEON_BY_ID } from '../world/map.js';
@@ -223,7 +223,7 @@ export const game = {
     }
     for (const h of G.heroes) if (h.pet) tickPet(h, dt);
     for (let i = G.effects.length - 1; i >= 0; i--) { let alive = false; try { alive = G.effects[i].upd(dt); } catch (e) { console.error(e); } if (!alive) G.effects.splice(i, 1); }
-    tickDrops(dt); G.parts.update(dt); ambient(M, dt); tickLights(dt);
+    tickDrops(dt); tickCombo(dt); G.parts.update(dt); ambient(M, dt); tickLights(dt);
     tickFloaters(dt);
     tickMap(M, dt); S.tickSocial(dt); S.driftRoster(dt);
     this.camera(dt);
