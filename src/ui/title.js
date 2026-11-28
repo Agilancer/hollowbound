@@ -11,7 +11,7 @@ let el = {}, fx = null, pick = CLASS_IDS[0], hsel = null, ready = false, busy = 
 export function initTitle(root) {
   const embers = h('div.embers'); for (let i = 0; i < 28; i++) embers.put(h('i', { style: { left: (Math.random() * 100).toFixed(1) + '%', animationDuration: (7 + Math.random() * 9).toFixed(1) + 's', animationDelay: (-Math.random() * 16).toFixed(1) + 's', '--dx': (Math.random() * 120 - 60).toFixed(0) + 'px', '--s': (0.5 + Math.random()).toFixed(2) } }));
   el.actions = h('div.title-actions', h('div.title-loading', h('span.spin'), 'Waking the Hollow…'));
-  el.main = h('div.title-main', el.logo = h('div.title-logo-wrap', h('img.title-logo', { src: A('ui/title_hollowbound.webp'), alt: 'Velscour: Hollowbound', draggable: false })), h('p.tagline', 'A world built upon something that should have stayed dead.'), el.actions,
+  el.main = h('div.title-main', el.logo = h('div.title-logo-wrap', h('img.title-logo', { src: A('ui/title_hollowbound.webp'), alt: 'Velscour: Hollowbound', draggable: false })), el.actions,
     h('p.title-foot', 'Keyboard, gamepad or touch  ·  your heroes are saved on this device'));
   el.grid = h('div.cs-grid.scroll'); el.det = h('div.cs-det');
   el.select = h('div.title-select.hide', h('h2', 'Choose who wakes'), h('div.cs-main', el.grid, el.det));
