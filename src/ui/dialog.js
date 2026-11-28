@@ -142,7 +142,7 @@ function showDeath(by) {
 function buildDeath() {
   const auto = h('div.death-auto'); dead.autoEl = auto; dead.shown = true; G.paused = true;
   clear(el.death).put(h('div.death-in', h('div.death-rule'), h('h1', 'You have fallen'), h('p', 'Slain by ', h('b', dead.by || 'the dark')), h('p.small', 'A little of your experience bleeds away into the Hollow.'),
-    btn('Return to Herrington Hollow', respawn, 'primary big'), auto));
+    btn(G.map && G.map.instance ? 'Rise again at the room\'s door' : 'Return to Herrington Hollow', respawn, 'primary big'), auto));
   el.death.classList.remove('hide'); U.pushLayer({ id: 'death', close() {}, block: true, locked: true });
 }
 function respawn() {

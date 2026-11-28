@@ -6,6 +6,7 @@ import { THEMES } from '../data/themes.js';
 import { rng, hashStr } from '../world/layout.js';
 import { asset } from '../core/paths.js';
 import { SHAPES } from './fx.js';
+import { LEGS, LADDERS, pieceKey } from '../data/pieces.js';
 
 const CH = 1016;                 // chunk width
 const GROUND_H = 210;
@@ -28,6 +29,95 @@ function tile(g, bm, x, y, w, h, scale = 1, ox = 0) {
   const tw = bm.width * scale, th = bm.height * scale;
   for (let ty = y; ty < y + h; ty += th) for (let tx = x - ((ox % tw) + tw) % tw; tx < x + w; tx += tw) g.drawImage(bm, tx, ty, tw, th);
   g.restore();
+}
+
+// How far a piece's legs must grow to stand on the ground under platform p (null: they cannot: the ground
+// under it is uneven or missing, or another ledge is in the way). `foot` is how far below p.y its feet end.
+function standOn(p, foot, grounds, plats) {
+  const x1 = p.x1 - 8, x2 = p.x2 + 8, under = grounds.filter(g => g.x2 > x1 && g.x1 < x2);
+  if (!under.length || under.some(g => g.y !== under[0].y)) return null;
+  if (Math.min(...under.map(g => g.x1)) > x1 || Math.max(...under.map(g => g.x2)) < x2) return null;
+  const gy = under[0].y; if (gy <= p.y + 20) return null;
+  if (plats.some(q => q !== p && !q.ground && q.x2 > x1 - 10 && q.x1 < x2 + 10 && q.y > p.y + 6 && q.y < gy - 4)) return null;
+  const ext = gy + 4 - (p.y + foot);
+  return ext < -14 ? null : Math.max(0, ext);
+}
+const EARTHY = new Set(['wilds', 'forest', 'march', 'caves', 'barrow']);
+function supports(S, geo, tex, th, r) {
+  const at = G.rd.atlas, tint = th.ledge.tint || null;
+  // a column: the theme's own stone, fluted and shaded, with a capital and a base
+  const [c, g] = mk(48, 512); tile(g, tex, 4, 0, 40, 512, 1, 0);
+  if (tint) { g.globalCompositeOperation = 'multiply'; g.fillStyle = rgb(tint); g.fillRect(4, 0, 40, 512); g.globalCompositeOperation = 'source-over'; }
+  const sh = g.createLinearGradient(4, 0, 44, 0); sh.addColorStop(0, 'rgba(0,0,0,.72)'); sh.addColorStop(0.3, 'rgba(0,0,0,.12)'); sh.addColorStop(0.55, 'rgba(255,240,210,.10)'); sh.addColorStop(1, 'rgba(0,0,0,.8)');
+  g.fillStyle = sh; g.fillRect(4, 0, 40, 512);
+  g.fillStyle = 'rgba(0,0,0,.35)'; for (const fx of [14, 24, 34]) g.fillRect(fx, 0, 2, 512);
+  g.fillStyle = 'rgba(0,0,0,.25)'; g.fillRect(4, 0, 40, 512);
+  const shaft = at.addCanvas(c, 'map');
+  const [c2, g2] = mk(64, 24); tile(g2, tex, 0, 0, 64, 24, 1, 0); if (tint) { g2.globalCompositeOperation = 'multiply'; g2.fillStyle = rgb(tint); g2.fillRect(0, 0, 64, 24); g2.globalCompositeOperation = 'source-over'; }
+  const s2 = g2.createLinearGradient(0, 0, 0, 24); s2.addColorStop(0, 'rgba(255,240,210,.18)'); s2.addColorStop(1, 'rgba(0,0,0,.6)'); g2.fillStyle = s2; g2.fillRect(0, 0, 64, 24); g2.fillStyle = '#0a090c'; g2.fillRect(0, 22, 64, 2); g2.fillRect(0, 0, 64, 1);
+  const capital = at.addCanvas(c2, 'map');
+  // a chain: dark iron links
+  const [c3, g3] = mk(16, 64);
+  for (let y = 0; y < 64; y += 16) { g3.strokeStyle = '#141216'; g3.lineWidth = 4; g3.strokeRect(4, y + 1, 8, 13); g3.strokeStyle = '#5c5650'; g3.lineWidth = 2; g3.strokeRect(4, y + 1, 8, 13); g3.fillStyle = '#8a8478'; g3.fillRect(5, y + 2, 2, 4); }
+  const chain = at.addCanvas(c3, 'map');
+  S.sup = { shaft, capital, chain, cols: [], chains: [] };
+  const below = (x, y) => { let b = null; for (const q of geo.plats) if (x > q.x1 + 14 && x < q.x2 - 14 && q.y > y + 40 && (!b || q.y < b.y)) b = q; return b; };
+  const above = (x, y) => { let b = null; for (const q of geo.plats) if (!q.ground && x > q.x1 + 14 && x < q.x2 - 14 && q.y < y - 60 && (!b || q.y > b.y)) b = q; return b; };
+  for (const p of geo.plats) {
+    if (p.ground || p.roof) continue;
+    const q = S.platSprites.find(o => Math.abs(o.x - (p.x1 + p.x2) / 2) < 2 && o.y === p.y);
+    if (q && q.legs && q.legs.row != null) continue;                           // stands on its own legs
+    const depth = q ? Math.max(20, (q.s.h - q.ay) * q.k - 14) : 50, len = p.x2 - p.x1;
+    const n = Math.max(1, Math.round(len / 460)), xs = [];
+    if (p.small || len < 260) xs.push((p.x1 + p.x2) / 2); else for (let i = 0; i <= n; i++) xs.push(p.x1 + 44 + (len - 88) * i / n);
+    for (const x of xs) {
+      if (geo.ropes.some(o => Math.abs(o.x - x) < 34 && o.y1 <= p.y + 4 && o.y2 > p.y)) continue;      // never through a rope
+      const b = below(x, p.y);
+      if (b && b.y - p.y < 560) S.sup.cols.push({ x, y0: p.y + depth, y1: b.y + 6 });
+      else { const a = above(x, p.y); S.sup.chains.push({ x, y0: a ? a.y + 10 : p.y - 760, y1: p.y + 4 }); }
+    }
+  }
+}
+function drawSupports(rd, S, vx0, vx1, LT) {
+  const U = S.sup; if (!U) return;
+  const D = [LT[0] * 0.8, LT[1] * 0.8, LT[2] * 0.8, 1];
+  for (const c of U.cols) {
+    if (c.x < vx0 - 60 || c.x > vx1 + 60 || c.y1 - c.y0 < 8) continue;
+    const r = U.shaft; for (let y = c.y0; y < c.y1; y += 510) { const hgt = Math.min(510, c.y1 - y); rd.quad({ layer: r.layer, u0: r.u0, u1: r.u1, v0: r.v0, v1: r.v0 + (r.v1 - r.v0) * hgt / 512 }, c.x - 22, y, 44, hgt, D); }
+    rd.quad(U.capital, c.x - 30, c.y0 - 4, 60, 20, D); rd.quad(U.capital, c.x - 32, c.y1 - 20, 64, 22, D);
+  }
+  for (const c of U.chains) {
+    if (c.x < vx0 - 30 || c.x > vx1 + 30) continue;
+    const r = U.chain; for (const dx of [-0, 0]) for (let y = c.y0; y < c.y1; y += 64) { const hgt = Math.min(64, c.y1 - y); rd.quad({ layer: r.layer, u0: r.u0, u1: r.u1, v0: r.v0, v1: r.v0 + (r.v1 - r.v0) * hgt / 64 }, c.x - 8 + dx, y, 16, hgt, D); }
+  }
+}
+// A platform piece: optionally put together from parts (kit) and with its legs grown down to the ground.
+function drawPiece(rd, q, LT) {
+  const r = q.s.r, W = q.s.w, H = q.s.h, k = q.k, L = q.legs, segs = L && L.kit ? L.kit : [[0, W]];
+  const du = (r.u1 - r.u0) / W, dv = (r.v1 - r.v0) / H, m = [k, 0, 0, k, q.x, q.y];
+  let ox = -q.ax;
+  for (const [c0, c1, flip] of segs) {
+    const cw = c1 - c0, a0 = r.u0 + du * c0, a1 = r.u0 + du * c1, u0 = flip ? a1 : a0, u1 = flip ? a0 : a1;
+    if (!L || q.ext <= 0.5) rd.affine({ layer: r.layer, u0, u1, v0: r.v0, v1: r.v1 }, m, ox, -q.ay, cw, H, LT);
+    else {
+      const row = L.row, e = q.ext / k, vr = r.v0 + dv * (row + 0.5);
+      rd.affine({ layer: r.layer, u0, u1, v0: r.v0, v1: r.v0 + dv * row }, m, ox, -q.ay, cw, row, LT);
+      rd.affine({ layer: r.layer, u0, u1, v0: vr, v1: vr }, m, ox, -q.ay + row, cw, e + 1, LT);
+      rd.affine({ layer: r.layer, u0, u1, v0: r.v0 + dv * (row + 1), v1: r.v1 }, m, ox, -q.ay + row + 1 + e, cw, H - row - 1, LT);
+    }
+    ox += cw;
+  }
+}
+// A ladder or rope from y1 down to y2: its header once, its rungs repeated, its foot once.
+function drawLadder(rd, L, x, y1, y2, LT) {
+  const rr = L.r, lw = 46, k = lw / L.w, H = L.h, dv = (rr.v1 - rr.v0) / H, [a, b] = L.body || [0, H];
+  const band = (s0, s1, y, hgt) => rd.quad({ layer: rr.layer, u0: rr.u0, u1: rr.u1, v0: rr.v0 + dv * s0, v1: rr.v0 + dv * s1 }, x - lw / 2, y, lw, hgt, LT);
+  const len = y2 - y1, head = a * k, foot = (H - b) * k;
+  if (len < head + foot + 8) { band(0, Math.min(H, len / k), y1, len); return; }
+  band(0, a, y1, head);
+  const body = (b - a) * k; let y = y1 + head; const end = y2 - foot;
+  while (y < end - 0.5) { const hgt = Math.min(body, end - y); band(a, a + hgt / k, y, hgt); y += hgt; }
+  band(b, H, end, foot);
 }
 
 export async function buildScene(M) {
@@ -65,17 +155,38 @@ export async function buildScene(M) {
     if (p.ground) continue;
     if (town && !p.small) { p.roof = true; continue; }               // town ledges are rooftops (drawn with the building)
     const len = p.x2 - p.x1, LS = th.ledgeSprites || [], BR = th.bridges || [];
-    // a sprite is only used near its own pixel size (never stretched into mush)
-    const fits = (list) => list.filter(q => q.rect && (len + 16) / q.rect[2] >= 0.6 && (len + 16) / q.rect[2] <= 1.3);
-    const fl = fits(LS), fb = fits(BR);
+    // a piece is drawn at its own pixel size, give or take (never stretched into mush); a piece on legs
+    // only where its feet reach the ground straight below it (see data/pieces.js)
+    const fit = (q) => {
+      if (!q.rect) return null;
+      const L = LEGS[pieceKey(q)], W = L && L.kit ? L.kit.reduce((s, c) => s + c[1] - c[0], 0) : q.rect[2], k = (len + 16) / W;
+      if (k < 0.6 || k > 1.3) return null;
+      const ay = q.anchor ? q.anchor[1] : 8;
+      if (!L) return { q, k, W, ay };
+      const ext = standOn(p, (q.rect[3] - ay) * k, grounds, geo.plats);
+      return ext == null ? null : { q, k, W, ay, L, ext };
+    };
+    const fl = LS.map(fit).filter(Boolean), fb = BR.map(fit).filter(Boolean);
     const pick = p.small && fl.length ? fl[Math.floor(r() * fl.length)] : !p.small && fb.length && r() < 0.6 ? fb[Math.floor(r() * fb.length)] : !p.small && fl.length && len <= 420 ? fl[Math.floor(r() * fl.length)] : null;
-    if (pick && pick.rect) { const sp = propSprite({ ...pick, h: 100 }), k = (len + 16) / pick.rect[2]; sp.k = k; S.platSprites.push({ s: sp, x: (p.x1 + p.x2) / 2, y: p.y, k, ax: pick.anchor ? pick.anchor[0] : pick.rect[2] / 2, ay: pick.anchor ? pick.anchor[1] : 8 }); continue; }
+    if (pick) { const q = pick.q, sp = propSprite({ ...q, h: 100 }); sp.k = pick.k; S.platSprites.push({ s: sp, x: (p.x1 + p.x2) / 2, y: p.y, k: pick.k, ax: pick.L && pick.L.kit ? pick.W / 2 : q.anchor ? q.anchor[0] : q.rect[2] / 2, ay: pick.ay, legs: pick.L || null, ext: pick.ext || 0 }); continue; }
+    // any other length: the theme's own ledge art, its two ends kept and its middle repeated (never a bare plank)
+    const free = LS.filter(q => q.rect && !LEGS[pieceKey(q)] && q.rect[3] - (q.anchor ? q.anchor[1] : 8) <= 112);      // a deep chunk of cliff repeated would read as a hanging wall
+    if (free.length) {
+      const q = free[Math.floor(r() * free.length)], W = q.rect[2], cap = Math.round(W * 0.28), mid = W - cap * 2, want = len + 16;
+      const n = Math.max(0, Math.round((want / 0.85 - cap * 2) / mid)), tw = cap * 2 + n * mid, k = want / tw;
+      const kit = [[0, cap]]; for (let i = 0; i < n; i++) kit.push([cap, W - cap, i % 2 === 1]); kit.push([W - cap, W]);      // every other middle mirrored: seamless joins, no stamped repeat
+      S.platSprites.push({ s: propSprite({ ...q, h: 100 }), x: (p.x1 + p.x2) / 2, y: p.y, k, ax: tw / 2, ay: q.anchor ? q.anchor[1] : 8, legs: { kit }, ext: 0 });
+      continue;
+    }
     for (let x = p.x1; x < p.x2; x += CH) {
       const w = Math.min(CH, p.x2 - x), H = 78, [c, g] = mk(w, H);
       ledgeArt(g, ledge, th.ledge.style, w, H, x === p.x1, x + w >= p.x2, r, x);
       S.chunks.push({ r: at.addCanvas(c, 'map'), x, y: p.y - 6, w, h: H, x2: x + w, ledge: true });
     }
   }
+  // ---- what holds a stone ledge up: columns down to whatever lies beneath, or chains from above where
+  // nothing does (earth, roots and rock clods float as the genre allows; pieces with legs carry their own)
+  if (!EARTHY.has(M.area.theme) && !town) supports(S, geo, wall || fill, th, r);
   // ---- backwall (interiors)
   if (wall) { const [c, g] = mk(512, 512); tile(g, wall, 0, 0, 512, 512, wall.width < 200 ? 2 : 1, 0); const t = th.backwall.tint; g.globalCompositeOperation = 'multiply'; g.fillStyle = rgb(t); g.fillRect(0, 0, 512, 512); g.globalCompositeOperation = 'source-over'; g.fillStyle = 'rgba(0,0,0,0.42)'; g.fillRect(0, 0, 512, 512); S.wall = { r: at.sub(at.addCanvas(c, 'map'), 1, 1, 510, 510), alpha: th.backwall.alpha ?? 1 }; }
   // ---- far silhouettes
@@ -83,6 +194,7 @@ export async function buildScene(M) {
   // ---- ropes
   S.ropeTex = at.addCanvas(ropeArt(th.rope), 'map'); S.ropeKind = th.rope;
   S.ladder = th.ladders && th.ladders.length ? propSprite({ ...th.ladders[0], h: 100 }) : null;
+  if (S.ladder) S.ladder.body = LADDERS[pieceKey(th.ladders[0])] || null;
   // ---- town facades under the rooftops
   if (town && th.facade) await facades(S, M, th, r);
   // ---- props
@@ -268,14 +380,15 @@ export function drawTerrain(rd, M) {
   for (const p of S.deep.grounds) { if (p.x2 < vx0 || p.x1 > vx1) continue; const y0 = p.y - 5 + GROUND_H - 1; if (y0 > vy1) continue; for (let x = Math.max(p.x1, Math.floor(vx0 / 510) * 510); x < Math.min(p.x2, vx1); x += 510) { const x0 = Math.max(x, p.x1), w = Math.min(x + 510, p.x2) - x0; for (let y = y0; y < vy1; y += 510) rd.quad(S.deep.r, x0, y, w + 0.5, 510.5); } }
   for (const c of S.chunks) if (c.x < vx1 && c.x2 > vx0 && c.y < vy1 && c.r.layer >= 0) rd.quad(c.r, c.x, c.y, c.w, c.h);
   const LT = [S.light[0], S.light[1], S.light[2], 1];
-  for (const q of S.platSprites) { const r = q.s.r; if (!r || r.layer < 0 || q.x < vx0 - 500 || q.x > vx1 + 500) continue; rd.affine(r, [q.k, 0, 0, q.k, q.x, q.y], -q.ax, -q.ay, q.s.w, q.s.h, LT); }
+  drawSupports(rd, S, vx0, vx1, LT);
+  for (const q of S.platSprites) { const r = q.s.r; if (!r || r.layer < 0 || q.x < vx0 - 700 || q.x > vx1 + 700) continue; drawPiece(rd, q, LT); }
   for (const q of S.stairs) { const r = q.s.r; if (!r || r.layer < 0 || q.x < vx0 - 300 || q.x > vx1 + 300) continue; const k = q.h / 80, hw = 128;       // half of the stepped piece, rising toward the higher ground
     const half = { layer: r.layer, u0: q.up ? r.u0 : (r.u0 + r.u1) / 2, u1: q.up ? (r.u0 + r.u1) / 2 : r.u1, v0: r.v0, v1: r.v1 };
     rd.quad(half, q.up ? q.x - hw * k : q.x, q.y - q.h, hw * k, 80 * k, LT); }
   // ropes
   const rt = S.ropeTex, lad = S.ropeKind.startsWith('ladder');
   for (const r of M.geo.ropes) { if (r.x < vx0 - 30 || r.x > vx1 + 30) continue; const w = lad ? 34 : 22;
-    if (r.ladder && S.ladder && S.ladder.r.layer >= 0) { const L = S.ladder, lw = 46, k = lw / L.w, seg = L.h * k; for (let y = r.y1 - 6; y < r.y2; y += seg - 2) { const hgt = Math.min(seg, r.y2 - y), rr = L.r; rd.quad({ layer: rr.layer, u0: rr.u0, v0: rr.v0, u1: rr.u1, v1: rr.v0 + (rr.v1 - rr.v0) * hgt / seg }, r.x - lw / 2, y, lw, hgt, LT); } continue; } for (let y = r.y1 - 4; y < r.y2; y += 64) { const h = Math.min(64, r.y2 - y); rd.quad({ layer: rt.layer, u0: rt.u0, v0: rt.v0, u1: rt.u1, v1: rt.v0 + (rt.v1 - rt.v0) * h / 64 }, r.x - w / 2, y, w, h, [S.light[0], S.light[1], S.light[2], 1]); } }
+    if (r.ladder && S.ladder && S.ladder.r.layer >= 0) { drawLadder(rd, S.ladder, r.x, r.y1 - 6, r.y2 + 12, LT); continue; } for (let y = r.y1 - 4; y < r.y2; y += 64) { const h = Math.min(64, r.y2 - y); rd.quad({ layer: rt.layer, u0: rt.u0, v0: rt.v0, u1: rt.u1, v1: rt.v0 + (rt.v1 - rt.v0) * h / 64 }, r.x - w / 2, y, w, h, [S.light[0], S.light[1], S.light[2], 1]); } }
   drawProps(rd, S.props.mid, S, 1, vx0, vx1);
   // portals: Velscour's free-standing vortex — rune rings on the ground, nested arcs of light sweeping
   // round a tall ellipse, a bright heart, motes rising

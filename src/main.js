@@ -18,9 +18,8 @@ async function boot() {
   addEventListener('resize', fit); addEventListener('orientationchange', fit); fit();
   await game.boot();
   ui.ready();
-  // dev: ?cls=paladin[&lvl=12][&map=wilds_1][&auto=1] starts straight into a test hero
+  // dev: ?cls=paladin[&lvl=12][&map=wilds_1][&auto=1][&speed=4] starts straight into a test hero ('dev' save slot; see ui.js ready())
   const q = new URLSearchParams(location.search); if (q.get('speed')) window.HB_SPEED = +q.get('speed');
-  if (q.get('cls')) { await game.newGame({ name: q.get('name') || 'Tester', cls: q.get('cls') }); if (q.get('lvl')) { const c = G.char; c.lvl = +q.get('lvl'); c.sp = c.lvl - 1; const { kitFor } = await import('./game/items.js'); const { grantSkills, autoSpend } = await import('./game/actor.js'); c.equip = kitFor(c.cls, c.lvl, 1); grantSkills(c); autoSpend(c); c.gold = 9999; G.player.recompute(true); } if (q.get('map')) await game.travel(q.get('map'), null); if (q.get('auto')) game.toggleAuto(true); }
   startLoop(game, ui);
 }
 boot();

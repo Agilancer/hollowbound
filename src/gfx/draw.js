@@ -9,7 +9,7 @@ import { rarityColor } from '../game/items.js';
 
 const M = [1, 0, 0, 1, 0, 0], TINT = [1, 1, 1, 1], FL = [1, 1, 1, 0];
 const sstep = (t) => t * t * (3 - 2 * t);
-const OUT_GREEN = [0.25, 1, 0.35], OUT_BLUE = [0.3, 0.6, 1], OUT_RED = [1, 0.18, 0.15], OT = [1, 1, 1, 1], OF = [0, 0, 0, 1];
+const OUT_GREEN = [0.25, 1, 0.35], OUT_BLUE = [0.3, 0.6, 1], OUT_RED = [1, 0.18, 0.15], OUT_GREY = [0.62, 0.6, 0.58], OUT_GOLD = [1, 0.78, 0.25], OT = [1, 1, 1, 1], OF = [0, 0, 0, 1];
 const OX = [1, 0.7, 0, -0.7, -1, -0.7, 0, 0.7], OY = [0, 0.7, 1, 0.7, 0, -0.7, -1, -0.7];
 
 export function drawShadow(rd, a) {
@@ -63,10 +63,12 @@ export function drawActor(rd, a, light) {
     rd.quad(SHAPES.glow, b.x - gs / 2, b.y - a.h * 0.5 - gs / 2 - lift, gs, gs, [g[0], g[1], g[2], 0.42 * alpha], null, 1);
   }
   let flash = null;
-  if (a.flash > 0) { FL[0] = a.flashCol ? a.flashCol[0] : 1; FL[1] = a.flashCol ? a.flashCol[1] : 1; FL[2] = a.flashCol ? a.flashCol[2] : 1; FL[3] = Math.min(0.5, a.flash * 1.1); flash = FL; }
+  if (a.flash > 0) { FL[0] = a.flashCol ? a.flashCol[0] : 1; FL[1] = a.flashCol ? a.flashCol[1] : 1; FL[2] = a.flashCol ? a.flashCol[2] : 1; FL[3] = Math.min(a.flashCol ? 0.5 : 0.8, a.flash * (a.flashCol ? 1.1 : 1.9)); flash = FL; }
   // outline: the same sprite as a flat silhouette, nudged eight ways behind the real one
-  if (G.settings.outlines && !a.dead && a.kind !== 'npc') {
-    const oc = a.kind === 'mob' || a.team === 2 ? OUT_RED : a.isPlayer || (a.owner && a.owner.isPlayer) ? OUT_GREEN : OUT_BLUE, d = 1.6, x0 = M[4], y0 = M[5];
+  // monsters are outlined only once they matter: hunting you, or close by (grey: far beneath you; gold: elites and bosses)
+  const P = G.player, mobOn = a.kind !== 'mob' || a.aggro || a.boss || (P && Math.abs(a.x - P.x) < 560 && Math.abs(a.y - P.y) < 400);
+  if (G.settings.outlines && !a.dead && a.kind !== 'npc' && mobOn) {
+    const oc = a.kind === 'mob' ? (a.boss || a.elite ? OUT_GOLD : P && a.lvl < P.lvl - 6 ? OUT_GREY : OUT_RED) : a.team === 2 ? OUT_RED : a.isPlayer || (a.owner && a.owner.isPlayer) ? OUT_GREEN : OUT_BLUE, d = 1.6, x0 = M[4], y0 = M[5];
     OT[3] = alpha * 0.95; OF[0] = oc[0]; OF[1] = oc[1]; OF[2] = oc[2];
     for (let i = 0; i < 8; i++) { M[4] = x0 + OX[i] * d; M[5] = y0 + OY[i] * d; rd.affine(r, M, -sp.ax, -sp.ay, sp.w, sp.h, OT, OF, 0); }
     M[4] = x0; M[5] = y0;
@@ -88,9 +90,12 @@ export function drawOverlay(rd, a) {
     }
   } else if (a.kind === 'hero') {
     const col = a.isPlayer ? '#ffe9a0' : a.inParty ? '#9fd0ff' : a.team === 2 ? '#ff8a7a' : a.fake && a.fake.bad ? '#e8d0d0' : '#ffffff';
-    const e = T.tag(a.name, col, a.guild ? '<' + a.guild + '>' : '', a.guildColor || '#c9b27a');
+    // strangers' names only close by, guild lines only for you and your party: the street stays readable
+    const P = G.player, dx = P ? Math.abs(b.x - P.x) : 0, mine = a.isPlayer || a.inParty || a.team === 2;
+    if (!mine && dx > 420) return overlaySay(rd, a, top);
+    const e = T.tag(a.name, col, mine && a.guild ? '<' + a.guild + '>' : '', a.guildColor || '#c9b27a'), na = mine ? 1 : Math.min(1, (420 - dx) / 120);
     let ty = b.y + 5; if (e) { const tags = G._tags || (G._tags = []); for (let k = 0; k < 3; k++) { if (tags.some(q => Math.abs(q[0] - b.x) < (q[2] + e.w) / 2 && Math.abs(q[1] - ty) < 20)) ty += 22; else break; } tags.push([b.x, ty, e.w]); }
-    T.draw(rd, e, b.x, ty, a.alpha);
+    T.draw(rd, e, b.x, ty, a.alpha * na);
     if (a.isPlayer) rd.quad(SHAPES.shard, b.x - 5, (a._top ?? b.y - a.h) - 20 + Math.sin(G.time * 4) * 2, 10, 14, [1, 0.85, 0.3, 0.9]);
     if (!a.isPlayer && (a.inParty || a.barT > 0 || a.team === 2) && !a.dead) {
       const w = 54, f = clamp(a.hp / a.maxHp, 0, 1), x = b.x - w / 2, y = top - 4;
@@ -102,10 +107,15 @@ export function drawOverlay(rd, a) {
   } else if (a.kind === 'summon' && a.barT > 0) {
     const w = 40, f = clamp(a.hp / a.maxHp, 0, 1); rd.rect(b.x - w / 2, top - 4, w * f, 3, [0.3, 0.8, 0.9, 0.9]);
   }
-  if (a.say) {
-    const e = T.bubble(a.say, a.sayKind);
-    if (e) { const al = Math.min(1, a.sayT * 3), pop = Math.min(1, (a.sayDur - a.sayT) * 8 || 1); T.draw(rd, e, b.x, top - e.h - (a.kind === 'mob' ? 22 : 8), al, 1); }
-  }
+  overlaySay(rd, a, top);
+}
+// speech bubbles: NPCs, you and your party always; at most two strangers at once, and none crowding you mid-fight
+function overlaySay(rd, a, top) {
+  if (!a.say) return;
+  const T = G.text, b = a.body;
+  if (a.kind === 'hero' && a.fake && !a.inParty) { const P = G.player; if ((G._bub || 0) >= 2 || (G._fight && P && Math.abs(b.x - P.x) < 150)) return; G._bub = (G._bub || 0) + 1; }
+  const e = T.bubble(a.say, a.sayKind);
+  if (e) { const al = Math.min(1, a.sayT * 3); T.draw(rd, e, b.x, top - e.h - (a.kind === 'mob' ? 22 : 8), al, 1); }
 }
 
 /** A dropped item or coin pile. */
@@ -113,7 +123,7 @@ export function drawDrop(rd, d) {
   const bob = d.landed ? Math.sin(G.time * 3 + d.seed) * 3 : 0, al = d.t < 2 ? d.t / 2 : 1;
   if (d.kind === 'gold') { const n = d.amount > 200 ? 3 : d.amount > 40 ? 2 : 1; for (let i = 0; i < n; i++) rd.quad(SHAPES.coin, d.x - 8 + (i - (n - 1) / 2) * 9, d.y - 17 - bob - (i % 2) * 4, 16, 16, [1, 1, 1, al]); return; }
   const c = d.color;
-  if (d.rarity >= 2) { const gs = 46 + d.rarity * 8; rd.quad(SHAPES.glow, d.x - gs / 2, d.y - 14 - gs / 2 - bob, gs, gs, [c[0], c[1], c[2], 0.5 * al], null, 1); if (d.rarity >= 3) rd.quad(SHAPES.pillar, d.x - 9, d.y - 150, 18, 150, [c[0], c[1], c[2], 0.5 * al], null, 1); }
+  if (d.rarity >= 2) { const gs = 46 + d.rarity * 8; rd.quad(SHAPES.glow, d.x - gs / 2, d.y - 14 - gs / 2 - bob, gs, gs, [c[0], c[1], c[2], 0.5 * al], null, 1); { const ph = 90 + d.rarity * 30, pa = (0.32 + d.rarity * 0.07) * (0.8 + 0.2 * Math.sin(G.time * 4 + d.seed)); rd.quad(SHAPES.pillar, d.x - 9, d.y - ph, 18, ph, [c[0], c[1], c[2], pa * al], null, 1); } }
   const m = [Math.cos(d.rot), Math.sin(d.rot), -Math.sin(d.rot), Math.cos(d.rot), d.x, d.y - 14 - bob];
   if (d.icon && d.icon.layer >= 0) rd.affine(d.icon, m, -13, -13, 26, 26, [1, 1, 1, al]);
   else rd.affine(SHAPES.shard, m, -6, -12, 12, 24, [c[0], c[1], c[2], al]);

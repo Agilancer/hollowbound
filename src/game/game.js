@@ -6,6 +6,7 @@ import { down, hit as pressed, endFrame, pollPad, lastInput } from '../core/inpu
 import { audio } from '../core/audio.js';
 import { Hero, autoSpend, grantSkills } from './actor.js';
 import { Bot, tickMob } from './brain.js';
+import { PHYS } from './body.js';
 import { cast, ready, tickSummon } from './skillrun.js';
 import { tickDots, tickDrops, heal, floater, levelFx, sfxAt } from './combat.js';
 import { SKILLS, xpToNext, CLASSES, classWeapon } from '../data/game.js';
@@ -72,7 +73,7 @@ export const game = {
     if (G.char && G.char.slot === slot) G.char = null;        // so the unload save cannot bring it back
   },
   async newGame({ name, cls, slot }) {
-    const c = { v: 1, slot: slot || newSlot(), name: name || 'Hero', cls, lvl: 1, xp: 0, sp: 0, equip: {}, ranks: {}, bar: [], autoSkills: true, gold: 60, bag: [], bagMax: 40, potions: { hp: 8, mp: 5 }, etc: {},
+    const c = { v: 1, slot: slot || newSlot(), name: name || 'Hero', cls, lvl: 1, xp: 0, sp: 0, equip: {}, ranks: {}, bar: [], autoSkills: false, gold: 60, bag: [], bagMax: 40, potions: { hp: 8, mp: 5 }, etc: {},
       quests: { active: {}, done: {} }, map: 'hh_west', guild: null, kills: 0, deaths: 0, settings: { ...G.settings }, autoGear: true, created: Date.now() };
     const kit = kitFor(cls, 1); c.equip = { weapon: kit.weapon, body: kit.body, head: kit.head }; if (kit.offhand) c.equip.offhand = kit.offhand;
     for (const k in c.equip) c.equip[k].rarity = 0;
@@ -91,6 +92,7 @@ export const game = {
   },
   async begin(c) {
     timers.length = 0; G.char = c; c._t0 = G.time;
+    for (const f of G.roster) if (f.name.toLowerCase() === c.name.toLowerCase()) f.name = 'x' + f.name.slice(0, 13) + 'x';      // nobody else answers to your name
     const P = G.player = new Hero(c, 0, 0); P.isPlayer = true; P.guild = c.guild ? c.guild.name : ''; P.guildColor = '#7ae0a0'; P.bot = new Bot(P); P.director = new Director(P);
     G.actors = [P]; G.party = []; G.auto = !!c.auto;
     for (const k of ['music', 'sfx', 'amb']) audio.setVolume(k, G.settings[k]);
@@ -98,22 +100,28 @@ export const game = {
     // companions walk with you from the start
     for (const f of G.roster) if (f.companion) this.joinParty(f, true);
     G.mode = 'play'; emit('started', {});
-    if (!Object.keys(c.quests.done).length && !Object.keys(c.quests.active).length) { const t = G.map.npcs.find(n => n.npcId === 'tobin'); if (t) { P.body.place(G.map.geo, t.x + 150); P.body.face = -1; G.cam.x = P.x - G.cam.viewW / 2; this.clampCam(); } }
+    if (!Object.keys(c.quests.done).length && !Object.keys(c.quests.active).length) { const t = G.map.npcs.find(n => n.npcId === 'tobin'); if (t) { P.body.place(G.map.geo, t.x + 72); P.body.face = -1; G.cam.x = P.x - G.cam.viewW / 2; this.clampCam(); } }
     if (!Object.keys(c.quests.done).length && !Object.keys(c.quests.active).length) this.later(1.2, () => emit('toast', { text: 'Welcome to Herrington Hollow. Speak with Old Tobin.', kind: 'quest' }));
   },
   later(t, fn) { timers.push({ t, fn }); },
 
   // ---------------------------------------------------------------- travel
-  async travel(id, from, inst) {
+  // one journey at a time: a second request waits for the first to arrive
+  travel(id, from, inst) { const run = () => this._travel(id, from, inst); this._trip = (this._trip || Promise.resolve()).then(run, run); return this._trip; },
+  async _travel(id, from, inst) {
     G.loading = true; emit('loading', { on: true, name: MAP_BY_ID.get(id)?.name });
     G.rd.post.dark = 1;
     const M = await loadMap(id, from, inst || null);
     S.populate(M); Q.onMap(); Q.refreshMarks();
+    if (M.def.kind === 'town') G.actors = G.actors.filter(a => a.kind !== 'mob');      // the Hollow's streets are safe
     G.heroes = G.actors.filter(a => a.kind === 'hero');
     for (const h of G.heroes) this.petFor(h);
     // you step out of the door you came through, facing into the map, and stand there while the fade clears
     const P = G.player; P.body.face = P.x > M.geo.w / 2 ? -1 : 1; this.arriveT = 1.1;
-    const cam = G.cam; cam.x = P.x - cam.viewW / 2 + P.face * 40; cam.y = P.y - cam.viewH * 0.76; this.clampCam();
+    const cam = G.cam; cam.x = P.x - cam.viewW / 2 + P.face * 40; cam.y = P.y - cam.viewH * 0.64; this.clampCam();
+    // hold the dark until the new place's art is on the GPU: never a frame of bare sky
+    for (const t0 = performance.now(); G.rd.atlas.loading > 0 && performance.now() - t0 < 4000;) { G.rd.post.dark = 1; await new Promise(r => setTimeout(r, 30)); }
+    G.rd.post.dark = 1;
     G.loading = false; emit('loading', { on: false }); audio.sfx('portal');
     if (!inst) { G.char.map = id; G.char.from = from || null; const v = G.char.visited = G.char.visited || []; if (!v.includes(id)) v.push(id); this.save(); }
     if (M.def.kind === 'town') { const P = G.player; P.hp = P.maxHp; if (P.cls !== 'barbarian') P.mp = P.maxMp; }
@@ -184,7 +192,8 @@ export const game = {
     const P = G.player, c = G.char; c.deaths++;
     c.xp = Math.max(0, c.xp - Math.round(xpToNext(c.lvl) * 0.04));
     P.dead = false; P.deadT = 0; P.alpha = 1; P.recompute(true); P.inv = 3; P.hurtInv = false; P.buffs.length = 0; P.dots.length = 0;
-    if (G.map.instance) await this.leaveDungeon();
+    // in a dungeon the party carries you back to the room's door; out in the world you wake in town
+    if (G.map.instance) { const po = G.map.portals[0], dir = po && po.x > G.map.geo.w / 2 ? -1 : 1; P.hp = P.maxHp * 0.5; P.body.place(G.map.geo, po ? po.x + dir * 170 : 200, po ? po.y - 10 : null); P.body.face = dir; P.portalLock = 1.5; levelFx(P); emit('toast', { text: 'Your party drags you back to your feet.' }); return; }
     if (G.map.def.kind !== 'town') await this.travel('hh_square', null); else P.body.place(G.map.geo, G.map.geo.w / 2);
     emit('toast', { text: 'You awaken in Herrington Hollow.' });
   },
@@ -244,11 +253,17 @@ export const game = {
     if (this.arriveT > 0) { this.arriveT -= dt; if (G.auto && !(this.manualT > 0)) { b.step(geo, dt, 0, {}); return; } }
     if (G.auto && !(this.manualT > 0)) { P.director.tick(dt); P.bot.tick(dt); this.footsteps(dt); return; }
     let move = (down.right ? 1 : 0) - (down.left ? 1 : 0);
-    const want = { jump: pressed('jump'), up: down.up, down: down.down };
-    if (down.up && b.plat && !b.rope) { const po = this.portalNear(); if (po && pressed('up')) { this.usePortal(po); return; } }
+    // forgiving jumps: a press just before landing still jumps (buffer), so does one just after stepping off
+    // an edge (coyote time), and letting go early cuts the rise short for a small hop
+    if (pressed('jump')) P.jumpBuf = 0.13; else P.jumpBuf = Math.max(0, (P.jumpBuf || 0) - dt);
+    const want = { jump: P.jumpBuf > 0 && (!!b.plat || !!b.rope), up: down.up, down: down.down };
+    if (P.jumpBuf > 0 && !b.plat && !b.rope && !P.jumped && !(b.dropT > 0) && b.airT < 0.09 && b.vy >= 0 && !(P.status.stun > 0)) { b.vy = -PHYS.jump * b.jumpMul; P.jumped = true; P.jumpBuf = 0; P.squash = 0.12; audio.sfx('jump', { vol: 0.5 }); }
+    if (P.jumped && !down.jump && b.vy < -PHYS.jump * 0.3 && !P.hopCut) { b.vy *= 0.55; P.hopCut = true; }
+    if (P.portalLock > 0) P.portalLock -= dt;
+    if (down.up && b.plat && !b.rope && !(P.portalLock > 0)) { const po = this.portalNear(); if (po && pressed('up')) { this.usePortal(po); return; } }
     if (P.status.stun > 0 || P.status.freeze > 0) { move = 0; want.jump = false; }
     if (P.useT > 0 && b.plat && !P.whirl && !P.leaping) move *= 0.15;         // committed to the swing
-    if (!P.leaping) { const ev = b.step(geo, dt, move, want); if (ev === 'jump') { P.squash = 0.12; audio.sfx('jump', { vol: 0.5 }); dust(P, 4); } else if (ev === 'land') { P.squash = -0.16; audio.sfx('land', { vol: 0.5 }); dust(P, 7); } }
+    if (!P.leaping) { const ev = b.step(geo, dt, move, want); if (b.plat || b.rope) { P.jumped = false; P.hopCut = false; } if (ev === 'jump') { P.jumpBuf = 0; P.jumped = !b.rope && b.vy < -PHYS.jump * 0.5; P.squash = 0.12; audio.sfx('jump', { vol: 0.5 }); dust(P, 4); } else if (ev === 'land') { P.squash = -0.16; audio.sfx('land', { vol: 0.5 }); dust(P, 7); } }
     else b.step(geo, dt, 0, {});
     if (!b.rope) {
       if (down.attack) { const sk = SKILLS[G.char.basic]; if (sk && ready(P, sk)) cast(P, sk, null); }
@@ -259,14 +274,21 @@ export const game = {
   footsteps(dt) { const P = G.player; if (P.body.plat && Math.abs(P.body.vx) > 80) { this.stepT = (this.stepT || 0) - dt; if (this.stepT <= 0) { this.stepT = 0.3; audio.sfx('step', { vol: 0.25 }); } } },
   toggleAuto(v) { G.auto = v ?? !G.auto; G.char.auto = G.auto; emit('auto', { on: G.auto }); audio.sfx('ui_click'); if (G.auto) emit('toast', { text: 'Auto-play on: questing, hunting, looting.' }); },
   camera(dt) {
-    const cam = G.cam, P = G.player, tx = P.x - cam.viewW / 2 + P.face * 40, ty = P.y - cam.viewH * 0.76;
+    const cam = G.cam, P = G.player, touch = document.body.classList.contains('touch'), tx = P.x - cam.viewW * (touch ? 0.42 : 0.5) + P.face * (touch ? 20 : 40),      // on a phone the hero stands left of centre, clear of the button ring
+      ty = P.y - cam.viewH * 0.64;
     const k = 1 - Math.exp(-dt * 5.5);
     if (Math.abs(tx - cam.x) > 4) cam.x += (tx - cam.x) * k; if (Math.abs(ty - cam.y) > 4) cam.y += (ty - cam.y) * (1 - Math.exp(-dt * 4));
     this.clampCam();
     if (cam.shake > 0) cam.shake = Math.max(0, cam.shake - dt * 40);
     cam.cx = cam.x + cam.viewW / 2;
   },
-  clampCam() { const cam = G.cam, geo = G.map.geo; cam.x = geo.w <= cam.viewW ? (geo.w - cam.viewW) / 2 : clamp(cam.x, 0, geo.w - cam.viewW); cam.y = clamp(cam.y, Math.min(0, geo.h - 150 - cam.viewH), geo.h - 150 - cam.viewH); cam.cx = cam.x + cam.viewW / 2; },
+  clampCam() {
+    // the lowest ground stays in view above the HUD (G.hudPx: how many CSS px the bottom bar covers)
+    const cam = G.cam, geo = G.map.geo; cam.x = geo.w <= cam.viewW ? (geo.w - cam.viewW) / 2 : clamp(cam.x, 0, geo.w - cam.viewW);
+    if (geo.lowGround == null) geo.lowGround = Math.max(...geo.plats.filter(p => p.ground).map(p => p.y));
+    const bottom = Math.min(geo.h - 60, geo.lowGround + 46 + (G.hudPx || 100) / (cam.cssZoom || 1));
+    cam.y = clamp(cam.y, Math.min(0, bottom - cam.viewH), bottom - cam.viewH); cam.cx = cam.x + cam.viewW / 2;
+  },
 
   render() {
     const rd = G.rd, cam = G.cam, M = G.map;
@@ -290,7 +312,7 @@ export const game = {
     for (const e of G.effects) if (!e.back) e.draw(rd);
     G.parts.draw(rd, true, vx0, vx1);
     drawFront(rd, M);
-    G._tags = []; for (const a of vis) if (a.kind === 'npc') drawOverlay(rd, a); for (const a of vis) if (a.isPlayer) drawOverlay(rd, a); for (const a of vis) if (a.kind !== 'npc' && !a.isPlayer) drawOverlay(rd, a);
+    G._tags = []; G._bub = 0; { const P = G.player; G._fight = G.actors.some(m => m.kind === 'mob' && !m.dead && m.aggro === P); } for (const a of vis) if (a.kind === 'npc') drawOverlay(rd, a); for (const a of vis) if (a.isPlayer) drawOverlay(rd, a); for (const a of vis) if (a.kind !== 'npc' && !a.isPlayer) drawOverlay(rd, a);
     const T = G.text;
     for (const f of G.floaters) { const al = Math.min(1, (f.slow ? 2 : f.word ? 1.2 : 0.95) - f.t) * 2.2, pop = f.t < 0.12 ? 0.6 + f.t / 0.12 * 0.6 : 1.2 - Math.min(0.2, (f.t - 0.12) * 1.2); if (f.word) T.draw(rd, T.word(f.word, f.color || '#fff', 15), f.x, f.y, Math.min(1, al), f.scale || 1); else if (f.str) T.glyphs(rd, f.str, f.style, f.x, f.y, (f.scale || 1) * pop, Math.min(1, al)); }
     // screen finish

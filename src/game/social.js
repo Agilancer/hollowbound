@@ -197,7 +197,7 @@ export function tickSocial(dt) {
     if (h.inParty || h.team === 2) continue;
     h.chatT -= dt;
     if (h.chatT <= 0) {
-      h.chatT = rnd(14, 46) * (M.def.kind === 'town' ? 1 : 1.3);
+      h.chatT = rnd(14, 46) * (M.def.kind === 'town' ? 1.9 : 1.5);
       if (Math.abs(h.x - P.x) > 1200) continue;
       // near the player? sometimes speak to them
       if (Math.abs(h.x - P.x) < 240 && Math.abs(h.y - P.y) < 120 && chance(0.25)) { say(h, fill(pick(SOLO.greet_player), h)); continue; }

@@ -9,6 +9,7 @@ import * as Q from './quests.js';
 import * as S from './social.js';
 import { levelFx } from './combat.js';
 import { Bot } from './brain.js';
+import { questWhere, questGuide } from './director.js';
 
 const stock = new Map();
 const HALL_UP = {
@@ -23,7 +24,7 @@ export const actions = {
     const P = G.player; if (P.dead || G.loading) return;
     const po = this.portalNear(); 
     let best = null, bd = 150;
-    for (const a of G.actors) { if (a === P || a.dead) continue; if (a.kind !== 'npc' && !(a.kind === 'hero' && a.fake)) continue; const d = Math.abs(a.x - P.x) + Math.abs(a.y - P.y) * 1.5 + (a.kind === 'hero' ? 40 : 0); if (d < bd) { bd = d; best = a; } }
+    for (const a of G.actors) { if (a === P || a.dead) continue; if (a.kind !== 'npc' && !(a.kind === 'hero' && a.fake)) continue; const d = Math.abs(a.x - P.x) + Math.abs(a.y - P.y) * 1.5 + (a.kind === 'hero' ? 40 : 0) - (a.kind === 'npc' && (a.mark === 'bulb' || a.mark === 'done') ? 110 : 0); if (d < bd) { bd = d; best = a; } }
     if (best && best.kind === 'npc') return this.talk(best);
     if (po) return this.usePortal(po);
     if (best) return emit('playerMenu', { hero: best, info: this.inspect(best) });
@@ -37,7 +38,8 @@ export const actions = {
   },
   acceptQuest(id) { const q = Q.QUEST_BY_ID.get(id); if (q && Q.canOffer(q)) Q.accept(q); },
   turnInQuest(id) { const q = Q.QUEST_BY_ID.get(id); if (q && Q.complete(q)) Q.turnIn(q); },
-  quests() { return Q.activeList().map(q => ({ q, text: Q.stepText(q), done: Q.complete(q) })); },
+  quests() { return Q.activeList().map(q => ({ q, text: Q.stepText(q), done: Q.complete(q), where: questWhere(q) })); },
+  questGuide() { const act = Q.activeList().sort((a, b) => (Q.complete(b) ? 1 : 0) - (Q.complete(a) ? 1 : 0) || (b.main ? 1 : 0) - (a.main ? 1 : 0)); for (const q of act) { const g = questGuide(q); if (g) return g; } return null; },
   questsDone() { return Object.keys(G.char.quests.done).map(id => Q.QUEST_BY_ID.get(id)).filter(Boolean); },
   abandonQuest(id) { delete G.char.quests.active[id]; Q.refreshMarks(); emit('quest', {}); },
 
@@ -88,7 +90,7 @@ export const actions = {
     G.player.recompute(); audio.sfx('equip'); emit('bag'); return true;
   },
   unequip(slot) { const c = G.char, it = c.equip[slot]; if (!it || c.bag.length >= c.bagMax || slot === 'weapon' && false) return; delete c.equip[slot]; c.bag.push(it); G.player.recompute(); emit('bag'); },
-  autoEquip(it) { const c = G.char; if (!c.autoGear || !canEquip(it, c.cls)) return; if (itemScore(it) > itemScore(c.equip[it.slot]) * 1.02) { this.equip(it.id); emit('toast', { text: 'Equipped ' + it.name, kind: 'item', rarity: it.rarity }); } },
+  autoEquip(it) { const c = G.char; if (!c.autoGear || !canEquip(it, c.cls)) return; const was = itemScore(c.equip[it.slot]), now = itemScore(it); if (now > was * 1.02) { this.equip(it.id); emit('toast', { text: `Equipped ${it.name}  (+${Math.max(1, Math.round(now - was))} Power)`, kind: 'item', rarity: it.rarity }); audio.sfx('equip', { vol: 0.6 }); } },
   dropItem(id) { const c = G.char, i = c.bag.findIndex(it => it.id === id); if (i >= 0) { c.bag.splice(i, 1); emit('bag'); } },
 
   // ---------------------------------------------------------------- skills

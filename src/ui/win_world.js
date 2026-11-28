@@ -47,7 +47,7 @@ defineWin('quests', {
     clear(ql.tabs).put(...[['active', `Active (${act.length})`], ['done', `Completed (${done.length})`]].map(([k, l]) => h('button.tab' + (ql.tab === k ? '.on' : ''), { type: 'button', onclick: () => { ql.tab = k; ql.sel = null; sfx('ui_click'); this.refresh(); } }, l)));
     const st = ql.list.scrollTop; clear(ql.list); clear(ql.det);
     const items = ql.tab === 'active' ? act.map((a) => a.q) : done.slice().reverse();
-    if (!items.length) { ql.list.put(h('p.note', ql.tab === 'active' ? 'No quests. Look for folk with a lamp over their heads.' : 'Nothing finished yet.')); return; }
+    if (!items.length) { ql.list.put(h('p.note', ql.tab === 'active' ? 'No quests yet. Look for folk with a gold ! over their heads.' : 'Nothing finished yet.')); return; }
     if (!items.some((q) => q.id === ql.sel)) ql.sel = items[0].id;
     for (const q of items) { const a = act.find((x) => x.q === q); ql.list.put(h('button.q-item' + (q.id === ql.sel ? '.on' : '') + (a && a.done ? '.ready' : '') + (q.main ? '.main' : ''), { type: 'button', onclick: () => { ql.sel = q.id; sfx('ui_click'); this.refresh(); } }, h('b', q.name), h('small', a ? a.text : 'Completed'))); }
     ql.list.scrollTop = st;
