@@ -74,7 +74,11 @@ export function initHud(root) {
   el.mm = h('div#mm', { onclick: () => U.toggleWin('map'), title: 'World map (M)' }, h('div.mm-title', el.mmName, el.mmStreet), el.mmCanvas);
   el.buffs = h('div#buffs'); el.tracker = h('div#tracker', { onclick: () => U.openWin('quests') }); el.party = h('div#party');
   el.bossName = h('div.boss-name'); el.bossFill = h('i'); el.bossPct = h('span');
-  el.boss = h('div#boss.hide', el.bossName, h('div.boss-bar', el.bossFill, el.bossPct));
+  // the cast bar under the boss bar (raid.js): the ability, its countdown, and for great casts the break meter
+  el.castFill = h('i'); el.castBrk = h('em'); el.castName = h('b'); el.castTime = h('span');
+  el.bossCast = h('div.boss-cast.hide', el.castFill, el.castBrk, el.castName, el.castTime);
+  el.bossInfo = h('div.boss-info'); el.raidMark = h('div.raid-mark.hide');
+  el.boss = h('div#boss.hide', el.bossName, h('div.boss-bar', el.bossFill, el.bossPct), el.bossCast, el.bossInfo, el.raidMark);
   el.toasts = h('div#toasts'); el.flourish = h('div#flourish.hide'); el.taunt = h('div#taunt.hide');
   el.hint = h('button#hint.hide', { type: 'button', onclick: () => { const po = G.game.portalNear(); if (el.hint._portal && po) G.game.usePortal(po); else G.game.interact(); } });
   // replaying time spent in the background (core/loop.js)
@@ -161,6 +165,7 @@ export function hudFrame(dt) {
   updateSlots();
   pinHint();
   tAcc.mm += dt; if (tAcc.mm >= 0.1) { tAcc.mm = 0; drawMinimap(); party(false); bossBar(); buffs(); }
+  castBar();
   tAcc.slow += dt; if (tAcc.slow >= 0.5 || last.sig === null || last.party === null) { tAcc.slow = 0; tracker(); party(true); identityCheck(); findHint(); }
 }
 let idSig = '';
@@ -210,12 +215,38 @@ function party(rebuild) {
   for (const v of partyViews) { setVar(v.fill, '--w', Math.max(0, Math.round(v.p.hp / v.p.maxHp * 50) * 2) + '%'); setCls(v.root, 'dead', v.p.dead); setText(v.lv, String(v.p.lvl)); }
 }
 
+let shownBoss = null;
 function bossBar() {
   const P = G.player; let b = null, bd = 1400;
   for (const a of G.actors) if (a.kind === 'mob' && a.boss && !a.dead) { const d = Math.abs(a.x - P.x); if (d < bd) { bd = d; b = a; } }
-  setCls(el.boss, 'hide', !b); if (!b) return;
+  shownBoss = b; setCls(el.boss, 'hide', !b); if (!b) return;
   setText(el.bossName, b.name + '  ·  Lv ' + b.lvl); const f = Math.max(0, b.hp / b.maxHp);
   setVar(el.bossFill, '--w', Math.round(f * 1000) / 10 + '%'); setText(el.bossPct, Math.ceil(f * 100) + '%');
+  // phase, enrage clock, ward / exposed
+  const E = b.raid, bits = [];
+  if (E && E.engaged && E.phase >= 0) {
+    const ph = E.S.phases.length > 1 ? `Phase ${E.phase + 1}/${E.S.phases.length}: ${E.S.phases[E.phase].name}` : ''; if (ph) bits.push(ph);
+    if (E.enraged) bits.push('<b class="enr">ENRAGED</b>'); else if (E.enrageAt) { const s = Math.max(0, Math.ceil(E.enrageAt - E.t)); bits.push(`Enrage ${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`); }
+    if (b.immune) bits.push('<b class="ward">WARDED · kill the Warder</b>'); else if (E.exposed > 0) bits.push(`<b class="exp">EXPOSED ${Math.ceil(E.exposed)}s</b>`);
+  }
+  const html = bits.join('<i>·</i>'); if (el.bossInfo._h !== html) { el.bossInfo._h = html; el.bossInfo.innerHTML = html; }
+  setCls(el.boss, 'warded', !!b.immune);
+}
+function castBar() {
+  const b = shownBoss, E = b && !b.dead && b.raid, c = E && E.cast; setCls(el.bossCast, 'hide', !c);
+  if (c) {
+    setCls(el.bossCast, 'kick', !!c.kick); setText(el.castName, c.name); setText(el.castTime, Math.max(0, c.dur - c.t).toFixed(1));
+    setVar(el.castFill, '--w', Math.min(100, c.t / c.dur * 100).toFixed(1) + '%');
+    setVar(el.castBrk, '--w', c.kick ? Math.min(100, c.brk / c.brkMax * 100).toFixed(1) + '%' : '0%');
+  }
+  // what the mechanics ask of you: marked, a wound at its cap
+  let note = '';
+  if (E && E.engaged) {
+    const P = G.player, mk = E.marks.find((k) => k.h === P), st = E.stacks.get(P);
+    if (mk) note = `${mk.kind === 'drop' ? 'Marked: take the pool to the edge of the room' : 'Marked: spread out from the others'} · ${Math.ceil(mk.dur - mk.t)}`;
+    else if (st && E.S.stacks && st.n >= E.S.stacks.max - 1) note = `${E.S.stacks.name} x${st.n}: let another take the boss, or stand in the Font of Mercy`;
+  }
+  setCls(el.raidMark, 'hide', !note); setText(el.raidMark, note);
 }
 
 let buffViews = [];

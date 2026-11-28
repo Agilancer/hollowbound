@@ -281,6 +281,7 @@ export const game = {
     for (const e of G.effects) if (e.back) e.draw(rd);
     G.parts.draw(rd, false, vx0, vx1);
     drawTerrain(rd, M);
+    for (const e of G.effects) if (e.mid) e.draw(rd);                 // boss telegraphs on the floor, in front of the terrain, behind the fighters
     const vis = G.actors.filter(a => a.x > vx0 && a.x < vx1);
     { const P = G.player, L = light, dark = M.scene.theme.backwall ? 0.2 : 0.1; rd.quad(SHAPES.glow, P.x - 240, P.cy - 220, 480, 440, [L[0], L[1] * 0.95, L[2] * 0.85, dark], null, 1); }        // the hero carries a little light
     for (const a of vis) if (!a.body.fly) drawShadow(rd, a);
@@ -289,7 +290,7 @@ export const game = {
     vis.sort((p, q) => (p.isPlayer ? 9 : order[p.kind]) - (q.isPlayer ? 9 : order[q.kind]) || p.y - q.y);
     for (const a of vis) if (a.pet && a.kind === 'hero' && !a.dead) drawPet(rd, a, light);
     for (const a of vis) { if (a.kind === 'npc' && !a.sprite) { a.cls = a.heroSpec; a.equip = a.equip || kitFor(a.cls, 12); a.kind = 'hero'; heroSprite(a); a.kind = 'npc'; } drawActor(rd, a, light); }
-    for (const e of G.effects) if (!e.back) e.draw(rd);
+    for (const e of G.effects) if (!e.back && !e.mid) e.draw(rd);
     G.parts.draw(rd, true, vx0, vx1);
     drawFront(rd, M);
     // the light pass (gfx/light.js): what spells, blasts and lamps light up, then back to plain drawing for labels

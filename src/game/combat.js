@@ -90,9 +90,12 @@ export function drawFloaters(rd) {
 export function hit(src, tgt, amount, opts = {}) {
   if (!tgt || tgt.dead || tgt.kind === 'npc') return 0;
   if (tgt.inv > 0 && !opts.dot) return 0;
+  // a boss behind a warder's ward (game/raid.js) shrugs it off
+  if (tgt.immune && !opts.dot) { if (G.time - (tgt._immT || 0) > 0.8 && near(tgt)) { tgt._immT = G.time; G.floaters.push({ x: tgt.x, y: tgt.cy - tgt.h * 0.5, word: 'Immune', color: '#ffd86a', t: 0, scale: 1 }); } return 0; }
   const el = opts.el || 'phys';
   let amt = amount;
-  if (tgt.kind === 'hero' || tgt.kind === 'summon') {
+  if (opts.raw) { /* raid mechanics: a share of the hero's life, past block and armour */ }
+  else if (tgt.kind === 'hero' || tgt.kind === 'summon') {
     if (!opts.dot && tgt.stats.block && chance(tgt.stats.block / 100)) { if (sideOf(tgt) || sideOf(src)) wordOn(tgt, 'BLOCK', 's', 0.8); sfxAt('block', tgt); tgt.flash = 0.3; if (near(tgt) && loud(tgt) === 1) blockFx(tgt, src); return 0; }
     if (el === 'phys') amt *= 1 - tgt.stats.armor / (tgt.stats.armor + armorDiv(tgt.lvl));
     else amt *= 1 - clamp(tgt.stats.res, 0, 75) / 100;
@@ -102,6 +105,7 @@ export function hit(src, tgt, amount, opts = {}) {
     if (src && src.lvl < tgt.lvl - 5) amt *= Math.max(0.35, 1 - (tgt.lvl - 5 - src.lvl) * 0.08);   // punching far above your level
   }
   if (tgt.status.amp > 0) amt *= 1.3;
+  if (tgt.takeMul) amt *= tgt.takeMul;                                                    // exposed (raid.js burn windows)
   if (src && tgt.kind === 'hero' && (src.kind === 'hero' || (src.owner && src.owner.kind === 'hero'))) amt *= 0.4;      // duels last longer than a blink
   amt = Math.max(1, Math.round(amt));
   tgt.hp -= amt; tgt.barT = 3; tgt.flash = opts.dot ? 0.2 : opts.crit ? 0.6 : 0.42; tgt.flashCol = el === 'phys' || opts.dot ? null : elemCore(el); tgt.hurtT = Math.max(tgt.hurtT, opts.dot ? 0.2 : 0.7);
@@ -140,6 +144,7 @@ export function hit(src, tgt, amount, opts = {}) {
     if (root.cls === 'barbarian') root.mp = Math.min(100, root.mp + 6);
   }
   if (mine && tgt.kind === 'mob' && (opts.crit || tgt.hp <= 0) && !opts.dot) { G.hitStop = Math.max(G.hitStop || 0, tgt.boss ? 0.07 : tgt.hp <= 0 ? 0.045 : 0.035); G.cam.shake = Math.max(G.cam.shake, opts.crit ? 4.5 : 3); }
+  if (tgt.raid) tgt.raid.onHit(src, amt, opts);                                          // break bars of great casts
   if (tgt.hp <= 0) die(tgt, src, opts);
   return amt;
 }
