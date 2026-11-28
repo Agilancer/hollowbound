@@ -45,9 +45,9 @@ export function hit(src, tgt, amount, opts = {}) {
   amt = Math.max(1, Math.round(amt));
   tgt.hp -= amt; tgt.barT = 3; tgt.flash = 0.42; tgt.flashCol = null; tgt.hurtT = Math.max(tgt.hurtT, opts.dot ? 0.2 : 0.7);
   // numbers stack upward while hits keep landing on the same target
-  const now = G.time; if (now - (tgt._fT || 0) > 0.35) tgt._fRow = 0; tgt._fT = now; const row = tgt._fRow = (tgt._fRow || 0) + 1;
+  const now = G.time; if (now - (tgt._fT || 0) > 0.35) tgt._fRow = 0; tgt._fT = now; const n = tgt._fRow = (tgt._fRow || 0) + 1, row = ((n - 1) % 4) + 1, col = Math.floor((n - 1) / 4) % 3;      // four rows, then a new column beside them
   const mine = src && (src.isPlayer || src.owner === G.player);
-  if (near(tgt)) floater(tgt.x, tgt.cy - tgt.h * 0.5 - row * 17, String(amt), tgt.isPlayer ? 'p' : opts.crit ? 'c' : mine ? 'n' : 's', (opts.crit ? 1.15 : 1) * (mine || tgt.isPlayer ? 1 : 0.72));
+  if (near(tgt)) floater(tgt.x + (col === 1 ? 26 : col === 2 ? -26 : 0), tgt.cy - tgt.h * 0.5 - row * 19, String(amt), tgt.isPlayer ? 'p' : opts.crit ? 'c' : mine ? 'n' : 's', (opts.crit ? 1.15 : 1) * (mine || tgt.isPlayer ? 1 : 0.72));
   if (!opts.dot && !opts.silent) {
     sfxAt(opts.crit ? 'crit' : 'hit', tgt, mine || tgt.isPlayer ? 1 : 0.5);
     const c = elemRgb(el);
@@ -69,7 +69,7 @@ export function hit(src, tgt, amount, opts = {}) {
   const kb = opts.kb ?? (opts.dot ? 0 : 0.5);
   if (kb > 0 && !tgt.body.rope) {
     const dir = opts.dir || (src ? Math.sign(tgt.x - src.x) || 1 : 1);
-    if (tgt.kind === 'mob') { if (!tgt.boss) { tgt.body.vx = dir * 150 * kb * (tgt.elite ? 0.4 : 1); tgt.stagger = 0.22; } }
+    if (tgt.kind === 'mob') { if (!tgt.boss) { tgt.body.vx = dir * 260 * kb * (tgt.elite ? 0.4 : 1); tgt.stagger = tgt.elite ? 0.2 : 0.3; } tgt.squash = Math.min(tgt.squash || 0, tgt.boss ? -0.05 : -0.13); }
     else if (tgt.isPlayer || tgt.kind === 'hero') { if (!opts.noHop && src && src.kind === 'mob') { tgt.body.knock(dir, 0.75); tgt.inv = tgt.isPlayer ? 1.3 : 0.5; tgt.hurtInv = true; } }
   }
   if (tgt.kind === 'mob' && src) {
@@ -79,7 +79,12 @@ export function hit(src, tgt, amount, opts = {}) {
     tgt.aggroT = 12; tgt.tagged = tgt.tagged || root;
     if (root.cls === 'barbarian') root.mp = Math.min(100, root.mp + 6);
   }
-  if (mine && tgt.kind === 'mob' && (opts.crit || tgt.hp <= 0) && !opts.dot) { G.hitStop = Math.max(G.hitStop || 0, tgt.boss ? 0.07 : 0.035); G.cam.shake = Math.max(G.cam.shake, opts.crit ? 4 : 2.5); }
+  // weight: every blow you land freezes the world for a breath (rate-limited so a storm of AoE ticks never stutters)
+  if (mine && tgt.kind === 'mob' && !opts.dot) {
+    const big = opts.crit || tgt.hp <= 0, stop = big ? (tgt.boss ? 0.07 : 0.045) : 0.018 + Math.min(0.022, amt / tgt.maxHp * 0.08);
+    if (big || G.time - (G._stopT || 0) > 0.14) { G._stopT = G.time; G.hitStop = Math.max(G.hitStop || 0, stop); }
+    G.cam.shake = Math.max(G.cam.shake, opts.crit ? 4 : big ? 3 : 1.4);
+  }
   if (tgt.hp <= 0) die(tgt, src, opts);
   return amt;
 }

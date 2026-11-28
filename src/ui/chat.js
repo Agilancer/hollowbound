@@ -33,7 +33,9 @@ function lineEl(l) {
 function push(l) {
   lines.push(l); if (lines.length > MAX) lines.shift();
   if (shows(l)) { el.log.put(lineEl(l)); while (el.log.children.length > MAX) el.log.firstChild.remove(); if (stick) el.log.scrollTop = el.log.scrollHeight; }
-  wake();
+  // strangers' small talk scrolls by quietly; the log wakes for what concerns you
+  const me = G.char && G.char.name;
+  if (/^(sys|party|guild|whisper|evil|loot)$/.test(l.chan) || (me && (l.from === me || (l.text && l.text.includes(me))))) wake();
 }
 function rebuild() { clear(el.log); for (const l of lines) if (shows(l)) el.log.put(lineEl(l)); el.log.scrollTop = el.log.scrollHeight; stick = true; }
 export function chatEvent(e) {
@@ -46,5 +48,5 @@ export function chatEvent(e) {
     case 'taunt': push({ chan: 'evil', from: 'Velscour', text: (e.lines || []).join(' ') }); break;
   }
 }
-export function chatFrame(dt) { if (document.activeElement === el.input) { idle = 0; return; } idle += dt; if (idle > 9 && !el.root.classList.contains('idle')) el.root.classList.add('idle'); }
+export function chatFrame(dt) { if (document.activeElement === el.input) { idle = 0; return; } idle += dt; if (idle > 6 && !el.root.classList.contains('idle')) el.root.classList.add('idle'); }
 export const chatShow = (on) => el.root.classList.toggle('hide', !on);

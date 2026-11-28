@@ -3,24 +3,41 @@ import { G } from '../state.js';
 import { CLASSES, CLASS_IDS } from '../data/game.js';
 import { ATTRS } from '../data/velscour/classes.js';
 import { h, U, A, clear, sfx, btn, fmt } from './dom.js';
+import { startTitleFx } from './titlefx.js';
 
 const NAMES = ['Aldric', 'Mirelle', 'Osric', 'Ysolde', 'Bram', 'Corvin', 'Elspeth', 'Maeve', 'Silas', 'Tamsin', 'Varric', 'Halvard', 'Brina', 'Ottilie', 'Anselm', 'Isolde', 'Lucan', 'Kestrel'];
-let el = {}, pick = CLASS_IDS[0], hsel = null, ready = false, busy = false, selBack = null;
+let fx = null, el = {}, pick = CLASS_IDS[0], hsel = null, ready = false, busy = false, selBack = null;
 
 export function initTitle(root) {
-  const embers = h('div.embers'); for (let i = 0; i < 28; i++) embers.put(h('i', { style: { left: (Math.random() * 100).toFixed(1) + '%', animationDuration: (7 + Math.random() * 9).toFixed(1) + 's', animationDelay: (-Math.random() * 16).toFixed(1) + 's', '--dx': (Math.random() * 120 - 60).toFixed(0) + 'px', '--s': (0.5 + Math.random()).toFixed(2) } }));
+  const logo = A('ui/title_hollowbound.webp');
+  el.fx = h('canvas.title-fx', { 'aria-hidden': 'true' });
   el.actions = h('div.title-actions', h('div.title-loading', h('span.spin'), 'Waking the Hollow…'));
-  el.main = h('div.title-main', h('img.title-logo', { src: A('ui/title_hollowbound.webp'), alt: 'Velscour: Hollowbound', draggable: false }), h('p.tagline', 'A world built upon something that should have stayed dead.'), el.actions,
+  // the logo: stone, the molten veins a wave of light runs through, the fissures that ignite, a light sweep and the skull's eyes
+  el.logo = h('div.logo-par', h('div.logo-wrap', { role: 'img', 'aria-label': 'Velscour: Hollowbound' },
+    h('i.logo-aura'),
+    h('img.title-logo', { src: logo, alt: '', draggable: false }),
+    h('img.logo-veins', { src: A('ui/title/logo_veins.webp'), alt: '', draggable: false }),
+    h('img.logo-cracks', { src: A('ui/title/logo_cracks.webp'), alt: '', draggable: false }),
+    h('i.logo-shine'), h('i.logo-rim'),
+    h('i.logo-eye.l'), h('i.logo-eye.r'),
+    h('i.logo-ring')));
+  el.main = h('div.title-main', el.logo, el.actions,
     h('p.title-foot', 'Keyboard, gamepad or touch  ·  your heroes are saved on this device'));
   el.grid = h('div.cs-grid.scroll'); el.det = h('div.cs-det');
   el.select = h('div.title-select.hide', h('h2', 'Choose who wakes'), h('div.cs-main', el.grid, el.det));
   el.hgrid = h('div.cs-grid.scroll'); el.hdet = h('div.cs-det');
   el.heroes = h('div.title-select.hide', h('h2', 'Your heroes'), h('div.cs-main', el.hgrid, el.hdet));
-  el.root = h('div#title', h('div.title-bg', h('div.fog.f1'), h('div.fog.f2'), h('div.moon'), embers, h('div.vignette')), el.main, el.heroes, el.select);
+  el.root = h('div#title.intro', h('div.title-bg', el.fx, h('div.fog.f1'), h('div.fog.f2'), h('div.vignette')), el.main, el.heroes, el.select);
   root.put(el.root);
+  fx = startTitleFx(el.fx, el.root);
+  // the logo wakes: it rises out of the dark, then its fissures ignite with a burst of embers
+  setTimeout(() => { el.root.classList.add('awake'); fx && fx.burst(); }, 1500);
+  const skip = () => { if (!el.root.classList.contains('intro')) return; el.root.classList.add('awake'); el.root.classList.remove('intro'); };
+  setTimeout(() => el.root.classList.remove('intro'), 3200);
+  addEventListener('keydown', skip, { once: true }); el.root.addEventListener('pointerdown', skip, { once: true });
   // toTitle(deleted, toHeroes): back from the game; toHeroes opens the hero select straight away
   U.toTitle = (deleted, toHeroes) => {
-    if (deleted) G.char = null; G.mode = 'title'; G.paused = false; U.hudShow(false); U.chatShow(false); el.root.classList.remove('hide', 'out');
+    if (deleted) G.char = null; G.mode = 'title'; G.paused = false; U.hudShow(false); U.chatShow(false); el.root.classList.remove('hide', 'out'); fx && fx.resume();
     showMain(); if (toHeroes && G.game.hasSave()) showHeroes();
   };
 }
@@ -101,4 +118,4 @@ function detail() {
       h('div.cs-go', el.name, btn('Begin', begin, 'primary big')),
       h('div.row', btn('‹ Back', () => selBack(), 'sm'))));
 }
-export function titleEvent(e) { if (e.type === 'started') { el.root.classList.add('hide'); el.root.classList.remove('out'); busy = false; } }
+export function titleEvent(e) { if (e.type === 'started') { el.root.classList.add('hide'); fx && fx.stop(); el.root.classList.remove('out'); busy = false; } }

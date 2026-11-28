@@ -2,7 +2,7 @@
 // step, a level-appropriate hunting ground, a trip to the alchemist) and finds the way
 // there across maps; the Bot (brain.js) does the walking and the fighting.
 import { G, emit, pick, chance } from '../state.js';
-import { MAPS, DUNGEONS } from '../data/world.js';
+import { MAPS, DUNGEONS, AREAS } from '../data/world.js';
 import { NPCS } from '../data/npcs.js';
 import { QUESTS } from '../data/quests.js';
 import * as Q from './quests.js';
@@ -21,6 +21,35 @@ function route(from, ok) {            // BFS over portals; returns [path of map 
   while (q.length) { const c = q.shift(); if (ok(c)) { const path = []; for (let x = c; x; x = prev.get(x)) path.unshift(x); return path; } for (const n of adj.get(c) || []) { if (prev.has(n)) continue; const d = MAP_BY_ID.get(n); if (d.kind === 'hall' && !G.char.guild) continue; prev.set(n, c); q.push(n); } }
   return null;
 }
+// Where a quest's next step happens, for the tracker ('here', a map, an area), and what to walk to on this
+// map to get there (the NPC, or the portal that starts the shortest way).
+function questTarget(q) {
+  const o = Q.objective(q); if (!o) return null;
+  if (o.npc) { const m = npcMap.get(o.npc); return m ? { ok: (id) => id === m, npc: o.npc } : null; }
+  if (o.map) return { ok: (id) => id === o.map };
+  if (o.mob) { const ms = mobMaps.get(o.mob) || []; return ms.length ? { ok: (id) => ms.includes(id) } : null; }
+  if (o.area) return { ok: (id) => { const d = MAP_BY_ID.get(id); return d && d.area === o.area && d.kind === 'field'; }, area: o.area };
+  if (o.dungeon) { const D = DUNGEONS.find(d => d.id === o.dungeon); return D ? { ok: (id) => id === D.entrance, dungeon: D } : null; }
+  return null;
+}
+export function questWhere(q) {
+  const t = questTarget(q), M = G.map; if (!t || !M) return '';
+  if (M.instance) return '';
+  if (t.ok(M.def.id)) return t.dungeon ? t.dungeon.name : 'here';
+  if (t.area) return AREAS[t.area]?.name || '';
+  const path = route(M.def.id, t.ok); return path ? MAP_BY_ID.get(path[path.length - 1])?.name || '' : '';
+}
+export function questGuide(q) {
+  const t = questTarget(q), M = G.map; if (!t || !M || M.instance) return null;
+  if (t.ok(M.def.id)) {
+    if (t.npc) { const a = M.npcs.find(n => n.npcId === t.npc); return a ? { actor: a } : null; }
+    if (t.dungeon) { const po = M.portals.find(p => p.dungeon === t.dungeon.id); return po ? { portal: po } : null; }
+    return null;
+  }
+  const path = route(M.def.id, t.ok); if (!path || path.length < 2) return null;
+  const po = M.portals.find(p => p.to === path[1]); return po ? { portal: po } : null;
+}
+
 export class Director {
   constructor(h) { this.h = h; this.t = 0; this.key = ''; this.idle = 0; }
   set(key, goal) { if (this.key === key) return; this.key = key; this.h.bot.goal = goal; this.h.bot.roamTo = null; }

@@ -88,9 +88,19 @@ fn fbm(p: vec2f) -> f32 { return noise(p) * 0.55 + noise(p * 2.1 + 7.3) * 0.3 + 
   let sd = smoothstep(0.09 + st * 0.05, 0.0, length(sub));
   col += vec3f(step(0.9, st) * sd * tw * s.misc.w * (1.0 - y * 1.2));
   // orb (moon / dead sun)
-  let op = vec2f((v.uv.x - s.orb.x) * asp, y - s.orb.y);
+  // a shaded disc (limb darkening, soft grey maria, a terminator-side shadow), a wide halo, and thin
+  // cloud wisps drifting across it; it slides a touch with the camera so it is not stuck to the glass
+  let op = vec2f((v.uv.x - s.orb.x + s.misc.y * 0.000012) * asp, y - s.orb.y + s.misc.z * 0.000008);
   let od = length(op);
-  col += s.orbCol.rgb * (smoothstep(s.orb.z, s.orb.z * 0.92, od) + s.orb.w * exp(-od * 7.0));
+  let disc = smoothstep(s.orb.z, s.orb.z * 0.965, od);
+  let q = op / max(s.orb.z, 0.001);
+  let limb = sqrt(max(0.0, 1.0 - dot(q, q)));
+  let maria = fbm(q * 2.3 + vec2f(3.1, 1.7));
+  let shade = (0.62 + 0.38 * limb) * (1.0 - 0.32 * smoothstep(0.45, 0.75, maria)) * (1.0 - 0.18 * smoothstep(-0.2, 0.9, q.x + q.y * 0.4));
+  let halo = s.orb.w * (exp(-od * 7.0) * 0.8 + exp(-od * 2.4) * 0.35);
+  let cl = smoothstep(0.52, 0.82, fbm(vec2f(v.uv.x * asp * 2.2 + s.misc.x * 0.006 + s.misc.y * 0.00008, y * 9.0))) * smoothstep(0.75, 0.05, y);
+  col += s.orbCol.rgb * (disc * shade + halo) * (1.0 - cl * 0.7);
+  col += s.orbCol.rgb * cl * exp(-od * 3.5) * 0.25;
   // fog bands that drift, thicker toward the ground
   let fp = vec2f(v.uv.x * asp * 1.6 + s.misc.y * 0.00035 + s.misc.x * 0.012, y * 3.0 + s.misc.z * 0.0002);
   let f = fbm(fp) * smoothstep(0.15, 0.95, y) * s.fog.a;
@@ -266,6 +276,8 @@ export class Renderer {
   end(time, camX, camY) {
     const d = this.device;
     if (this.lost) return;
+    // ?offscreen (software GPU): drop frames while the last one is still in flight, or the queue backs up for seconds
+    if (this.offscreen && this._inflight) return;
     if (this._batch) this._batch.count = this.count - this._batch.start;
     for (let i = 0; i < this.batches.length - 1; i++) this.batches[i].count = this.batches[i + 1].start - this.batches[i].start;
     this.atlas.flush();
@@ -314,6 +326,7 @@ export class Renderer {
     pass.end();
     if (this.offscreen) this._readback(enc, target);
     d.queue.submit([enc.finish()]);
+    if (this.offscreen) { this._inflight = true; d.queue.onSubmittedWorkDone().then(() => { this._inflight = false; }, () => { this._inflight = false; }); }
     if (this._pendingMap) { const f = this._pendingMap; this._pendingMap = null; f(); }
     this.stats.sprites = this.count; this.stats.batches = nb;
   }

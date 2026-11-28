@@ -73,6 +73,7 @@ export function initHud(root) {
   el.bossName = h('div.boss-name'); el.bossFill = h('i'); el.bossPct = h('span');
   el.boss = h('div#boss.hide', el.bossName, h('div.boss-bar', el.bossFill, el.bossPct));
   el.toasts = h('div#toasts'); el.flourish = h('div#flourish.hide'); el.taunt = h('div#taunt.hide');
+  el.guide = h('div#guide.hide', h('i')); root.put(el.guide);
   el.hint = h('button#hint.hide', { type: 'button', onclick: () => { const po = G.game.portalNear(); if (el.hint._portal && po) G.game.usePortal(po); else G.game.interact(); } });
   el.fade = h('div#fade', h('div.fade-in', h('div.fade-rune'), el.fadeName = h('div.fade-name'), h('div.fade-sub', 'travelling')));
   el.root = h('div#hud.hide', el.mm, el.buffs, el.tracker, el.party, el.boss, el.toasts, el.flourish, el.taunt, el.hint, el.menu, el.bar, el.xp);
@@ -127,8 +128,11 @@ function identity() {
 
 // ------------------------------------------------------------------ frame
 const last = {};
+let measT = 0;
 export function hudFrame(dt) {
   const P = G.player, c = G.char; if (!P || !c || G.mode !== 'play') return;
+  // how much of the screen's foot the bar covers (the camera keeps the ground above it)
+  if ((measT -= dt) <= 0) { measT = 1; const r = el.bar.getBoundingClientRect(); if (r.height) G.hudPx = Math.max(40, innerHeight - r.top); }
   // status
   const hp = Math.max(0, Math.ceil(P.hp)), mp = Math.floor(P.mp);
   setVar(el.hp.fill, '--w', Math.round(P.hp / P.maxHp * 200) / 2 + '%'); setText(el.hp.txt, hp + ' / ' + P.maxHp);
@@ -142,9 +146,9 @@ export function hudFrame(dt) {
   setText(el.gold, fmt(c.gold)); setCls(el.auto, 'on', G.auto);
   setText(el.badges.skills, c.sp > 0 ? String(c.sp) : ''); setCls(el.badges.skills, 'on', c.sp > 0);
   updateSlots();
-  pinHint();
+  pinHint(); pinGuide();
   tAcc.mm += dt; if (tAcc.mm >= 0.1) { tAcc.mm = 0; drawMinimap(); party(false); bossBar(); buffs(); }
-  tAcc.slow += dt; if (tAcc.slow >= 0.5 || last.sig === null || last.party === null) { tAcc.slow = 0; tracker(); party(true); identityCheck(); findHint(); }
+  tAcc.slow += dt; if (tAcc.slow >= 0.5 || last.sig === null || last.party === null) { tAcc.slow = 0; tracker(); party(true); identityCheck(); findHint(); guide = G.game.questGuide ? G.game.questGuide() : null; }
 }
 let idSig = '';
 function identityCheck() { const c = G.char, s = c.name + c.cls + (c.guild ? c.guild.name : ''); if (s !== idSig) { idSig = s; identity(); } }
@@ -154,11 +158,25 @@ let hintTarget = null;
 function findHint() {
   const P = G.player, M = G.map; hintTarget = null; if (!M || P.dead || G.loading) return;
   let best = null, bd = 150;
-  for (const a of G.actors) { if (a === P || a.dead) continue; if (a.kind !== 'npc' && !(a.kind === 'hero' && a.fake)) continue; const d = Math.abs(a.x - P.x) + Math.abs(a.y - P.y) * 1.5 + (a.kind === 'hero' ? 40 : 0); if (d < bd) { bd = d; best = a; } }
+  for (const a of G.actors) { if (a === P || a.dead) continue; if (a.kind !== 'npc' && !(a.kind === 'hero' && a.fake)) continue; const d = Math.abs(a.x - P.x) + Math.abs(a.y - P.y) * 1.5 + (a.kind === 'hero' ? 40 : 0) - (a.kind === 'npc' && (a.mark === 'bulb' || a.mark === 'done') ? 110 : 0); if (d < bd) { bd = d; best = a; } }      // someone with a quest for you wins over a passer-by
   const po = G.game.portalNear();
   if (best && best.kind === 'npc') hintTarget = { a: best, text: 'Talk', key: 'F', sub: best.name };
   else if (po) hintTarget = { po, text: po.dungeon ? 'Enter' : 'Enter', key: '↑', sub: po.label, portal: true };
-  else if (best && bd < 90) hintTarget = { a: best, text: 'Greet', key: 'F', sub: best.name };
+  else if (best && bd < 90 && !G.actors.some(m => m.kind === 'mob' && !m.dead && m.aggro === P)) hintTarget = { a: best, text: 'Greet', key: 'F', sub: best.name };      // no small talk mid-fight
+}
+// the way to your quest: an arrow over the portal (or person) you need, or at the screen's edge pointing to it
+let guide = null;
+function pinGuide() {
+  const g = guide, t = g && (g.portal || g.actor); let on = !!t && !U.blocking() && !G.loading && !G.player.dead;
+  if (on && g.actor && g.actor.mark) { const [x, y] = G.game.toScreen(g.actor.x, g.actor.y); if (x > 0 && x < innerWidth && y > 0 && y < innerHeight) on = false; }      // its own ! or ? already says so
+  setCls(el.guide, 'hide', !on); if (!on) return;
+  const [x, y] = G.game.toScreen(t.x, t.y - (g.portal ? 190 : (t.h || 100) + 60));
+  const top = 96, bot = innerHeight - (G.hudPx || 100) - 40, l = 46, r = innerWidth - 46;
+  const inside = x > l && x < r && y > top && y < bot, X = Math.round(Math.max(l, Math.min(r, x))), Y = Math.round(Math.max(top, Math.min(bot, y)));
+  const ang = inside ? 90 : Math.round(Math.atan2(y - Y, x - X) * 180 / Math.PI);
+  const sig = X + ',' + Y + ',' + ang + inside; if (el.guide._s === sig) return; el.guide._s = sig;
+  setCls(el.guide, 'edge', !inside);
+  el.guide.style.transform = `translate(${X}px,${Y}px) rotate(${ang}deg)`;
 }
 function pinHint() {
   const t = hintTarget, on = !!t && !U.blocking(); setCls(el.hint, 'hide', !on); if (!on) return;
@@ -169,12 +187,12 @@ function pinHint() {
 }
 
 function tracker() {
-  const qs = G.game.quests(), sig = qs.map((q) => q.q.id + q.text + q.done).join('|');
+  const qs = G.game.quests(), sig = qs.map((q) => q.q.id + q.text + q.done + q.where).join('|');
   if (sig === last.sig) return; last.sig = sig;
   clear(el.tracker); if (!qs.length) { el.tracker.classList.add('hide'); return; } el.tracker.classList.remove('hide');
   qs.sort((a, b) => (b.done - a.done) || ((b.q.main ? 1 : 0) - (a.q.main ? 1 : 0)));
   el.tracker.put(h('div.tr-head', 'Quests', h('small', qs.length > 4 ? ` +${qs.length - 4} more` : '')));
-  for (const q of qs.slice(0, 4)) el.tracker.put(h('div.tr-q' + (q.done ? '.done' : '') + (q.q.main ? '.main' : ''), h('div.tr-name', q.q.name), h('div.tr-step', q.text)));
+  for (const q of qs.slice(0, 4)) el.tracker.put(h('div.tr-q' + (q.done ? '.done' : '') + (q.q.main ? '.main' : ''), h('div.tr-name', q.q.name), h('div.tr-step', q.text, q.where ? h('em.tr-where', q.where === 'here' ? ' · here' : ' · ' + q.where) : null)));
 }
 
 let partyViews = [];
@@ -226,6 +244,7 @@ function drawMinimap() {
     for (const p of geo.plats) { g.strokeStyle = p.ground ? '#d8cba8' : '#a39678'; g.lineWidth = p.ground ? 4 : 3; g.beginPath(); g.moveTo(mm.X(p.x1), mm.Y(p.y)); g.lineTo(mm.X(p.x2), mm.Y(p.y)); g.stroke(); }
     setText(el.mmName, M.def.name + (M.def.level ? '  ·  Lv ' + (M.instance ? M.instance.level : M.def.level) : '')); setText(el.mmStreet, M.instance ? M.instance.name : (M.def.street || ''));
   }
+  if (M.instance) { const n = M.cleared ? 0 : G.actors.filter(a => a.kind === 'mob' && !a.dead).length, room = M.instance.rooms.indexOf(M.def.id) + 1; setText(el.mmStreet, `Room ${room}/${M.instance.rooms.length}  ·  ${n ? n + ' foe' + (n > 1 ? 's' : '') + ' left' : 'cleared'}`); }
   const g = cv.getContext('2d'), X = mm.X, Y = mm.Y; g.clearRect(0, 0, W, H); g.drawImage(mm.st, 0, 0);
   const pulse = 0.6 + 0.4 * Math.sin(performance.now() / 260);
   for (const po of M.portals) { const c = po.color || [0.45, 0.62, 1], col = `rgb(${c.map((v) => Math.round(v * 255)).join(',')})`; g.fillStyle = col; g.globalAlpha = 0.35; g.beginPath(); g.arc(X(po.x), Y(po.y) - 7, 9 + pulse * 2, 0, 7); g.fill(); g.globalAlpha = 1; g.beginPath(); g.arc(X(po.x), Y(po.y) - 7, 5, 0, 7); g.fill(); }
