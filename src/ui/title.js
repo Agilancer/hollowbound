@@ -5,6 +5,12 @@ import { ATTRS } from '../data/velscour/classes.js';
 import { h, U, A, clear, sfx, btn, fmt } from './dom.js';
 import { startTitleFx } from './titlefx.js';
 
+// how each calling plays, for someone choosing their first: [role, range, difficulty 1-3]
+const ROLE = { paladin: ['Tank · Healer', 'Melee', 1], ranger: ['Damage', 'Ranged', 1], wizard: ['Damage', 'Ranged', 1], necromancer: ['Summoner', 'Ranged', 2], barbarian: ['Damage', 'Melee', 1],
+  dragoon: ['Damage', 'Melee', 2], totem_master: ['Support · Summoner', 'Ranged', 2], death_knight: ['Tank · Damage', 'Melee', 2], arcane_sorcerer: ['Damage', 'Ranged', 2], carrion_witch: ['Summoner · Curses', 'Ranged', 3],
+  bard: ['Support', 'Ranged', 3], slime_lord: ['Summoner', 'Melee', 3], boomerang_knight: ['Damage', 'Mid range', 2], lancer: ['Tank', 'Melee', 2], dragon_knight: ['Damage · Tank', 'Melee', 2],
+  gunner: ['Damage', 'Ranged', 2], monk: ['Damage · Healer', 'Melee', 3], rogue: ['Damage', 'Melee', 3], ninja: ['Damage', 'Melee', 3] };
+const FIRST = ['paladin', 'wizard', 'barbarian'];
 const NAMES = ['Aldric', 'Mirelle', 'Osric', 'Ysolde', 'Bram', 'Corvin', 'Elspeth', 'Maeve', 'Silas', 'Tamsin', 'Varric', 'Halvard', 'Brina', 'Ottilie', 'Anselm', 'Isolde', 'Lucan', 'Kestrel'];
 let fx = null, el = {}, pick = CLASS_IDS[0], hsel = null, ready = false, busy = false, selBack = null;
 
@@ -101,7 +107,7 @@ function ago(t) {
 function showSelect(back) {
   selBack = back || showMain; screen('select'); clear(el.grid);
   const best = {}; for (const i of G.game.heroes()) best[i.cls] = Math.max(best[i.cls] || 0, i.lvl);
-  for (const id of CLASS_IDS) { const C = CLASSES[id]; el.grid.put(h('button.cs-card' + (id === pick ? '.on' : ''), { type: 'button', data: { id }, style: { '--cc': C.color }, onclick: () => { pick = id; sfx('ui_click'); for (const c of el.grid.children) c.classList.toggle('on', c.dataset.id === id); detail(); } }, h('img', { src: A('sprites/select/' + id + '.webp'), alt: '', draggable: false, loading: 'lazy' }), best[id] ? h('em.hc-lv', { title: 'You already have a hero of this calling' }, 'Lv ' + best[id]) : null, h('span', C.name))); }
+  for (const id of CLASS_IDS) { const C = CLASSES[id]; el.grid.put(h('button.cs-card' + (id === pick ? '.on' : ''), { type: 'button', data: { id }, style: { '--cc': C.color }, onclick: () => { pick = id; sfx('ui_click'); for (const c of el.grid.children) c.classList.toggle('on', c.dataset.id === id); detail(); } }, h('img', { src: A('sprites/select/' + id + '.webp'), alt: '', draggable: false, loading: 'lazy' }), FIRST.includes(id) && !best[id] ? h('em.cs-first', 'Good first hero') : null, best[id] ? h('em.hc-lv', { title: 'You already have a hero of this calling' }, 'Lv ' + best[id]) : null, h('span', C.name))); }
   if (!el.name) el.name = h('input.inp.cs-name', { type: 'text', maxLength: 14, placeholder: 'Name your hero', spellcheck: false, autocomplete: 'off', value: NAMES[Math.floor(Math.random() * NAMES.length)] });
   detail();
 }
@@ -113,6 +119,7 @@ function detail() {
     h('img.cs-art', { src: A('sprites/select/' + pick + '.webp'), alt: C.name, draggable: false }),
     h('div.cs-info',
       h('h3', { style: { color: C.color } }, C.name), h('div.cs-prim', `Primary attribute: ${ATTRS[C.primary]?.name || C.primary}  ·  ${C.weapon ? C.weapon[0].toUpperCase() + C.weapon.slice(1) : ''}${C.offhand ? ' & ' + C.offhand : ''}`),
+      h('div.cs-role', ROLE[pick] ? [h('span', ROLE[pick][0]), h('span', ROLE[pick][1]), h('span.cs-diff', { title: 'How hard it is to play well' }, 'Difficulty ', h('b', '◆'.repeat(ROLE[pick][2]) + '◇'.repeat(3 - ROLE[pick][2])))] : null),
       h('p', C.desc),
       h('div.cs-trees', C.trees.map((t) => h('span', t))),
       h('div.cs-go', el.name, btn('Begin', begin, 'primary big')),

@@ -45,9 +45,16 @@ export function build(desc) {
     let px = shape === 'tower' ? r.int(80, 300) : r.int(150, 700);
     const made = [];
     while (px < w - 500) {
-      const len = shape === 'town' ? r.int(380, 620) : shape === 'tower' ? r.int(500, 900) : r.int(520, 1250);
-      const x2 = Math.min(w - 140, px + len);
-      if (x2 - px > 300) { const p = { x1: px, x2, y: ty, tier: t }; plats.push(p); made.push(p); }
+      const len = shape === 'town' ? r.int(380, 620) : shape === 'tower' ? r.int(500, 900) : r.chance(0.3) ? r.int(330, 520) : r.int(560, 1300);
+      const x2 = Math.min(w - 140, px + len), wild = shape !== 'town' && shape !== 'tower';
+      // each ledge sits a little higher or lower than its neighbours, and a long one is sometimes broken
+      // into two steps with a hop between: a skyline, not a bookshelf
+      const ly = ty + (wild ? r.int(-34, 34) : 0);
+      if (wild && x2 - px > 820 && r.chance(0.35)) {
+        const cut = Math.round(px + (x2 - px) * (0.42 + r() * 0.16)), up = r.pick([-56, -48, 48, 56]);
+        const a = { x1: px, x2: cut - 64, y: ly, tier: t }, b = { x1: cut + 64, x2, y: ly + up, tier: t };
+        plats.push(a, b); made.push(a, b);
+      } else if (x2 - px > 300) { const p = { x1: px, x2, y: ly, tier: t }; plats.push(p); made.push(p); }
       px = x2 + (shape === 'town' ? r.int(500, 1100) : shape === 'tower' ? r.int(160, 320) : r.int(260, 720));
     }
     if (!made.length) { const p = { x1: w / 2 - 400, x2: w / 2 + 400, y: ty, tier: t }; plats.push(p); made.push(p); }

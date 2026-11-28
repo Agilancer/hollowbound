@@ -144,7 +144,7 @@ export function hudFrame(dt) {
   setText(el.pot_hp, String(c.potions.hp || 0)); setText(el.pot_mp, String(c.potions.mp || 0));
   setCls(el.potb_hp, 'none', !(c.potions.hp > 0)); setCls(el.potb_mp, 'none', !(c.potions.mp > 0) || c.cls === 'barbarian');
   setText(el.gold, fmt(c.gold)); setCls(el.auto, 'on', G.auto);
-  setText(el.badges.skills, c.sp > 0 ? String(c.sp) : ''); setCls(el.badges.skills, 'on', c.sp > 0);
+  setText(el.badges.skills, c.sp > 0 ? String(c.sp) : ''); setCls(el.badges.skills, 'on', c.sp > 0); setCls(el.badges.skills.parentNode, 'pulse', c.sp > 0 && !c.autoSkills); setCls(document.body, 'has-sp', c.sp > 0 && !c.autoSkills);
   updateSlots();
   pinHint(); pinGuide();
   tAcc.mm += dt; if (tAcc.mm >= 0.1) { tAcc.mm = 0; drawMinimap(); party(false); bossBar(); buffs(); }

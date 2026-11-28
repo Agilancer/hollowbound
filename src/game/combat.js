@@ -106,6 +106,7 @@ export function die(a, src, opts = {}) {
   a.dead = true; a.deadT = 0; a.hp = 0; a.buffs.length = 0; a.dots.length = 0; a.say = null;
   const root = src ? src.owner || src : null;
   if (a.kind === 'mob') {
+    if (a.def && G.char) { const root = src && (src.owner || src); if (root && (root.isPlayer || root.inParty)) { const sn = G.char.seen || (G.char.seen = {}); sn[a.def.id] = (sn[a.def.id] || 0) + 1; } }      // the bestiary fills as you slay
     sfxAt(a.boss ? 'boss_roar' : 'mob_die', a, 0.9);
     a.body.vx = (opts.dir || (src ? Math.sign(a.x - src.x) : 1)) * 120; if (!a.body.fly) { a.body.vy = -260; a.body.plat = null; }
     const c = a.def && a.def.undead ? [0.85, 0.8, 0.68] : [0.55, 0.03, 0.05];
@@ -144,7 +145,7 @@ export function gainXp(p, amount) {
   if (up) levelUp(p);
 }
 export function levelUp(p) {
-  grantSkills(p.data); if (p.data.autoSkills || !p.isPlayer) autoSpend(p.data);
+  grantSkills(p.data); if (p.data.autoSkills || !p.isPlayer || G.auto) autoSpend(p.data);      // your own choice, unless you asked for it to be made (or auto-play is on)
   p.recompute(true);
   levelFx(p);
   if (p.isPlayer) { emit('levelUp', { lvl: p.lvl }); G.game.onLevel(p.lvl); }
