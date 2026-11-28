@@ -85,7 +85,7 @@ export const game = {
     if (c.pet === 'wf0' || /^bs/.test(c.pet || '')) delete c.pet;       // the grey wolf every hero used to start with
     let mx = 1; for (const it of [...c.bag, ...Object.values(c.equip)]) if (it && it.id >= mx) mx = it.id + 1; setNextItemId(mx);
     G.roster = S.makeRoster(7);                                // friends, companions and guildmates belong to this hero
-    for (const r of c.roster || []) { const f = G.roster[r[0]]; if (f) { f.lvl = r[1]; f.map = r[2]; f.friend = r[3]; f.companion = !!r[4]; f.guild = r[5] ?? f.guild; } }
+    for (const r of c.roster || []) { const f = G.roster[r[0]]; if (f) { f.lvl = Math.max(f.lvl, r[1]); f.map = r[2]; f.friend = r[3]; f.companion = !!r[4]; f.guild = r[5] ?? f.guild; } }
     Object.assign(G.settings, c.settings || {});
     await this.begin(c);
   },
@@ -94,7 +94,7 @@ export const game = {
     const P = G.player = new Hero(c, 0, 0); P.isPlayer = true; P.guild = c.guild ? c.guild.name : ''; P.guildColor = '#7ae0a0'; P.bot = new Bot(P); P.director = new Director(P);
     G.actors = [P]; G.party = []; G.auto = !!c.auto;
     for (const k of ['music', 'sfx', 'amb']) audio.setVolume(k, G.settings[k]);
-    await this.travel(MAP_BY_ID.has(c.map) ? c.map : 'hh_square', null);
+    await this.travel(MAP_BY_ID.has(c.map) ? c.map : 'hh_square', MAP_BY_ID.has(c.map) ? c.from || null : null);
     // companions walk with you from the start
     for (const f of G.roster) if (f.companion) this.joinParty(f, true);
     G.mode = 'play'; emit('started', {});
@@ -110,13 +110,18 @@ export const game = {
     const M = await loadMap(id, from, inst || null);
     S.populate(M); Q.onMap(); Q.refreshMarks();
     G.heroes = G.actors.filter(a => a.kind === 'hero');
-    const fam = (BEST.groups.familiars || []).filter(d => !/slime|puddle/i.test(d.name) && !/^blue/.test(d.sheet));
-    if (fam.length) for (const h of G.heroes) { const id = h.isPlayer ? G.char.pet : h.fake && (h.fake.seed % 100) < 38 ? fam[h.fake.seed % fam.length].id : null; if (id) givePet(h, id, 'map'); }
-    const cam = G.cam; cam.x = G.player.x - cam.viewW / 2; cam.y = G.player.y - cam.viewH * 0.76; this.clampCam();
+    for (const h of G.heroes) this.petFor(h);
+    // you step out of the door you came through, facing into the map, and stand there while the fade clears
+    const P = G.player; P.body.face = P.x > M.geo.w / 2 ? -1 : 1; this.arriveT = 1.1;
+    const cam = G.cam; cam.x = P.x - cam.viewW / 2 + P.face * 40; cam.y = P.y - cam.viewH * 0.76; this.clampCam();
     G.loading = false; emit('loading', { on: false }); audio.sfx('portal');
-    if (!inst) { G.char.map = id; const v = G.char.visited = G.char.visited || []; if (!v.includes(id)) v.push(id); this.save(); }
+    if (!inst) { G.char.map = id; G.char.from = from || null; const v = G.char.visited = G.char.visited || []; if (!v.includes(id)) v.push(id); this.save(); }
     if (M.def.kind === 'town') { const P = G.player; P.hp = P.maxHp; if (P.cls !== 'barbarian') P.mp = P.maxMp; }
     return M;
+  },
+  petFor(h) {
+    const fam = (BEST.groups.familiars || []).filter(d => !/slime|puddle/i.test(d.name) && !/^blue/.test(d.sheet)); if (!fam.length) return;
+    const id = h.isPlayer ? G.char.pet : h.fake && (h.fake.seed % 100) < 38 ? fam[h.fake.seed % fam.length].id : null; if (id) givePet(h, id, 'map');
   },
   portalNear() { const P = G.player; let best = null; for (const po of G.map.portals) if (Math.abs(po.x - P.x) < 62 && Math.abs(po.y - P.y) < 30) best = po; return best; },
   async usePortal(po) {
@@ -173,7 +178,7 @@ export const game = {
     S.react('death', h);
     if (h.inParty || h.companion) { this.later(G.map.instance ? 9 : 6, () => { if (!G.actors.includes(h)) return; h.dead = false; h.deadT = 0; h.hp = h.maxHp * 0.6; h.alpha = 1; h.inv = 2; const L = G.player; h.body.place(G.map.geo, L.x - 40, L.y - 10); levelFx(h); }); if (G.map.instance) S.partyLine('wipe', {}); }
     else if (h.team === 2) { this.duelCheck(); }
-    else this.later(7, () => { if (!G.actors.includes(h)) return; h.dead = false; h.deadT = 0; h.hp = h.maxHp; h.alpha = 1; const po = G.map.portals[0]; h.body.place(G.map.geo, po ? po.x : 200, po ? po.y - 10 : null); h.spawnT = 0.3; });
+    else this.later(7, () => { if (!G.actors.includes(h)) return; h.dead = false; h.deadT = 0; h.hp = h.maxHp; h.alpha = 1; const po = G.map.portals.slice().sort((a, b) => Math.abs(a.x - h.x) - Math.abs(b.x - h.x))[0]; h.body.place(G.map.geo, po ? po.x : 200, po ? po.y - 10 : null); h.spawnT = 0.3; });
   },
   async respawn() {
     const P = G.player, c = G.char; c.deaths++;
@@ -236,6 +241,7 @@ export const game = {
     if (pressed('potion')) this.usePotion('hp'); if (pressed('mpotion')) this.usePotion('mp');
     if (pressed('interact')) this.interact();
     if (pressed('loot')) for (const d of G.drops) if (Math.abs(d.x - P.x) < 150 && Math.abs(d.y - P.y) < 90) d.pick = 0, d.fly = d.landed && !d.fly ? 0.001 : d.fly;
+    if (this.arriveT > 0) { this.arriveT -= dt; if (G.auto && !(this.manualT > 0)) { b.step(geo, dt, 0, {}); return; } }
     if (G.auto && !(this.manualT > 0)) { P.director.tick(dt); P.bot.tick(dt); this.footsteps(dt); return; }
     let move = (down.right ? 1 : 0) - (down.left ? 1 : 0);
     const want = { jump: pressed('jump'), up: down.up, down: down.down };

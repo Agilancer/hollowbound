@@ -72,7 +72,7 @@ export const MAPS = [
     portals: [ { at: "left", to: "wilds_3" } ] },
   { id: "wilds_4", area: "wilds", name: "Gallowmere Crossing", street: "The Forsaken Wilds", kind: "field", shape: "field", w: 6400, tiers: 2, level: 5,
     mobs: [ ["panlid_duelist", 5], ["toadshield_guard", 5], ["hooknet_trapper", 4], ["gallows_rook", 4], ["mourner_s_goat", 3] ],
-    boss: { id: "rust_crown_chief", name: "Grubnash Rust-Crown, King of the Ditch", respawn: 300 },
+    boss: { id: "rust_crown_chief", name: "Grubnash Rust-Crown, King of the Ditch", respawn: 180 },
     portals: [ { at: "right", to: "wilds_3" }, { at: "top", to: "wilds_5", hidden: true } ],
     npcs: [ { id: "brina", at: 0.82 } ] },
   { id: "wilds_5", area: "wilds", name: "The Unpicked Orchard", street: "The Forsaken Wilds", kind: "field", shape: "tiers", w: 4200, tiers: 3, level: 6, hidden: true,
@@ -102,7 +102,7 @@ export const MAPS = [
     portals: [ { at: "left", to: "forest_3" } ] },
   { id: "forest_5", area: "forest", name: "Blackroot Deep", street: "The Dark Forest", kind: "field", shape: "field", w: 6600, tiers: 2, level: 11,
     mobs: [ ["mossbound_knight", 4], ["mycelial_brute", 4], ["fungal_pilgrim", 5], ["gloam_stag", 4], ["mourning_root", 4] ],
-    boss: { id: "thorn_huntsman", name: "Hob Carrow, the Thorn Huntsman", respawn: 360 },
+    boss: { id: "thorn_huntsman", name: "Hob Carrow, the Thorn Huntsman", respawn: 200 },
     portals: [
       { at: "left", to: "forest_3" }, { at: 0.55, to: "caves_1", label: "The Root Cellar", style: "down" },
       { at: "top", to: "forest_6", hidden: true },
@@ -136,7 +136,7 @@ export const MAPS = [
     portals: [ { at: "left", to: "grave_3" } ] },
   { id: "grave_5", area: "graveyard", name: "Mausoleum Row", street: "Cathedral Graveyard", kind: "field", shape: "field", w: 6400, tiers: 2, level: 15,
     mobs: [ ["bone_shieldwall", 5], ["skeleton_crossbowman", 4], ["coffin_knight", 4], ["shrike_ghoul", 4], ["knell_reaper", 3] ],
-    boss: { id: "widow_knight", name: "Lady Isaure, the Widow Knight", respawn: 420 },
+    boss: { id: "widow_knight", name: "Lady Isaure, the Widow Knight", respawn: 220 },
     portals: [ { at: "left", to: "grave_3" }, { at: "right", to: "march_1", label: "The Scar Gate" } ] },
 
   // ───────────────────────────── The Fetid Sewers (10-18) ─────────────────────────────
@@ -162,7 +162,7 @@ export const MAPS = [
     npcs: [ { id: "nell", at: 0.46 } ] },
   { id: "sewers_4", area: "sewers", name: "Rat-King's Junction", street: "The Fetid Sewers", kind: "field", shape: "cavern", w: 6400, tiers: 2, level: 16,
     mobs: [ ["river_gate_ghoul", 5], ["blue_gullet_crawler", 4], ["writhing_mass", 4], ["six_throat_mold", 4], ["flesh_crawler", 4] ],
-    boss: { id: "cagebelly", name: "Cagebelly, Who Keeps the Rats", respawn: 420 },
+    boss: { id: "cagebelly", name: "Cagebelly, Who Keeps the Rats", respawn: 220 },
     portals: [
       { at: "left", to: "sewers_3" }, { at: "right", to: "cata_2", label: "Broken Wall" },
       { at: 0.5, to: "sewers_5", label: "The Long Drop", style: "down" },
@@ -191,7 +191,7 @@ export const MAPS = [
     npcs: [ { id: "anselm", at: 0.5 } ] },
   { id: "cata_4", area: "catacombs", name: "The Bone Orchard", street: "Skull-Lined Catacombs", kind: "field", shape: "tiers", w: 6000, tiers: 4, level: 18,
     mobs: [ ["twin_falchion_revenant", 5], ["chain_flail_jailer", 4], ["ribcoil_burrower", 4], ["bone_serpent", 4], ["bloated_bonesack", 4] ],
-    boss: { id: "mother_marrow", name: "Mother Marrow, Root of the Orchard", respawn: 480 },
+    boss: { id: "mother_marrow", name: "Mother Marrow, Root of the Orchard", respawn: 240 },
     portals: [
       { at: "left", to: "cata_3" }, { at: "right", to: "caves_2", label: "Collapsed Crypt" },
       { at: "top", to: "cata_5", hidden: true },
@@ -219,7 +219,7 @@ export const MAPS = [
     portals: [ { at: "left", to: "caves_2" }, { at: "top", to: "march_2", label: "Daylight, Such As It Is", style: "up" } ] },
   { id: "caves_4", area: "caves", name: "Blind Lake", street: "Depth's Edge Caverns", kind: "field", shape: "cavern", w: 6600, tiers: 2, level: 20,
     mobs: [ ["de_drain_apostle", 5], ["de_cistern_heir", 4], ["de_grief_dredger", 4], ["de_tongue_raft", 4], ["de_sump_yoke", 4] ],
-    boss: { id: "de_the_brine_testament", name: "Old Soundless, the Brine Testament", respawn: 480 },
+    boss: { id: "de_the_brine_testament", name: "Old Soundless, the Brine Testament", respawn: 240 },
     portals: [ { at: "left", to: "caves_2" }, { at: 0.78, to: "caves_5", hidden: true, style: "down" } ] },
   { id: "caves_5", area: "caves", name: "The Listening Room", street: "Depth's Edge Caverns", kind: "field", shape: "tiers", w: 3800, tiers: 3, level: 22, hidden: true,
     mobs: [ ["de_muffled_stranger", 5], ["de_scream_sieve", 4], ["de_mouthlock_penitent", 4], ["de_choiceless_face", 4], ["de_knuckle_psalm", 3] ],
@@ -237,7 +237,7 @@ export const MAPS = [
   { id: "march_3", area: "march", name: "Peat-Cutters' Reach", street: "The Veilscar March", kind: "field", shape: "field", w: 7000, tiers: 2, level: 20,
     mobs: [ ["murk_wraith", 5], ["drowned_boatswain", 4], ["corsair_revenant", 4], ["moss_hookjaw", 4], ["black_thresher", 4] ],
     elite: "emerald_marsh_dragon",
-    boss: { id: "bog_toad_shaman", name: "Gullock, Toad-Shaman of the Scar", respawn: 480 },
+    boss: { id: "bog_toad_shaman", name: "Gullock, Toad-Shaman of the Scar", respawn: 240 },
     portals: [ { at: "left", to: "march_2" }, { at: "right", to: "march_5" }, { at: "top", to: "march_4", label: "The Leaning Beacon" } ],
     npcs: [ { id: "bastian", at: 0.22 }, { id: "ottilie", at: 0.28 } ] },
   { id: "march_4", area: "march", name: "The Leaning Beacon", street: "The Veilscar March", kind: "field", shape: "tower", w: 2400, tiers: 8, level: 22,
@@ -283,7 +283,7 @@ export const MAPS = [
   { id: "castle_5", area: "castle", name: "The Great Keep", street: "Thornwall", kind: "field", shape: "tiers", w: 6000, tiers: 4, level: 30,
     mobs: [ ["ck_tapestry_stalker", 4], ["ck_envoy_shade", 4], ["ck_dueling_husk", 5], ["ck_crown_hound", 4], ["ck_banquet_mimic", 3] ],
     elite: "ck_mirror_ghast",
-    boss: { id: "ck_the_veiled_seneschal", name: "Seneschal Maudrin, the Veiled", respawn: 600 },
+    boss: { id: "ck_the_veiled_seneschal", name: "Seneschal Maudrin, the Veiled", respawn: 300 },
     portals: [ { at: "left", to: "castle_2" } ] },
 
   // ───────────────────────────── The Eternal Breach ─────────────────────────────
