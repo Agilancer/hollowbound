@@ -11,6 +11,9 @@ import { MAPS, AREAS, DUNGEONS } from '../data/world.js';
 import { Hero, autoSpend } from './actor.js';
 import { Bot } from './brain.js';
 import { kitFor } from './items.js';
+import { mobDef } from './bestiary.js';
+import { hashStr } from '../world/layout.js';
+import * as Q from './quests.js';
 
 export const GUILDS = [
   ['Ashen Vow', '#d8b46a'], ['The Ninth Bell', '#9fd0a0'], ['Gravewake', '#b9a8d8'], ['Hollow Crown', '#e8c860'], ['Carrion Court', '#c86a6a'], ['Lampwardens', '#7ae0a0'], ['Black Tide', '#6a8ad0'],
@@ -33,7 +36,7 @@ export function makeRoster(seed = 7) {
   const used = new Set(), list = [], fm = fieldMaps(), tm = townMaps();
   for (let i = 0; i < 170; i++) {
     let name; do { name = nameFor(i, r); } while (used.has(name.toLowerCase()) || name.length > 16); used.add(name.toLowerCase());
-    const lvl = clamp(Math.round(1 + Math.pow(r(), 1.5) * 34), 1, 40), g = r() < 0.72 ? GUILDS[Math.floor(r() * GUILDS.length)] : null;
+    const lvl = clamp(Math.round(3 + Math.pow(r(), 1.2) * 35), 3, 40), g = r() < 0.72 ? GUILDS[Math.floor(r() * GUILDS.length)] : null;
     const f = { id: i, name, cls: CLASS_IDS[Math.floor(r() * CLASS_IDS.length)], lvl, guild: g ? g.name : '', bad: r() < 0.24, style: STYLE[Math.floor(r() * STYLE.length)], friend: 0, map: null, xpT: 0, seed: Math.floor(r() * 1e9) };
     assign(f, fm, tm, r); list.push(f);
   }
@@ -41,7 +44,10 @@ export function makeRoster(seed = 7) {
 }
 function assign(f, fm, tm, r = Math.random) {
   if (f.style === 'trader' || f.style === 'social' || r() < 0.3) { f.map = tm[Math.floor(r() * tm.length)].id; return; }
-  const ok = fm.filter(m => Math.abs(m.level - f.lvl) <= 3); const m = ok.length ? ok[Math.floor(r() * ok.length)] : fm[Math.floor(r() * fm.length)];
+  // people hunt at or a little under their own level: they are further along than a map's newcomers
+  let ok = fm.filter(m => m.level <= f.lvl && m.level >= f.lvl - 6);
+  if (!ok.length) ok = fm.filter(m => Math.abs(m.level - f.lvl) <= 4);
+  const m = ok.length ? ok[Math.floor(r() * ok.length)] : fm[Math.floor(r() * fm.length)];
   f.map = m.id;
 }
 export const guildOf = (name) => GUILDS.find(g => g.name === name);
@@ -53,21 +59,102 @@ export function spawnFake(f, x, y, lvl) {
   h.body.place(G.map.geo, x, y); f.live = h;
   return h;
 }
+/** How many other players a map holds at once. */
+function wantFor(def) {
+  if (def.kind === 'town') return 11; if (def.kind === 'hall') return 0; if (def.kind === 'arena') return 4;
+  if (def.special === 'breach') return 3; return def.w > 6000 ? 4 : 3;
+}
+const canCome = (f, def) => !f.inParty && !f.companion && f.map !== def.id && !(f.live && G.actors.includes(f.live)) &&
+  (def.kind === 'town' || def.kind === 'arena' || def.special === 'breach' || (f.lvl >= (def.level || 1) && f.lvl <= (def.level || 1) + 7));
+/** The mob kinds the player's own quests ask for (other players leave those to you where they can). */
+function playerQuestMobs() { const s = new Set(); try { for (const q of Q.activeList()) { const o = Q.objective(q); if (o && o.mob) s.add(o.mob); } } catch {} return s; }
+/** Someone on a hunting map is part-way through a kill quest of their own, for one of the map's kinds. */
+function questFor(f, def, avoid, taken) {
+  if (f.q && f.q.map === def.id && f.q.have < f.q.need) return f.q;
+  const kinds = (def.mobs || []).map(m => m[0]).filter(id => mobDef(id)); if (!kinds.length) return null;
+  let pool = kinds.filter(k => !avoid.has(k)); if (!pool.length) pool = kinds;
+  pool.sort((a, b) => (taken.get(a) || 0) - (taken.get(b) || 0) || (hashStr(a) + f.seed) % 97 - (hashStr(b) + f.seed) % 97);
+  const mob = pool[0], need = ri(14, 30);
+  return { map: def.id, mob, need, have: Math.floor(need * rnd(0.2, 0.7)) };
+}
+const PERSONA = ['hunter', 'hunter', 'hunter', 'camper', 'camper', 'passer'];
+/** Give a live fake its reason to be on this map: where it hunts, what for, at what pace. */
+function settle(h, M, slot, nSlots, opts = {}) {
+  const def = M.def, f = h.fake, geo = M.geo;
+  if (def.kind === 'town' || def.kind === 'arena') { h.brain.goal = { type: 'town' }; return; }
+  const doors = M.portals.filter(p => p.to && !p.hidden);
+  const persona = opts.persona || (doors.length > 1 && chance(0.6) ? pick(PERSONA) : pick(PERSONA.slice(0, 5)));
+  if (persona === 'passer' && doors.length > 1) {          // just walking through to somewhere else
+    const far = doors.slice().sort((a, b) => Math.abs(b.x - h.x) - Math.abs(a.x - h.x))[0];
+    h.brain.goal = { type: 'goto', x: far.x, plat: far.plat, tol: 30, then: () => leaveMap(h, far) }; return;
+  }
+  // each hunter has a stretch of the map to itself, so they spread out instead of trailing each other
+  const W = geo.w / nSlots, zx1 = slot * W, zx2 = (slot + 1) * W;
+  let zone = [zx1 - 120, zx2 + 120];
+  if (persona === 'camper') {                                  // farming one ledge's spawns
+    const ps = geo.plats.filter(p => !p.small && p.x2 > zx1 && p.x1 < zx2 && M.spawns.some(s => s.plat === p));
+    const p = ps.length ? pick(ps) : null; if (p) zone = [Math.max(p.x1, zx1 - 200) - 60, Math.min(p.x2, zx2 + 200) + 60];
+  }
+  f.q = questFor(f, def, opts.avoid || playerQuestMobs(), opts.taken || new Map());
+  h.brain.goal = { type: 'grind', range: 1500, zone, prefer: f.q && f.q.mob, pace: rnd(0.6, 1.7) };
+}
+function placeIn(M, zone) {
+  const ps = M.geo.plats.filter(q => !q.small && (!zone || (q.x2 > zone[0] + 60 && q.x1 < zone[1] - 60))), p = pick(ps.length ? ps : M.geo.plats.filter(q => !q.small));
+  const x1 = Math.max(p.x1 + 80, zone ? zone[0] : -1e9), x2 = Math.min(p.x2 - 80, zone ? zone[1] : 1e9);
+  return { x: x2 > x1 ? rnd(x1, x2) : (p.x1 + p.x2) / 2, y: p.y - 10 };
+}
 /** Fill a map with the players who are "there". */
 export function populate(M) {
   const def = M.def, P = G.player; if (M.instance || def.kind === 'dungeon' || def.kind === 'raid') return;
   const here = G.roster.filter(f => f.map === def.id && !f.inParty && !f.companion);
-  const want = def.kind === 'town' ? 16 : def.kind === 'hall' ? 0 : def.kind === 'arena' ? 6 : def.special === 'breach' ? 4 : 5;
+  const want = wantFor(def);
   // people drift: top the map up from elsewhere, send the surplus away
-  while (here.length < want) { const pool = G.roster.filter(f => f.map !== def.id && !f.inParty && !f.companion && (def.kind === 'town' || Math.abs(f.lvl - (def.level || P.lvl)) <= 5)); if (!pool.length) break; const f = pick(pool); f.map = def.id; here.push(f); }
-  here.length = Math.min(here.length, want + 3);
-  for (const f of here) {
-    if (f.live && G.actors.includes(f.live)) continue;
-    const p = pick(M.geo.plats.filter(q => !q.small)), x = rnd(p.x1 + 80, p.x2 - 80);
-    const h = spawnFake(f, x, p.y - 10);
-    h.brain.goal = def.kind === 'town' || def.kind === 'arena' ? { type: 'town' } : { type: 'grind', range: 1500 };
+  while (here.length < want) { let pool = G.roster.filter(f => canCome(f, def)); if (!pool.length) pool = G.roster.filter(f => f.map !== def.id && !f.inParty && !f.companion && Math.abs(f.lvl - (def.level || P.lvl)) <= 5); if (!pool.length) break; const f = pick(pool); f.map = def.id; here.push(f); }
+  for (const f of here.splice(want)) f.map = pick(townMaps()).id;
+  const avoid = playerQuestMobs(), taken = new Map(), slots = here.slice().sort(() => Math.random() - 0.5);
+  slots.forEach((f, i) => {
+    if (f.live && G.actors.includes(f.live)) return;
+    const field = def.kind === 'field', zone = field ? [i * def.w / slots.length, (i + 1) * def.w / slots.length] : null;
+    const at = placeIn(M, zone), h = spawnFake(f, at.x, at.y);
     G.actors.push(h);
+    settle(h, M, i, slots.length, { avoid, taken, persona: field && i === 0 && slots.length > 2 && chance(0.5) ? 'passer' : null });
+    if (f.q) taken.set(f.q.mob, (taken.get(f.q.mob) || 0) + 1);
+  });
+}
+/** A fake walks out through a portal: gone from this map, on to wherever it leads. */
+export function leaveMap(h, po) {
+  const f = h.fake, i = G.actors.indexOf(h); if (i >= 0) G.actors.splice(i, 1);
+  for (const s of h.summons) s.dead = true; h.target = null;
+  G.parts.burst(h.x, h.cy, 10, { shape: 'glow', speed: 60, life: 0.5, size: 20, size2: 6, col: po && po.color ? po.color : [0.5, 0.7, 1], add: 1, a: 0.8 });
+  if (f) { f.live = null; const to = po && po.to && MAPS.find(m => m.id === po.to); f.map = to && !to.dungeon ? to.id : pick(townMaps()).id; if (f.q && f.q.have >= f.q.need) { f.q = null; if (f.lvl < 40 && chance(0.4)) { f.lvl++; f.data = null; } } }
+}
+/** Now and then someone comes through a portal, and people who finished up here head off. */
+let comeT = 25;
+function traffic(dt) {
+  const M = G.map, def = M.def; if (M.instance || def.kind === 'hall' || def.kind === 'dungeon' || def.kind === 'raid') return;
+  const fakes = G.actors.filter(a => a.kind === 'hero' && a.fake && !a.inParty && a.team !== 2);
+  // finished their quest here: off to hand it in
+  for (const h of fakes) {
+    const f = h.fake, g = h.brain && h.brain.goal; if (!f.q || f.q.have < f.q.need || !g || g.type !== 'grind' || h.dead) continue;
+    const doors = M.portals.filter(p => p.to && !p.hidden); if (!doors.length) continue;
+    const town = doors.find(p => MAPS.find(m => m.id === p.to)?.kind === 'town'), po = town || doors.slice().sort((a, b) => Math.abs(a.x - h.x) - Math.abs(b.x - h.x))[0];
+    if (chance(0.5)) say(h, pick(['last one. heading in', 'quest done, cya all', 'finally. back to town', 'ty for the spawns', 'done here o7', 'thats ' + f.q.need + '/' + f.q.need + ', bye']));
+    h.brain.goal = { type: 'goto', x: po.x, plat: po.plat, tol: 30, then: () => leaveMap(h, po) };
   }
+  const short = wantFor(def) - fakes.length;
+  comeT -= dt; if (comeT > 0) return; comeT = short > 1 ? rnd(6, 14) : rnd(14, 34);
+  if (short <= 0) return;
+  const doors = M.portals.filter(p => p.to && !p.hidden && Math.abs(p.x - G.player.x) > 200), pool = G.roster.filter(f => canCome(f, def));
+  if (!doors.length || !pool.length) return;
+  const f = pick(pool), po = pick(doors); f.map = def.id;
+  const h = spawnFake(f, po.x, po.y - 10); G.actors.push(h);
+  G.game.petFor(h);
+  const taken = new Map(); for (const o of fakes) if (o.fake.q) taken.set(o.fake.q.mob, (taken.get(o.fake.q.mob) || 0) + 1);
+  // take the stretch of map the fewest others are working
+  const n = Math.max(wantFor(def), fakes.length + 1), used = new Array(n).fill(0);
+  for (const o of fakes) used[Math.min(n - 1, Math.floor(o.x / def.w * n))]++;
+  let slot = 0; for (let i = 1; i < n; i++) if (used[i] < used[slot]) slot = i;
+  settle(h, M, slot, n, { taken });
 }
 
 // ------------------------------------------------------------------ talk
@@ -101,6 +188,7 @@ let convo = null, shoutT = 14, gossipT = 20, guildT = 30, partyT = 6;
 export function tickSocial(dt) {
   const M = G.map, P = G.player; if (!M) return;
   const fakes = G.actors.filter(a => a.kind === 'hero' && a.fake && !a.dead);
+  traffic(dt);
   // a running conversation plays line by line
   if (convo) { convo.t -= dt; if (convo.t <= 0) { const l = convo.lines[convo.i++]; if (!l) convo = null; else { const sp = convo.cast[l[0]]; if (sp && !sp.dead && G.actors.includes(sp)) { say(sp, fill(l[1], sp, { names: convo.names }), convo.kind); const o = convo.cast[(l[0] + 1) % convo.cast.length]; if (o) sp.body.face = o.x >= sp.x ? 1 : -1; } convo.t = 2.2 + l[1].length * 0.04; } } }
   for (const h of fakes) {

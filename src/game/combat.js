@@ -114,8 +114,8 @@ export function die(a, src, opts = {}) {
       gainXp(G.player, a.xp * share * lvlPenalty(G.player.lvl, a.lvl));
       dropLoot(a);
       G.game.onKill(a);
-    } else if (root && root.fake) { root.fake.kills = (root.fake.kills || 0) + 1; }
-    if (a.spawn) { a.spawn.alive = false; a.spawn.t = a.spawn.respawn || rnd(6, 11); }
+    } else if (root && root.fake) { const f = root.fake; f.kills = (f.kills || 0) + 1; if (f.q && a.def && a.def.id === f.q.mob) f.q.have++; }
+    if (a.spawn) { a.spawn.alive = false; a.spawn.t = a.spawn.respawn || rnd(3, 6); }
   } else if (a.kind === 'hero') {
     sfxAt('die', a); G.parts.burst(a.x, a.cy, 16, { shape: 'smoke', speed: 70, life: 1, size: 40, size2: 80, col: [0.2, 0.2, 0.25], add: 0, a: 0.5 });
     for (const s of a.summons) if (!s.dead) die(s, null);

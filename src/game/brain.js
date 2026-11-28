@@ -224,11 +224,20 @@ export class Bot {
   unstick() { const h = this.h; if (this.move && Math.abs(h.x - this.lastX) < 0.5 && h.body.plat) { this.stuckT += G.dt; if (this.stuckT > 0.35) { this.want.jump = true; this.stuckT = 0; } } else this.stuckT = 0; this.lastX = h.x; }
 
   pickTarget(range = 900) {
-    const h = this.h, f = this.goal.filter; let best = null, bs = 1e9;
+    const h = this.h, g = this.goal, f = g.filter, zone = g.zone, P = G.player; let best = null, bs = 1e9;
+    const loner = h.fake && !h.inParty && h.team !== 2;             // another player out on their own business
+    const others = loner ? G.actors.filter(a => a !== h && a.kind === 'hero' && !a.dead && a.target) : null;
     for (const o of G.actors) {
-      if (!h.enemyOf(o)) continue; if (f && !f(o) && !(o.aggro === h && Math.abs(o.x - h.x) < 320 && Math.abs(o.y - h.y) < 90)) continue;
+      if (!h.enemyOf(o)) continue; const onMe = o.aggro === h && Math.abs(o.x - h.x) < 320 && Math.abs(o.y - h.y) < 90;
+      if (f && !f(o) && !onMe) continue;
+      if (zone && !onMe && (o.x < zone[0] || o.x > zone[1])) continue;                 // their own stretch of the map
       const dx = Math.abs(o.x - h.x), dy = Math.abs(o.y - h.y); if (dx > range) continue;
-      let s = dx + dy * 2.2; if (o.body.plat === h.body.plat) s -= 260; if (o.aggro === h) s -= 300; if (o.boss && !G.map.instance) s += 400;
+      let s = dx + dy * 2.2;
+      if (loner && !onMe) {
+        if (g.prefer && o.def && o.def.id === g.prefer) s -= 380;                      // what their quest wants
+        if (others.some(a => a.target === o)) s += 600;                                // someone is already on it
+        if (Math.abs(o.x - P.x) < 420 && Math.abs(o.y - P.y) < 220) s += 500;          // leave the player's fights alone
+      } if (o.body.plat === h.body.plat) s -= 260; if (o.aggro === h) s -= 300; if (o.boss && !G.map.instance) s += 400;
       if (dx > 700) s += 1500 + dx;                                  // far quarry only when nothing is near
       if (o === h.target) s -= 220;                                  // stick with what we are fighting
       if (h.fake && !h.inParty && o.tagged && o.tagged !== h && (o.tagged === G.player || o.tagged.inParty)) { if (!h.fake.bad) continue; s += 600; }   // only the rude ones steal your kills
@@ -296,14 +305,18 @@ export class Bot {
     const h = this.h, g = this.goal; this.move = 0; this.want = {}; this.t -= dt; if (this.t < -1) this.t = rnd(0.5, 1.5);
     if (h.dead) return;
     this.potions();
-    if (this.wait > 0) { this.wait -= dt; }
+    if (this.wait > 0) { this.wait -= dt; if (h.fake && G.actors.some(o => o.aggro === h && !o.dead && Math.abs(o.x - h.x) < 300 && Math.abs(o.y - h.y) < 120)) this.wait = 0; }
+    if (this.wait > 0 && g.type !== 'grind') { }
     else if (g.type === 'grind' || g.type === 'duel') {
       let tg = h.target; this.scan = (this.scan || 0) - dt;
       const gone = !tg || tg.dead || tg.remove || !h.enemyOf(tg); this.lockT = (this.lockT || 0) - dt;
-      if (gone || (this.scan <= 0 && this.lockT <= 0)) { this.scan = 0.6; const n = this.pickTarget(g.range || 1400); if (n && n !== tg && (gone || (n.aggro === h && tg.aggro !== h) || Math.abs(n.x - h.x) + 260 < Math.abs(tg.x - h.x))) { tg = n; this.lockT = 2; } if (tg && (tg.dead || tg.remove)) tg = null; h.target = tg; }
+      if (gone && tg && tg.dead && h.fake && !h.inParty && chance(0.45)) { this.wait = rnd(0.5, 3.2) * (g.pace || 1); h.target = null; tg = null; }   // a breath between pulls, like a person
+      if (this.wait > 0) { /* resting */ }
+      else if (gone || (this.scan <= 0 && this.lockT <= 0)) { this.scan = 0.6; const n = this.pickTarget(g.range || 1400); if (n && n !== tg && (gone || (n.aggro === h && tg.aggro !== h) || Math.abs(n.x - h.x) + 260 < Math.abs(tg.x - h.x))) { tg = n; this.lockT = 2; } if (tg && (tg.dead || tg.remove)) tg = null; h.target = tg; }
       if (tg) this.fight(tg);
       else if (g.home) { if (this.go(g.home.x, g.home.plat, 60)) { if (chance(0.01)) g.home = this.roam(); } }
-      else { this.roamT = (this.roamT || 0) - dt; if (!this.roamTo || this.roamT <= 0) { this.roamTo = this.roam(); this.roamT = 8; } if (this.go(this.roamTo.x, this.roamTo.plat, 50)) this.roamTo = null; }
+      else if (this.wait > 0) { /* resting */ }
+      else { this.roamT = (this.roamT || 0) - dt; if (!this.roamTo || this.roamT <= 0) { this.roamTo = this.roam(false, g.zone); this.roamT = rnd(5, 11); } if (this.go(this.roamTo.x, this.roamTo.plat, 50)) this.roamTo = null; }
     } else if (g.type === 'follow') {
       const L = g.leader; let tg = L.target && !L.target.dead && h.enemyOf(L.target) ? L.target : null;
       if (!tg) { const n = this.pickTarget(520); if (n && (n.aggro || G.map.instance || n.kind === 'hero')) tg = n; }
@@ -330,5 +343,17 @@ export class Bot {
     const ev = h.body.step(G.map.geo, dt, this.move, this.want);
     if (ev === 'land') h.squash = -0.14; else if (ev === 'jump') h.squash = 0.1;
   }
-  roam(town) { const geo = G.map.geo, ps = geo.plats.filter(p => (town ? !p.small : !p.small || chance(0.3))), p = pick(ps); return { x: rnd(p.x1 + 60, p.x2 - 60), plat: p }; }
+  /** Somewhere to wander to: inside zone if given, and of a few spots, the one furthest from other players. */
+  roam(town, zone) {
+    const geo = G.map.geo, h = this.h; let ps = geo.plats.filter(p => (town ? !p.small : !p.small || chance(0.3)));
+    if (zone) { const z = ps.filter(p => p.x2 - 80 > zone[0] && p.x1 + 80 < zone[1]); if (z.length) ps = z; }
+    const people = h.fake ? G.actors.filter(a => a !== h && a.kind === 'hero' && !a.dead) : [];
+    let best = null, bd = -1;
+    for (let i = 0; i < (people.length ? 4 : 1); i++) {
+      const p = pick(ps), x1 = Math.max(p.x1 + 60, zone ? zone[0] : -1e9), x2 = Math.min(p.x2 - 60, zone ? zone[1] : 1e9), c = { x: x2 > x1 ? rnd(x1, x2) : (p.x1 + p.x2) / 2, plat: p };
+      let d = 1e9; for (const a of people) { const goal = a.brain && a.brain.goal, gx = goal && goal.to ? goal.to.x : a.brain && a.brain.roamTo ? a.brain.roamTo.x : a.x; d = Math.min(d, Math.abs(gx - c.x) + Math.abs(a.y - p.y)); }
+      if (d > bd) { bd = d; best = c; }
+    }
+    return best;
+  }
 }
