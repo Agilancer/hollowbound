@@ -53,6 +53,9 @@ def kmeans(x, k, iters=12, seed=7):
     n = len(x)
     if n <= k: return x.copy(), np.arange(n)
     rs = np.random.RandomState(seed)
+    if n > 5000:                       # fit on a sample, then label everything
+        c, _ = kmeans(x[rs.choice(n, 5000, replace=False)], k, iters, seed)
+        return c, ((x[:, None, :] - c[None]) ** 2).sum(2).argmin(1)
     # k-means++ seeding
     c = [x[rs.randint(n)]]
     d2 = ((x - c[0]) ** 2).sum(1)
@@ -79,7 +82,7 @@ def snap(pal, s):
 
 def downscale(im, tw, th):
     """area-average an RGBA image (premultiplied, so edges do not go grey) to tw x th; nearest when enlarging."""
-    if tw >= im.width and th >= im.height: return im.resize((tw, th), Image.NEAREST)
+    if tw >= im.width and th >= im.height: return np.asarray(im.resize((tw, th), Image.NEAREST)).astype(np.float32) / 255.0
     a = np.asarray(im).astype(np.float32) / 255.0
     pm = np.concatenate([a[..., :3] * a[..., 3:], a[..., 3:]], -1)
     out = np.zeros((th, tw, 4), np.float32)
