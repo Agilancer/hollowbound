@@ -114,7 +114,7 @@ export function decal(el, x, y, r, dur = 4) {
 }
 
 // ------------------------------------------------------------------ projectiles
-const SHAPE_OF = (fx) => (/arrow|javelin|spear|thrust|kunai|dagger|lance/.test(fx) ? 'arrow' : /bullet|rocket/.test(fx) ? 'bulletS' : /bolt|laser|lightning|spark|shock|beam|pulsar|starline/.test(fx) ? 'bolt'
+const SHAPE_OF = (fx) => (/arrow|javelin|spear|thrust|kunai|dagger|lance/.test(fx) ? 'arrow' : /rocket|missile|grenade|cannon|mortar|bomb|shell/.test(fx) ? 'rocket' : /bullet/.test(fx) ? 'bulletS' : /bolt|laser|lightning|spark|shock|beam|pulsar|starline/.test(fx) ? 'bolt'
   : /shard|frost|ice|bone|spike|thorn|feather|caltrop/.test(fx) ? 'shard' : /rang|chakram|shuriken|blade|axe|hammer|shield|disc|claw/.test(fx) ? 'spinner' : /^n_|note/.test(fx) ? 'note' : 'orb');
 /** o: { owner, x, y, vx, vy, dmg:()=>({amount,crit}), el, fx, hopts, range, pierce, home, exp, bounce, ret, grav, size, onHit } */
 export function spawnProj(o) {
@@ -130,7 +130,11 @@ export function spawnProj(o) {
     if (o.grav) e.vy += o.grav * dt;
     const sx = e.vx * dt, sy = e.vy * dt; e.x += sx; e.y += sy; if (!o.grav && e.vy > 0) { const fp = dropTo(G.map.geo, e.x, e.y - 60); if (fp && e.y > fp.y - 14) { e.y = fp.y - 14; e.vy = 0; } } e.dist += Math.hypot(sx, sy); e.rot += dt * 16;
     if (TR) { tt -= dt; if (tt <= 0) { tt = 1 / 70; tx[th] = e.x; ty[th] = e.y; th = (th + 1) % TR; if (tn < TR) tn++; } }
-    if (G.frame % (PL < 1 ? 5 : 2) === 0 && Math.abs(e.x - G.cam.cx) < G.cam.viewW) { if (shape === 'orb' || shape === 'bolt' || shape === 'shard') elemTrail(o.el, e.x, e.y, e.size, e.vx, e.vy); else G.parts.add({ shape: 'glow', x: e.x, y: e.y, life: 0.25, size: 14 * e.size, size2: 2, col, a: 0.7 }); }
+    if (G.frame % (PL < 1 ? 5 : 2) === 0 && Math.abs(e.x - G.cam.cx) < G.cam.viewW) {
+      if (shape === 'orb' || shape === 'bolt' || shape === 'shard') elemTrail(o.el, e.x, e.y, e.size, e.vx, e.vy);
+      else if (shape === 'rocket') { const sp = Math.hypot(e.vx, e.vy) || 1, bx = e.x - e.vx / sp * 16 * e.size, by = e.y - e.vy / sp * 16 * e.size; G.parts.add({ shape: 'smoke', x: bx, y: by, vx: rnd(-20, 20), vy: rnd(-30, 0), life: 0.7, size: 14 * e.size, size2: 46 * e.size, col: [0.34, 0.32, 0.3], add: 0, a: 0.45, front: false }); G.parts.add({ shape: 'flame', x: bx, y: by, vx: -e.vx * 0.15, vy: -e.vy * 0.15, life: 0.12, size: 14 * e.size, size2: 4, asp: 1.5, rot: Math.atan2(e.vy, e.vx) - Math.PI / 2, col: [1, 0.6, 0.15] }); }
+      else G.parts.add({ shape: 'glow', x: e.x, y: e.y, life: 0.25, size: 14 * e.size, size2: 2, col, a: 0.7 });
+    }
     for (const t of G.actors) {
       if (!owner.enemyOf(t) || e.hitSet.has(t)) continue;
       if (Math.abs(t.x - e.x) < t.w * 0.5 + 12 * e.size && e.y > t.y - t.h - 8 && e.y < t.y + 8) {
@@ -139,7 +143,7 @@ export function spawnProj(o) {
         if (o.onHit) o.onHit(t, e);
         if (o.exp) blast({ owner, x: e.x, y: t.cy, r: o.exp, dmg: () => { const q = o.dmg(); q.amount *= 0.6; return q; }, el: o.el, hopts: o.hopts, skip: t, delay: 0 });
         if (e.bounce > 0) { e.bounce--; const n = nearestFoe(owner, e.x, e.y, 460, e.hitSet); if (n) { const sp = Math.hypot(e.vx, e.vy), a = Math.atan2(n.cy - e.y, n.x - e.x); e.vx = Math.cos(a) * sp; e.vy = Math.sin(a) * sp; e.dist = 0; continue; } }
-        if (PL === 1 && Math.abs(e.x - G.cam.cx) < G.cam.viewW) elemBurst(o.el, e.x, e.y, 34 * e.size, false);
+        if (PL === 1 && Math.abs(e.x - G.cam.cx) < G.cam.viewW) { elemBurst(shape === 'rocket' ? 'fire' : o.el, e.x, e.y, (shape === 'rocket' ? 50 : 34) * e.size, shape === 'rocket'); if (shape === 'rocket') { flashLight(e.x, e.y, 260, [1, 0.6, 0.2], 0.9, 0.3); G.parts.add({ shape: 'wave', x: e.x, y: e.y, life: 0.25, size: 20, size2: 160, col: [1, 0.8, 0.5], a: 0.8 }); G.cam.shake = Math.max(G.cam.shake, 3); } }
         if (!o.pierce) { if (o.ret) { e.back = true; e.hitSet.clear(); e.hitSet.add(t); } else { puff(e.x, e.y, col); return false; } }
       }
     }
@@ -154,13 +158,14 @@ export function spawnProj(o) {
       let px = e.x, py = e.y;
       for (let i = 1; i <= tn; i++) {
         const j = (th - i + TR) % TR, qx = tx[j], qy = ty[j], dx = px - qx, dy = py - qy, len = Math.hypot(dx, dy);
-        if (len > 0.5) { const u = 1 - i / (tn + 1), w = (shape === 'arrow' || shape === 'bulletS' ? 6 : 22) * s * (0.3 + 0.7 * u); spr(rd, SHAPES.ribbon, (px + qx) / 2, (py + qy) / 2, len + w * 0.6, w, Math.atan2(dy, dx), [col[0], col[1], col[2], (shape === 'arrow' ? 0.4 : 0.75) * u], 1); if (i < 4 && shape !== 'arrow') spr(rd, SHAPES.ribbon, (px + qx) / 2, (py + qy) / 2, len + 2, w * 0.35, Math.atan2(dy, dx), [core[0], core[1], core[2], 0.8 * u], 1); }
+        if (len > 0.5) { const u = 1 - i / (tn + 1), w = (shape === 'arrow' || shape === 'bulletS' || shape === 'rocket' ? 6 : 22) * s * (0.3 + 0.7 * u); spr(rd, SHAPES.ribbon, (px + qx) / 2, (py + qy) / 2, len + w * 0.6, w, Math.atan2(dy, dx), [col[0], col[1], col[2], (shape === 'arrow' ? 0.4 : 0.75) * u], 1); if (i < 4 && shape !== 'arrow') spr(rd, SHAPES.ribbon, (px + qx) / 2, (py + qy) / 2, len + 2, w * 0.35, Math.atan2(dy, dx), [core[0], core[1], core[2], 0.8 * u], 1); }
         px = qx; py = qy;
       }
     }
-    if (PL === 1 && shape !== 'arrow') light(e.x, e.y, (shape === 'bulletS' ? 100 : 240) * s, col, shape === 'bulletS' ? 0.4 : 0.95);
+    if (PL === 1 && shape !== 'arrow' && shape !== 'rocket') light(e.x, e.y, (shape === 'bulletS' ? 100 : 240) * s, col, shape === 'bulletS' ? 0.4 : 0.95);
     if (shape === 'arrow') spr(rd, SHAPES.arrow, e.x, e.y, 62 * s, 12 * s, ang, [1, 1, 1, 1], 0), spr(rd, SHAPES.glow, e.x, e.y, 30 * s, 30 * s, 0, [col[0], col[1], col[2], 0.6], 1);
     else if (shape === 'bulletS') spr(rd, SHAPES.spark, e.x, e.y, 46 * s, 9 * s, ang, [1, 0.9, 0.6, 1], 1);
+    else if (shape === 'rocket') { const ca = Math.cos(ang), sa = Math.sin(ang), fl = 0.8 + 0.2 * Math.sin(e.t * 60); spr(rd, SHAPES.glow, e.x - ca * 18 * s, e.y - sa * 18 * s, 54 * s * fl, 54 * s * fl, 0, [1, 0.55, 0.15, 0.85], 1); spr(rd, SHAPES.flame, e.x - ca * 22 * s, e.y - sa * 22 * s, 18 * s, 40 * s * fl, ang + Math.PI / 2, [1, 0.8, 0.4, 1], 1); spr(rd, SHAPES.thrust, e.x, e.y, 34 * s, 12 * s, ang, [0.2, 0.18, 0.17, 1], 0); spr(rd, SHAPES.dot, e.x + ca * 12 * s, e.y + sa * 12 * s, 9 * s, 9 * s, 0, [0.55, 0.5, 0.45, 1], 0); light(e.x, e.y, 170 * s, [1, 0.6, 0.2], 0.8); }
     else if (shape === 'bolt') spr(rd, SHAPES.bolt, e.x, e.y, 84 * s, 26 * s, ang, [col[0], col[1], col[2], 1], 1), spr(rd, SHAPES.bolt, e.x, e.y, 60 * s, 12 * s, ang, [core[0], core[1], core[2], 1], 1);
     else if (shape === 'shard') spr(rd, SHAPES.shard, e.x, e.y, 16 * s, 34 * s, ang + Math.PI / 2, [core[0], core[1], core[2], 1], 0), spr(rd, SHAPES.glow, e.x, e.y, 34 * s, 34 * s, 0, [col[0], col[1], col[2], 0.55], 1);
     else if (shape === 'spinner') spr(rd, SHAPES.slash, e.x, e.y, 54 * s, 54 * s, e.rot * 1.4, [core[0], core[1], core[2], 1], 0.6), spr(rd, SHAPES.star, e.x, e.y, 30 * s, 30 * s, e.rot, [col[0], col[1], col[2], 1], 1);
@@ -191,7 +196,7 @@ export function blast(o) {
         if (L === 1) { G.parts.burst(o.x, o.y, o.big ? 26 : 12, { shape: 'glow', speed: o.r * 2.6, life: 0.45, size: o.big ? 30 : 20, col, drag: 2.5 });
         G.parts.burst(o.x, o.y, o.big ? 14 : 6, { shape: 'spark', speed: o.r * 3.4, life: 0.35, size: 30, col: core, orient: true, drag: 2 }); }
         if (L === 1) elemBurst(o.el, o.x, o.y, o.r, o.big);
-        if (L === 1) { G.parts.add({ shape: 'wave', x: o.x, y: o.y, life: o.big ? 0.34 : 0.24, size: o.r * 0.4, size2: o.r * (o.big ? 2.8 : 2.2), asp: ry / o.r, col: core, a: o.big ? 0.9 : 0.6 }); flashLight(o.x, o.y, o.r * (o.big ? 3.4 : 2.4), col, o.big ? 1 : 0.7, o.big ? 0.45 : 0.25); if (o.big || o.r > 90) decal(o.el, o.x, o.y, o.r, o.big ? 4.5 : 3); }
+        if (L === 1) { const wk = 1 - 0.5 * Math.min(core[0], core[1], core[2]) * Math.min(col[0], col[1], col[2]); G.parts.add({ shape: 'wave', x: o.x, y: o.y, life: o.big ? 0.34 : 0.24, size: o.r * 0.4, size2: o.r * (o.big ? 2.6 : 2.1), asp: ry / o.r, col: core, a: (o.big ? 0.85 : 0.55) * wk }); flashLight(o.x, o.y, o.r * (o.big ? 2.9 : 2.2), col, o.big ? 0.9 : 0.65, o.big ? 0.42 : 0.25); if (o.big || o.r > 90) decal(o.el, o.x, o.y, o.r, o.big ? 4.5 : 3); }
         if (o.big && L === 1) { G.cam.shake = Math.max(G.cam.shake, 8); G.parts.burst(o.x, o.y, 8, { shape: 'smoke', speed: 90, life: 0.9, size: 50, size2: 110, col: [0.12, 0.1, 0.1], add: 0, a: 0.5, front: false }); if (o.owner && o.owner.kind === 'hero' && o.owner.lvl) { const gp = dropTo(G.map.geo, o.x, o.y - 40); if (gp && gp.y - o.y < 160) G.parts.burst(o.x, gp.y - 4, 6, { shape: 'dot', speed: 260, life: 0.7, size: 5, col: [0.35, 0.3, 0.26], g: 1300, add: 0, dir: -Math.PI / 2, arc: 1.6, floor: gp.y }); } }
         if (o.ult && L === 1) pulse(o.x, o.y, core, 1);
         if (!o.quiet) sfxAt(o.big ? 'explode' : 'hit_heavy', { x: o.x }, o.big ? 0.8 : 0.4);
@@ -201,9 +206,9 @@ export function blast(o) {
   };
   e.draw = (rd) => {
     if (e.t < 0) { const u = 1 + e.t / (o.delay || 1), a = 0.25 + 0.5 * u; if (e.gy === undefined) { const gp = dropTo(G.map.geo, o.x, o.y - 70); e.gy = gp && gp.y - o.y < 200 ? gp.y : o.y + ry * 0.55; } spr(rd, SHAPES.ring, o.x, e.gy - 5, o.r * 2 * (0.5 + 0.5 * u), Math.min(34, ry * 0.4), 0, [col[0], col[1], col[2], a], 1); spr(rd, SHAPES.glow, o.x, e.gy - 6, o.r * 2 * u, Math.min(40, ry * 0.5), 0, [col[0], col[1], col[2], 0.25 * u * L], 1); if (o.pillar) spr(rd, SHAPES.pillar, o.x, o.y - 300 + u * 100, 20, 600, 0, [col[0], col[1], col[2], 0.25 * u], 1); if (L === 1) light(o.x, e.gy - 20, o.r * 1.5 * u, col, 0.3 * u); return; }
-    const u = e.t / 0.32, s = o.r * 2 * (0.45 + u * 0.75);
-    spr(rd, SHAPES.glow, o.x, o.y, s * 1.2, s * 1.2 * (ry / o.r), 0, [col[0], col[1], col[2], (1 - u) * 0.5 * L], 1);
-    spr(rd, SHAPES.ring, o.x, o.y, s * 1.15, s * 1.15 * (ry / o.r), 0, [col[0] * 0.6 + core[0] * 0.4, col[1] * 0.6 + core[1] * 0.4, col[2] * 0.6 + core[2] * 0.4, (1 - u) * 0.7 * L], 1);
+    const u = e.t / 0.32, s = o.r * 2 * (0.45 + u * 0.75), dim = !o.el || o.el === 'phys' ? 0.45 : 1;     // (pale physical blasts would bleach the screen)
+    spr(rd, SHAPES.glow, o.x, o.y, s * 1.2, s * 1.2 * (ry / o.r), 0, [col[0], col[1], col[2], (1 - u) * 0.5 * L * dim], 1);
+    spr(rd, SHAPES.ring, o.x, o.y, s * 1.15, s * 1.15 * (ry / o.r), 0, [col[0] * 0.6 + core[0] * 0.4, col[1] * 0.6 + core[1] * 0.4, col[2] * 0.6 + core[2] * 0.4, (1 - u) * 0.7 * L * dim], 1);
     if (o.pillar) spr(rd, SHAPES.pillar, o.x, o.y - 260, 70 * (1 - u * 0.5) * (L < 1 ? 0.6 : 1), 620, 0, [core[0], core[1], core[2], (1 - u) * L], 1);
   };
   return add(e);

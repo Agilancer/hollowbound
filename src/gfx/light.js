@@ -15,9 +15,13 @@ const T4 = [0, 0, 0, 0];
 const on = () => G.settings.lights !== false;
 const cap = () => (G.settings.quality >= 1 ? 40 : 14);
 const take = () => pool.pop() || {};
+// white light doubles whatever it touches and blows it out; coloured light tints it. So the paler a light,
+// the less strength it gets (physical and lightning flashes stay crisp instead of bleaching the screen).
+const pale = (col) => 1 - 0.6 * Math.min(col[0], col[1], col[2]);
 
 /** A light for this frame only. col = [r,g,b] (0..1), a = strength (1 doubles what it touches). */
 export function light(x, y, r, col, a = 0.6) {
+  a *= pale(col);
   if (!on() || nf >= MAX || a <= 0.01) return;
   const c = G.cam; if (x < c.x - r || x > c.x + c.viewW + r || y < c.y - r || y > c.y + c.viewH + r) return;
   let l = frame[nf]; if (!l) l = frame[nf] = {};
@@ -25,7 +29,8 @@ export function light(x, y, r, col, a = 0.6) {
 }
 /** A light that blooms and fades on its own over dur seconds. follow: an actor to ride on. */
 export function flashLight(x, y, r, col, a = 0.9, dur = 0.25, follow = null) {
-  if (!on()) return;
+  a *= pale(col);
+  if (!on() || a <= 0.01) return;
   if (timed.length >= MAX) { let k = 0; for (let i = 1; i < timed.length; i++) if (timed[i].a * timed[i].r < timed[k].a * timed[k].r) k = i; pool.push(timed[k]); timed[k] = timed[timed.length - 1]; timed.pop(); }
   const l = take(); l.x = x; l.y = y; l.r = r; l.c0 = col[0]; l.c1 = col[1]; l.c2 = col[2]; l.a = a; l.t = 0; l.dur = dur; l.follow = follow; l.oy = follow ? y - follow.cy : 0; l.ox = follow ? x - follow.x : 0;
   timed.push(l);

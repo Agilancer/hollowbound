@@ -120,7 +120,7 @@ const KIND = {
   nova(a, sk, rank, m) {
     const r = 3.1 * TILE * (m.r ?? 1), col = elemRgb(sk.el);
     blast({ owner: a, x: a.x, y: a.cy, r, ry: r * 0.62, dmg: dm(a, sk), el: sk.el, hopts: hopts(sk), pull: !!m.pull, big: sk.row > 0, max: 14 });
-    flashFx({ shape: 'ring', x: a.x, y: a.cy, w: r * 1.2, h: r * 0.75, col, dur: 0.3, grow: 0.9 });
+    flashFx({ shape: 'ring', x: a.x, y: a.cy, w: r * 1.2, h: r * 0.75, col, dur: 0.3, grow: 0.9, a: sk.el === 'phys' ? 0.4 : 0.85 });
     if (m.heal) for (const f of friends(a, r)) heal(f, f.maxHp * 0.08);
   },
   aoe(a, sk, rank, m, target) {

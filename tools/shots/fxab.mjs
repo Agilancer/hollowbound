@@ -21,7 +21,7 @@ const name = await page.evaluate(async (idx) => {
   G.actors = G.actors.filter(a => !a.remove); for (const s of M.spawns) s.respawn = Infinity;
   P.body.place(geo, g0.x1 + 420); P.body.face = 1;
   const ids = (M.def.mobs || []).map(m => m[0]), keep = [];
-  for (let i = 0; i < 4; i++) { const m = spawnAt(M, { mob: ids[i % ids.length], x: P.x + 280 + i * 110, y: g0.y, plat: g0, respawn: 1e9 }); if (m) { m.maxHp = m.hp = 1e7; keep.push(m); } }
+  for (let i = 0; i < 4; i++) { const m = spawnAt(M, { mob: ids[i % ids.length], x: P.x + 150 + i * 105, y: g0.y, plat: g0, respawn: 1e9 }); if (m) { m.maxHp = m.hp = 1e7; keep.push(m); } }
   setInterval(() => { P.hp = P.maxHp; P.mp = P.maxMp; for (const k in P.cd) P.cd[k] = 0; for (const m of keep) { m.hp = m.maxHp; m.stagger = 1; m.body.face = -1; } }, 50);
   document.getElementById('ui').style.visibility = 'hidden';
   await new Promise(r => setTimeout(r, 1200));
