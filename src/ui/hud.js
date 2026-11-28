@@ -74,8 +74,11 @@ export function initHud(root) {
   el.boss = h('div#boss.hide', el.bossName, h('div.boss-bar', el.bossFill, el.bossPct));
   el.toasts = h('div#toasts'); el.flourish = h('div#flourish.hide'); el.taunt = h('div#taunt.hide');
   el.hint = h('button#hint.hide', { type: 'button', onclick: () => { const po = G.game.portalNear(); if (el.hint._portal && po) G.game.usePortal(po); else G.game.interact(); } });
+  // replaying time spent in the background (core/loop.js)
+  el.awayTxt = h('span.away-t');
+  el.away = h('div#away.hide', h('span.away-rune'), el.awayTxt, h('button.away-skip', { type: 'button', title: 'Stop catching up and carry on from here', onclick: () => G.clock && G.clock.skip() }, 'Skip'));
   el.fade = h('div#fade', h('div.fade-in', h('div.fade-rune'), el.fadeName = h('div.fade-name'), h('div.fade-sub', 'travelling')));
-  el.root = h('div#hud.hide', el.mm, el.buffs, el.tracker, el.party, el.boss, el.toasts, el.flourish, el.taunt, el.hint, el.menu, el.bar, el.xp);
+  el.root = h('div#hud.hide', el.mm, el.buffs, el.tracker, el.party, el.boss, el.toasts, el.flourish, el.taunt, el.hint, el.away, el.menu, el.bar, el.xp);
   root.put(el.root, el.fade);
   U.toast = toast; U.flourish = flourish; U.hudShow = (on) => el.root.classList.toggle('hide', !on);
   U.refreshHud = () => { last.sig = last.party = last.buffs = null; };
@@ -140,6 +143,8 @@ export function hudFrame(dt) {
   setText(el.pot_hp, String(c.potions.hp || 0)); setText(el.pot_mp, String(c.potions.mp || 0));
   setCls(el.potb_hp, 'none', !(c.potions.hp > 0)); setCls(el.potb_mp, 'none', !(c.potions.mp > 0) || c.cls === 'barbarian');
   setText(el.gold, fmt(c.gold)); setCls(el.auto, 'on', G.auto);
+  const away = G.clock ? G.clock.away : 0; setCls(el.away, 'hide', !(away > 2));
+  if (away > 2) { const s = Math.ceil(away); setText(el.awayTxt, `Catching up on time away · ${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`); }
   setText(el.badges.skills, c.sp > 0 ? String(c.sp) : ''); setCls(el.badges.skills, 'on', c.sp > 0);
   updateSlots();
   pinHint();
