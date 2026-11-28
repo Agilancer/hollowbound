@@ -5,6 +5,7 @@ import { initInput } from './core/input.js';
 import { audio } from './core/audio.js';
 import { game } from './game/game.js';
 import { initUI } from './ui/ui.js';
+import { startLoop } from './core/loop.js';
 
 const canvas = document.getElementById('game');
 async function boot() {
@@ -19,16 +20,6 @@ async function boot() {
   ui.ready();
   // dev: ?cls=paladin[&lvl=12][&map=wilds_1][&auto=1][&speed=4] starts straight into a test hero ('dev' save slot; see ui.js ready())
   const q = new URLSearchParams(location.search); if (q.get('speed')) window.HB_SPEED = +q.get('speed');
-  let last = performance.now(), acc = 0;
-  const frame = (now) => {
-    const dt = Math.min(0.05, (now - last) / 1000); last = now;
-    // fixed 1/120 steps keep the foothold physics the same on a 60 Hz phone and a 144 Hz monitor
-    acc += dt * (window.HB_SPEED || 1); let n = 0; while (acc >= 1 / 120 && n < 8 * (window.HB_SPEED || 1)) { game.update(1 / 120); acc -= 1 / 120; n++; } if (n >= 8 * (window.HB_SPEED || 1)) acc = 0;
-    game.render(); ui.frame(dt);
-    requestAnimationFrame(frame);
-  };
-  requestAnimationFrame(frame);
-  addEventListener('beforeunload', () => game.save());
-  document.addEventListener('visibilitychange', () => { if (document.hidden) game.save(); });
+  startLoop(game, ui);
 }
 boot();

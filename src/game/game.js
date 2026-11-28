@@ -26,6 +26,8 @@ import { kitFor, makeGear, itemScore, canEquip, POTIONS, setNextItemId } from '.
 import { TAUNTS, MILESTONES } from '../data/velscour/taunts.js';
 import { actions } from './actions.js';
 import { Director } from './director.js';
+import { givePet, tickPet, drawPet } from './pet.js';
+export { givePet };
 
 const SAVE_KEY = 'velscour_hollowbound_v1', SLOT_PREFIX = SAVE_KEY + ':';
 const newSlot = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
@@ -35,20 +37,6 @@ function migrateSave() {
   try { const c = JSON.parse(old); if (c && c.cls) { c.slot = c.slot || newSlot(); c.last = c.last || Date.now(); localStorage.setItem(SLOT_PREFIX + c.slot, JSON.stringify(c)); } } catch {}
   localStorage.removeItem(SAVE_KEY);
 }
-// Pets: Velscour's 730 familiars trot behind their owners; yours also fetches loot.
-function givePet(h, id, scope) { const def = mobDef(id); if (!def) return; const hw = Math.max(26, Math.min(46, def.hw * 0.62)); h.pet = { def, x: h.x - 40, y: h.y, t: Math.random() * 9, face: 1, sp: mobSprite(def, scope), k: hw / def.h, hop: 0 }; }
-function tickPet(h, dt) {
-  const p = h.pet, tx = h.x - h.face * 46, dx = tx - p.x; p.t += dt;
-  if (Math.abs(dx) > 14) { p.x += Math.sign(dx) * Math.min(Math.abs(dx), (Math.abs(dx) > 300 ? 900 : 250) * dt); p.face = dx > 0 ? 1 : -1; p.hop = Math.abs(Math.sin(p.t * 9)) * 7; } else p.hop *= 0.8;
-  p.y += (h.y - p.y) * Math.min(1, dt * 8);
-}
-function drawPet(rd, h, light) {
-  const p = h.pet, sp = p.sp, r = sp.r; if (!r || r.layer < 0) return;
-  const k = p.k * (1 + Math.sin(p.t * 2.2) * 0.02), f = p.face;
-  rd.quad(SHAPES.shadow, p.x - 16, p.y - 4, 32, 9, [1, 1, 1, 0.7]);
-  rd.affine(r, [k * f, 0, 0, k, p.x, p.y - p.hop], -sp.ax, -sp.ay, sp.w, sp.h, [light[0], light[1], light[2], h.alpha]);
-}
-export { givePet };
 const dust = (a, n) => G.parts.burst(a.x, a.y - 2, n, { shape: 'smoke', speed: 70, life: 0.4, size: 14, size2: 34, col: [0.55, 0.5, 0.45], add: 0, a: 0.35, dir: -Math.PI / 2, arc: Math.PI, front: false });
 const timers = [];
 export const game = {
@@ -87,7 +75,6 @@ export const game = {
   async newGame({ name, cls, slot }) {
     const c = { v: 1, slot: slot || newSlot(), name: name || 'Hero', cls, lvl: 1, xp: 0, sp: 0, equip: {}, ranks: {}, bar: [], autoSkills: false, gold: 60, bag: [], bagMax: 40, potions: { hp: 8, mp: 5 }, etc: {},
       quests: { active: {}, done: {} }, map: 'hh_west', guild: null, kills: 0, deaths: 0, settings: { ...G.settings }, autoGear: true, created: Date.now() };
-    c.pet = 'wf0';
     const kit = kitFor(cls, 1); c.equip = { weapon: kit.weapon, body: kit.body, head: kit.head }; if (kit.offhand) c.equip.offhand = kit.offhand;
     for (const k in c.equip) c.equip[k].rarity = 0;
     G.roster = S.makeRoster(7);                                // the other players start fresh for every hero
@@ -96,9 +83,10 @@ export const game = {
   async loadGame(slot) {
     slot = slot || this.saveInfo()?.slot; if (!slot) throw new Error('no saved hero');
     const c = JSON.parse(localStorage.getItem(SLOT_PREFIX + slot)); c.slot = slot;
+    if (c.pet === 'wf0' || /^bs/.test(c.pet || '')) delete c.pet;       // the grey wolf every hero used to start with
     let mx = 1; for (const it of [...c.bag, ...Object.values(c.equip)]) if (it && it.id >= mx) mx = it.id + 1; setNextItemId(mx);
     G.roster = S.makeRoster(7);                                // friends, companions and guildmates belong to this hero
-    for (const r of c.roster || []) { const f = G.roster[r[0]]; if (f) { f.lvl = r[1]; f.map = r[2]; f.friend = r[3]; f.companion = !!r[4]; f.guild = r[5] ?? f.guild; } }
+    for (const r of c.roster || []) { const f = G.roster[r[0]]; if (f) { f.lvl = Math.max(f.lvl, r[1]); f.map = r[2]; f.friend = r[3]; f.companion = !!r[4]; f.guild = r[5] ?? f.guild; } }
     Object.assign(G.settings, c.settings || {});
     await this.begin(c);
   },
@@ -108,7 +96,7 @@ export const game = {
     const P = G.player = new Hero(c, 0, 0); P.isPlayer = true; P.guild = c.guild ? c.guild.name : ''; P.guildColor = '#7ae0a0'; P.bot = new Bot(P); P.director = new Director(P);
     G.actors = [P]; G.party = []; G.auto = !!c.auto;
     for (const k of ['music', 'sfx', 'amb']) audio.setVolume(k, G.settings[k]);
-    await this.travel(MAP_BY_ID.has(c.map) ? c.map : 'hh_square', null);
+    await this.travel(MAP_BY_ID.has(c.map) ? c.map : 'hh_square', MAP_BY_ID.has(c.map) ? c.from || null : null);
     // companions walk with you from the start
     for (const f of G.roster) if (f.companion) this.joinParty(f, true);
     G.mode = 'play'; emit('started', {});
@@ -127,16 +115,21 @@ export const game = {
     S.populate(M); Q.onMap(); Q.refreshMarks();
     if (M.def.kind === 'town') G.actors = G.actors.filter(a => a.kind !== 'mob');      // the Hollow's streets are safe
     G.heroes = G.actors.filter(a => a.kind === 'hero');
-    const fam = (BEST.groups.familiars || []).filter(d => !/slime|puddle/i.test(d.name) && !/^blue/.test(d.sheet));
-    if (fam.length) for (const h of G.heroes) { const id = h.isPlayer ? (/^bs/.test(G.char.pet || '') ? (G.char.pet = 'wf0') : G.char.pet) : h.fake && (h.fake.seed % 100) < 38 ? fam[h.fake.seed % fam.length].id : null; if (id) givePet(h, id, 'map'); }
-    const cam = G.cam; cam.x = G.player.x - cam.viewW / 2; cam.y = G.player.y - cam.viewH * 0.64; this.clampCam();
+    for (const h of G.heroes) this.petFor(h);
+    // you step out of the door you came through, facing into the map, and stand there while the fade clears
+    const P = G.player; P.body.face = P.x > M.geo.w / 2 ? -1 : 1; this.arriveT = 1.1;
+    const cam = G.cam; cam.x = P.x - cam.viewW / 2 + P.face * 40; cam.y = P.y - cam.viewH * 0.64; this.clampCam();
     // hold the dark until the new place's art is on the GPU: never a frame of bare sky
     for (const t0 = performance.now(); G.rd.atlas.loading > 0 && performance.now() - t0 < 4000;) { G.rd.post.dark = 1; await new Promise(r => setTimeout(r, 30)); }
     G.rd.post.dark = 1;
     G.loading = false; emit('loading', { on: false }); audio.sfx('portal');
-    if (!inst) { G.char.map = id; const v = G.char.visited = G.char.visited || []; if (!v.includes(id)) v.push(id); this.save(); }
+    if (!inst) { G.char.map = id; G.char.from = from || null; const v = G.char.visited = G.char.visited || []; if (!v.includes(id)) v.push(id); this.save(); }
     if (M.def.kind === 'town') { const P = G.player; P.hp = P.maxHp; if (P.cls !== 'barbarian') P.mp = P.maxMp; }
     return M;
+  },
+  petFor(h) {
+    const fam = (BEST.groups.familiars || []).filter(d => !/slime|puddle/i.test(d.name) && !/^blue/.test(d.sheet)); if (!fam.length) return;
+    const id = h.isPlayer ? G.char.pet : h.fake && (h.fake.seed % 100) < 38 ? fam[h.fake.seed % fam.length].id : null; if (id) givePet(h, id, 'map');
   },
   portalNear() { const P = G.player; let best = null; for (const po of G.map.portals) if (Math.abs(po.x - P.x) < 62 && Math.abs(po.y - P.y) < 30) best = po; return best; },
   async usePortal(po) {
@@ -193,7 +186,7 @@ export const game = {
     S.react('death', h);
     if (h.inParty || h.companion) { this.later(G.map.instance ? 9 : 6, () => { if (!G.actors.includes(h)) return; h.dead = false; h.deadT = 0; h.hp = h.maxHp * 0.6; h.alpha = 1; h.inv = 2; const L = G.player; h.body.place(G.map.geo, L.x - 40, L.y - 10); levelFx(h); }); if (G.map.instance) S.partyLine('wipe', {}); }
     else if (h.team === 2) { this.duelCheck(); }
-    else this.later(7, () => { if (!G.actors.includes(h)) return; h.dead = false; h.deadT = 0; h.hp = h.maxHp; h.alpha = 1; const po = G.map.portals[0]; h.body.place(G.map.geo, po ? po.x : 200, po ? po.y - 10 : null); h.spawnT = 0.3; });
+    else this.later(7, () => { if (!G.actors.includes(h)) return; h.dead = false; h.deadT = 0; h.hp = h.maxHp; h.alpha = 1; const po = G.map.portals.slice().sort((a, b) => Math.abs(a.x - h.x) - Math.abs(b.x - h.x))[0]; h.body.place(G.map.geo, po ? po.x : 200, po ? po.y - 10 : null); h.spawnT = 0.3; });
   },
   async respawn() {
     const P = G.player, c = G.char; c.deaths++;
@@ -257,6 +250,7 @@ export const game = {
     if (pressed('potion')) this.usePotion('hp'); if (pressed('mpotion')) this.usePotion('mp');
     if (pressed('interact')) this.interact();
     if (pressed('loot')) for (const d of G.drops) if (Math.abs(d.x - P.x) < 150 && Math.abs(d.y - P.y) < 90) d.pick = 0, d.fly = d.landed && !d.fly ? 0.001 : d.fly;
+    if (this.arriveT > 0) { this.arriveT -= dt; if (G.auto && !(this.manualT > 0)) { b.step(geo, dt, 0, {}); return; } }
     if (G.auto && !(this.manualT > 0)) { P.director.tick(dt); P.bot.tick(dt); this.footsteps(dt); return; }
     let move = (down.right ? 1 : 0) - (down.left ? 1 : 0);
     // forgiving jumps: a press just before landing still jumps (buffer), so does one just after stepping off

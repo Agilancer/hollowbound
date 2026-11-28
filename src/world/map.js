@@ -67,8 +67,8 @@ export async function loadMap(id, from, inst) {
   };
   if (def.special === 'breach') { for (let i = 0; i < 24; i++) place(null, { breach: true }); M.breachPool = BEST.list.filter(d => isEnemy(d) && !d.boss && !d.slime); M.breachBosses = BEST.list.filter(d => isEnemy(d) && d.boss); }
   else for (const [mobId, n] of def.mobs || []) { if (!mobDef(mobId)) { console.warn('unknown mob', mobId, 'in', def.id); continue; } for (let i = 0; i < Math.round(n * scale); i++) place(mobId); }
-  if (def.elite && mobDef(def.elite)) { const s = place(def.elite, { elite: true }); if (s) { s.respawn = 150; if (!inst && chance(0.55)) s.t = rnd(20, 90); } }
-  if (def.boss && mobDef(def.boss.id)) { const g0 = geo.plats.filter(p => p.ground).sort((a, b) => (b.x2 - b.x1) - (a.x2 - a.x1))[0]; M.spawns.push({ mob: def.boss.id, x: inst ? geo.w * 0.62 : (g0.x1 + g0.x2) / 2, y: g0.y, plat: g0, alive: false, t: 0, boss: true, name: def.boss.name, respawn: inst ? Infinity : def.boss.respawn || 300 }); }
+  if (def.elite && mobDef(def.elite)) { const s = place(def.elite, { elite: true }); if (s) { s.respawn = 75; if (!inst && chance(0.55)) s.t = rnd(15, 60); } }
+  if (def.boss && mobDef(def.boss.id)) { const g0 = geo.plats.filter(p => p.ground).sort((a, b) => (b.x2 - b.x1) - (a.x2 - a.x1))[0]; M.spawns.push({ mob: def.boss.id, x: inst ? geo.w * 0.62 : (g0.x1 + g0.x2) / 2, y: g0.y, plat: g0, alive: false, t: 0, boss: true, name: def.boss.name, respawn: inst ? Infinity : def.boss.respawn || 180 }); }
   G.map = M;
   G.actors = G.actors.filter(a => a === G.player || (a.kind === 'hero' && a.inParty)); G.drops.length = 0; G.effects.length = 0; G.floaters.length = 0;
   for (const h of G.actors) { h.summons.length = 0; h.target = null; }
@@ -79,7 +79,7 @@ export async function loadMap(id, from, inst) {
   const P = G.player; const ex = entry ? entry.x : geo.w * 0.5, ey = entry ? entry.y : null;
   P.body.place(geo, ex, ey == null ? null : ey - 10); P.inv = 1.5; P.hurtInv = false;
   let i = 0; for (const h of G.actors) if (h.kind === 'hero' && h !== P) { h.body.place(geo, ex - 40 - 30 * i++, ey == null ? null : ey - 10); h.spawnT = 0.3; }
-  for (const s of M.spawns) if (!s.t && (s.boss || s.elite || inst || chance(0.8))) spawnAt(M, s);
+  for (const s of M.spawns) if (!s.t) spawnAt(M, s);
   const mk = inst ? (inst.raid ? 'raid' : def.kind === 'arena' || def.shape === 'arena' ? 'boss' : 'dungeon') : def.area in MUSIC_FOR ? def.area : def.kind === 'town' ? 'town' : def.kind === 'hall' ? 'hall' : def.kind === 'arena' ? 'arena' : 'wilds';
   audio.music(MUSIC_FOR[mk] || MUSIC_FOR.wilds); audio.ambience(AMB_FOR[mk] || null);
   emit('mapChanged', { id });
@@ -106,15 +106,17 @@ export function bossAdds(M, boss, n) {
 }
 export function tickMap(M, dt) {
   M.t += dt;
-  M.spT = (M.spT || 0) - dt; if (M.spT > 0) return; M.spT = 1;
-  let alive = 0;
+  const STEP = 0.5; M.spT = (M.spT || 0) - dt; if (M.spT > 0) return; M.spT = STEP;
+  // a thinned-out map fills back up faster: the fewer left standing, the quicker the rest return
+  let alive = 0, n = 0;
+  for (const s of M.spawns) { if (s.respawn === Infinity) continue; n++; if (s.alive && !(s.actor && s.actor.remove)) alive++; }
+  const tick = STEP * (n && alive < n * 0.5 ? 2 : 1);
   for (const s of M.spawns) {
-    if (s.alive) { alive++; if (s.actor && s.actor.remove) s.alive = false; continue; }
+    if (s.alive) { if (s.actor && s.actor.remove) s.alive = false; continue; }
     if (s.respawn === Infinity) continue;
-    if (s.t > 0) { s.t -= 1; if (s.respawn && s.t <= 0) s.t = 0; continue; }
+    if (s.t > 0) { s.t -= tick; continue; }
     // do not pop into being right on top of the player
     if (Math.abs(s.x - G.player.x) < 170 && Math.abs(s.y - G.player.y) < 120) continue;
-    if (s.justDied) { s.justDied = false; s.t = s.respawn || rnd(6, 11); continue; }
     spawnAt(M, s);
   }
   if (M.instance && !M.cleared && M.t > 1.5 && !G.actors.some(a => a.kind === 'mob' && !a.dead)) { M.cleared = true; emit('roomCleared', {}); }
