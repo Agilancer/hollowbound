@@ -40,7 +40,7 @@ function push(l) {
 function rebuild() { clear(el.log); for (const l of lines) if (shows(l)) el.log.put(lineEl(l)); el.log.scrollTop = el.log.scrollHeight; stick = true; }
 export function chatEvent(e) {
   switch (e.type) {
-    case 'started': lines = []; rebuild(); el.root.classList.remove('hide'); push({ chan: 'sys', text: 'You wake in Velscour. Press Enter to speak.' }); break;
+    case 'started': lines = []; rebuild(); el.root.classList.remove('hide'); push({ chan: 'sys', text: document.body.classList.contains('touch') ? 'You wake in Velscour. Tap here to speak.' : 'You wake in Velscour. Press Enter to speak.' }); break;
     case 'chat': push({ chan: e.chan || 'say', from: e.from, text: e.text, guild: e.guild }); break;
     case 'gotItem': if (e.item) push({ chan: 'sys', text: 'You receive: ' + e.item.name + '.' }); break;
     case 'levelUp': push({ chan: 'sys', text: 'You have reached level ' + e.lvl + '.' }); break;
