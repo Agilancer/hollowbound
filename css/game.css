@@ -655,3 +655,6 @@ body.touch #dialog{bottom:calc(var(--xph) + 44px + var(--sb))}
 @keyframes sppulse{0%,100%{box-shadow:0 0 0 1px #000}50%{box-shadow:0 0 0 1px #000,0 0 14px 3px rgba(246,207,106,.8)}}
 body.has-sp #bar .slot.empty:after{content:"+";position:absolute;inset:0;display:grid;place-items:center;font:700 20px var(--head);color:rgba(246,207,106,.55);pointer-events:none}
 .be-card.unknown b{color:var(--mute)}.be-card.unknown{opacity:.8}.tg.kills{color:var(--gold)!important;border-color:var(--edge)!important}
+#chat.under{opacity:.15;pointer-events:none;transition:opacity .25s}
+#chat.idle .cl{text-shadow:0 1px 2px #000,0 0 4px #000}
+#tracker{transition:opacity .25s}#tracker.under{opacity:.3}

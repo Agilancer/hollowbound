@@ -118,11 +118,14 @@ export const game = {
   later(t, fn) { timers.push({ t, fn }); },
 
   // ---------------------------------------------------------------- travel
-  async travel(id, from, inst) {
+  // one journey at a time: a second request waits for the first to arrive
+  travel(id, from, inst) { const run = () => this._travel(id, from, inst); this._trip = (this._trip || Promise.resolve()).then(run, run); return this._trip; },
+  async _travel(id, from, inst) {
     G.loading = true; emit('loading', { on: true, name: MAP_BY_ID.get(id)?.name });
     G.rd.post.dark = 1;
     const M = await loadMap(id, from, inst || null);
     S.populate(M); Q.onMap(); Q.refreshMarks();
+    if (M.def.kind === 'town') G.actors = G.actors.filter(a => a.kind !== 'mob');      // the Hollow's streets are safe
     G.heroes = G.actors.filter(a => a.kind === 'hero');
     const fam = (BEST.groups.familiars || []).filter(d => !/slime|puddle/i.test(d.name) && !/^blue/.test(d.sheet));
     if (fam.length) for (const h of G.heroes) { const id = h.isPlayer ? (/^bs/.test(G.char.pet || '') ? (G.char.pet = 'wf0') : G.char.pet) : h.fake && (h.fake.seed % 100) < 38 ? fam[h.fake.seed % fam.length].id : null; if (id) givePet(h, id, 'map'); }
@@ -197,7 +200,7 @@ export const game = {
     c.xp = Math.max(0, c.xp - Math.round(xpToNext(c.lvl) * 0.04));
     P.dead = false; P.deadT = 0; P.alpha = 1; P.recompute(true); P.inv = 3; P.hurtInv = false; P.buffs.length = 0; P.dots.length = 0;
     // in a dungeon the party carries you back to the room's door; out in the world you wake in town
-    if (G.map.instance) { const po = G.map.portals[0]; P.hp = P.maxHp * 0.5; P.body.place(G.map.geo, po ? po.x : 200, po ? po.y - 10 : null); levelFx(P); emit('toast', { text: 'Your party drags you back to your feet.' }); return; }
+    if (G.map.instance) { const po = G.map.portals[0], dir = po && po.x > G.map.geo.w / 2 ? -1 : 1; P.hp = P.maxHp * 0.5; P.body.place(G.map.geo, po ? po.x + dir * 170 : 200, po ? po.y - 10 : null); P.body.face = dir; P.portalLock = 1.5; levelFx(P); emit('toast', { text: 'Your party drags you back to your feet.' }); return; }
     if (G.map.def.kind !== 'town') await this.travel('hh_square', null); else P.body.place(G.map.geo, G.map.geo.w / 2);
     emit('toast', { text: 'You awaken in Herrington Hollow.' });
   },
@@ -262,7 +265,8 @@ export const game = {
     const want = { jump: P.jumpBuf > 0 && (!!b.plat || !!b.rope), up: down.up, down: down.down };
     if (P.jumpBuf > 0 && !b.plat && !b.rope && !P.jumped && !(b.dropT > 0) && b.airT < 0.09 && b.vy >= 0 && !(P.status.stun > 0)) { b.vy = -PHYS.jump * b.jumpMul; P.jumped = true; P.jumpBuf = 0; P.squash = 0.12; audio.sfx('jump', { vol: 0.5 }); }
     if (P.jumped && !down.jump && b.vy < -PHYS.jump * 0.3 && !P.hopCut) { b.vy *= 0.55; P.hopCut = true; }
-    if (down.up && b.plat && !b.rope) { const po = this.portalNear(); if (po && pressed('up')) { this.usePortal(po); return; } }
+    if (P.portalLock > 0) P.portalLock -= dt;
+    if (down.up && b.plat && !b.rope && !(P.portalLock > 0)) { const po = this.portalNear(); if (po && pressed('up')) { this.usePortal(po); return; } }
     if (P.status.stun > 0 || P.status.freeze > 0) { move = 0; want.jump = false; }
     if (P.useT > 0 && b.plat && !P.whirl && !P.leaping) move *= 0.15;         // committed to the swing
     if (!P.leaping) { const ev = b.step(geo, dt, move, want); if (b.plat || b.rope) { P.jumped = false; P.hopCut = false; } if (ev === 'jump') { P.jumpBuf = 0; P.jumped = !b.rope && b.vy < -PHYS.jump * 0.5; P.squash = 0.12; audio.sfx('jump', { vol: 0.5 }); dust(P, 4); } else if (ev === 'land') { P.squash = -0.16; audio.sfx('land', { vol: 0.5 }); dust(P, 7); } }
@@ -276,7 +280,8 @@ export const game = {
   footsteps(dt) { const P = G.player; if (P.body.plat && Math.abs(P.body.vx) > 80) { this.stepT = (this.stepT || 0) - dt; if (this.stepT <= 0) { this.stepT = 0.3; audio.sfx('step', { vol: 0.25 }); } } },
   toggleAuto(v) { G.auto = v ?? !G.auto; G.char.auto = G.auto; emit('auto', { on: G.auto }); audio.sfx('ui_click'); if (G.auto) emit('toast', { text: 'Auto-play on: questing, hunting, looting.' }); },
   camera(dt) {
-    const cam = G.cam, P = G.player, tx = P.x - cam.viewW / 2 + P.face * 40, ty = P.y - cam.viewH * 0.64;
+    const cam = G.cam, P = G.player, touch = document.body.classList.contains('touch'), tx = P.x - cam.viewW * (touch ? 0.42 : 0.5) + P.face * (touch ? 20 : 40),      // on a phone the hero stands left of centre, clear of the button ring
+      ty = P.y - cam.viewH * 0.64;
     const k = 1 - Math.exp(-dt * 5.5);
     if (Math.abs(tx - cam.x) > 4) cam.x += (tx - cam.x) * k; if (Math.abs(ty - cam.y) > 4) cam.y += (ty - cam.y) * (1 - Math.exp(-dt * 4));
     this.clampCam();

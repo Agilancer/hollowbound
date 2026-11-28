@@ -48,5 +48,14 @@ export function chatEvent(e) {
     case 'taunt': push({ chan: 'evil', from: 'Velscour', text: (e.lines || []).join(' ') }); break;
   }
 }
-export function chatFrame(dt) { if (document.activeElement === el.input) { idle = 0; return; } idle += dt; if (idle > 6 && !el.root.classList.contains('idle')) el.root.classList.add('idle'); }
+// the log steps aside (fades) whenever your hero is behind it
+let underT = 0;
+function underCheck(dt) {
+  if ((underT -= dt) > 0) return; underT = 0.15;
+  const P = G.player; if (!P || !G.game || G.mode !== 'play') return;
+  const r = el.root.getBoundingClientRect(), [x0, y0] = G.game.toScreen(P.x - 30, P.y - (P.h || 100)), [x1, y1] = G.game.toScreen(P.x + 30, P.y);
+  const over = document.activeElement !== el.input && x1 > r.left && x0 < r.right && y1 > r.top && y0 < r.bottom;
+  el.root.classList.toggle('under', over);
+}
+export function chatFrame(dt) { underCheck(dt); if (document.activeElement === el.input) { idle = 0; return; } idle += dt; if (idle > 6 && !el.root.classList.contains('idle')) el.root.classList.add('idle'); }
 export const chatShow = (on) => el.root.classList.toggle('hide', !on);

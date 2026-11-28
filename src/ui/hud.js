@@ -148,7 +148,7 @@ export function hudFrame(dt) {
   updateSlots();
   pinHint(); pinGuide();
   tAcc.mm += dt; if (tAcc.mm >= 0.1) { tAcc.mm = 0; drawMinimap(); party(false); bossBar(); buffs(); }
-  tAcc.slow += dt; if (tAcc.slow >= 0.5 || last.sig === null || last.party === null) { tAcc.slow = 0; tracker(); party(true); identityCheck(); findHint(); guide = G.game.questGuide ? G.game.questGuide() : null; }
+  tAcc.slow += dt; if (tAcc.slow >= 0.5 || last.sig === null || last.party === null) { tAcc.slow = 0; tracker(); party(true); identityCheck(); findHint(); guide = G.game.questGuide ? G.game.questGuide() : null; trackerUnder(); }
 }
 let idSig = '';
 function identityCheck() { const c = G.char, s = c.name + c.cls + (c.guild ? c.guild.name : ''); if (s !== idSig) { idSig = s; identity(); } }
@@ -182,10 +182,18 @@ function pinHint() {
   const t = hintTarget, on = !!t && !U.blocking(); setCls(el.hint, 'hide', !on); if (!on) return;
   const sig = t.key + t.text + t.sub; if (el.hint._s !== sig) { el.hint._s = sig; el.hint._portal = !!t.portal; el.hint.innerHTML = `<kbd>${t.key}</kbd><span class="tapk">Tap</span> <b>${t.text}</b> <em>${esc(t.sub || '')}</em>`; }
   const [x, y] = t.a ? G.game.toScreen(t.a.x, t.a.y - (t.a.h || 100) - 26) : G.game.toScreen(t.po.x, t.po.y - 132);
-  const X = Math.round(Math.max(70, Math.min(innerWidth - 70, x))), Y = Math.round(Math.max(60, Math.min(innerHeight - 120, y)));
+  let X = Math.round(Math.max(70, Math.min(innerWidth - 70, x))), Y = Math.round(Math.max(60, Math.min(innerHeight - 120, y)));
+  // on a phone, never under the button ring
+  const pad = document.body.classList.contains('touch') && document.getElementById('pad'); if (pad) { const r = pad.getBoundingClientRect(); if (X + 90 > r.left && Y > r.top) { if (X + 90 > r.left) X = Math.round(Math.min(X, r.left - 100)); if (X < 80) { X = Math.round(x); Y = Math.round(r.top - 10); } } }
   if (el.hint._x !== X || el.hint._y !== Y) { el.hint._x = X; el.hint._y = Y; el.hint.style.transform = `translate(${X}px,${Y}px) translate(-50%,-100%)`; }
 }
 
+// the tracker fades when a fighter or a player stands behind it
+function trackerUnder() {
+  const t = el.tracker; if (t.classList.contains('hide')) return; const r = t.getBoundingClientRect();
+  const hidden = G.actors.some((a) => !a.dead && (a.kind === 'mob' || a.kind === 'hero') && (() => { const [x, y] = G.game.toScreen(a.x, a.y - (a.h || 100) / 2); return x > r.left - 20 && x < r.right + 20 && y > r.top - 30 && y < r.bottom + 30; })());
+  setCls(t, 'under', hidden);
+}
 function tracker() {
   const qs = G.game.quests(), sig = qs.map((q) => q.q.id + q.text + q.done + q.where).join('|');
   if (sig === last.sig) return; last.sig = sig;

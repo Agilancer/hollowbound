@@ -42,13 +42,62 @@ function standOn(p, foot, grounds, plats) {
   const ext = gy + 4 - (p.y + foot);
   return ext < -14 ? null : Math.max(0, ext);
 }
+const EARTHY = new Set(['wilds', 'forest', 'march', 'caves', 'barrow']);
+function supports(S, geo, tex, th, r) {
+  const at = G.rd.atlas, tint = th.ledge.tint || null;
+  // a column: the theme's own stone, fluted and shaded, with a capital and a base
+  const [c, g] = mk(48, 512); tile(g, tex, 4, 0, 40, 512, 1, 0);
+  if (tint) { g.globalCompositeOperation = 'multiply'; g.fillStyle = rgb(tint); g.fillRect(4, 0, 40, 512); g.globalCompositeOperation = 'source-over'; }
+  const sh = g.createLinearGradient(4, 0, 44, 0); sh.addColorStop(0, 'rgba(0,0,0,.72)'); sh.addColorStop(0.3, 'rgba(0,0,0,.12)'); sh.addColorStop(0.55, 'rgba(255,240,210,.10)'); sh.addColorStop(1, 'rgba(0,0,0,.8)');
+  g.fillStyle = sh; g.fillRect(4, 0, 40, 512);
+  g.fillStyle = 'rgba(0,0,0,.35)'; for (const fx of [14, 24, 34]) g.fillRect(fx, 0, 2, 512);
+  g.fillStyle = 'rgba(0,0,0,.25)'; g.fillRect(4, 0, 40, 512);
+  const shaft = at.addCanvas(c, 'map');
+  const [c2, g2] = mk(64, 24); tile(g2, tex, 0, 0, 64, 24, 1, 0); if (tint) { g2.globalCompositeOperation = 'multiply'; g2.fillStyle = rgb(tint); g2.fillRect(0, 0, 64, 24); g2.globalCompositeOperation = 'source-over'; }
+  const s2 = g2.createLinearGradient(0, 0, 0, 24); s2.addColorStop(0, 'rgba(255,240,210,.18)'); s2.addColorStop(1, 'rgba(0,0,0,.6)'); g2.fillStyle = s2; g2.fillRect(0, 0, 64, 24); g2.fillStyle = '#0a090c'; g2.fillRect(0, 22, 64, 2); g2.fillRect(0, 0, 64, 1);
+  const capital = at.addCanvas(c2, 'map');
+  // a chain: dark iron links
+  const [c3, g3] = mk(16, 64);
+  for (let y = 0; y < 64; y += 16) { g3.strokeStyle = '#141216'; g3.lineWidth = 4; g3.strokeRect(4, y + 1, 8, 13); g3.strokeStyle = '#5c5650'; g3.lineWidth = 2; g3.strokeRect(4, y + 1, 8, 13); g3.fillStyle = '#8a8478'; g3.fillRect(5, y + 2, 2, 4); }
+  const chain = at.addCanvas(c3, 'map');
+  S.sup = { shaft, capital, chain, cols: [], chains: [] };
+  const below = (x, y) => { let b = null; for (const q of geo.plats) if (x > q.x1 + 14 && x < q.x2 - 14 && q.y > y + 40 && (!b || q.y < b.y)) b = q; return b; };
+  const above = (x, y) => { let b = null; for (const q of geo.plats) if (!q.ground && x > q.x1 + 14 && x < q.x2 - 14 && q.y < y - 60 && (!b || q.y > b.y)) b = q; return b; };
+  for (const p of geo.plats) {
+    if (p.ground || p.roof) continue;
+    const q = S.platSprites.find(o => Math.abs(o.x - (p.x1 + p.x2) / 2) < 2 && o.y === p.y);
+    if (q && q.legs && q.legs.row != null) continue;                           // stands on its own legs
+    const depth = q ? Math.max(20, (q.s.h - q.ay) * q.k - 14) : 50, len = p.x2 - p.x1;
+    const n = Math.max(1, Math.round(len / 460)), xs = [];
+    if (p.small || len < 260) xs.push((p.x1 + p.x2) / 2); else for (let i = 0; i <= n; i++) xs.push(p.x1 + 44 + (len - 88) * i / n);
+    for (const x of xs) {
+      if (geo.ropes.some(o => Math.abs(o.x - x) < 34 && o.y1 <= p.y + 4 && o.y2 > p.y)) continue;      // never through a rope
+      const b = below(x, p.y);
+      if (b && b.y - p.y < 560) S.sup.cols.push({ x, y0: p.y + depth, y1: b.y + 6 });
+      else { const a = above(x, p.y); S.sup.chains.push({ x, y0: a ? a.y + 10 : p.y - 760, y1: p.y + 4 }); }
+    }
+  }
+}
+function drawSupports(rd, S, vx0, vx1, LT) {
+  const U = S.sup; if (!U) return;
+  const D = [LT[0] * 0.8, LT[1] * 0.8, LT[2] * 0.8, 1];
+  for (const c of U.cols) {
+    if (c.x < vx0 - 60 || c.x > vx1 + 60 || c.y1 - c.y0 < 8) continue;
+    const r = U.shaft; for (let y = c.y0; y < c.y1; y += 510) { const hgt = Math.min(510, c.y1 - y); rd.quad({ layer: r.layer, u0: r.u0, u1: r.u1, v0: r.v0, v1: r.v0 + (r.v1 - r.v0) * hgt / 512 }, c.x - 22, y, 44, hgt, D); }
+    rd.quad(U.capital, c.x - 30, c.y0 - 4, 60, 20, D); rd.quad(U.capital, c.x - 32, c.y1 - 20, 64, 22, D);
+  }
+  for (const c of U.chains) {
+    if (c.x < vx0 - 30 || c.x > vx1 + 30) continue;
+    const r = U.chain; for (const dx of [-0, 0]) for (let y = c.y0; y < c.y1; y += 64) { const hgt = Math.min(64, c.y1 - y); rd.quad({ layer: r.layer, u0: r.u0, u1: r.u1, v0: r.v0, v1: r.v0 + (r.v1 - r.v0) * hgt / 64 }, c.x - 8 + dx, y, 16, hgt, D); }
+  }
+}
 // A platform piece: optionally put together from parts (kit) and with its legs grown down to the ground.
 function drawPiece(rd, q, LT) {
   const r = q.s.r, W = q.s.w, H = q.s.h, k = q.k, L = q.legs, segs = L && L.kit ? L.kit : [[0, W]];
   const du = (r.u1 - r.u0) / W, dv = (r.v1 - r.v0) / H, m = [k, 0, 0, k, q.x, q.y];
   let ox = -q.ax;
-  for (const [c0, c1] of segs) {
-    const cw = c1 - c0, u0 = r.u0 + du * c0, u1 = r.u0 + du * c1;
+  for (const [c0, c1, flip] of segs) {
+    const cw = c1 - c0, a0 = r.u0 + du * c0, a1 = r.u0 + du * c1, u0 = flip ? a1 : a0, u1 = flip ? a0 : a1;
     if (!L || q.ext <= 0.5) rd.affine({ layer: r.layer, u0, u1, v0: r.v0, v1: r.v1 }, m, ox, -q.ay, cw, H, LT);
     else {
       const row = L.row, e = q.ext / k, vr = r.v0 + dv * (row + 0.5);
@@ -125,7 +174,7 @@ export async function buildScene(M) {
     if (free.length) {
       const q = free[Math.floor(r() * free.length)], W = q.rect[2], cap = Math.round(W * 0.28), mid = W - cap * 2, want = len + 16;
       const n = Math.max(0, Math.round((want / 0.85 - cap * 2) / mid)), tw = cap * 2 + n * mid, k = want / tw;
-      const kit = [[0, cap]]; for (let i = 0; i < n; i++) kit.push([cap, W - cap]); kit.push([W - cap, W]);
+      const kit = [[0, cap]]; for (let i = 0; i < n; i++) kit.push([cap, W - cap, i % 2 === 1]); kit.push([W - cap, W]);      // every other middle mirrored: seamless joins, no stamped repeat
       S.platSprites.push({ s: propSprite({ ...q, h: 100 }), x: (p.x1 + p.x2) / 2, y: p.y, k, ax: tw / 2, ay: q.anchor ? q.anchor[1] : 8, legs: { kit }, ext: 0 });
       continue;
     }
@@ -135,6 +184,9 @@ export async function buildScene(M) {
       S.chunks.push({ r: at.addCanvas(c, 'map'), x, y: p.y - 6, w, h: H, x2: x + w, ledge: true });
     }
   }
+  // ---- what holds a stone ledge up: columns down to whatever lies beneath, or chains from above where
+  // nothing does (earth, roots and rock clods float as the genre allows; pieces with legs carry their own)
+  if (!EARTHY.has(M.area.theme) && !town) supports(S, geo, wall || fill, th, r);
   // ---- backwall (interiors)
   if (wall) { const [c, g] = mk(512, 512); tile(g, wall, 0, 0, 512, 512, wall.width < 200 ? 2 : 1, 0); const t = th.backwall.tint; g.globalCompositeOperation = 'multiply'; g.fillStyle = rgb(t); g.fillRect(0, 0, 512, 512); g.globalCompositeOperation = 'source-over'; g.fillStyle = 'rgba(0,0,0,0.42)'; g.fillRect(0, 0, 512, 512); S.wall = { r: at.sub(at.addCanvas(c, 'map'), 1, 1, 510, 510), alpha: th.backwall.alpha ?? 1 }; }
   // ---- far silhouettes
@@ -328,6 +380,7 @@ export function drawTerrain(rd, M) {
   for (const p of S.deep.grounds) { if (p.x2 < vx0 || p.x1 > vx1) continue; const y0 = p.y - 5 + GROUND_H - 1; if (y0 > vy1) continue; for (let x = Math.max(p.x1, Math.floor(vx0 / 510) * 510); x < Math.min(p.x2, vx1); x += 510) { const x0 = Math.max(x, p.x1), w = Math.min(x + 510, p.x2) - x0; for (let y = y0; y < vy1; y += 510) rd.quad(S.deep.r, x0, y, w + 0.5, 510.5); } }
   for (const c of S.chunks) if (c.x < vx1 && c.x2 > vx0 && c.y < vy1 && c.r.layer >= 0) rd.quad(c.r, c.x, c.y, c.w, c.h);
   const LT = [S.light[0], S.light[1], S.light[2], 1];
+  drawSupports(rd, S, vx0, vx1, LT);
   for (const q of S.platSprites) { const r = q.s.r; if (!r || r.layer < 0 || q.x < vx0 - 700 || q.x > vx1 + 700) continue; drawPiece(rd, q, LT); }
   for (const q of S.stairs) { const r = q.s.r; if (!r || r.layer < 0 || q.x < vx0 - 300 || q.x > vx1 + 300) continue; const k = q.h / 80, hw = 128;       // half of the stepped piece, rising toward the higher ground
     const half = { layer: r.layer, u0: q.up ? r.u0 : (r.u0 + r.u1) / 2, u1: q.up ? (r.u0 + r.u1) / 2 : r.u1, v0: r.v0, v1: r.v1 };
