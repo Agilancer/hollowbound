@@ -1,9 +1,10 @@
 // Effect primitives shared by hero skills, summons and monsters: projectiles, blasts,
 // ground zones, beams, chains, orbiters. Each effect is { upd(dt) -> alive?, draw(rd) }.
 import { G, rnd, clamp } from '../state.js';
-import { SHAPES } from '../gfx/fx.js';
+import { SHAPES, fxQ } from '../gfx/fx.js';
 import { hit, heal, elemRgb, elemCore, sfxAt } from './combat.js';
 import { dropTo } from './body.js';
+import { light, flashLight, pulse } from '../gfx/light.js';
 
 const TAU = Math.PI * 2;
 export const foes = (a) => { const out = []; for (const o of G.actors) if (a.enemyOf(o)) out.push(o); return out; };
@@ -60,20 +61,80 @@ export function elemBurst(el, x, y, r, big) {
   else if (k === 'arc') { P.burst(x, y, 10 * n, { shape: 'star', speed: r * 2.8, life: 0.5, size: 12, col: core, spin: 8, drag: 2.5 }); P.burst(x, y, 6, { shape: 'spark', speed: r * 3.6, life: 0.3, size: 28, col, orient: true }); }
 }
 
+/** Where a blow lands: a hot flash, sparks thrown along the blow, the element's own debris, a little light.
+ *  k = loudness (1 for your side and bosses, less for bystanders); crits add a shockwave ring. */
+export function impactFx(el, tgt, src, crit, k = 1) {
+  const P = G.parts, col = elemRgb(el), core = elemCore(el), kind = KIND_OF(el), x = tgt.x + (src ? Math.sign(src.x - tgt.x) * tgt.w * 0.22 : 0), y = tgt.cy - tgt.h * 0.08;
+  const dir = src ? (src.x > tgt.x ? Math.PI : 0) : -Math.PI / 2, n = (crit ? 1.7 : 1) * k;
+  // the flash: a white-hot star over a glow of the element, for a few frames
+  P.add({ shape: 'star', x, y, life: crit ? 0.14 : 0.09, size: crit ? 74 : 46, size2: crit ? 110 : 60, col: core, rot: Math.random() * 3, a: k });
+  P.add({ shape: 'glow', x, y, life: 0.14, size: crit ? 120 : 70, size2: 20, col, a: 0.8 * k });
+  P.burst(x, y, 5 * n, { shape: 'spark', speed: 330, life: 0.24, size: 26, col: core, orient: true, drag: 4, dir, arc: 2.2 });
+  if (kind === 'fire') { P.burst(x, y, 5 * n, { shape: 'dot', speed: 220, life: 0.7, size: 4, col: [1, 0.72, 0.25], g: 420, dir: -Math.PI / 2, arc: 2.6, flick: 0.5 }); P.burst(x, y - 6, 2 * n, { shape: 'flame', speed: 70, life: 0.32, size: 26, size2: 6, asp: 1.5, col: [1, 0.5, 0.08], dir: -Math.PI / 2, arc: 1 }); }
+  else if (kind === 'cold') { P.burst(x, y, 5 * n, { shape: 'shard', speed: 240, life: 0.5, size: 10, col: core, add: 0.4, g: 600, spin: 10, dir, arc: 2.4, floor: tgt.y }); P.add({ shape: 'smoke', x, y, life: 0.6, size: 30, size2: 80, col: [0.65, 0.85, 1], a: 0.25 * k }); }
+  else if (kind === 'light') { for (let i = 0; i < 2 * n; i++) P.add({ shape: 'zap', x: x + rnd(-10, 10), y: y + rnd(-14, 14), life: rnd(0.06, 0.13), size: rnd(46, 80), asp: 0.25, col: i % 2 ? core : col, rot: rnd(0, 6.28), a: k }); }
+  else if (kind === 'tox') { P.burst(x, y, 5 * n, { shape: 'dot', speed: 160, life: 0.7, size: 5, col, g: 800, add: 0.5, floor: tgt.y, dir: -Math.PI / 2, arc: 2.6 }); }
+  else if (kind === 'dark') { P.burst(x, y, 3 * n, { shape: 'wisp', speed: 60, life: 0.7, size: 26, size2: 40, col: [col[0] * 0.7, col[1] * 0.4, col[2] * 0.8], add: 0.6, g: -60, a: 0.8 }); }
+  else if (kind === 'holy') { P.burst(x, y, 4 * n, { shape: 'mote', speed: 150, life: 0.6, size: 14, col: core, drag: 3, g: -80 }); }
+  else if (kind === 'arc') { P.burst(x, y, 4 * n, { shape: 'star', speed: 170, life: 0.45, size: 11, col: core, spin: 9, drag: 3 }); }
+  else if (tgt.kind === 'mob') {      // a physical blow: blood or bone chips, thrown down and away
+    const und = tgt.def && tgt.def.undead;
+    P.burst(x, y, (und ? 4 : 5) * n, { shape: und ? 'shard' : 'dot', speed: 230, life: 0.6, size: und ? 7 : 5, col: und ? [0.86, 0.82, 0.7] : [0.62, 0.04, 0.05], g: 1000, add: 0, floor: tgt.y, dir, arc: 1.8, spin: und ? 12 : 0 });
+  }
+  if (crit) { P.add({ shape: 'wave', x, y, life: 0.26, size: 30, size2: 170, asp: 1, col: core, a: 0.85 * k }); }
+  if (k >= 1) flashLight(x, y, crit ? 260 : 170, col, crit ? 0.9 : 0.55, crit ? 0.22 : 0.14);
+}
+/** A blocked blow: a ring of sparks off the shield and a ping of pale light. */
+export function blockFx(tgt, src) {
+  const f = src ? Math.sign(src.x - tgt.x) || tgt.face : tgt.face, x = tgt.x + f * tgt.w * 0.45, y = tgt.cy - 6;
+  G.parts.burst(x, y, 8, { shape: 'spark', speed: 300, life: 0.22, size: 24, col: [1, 0.92, 0.7], orient: true, drag: 4, dir: f > 0 ? 0 : Math.PI, arc: 2.4 });
+  G.parts.add({ shape: 'ring', x, y, life: 0.16, size: 26, size2: 70, asp: 1.4, col: [0.85, 0.92, 1], a: 0.8 });
+  flashLight(x, y, 140, [0.85, 0.9, 1], 0.6, 0.15);
+}
+/** Scorch, frost or a sigil left on the ground where a spell burst; fades away. */
+export function decal(el, x, y, r, dur = 4) {
+  let decals = 0; for (const f of G.effects) if (f.decal) decals++;
+  if (decals >= (fxQ() < 1 ? 6 : 18)) return;
+  const gp = dropTo(G.map.geo, x, y - 60); if (!gp || gp.y - y > 220 || x < gp.x1 || x > gp.x2) return;
+  const col = elemRgb(el), core = elemCore(el), kind = KIND_OF(el), gy = gp.y + 2, w = Math.min(r * 2.1, (Math.min(x - gp.x1, gp.x2 - x) + 20) * 2), rot = rnd(-0.08, 0.08);
+  if (w < 30) return;
+  const e = { t: 0, back: true, decal: true };
+  e.upd = (dt) => { e.t += dt; return e.t < dur; };
+  e.draw = (rd) => {
+    const fade = Math.min(1, e.t * 8, (dur - e.t) / (dur * 0.5)), hot = Math.max(0, 1 - e.t / 0.9);
+    // the stain itself (alpha), then the element's glow that cools off it (additive)
+    const stain = kind === 'cold' ? [0.7, 0.88, 1] : kind === 'tox' ? [col[0] * 0.4, col[1] * 0.5, col[2] * 0.2] : kind === 'holy' ? [0.9, 0.8, 0.45] : [0.04, 0.03, 0.03];
+    spr(rd, SHAPES.scorch, x, gy - 4, w, w * 0.2, rot, [stain[0], stain[1], stain[2], (kind === 'cold' || kind === 'holy' ? 0.45 : 0.85) * fade], kind === 'cold' || kind === 'holy' ? 0.5 : 0);
+    if (kind === 'phys' || kind === 'fire' || kind === 'light') spr(rd, SHAPES.crack, x, gy - 3, w * 0.8, w * 0.17, rot, [kind === 'phys' ? 0.05 : core[0], kind === 'phys' ? 0.04 : core[1] * 0.8, kind === 'phys' ? 0.04 : core[2] * 0.5, (kind === 'phys' ? 0.7 : hot) * fade], kind === 'phys' ? 0 : 1);
+    if (hot > 0) spr(rd, SHAPES.glow, x, gy - 6, w * 1.1, w * 0.24, 0, [col[0], col[1], col[2], 0.55 * hot * fade], 1);
+    if (kind === 'arc' || kind === 'holy' || kind === 'dark') spr(rd, SHAPES.rune, x, gy - 4, w * 0.75, w * 0.17, 0, [col[0], col[1], col[2], 0.5 * fade * (0.6 + 0.4 * Math.sin(e.t * 6))], 1);
+    if (kind === 'fire' && hot > 0.1 && G.frame % 6 === 0) G.parts.add({ shape: 'dot', x: x + rnd(-w, w) * 0.4, y: gy - 4, vy: -rnd(30, 90), vx: rnd(-10, 10), life: 0.8, size: 3, col: [1, 0.6, 0.2], flick: 0.6, front: false });
+  };
+  G.effects.push(e);
+}
+
 // ------------------------------------------------------------------ projectiles
-const SHAPE_OF = (fx) => (/arrow|javelin|spear|thrust|kunai|dagger|lance/.test(fx) ? 'arrow' : /bullet|rocket/.test(fx) ? 'bulletS' : /bolt|laser|lightning|spark|shock|beam|pulsar|starline/.test(fx) ? 'bolt'
+const SHAPE_OF = (fx) => (/arrow|javelin|spear|thrust|kunai|dagger|lance/.test(fx) ? 'arrow' : /rocket|missile|grenade|cannon|mortar|bomb|shell/.test(fx) ? 'rocket' : /bullet/.test(fx) ? 'bulletS' : /bolt|laser|lightning|spark|shock|beam|pulsar|starline/.test(fx) ? 'bolt'
   : /shard|frost|ice|bone|spike|thorn|feather|caltrop/.test(fx) ? 'shard' : /rang|chakram|shuriken|blade|axe|hammer|shield|disc|claw/.test(fx) ? 'spinner' : /^n_|note/.test(fx) ? 'note' : 'orb');
 /** o: { owner, x, y, vx, vy, dmg:()=>({amount,crit}), el, fx, hopts, range, pierce, home, exp, bounce, ret, grav, size, onHit } */
 export function spawnProj(o) {
   const shape = SHAPE_OF(o.fx || 'orb'), col = elemRgb(o.el), core = elemCore(o.el), owner = o.owner, PL = loud(owner);
   const e = { x: o.x, y: o.y, vx: o.vx, vy: o.vy, dist: 0, range: o.range || 620, hitSet: new Set(), bounce: o.bounce || 0, back: false, rot: 0, t: 0, size: o.size || 1, dead: false };
+  // a ribbon of the last positions, drawn as one tapering stroke behind it (only for the fights that are loud)
+  const TR = PL === 1 && shape !== 'note' ? 9 : 0, tx = new Float32Array(TR), ty = new Float32Array(TR); let tn = 0, th = 0, tt = 0;
+  if (PL === 1) flashLight(o.x, o.y, 120, col, 0.7, 0.12);
   e.upd = (dt) => {
     e.t += dt;
     if (o.home && !e.back) { const tg = nearestFoe(owner, e.x, e.y, 420, e.hitSet); if (tg) { const sp = Math.hypot(e.vx, e.vy), ang = Math.atan2(tg.cy - e.y, tg.x - e.x), cur = Math.atan2(e.vy, e.vx); let d = ang - cur; while (d > Math.PI) d -= TAU; while (d < -Math.PI) d += TAU; const na = cur + clamp(d, -6 * dt, 6 * dt); e.vx = Math.cos(na) * sp; e.vy = Math.sin(na) * sp; } }
     if (e.back) { const dx = owner.x - e.x, dy = owner.cy - e.y, d = Math.hypot(dx, dy) || 1, sp = Math.hypot(e.vx, e.vy) || 700; e.vx = dx / d * sp; e.vy = dy / d * sp; if (d < 40 || owner.dead) return false; }
     if (o.grav) e.vy += o.grav * dt;
     const sx = e.vx * dt, sy = e.vy * dt; e.x += sx; e.y += sy; if (!o.grav && e.vy > 0) { const fp = dropTo(G.map.geo, e.x, e.y - 60); if (fp && e.y > fp.y - 14) { e.y = fp.y - 14; e.vy = 0; } } e.dist += Math.hypot(sx, sy); e.rot += dt * 16;
-    if (G.frame % (PL < 1 ? 5 : 2) === 0 && Math.abs(e.x - G.cam.cx) < G.cam.viewW) { if (shape === 'orb' || shape === 'bolt' || shape === 'shard') elemTrail(o.el, e.x, e.y, e.size, e.vx, e.vy); else G.parts.add({ shape: 'glow', x: e.x, y: e.y, life: 0.25, size: 14 * e.size, size2: 2, col, a: 0.7 }); }
+    if (TR) { tt -= dt; if (tt <= 0) { tt = 1 / 70; tx[th] = e.x; ty[th] = e.y; th = (th + 1) % TR; if (tn < TR) tn++; } }
+    if (G.frame % (PL < 1 ? 5 : 2) === 0 && Math.abs(e.x - G.cam.cx) < G.cam.viewW) {
+      if (shape === 'orb' || shape === 'bolt' || shape === 'shard') elemTrail(o.el, e.x, e.y, e.size, e.vx, e.vy);
+      else if (shape === 'rocket') { const sp = Math.hypot(e.vx, e.vy) || 1, bx = e.x - e.vx / sp * 16 * e.size, by = e.y - e.vy / sp * 16 * e.size; G.parts.add({ shape: 'smoke', x: bx, y: by, vx: rnd(-20, 20), vy: rnd(-30, 0), life: 0.7, size: 14 * e.size, size2: 46 * e.size, col: [0.34, 0.32, 0.3], add: 0, a: 0.45, front: false }); G.parts.add({ shape: 'flame', x: bx, y: by, vx: -e.vx * 0.15, vy: -e.vy * 0.15, life: 0.12, size: 14 * e.size, size2: 4, asp: 1.5, rot: Math.atan2(e.vy, e.vx) - Math.PI / 2, col: [1, 0.6, 0.15] }); }
+      else G.parts.add({ shape: 'glow', x: e.x, y: e.y, life: 0.25, size: 14 * e.size, size2: 2, col, a: 0.7 });
+    }
     for (const t of G.actors) {
       if (!owner.enemyOf(t) || e.hitSet.has(t)) continue;
       if (Math.abs(t.x - e.x) < t.w * 0.5 + 12 * e.size && e.y > t.y - t.h - 8 && e.y < t.y + 8) {
@@ -82,7 +143,7 @@ export function spawnProj(o) {
         if (o.onHit) o.onHit(t, e);
         if (o.exp) blast({ owner, x: e.x, y: t.cy, r: o.exp, dmg: () => { const q = o.dmg(); q.amount *= 0.6; return q; }, el: o.el, hopts: o.hopts, skip: t, delay: 0 });
         if (e.bounce > 0) { e.bounce--; const n = nearestFoe(owner, e.x, e.y, 460, e.hitSet); if (n) { const sp = Math.hypot(e.vx, e.vy), a = Math.atan2(n.cy - e.y, n.x - e.x); e.vx = Math.cos(a) * sp; e.vy = Math.sin(a) * sp; e.dist = 0; continue; } }
-        if (PL === 1 && Math.abs(e.x - G.cam.cx) < G.cam.viewW) elemBurst(o.el, e.x, e.y, 34 * e.size, false);
+        if (PL === 1 && Math.abs(e.x - G.cam.cx) < G.cam.viewW) { elemBurst(shape === 'rocket' ? 'fire' : o.el, e.x, e.y, (shape === 'rocket' ? 50 : 34) * e.size, shape === 'rocket'); if (shape === 'rocket') { flashLight(e.x, e.y, 260, [1, 0.6, 0.2], 0.9, 0.3); G.parts.add({ shape: 'wave', x: e.x, y: e.y, life: 0.25, size: 20, size2: 160, col: [1, 0.8, 0.5], a: 0.8 }); G.cam.shake = Math.max(G.cam.shake, 3); } }
         if (!o.pierce) { if (o.ret) { e.back = true; e.hitSet.clear(); e.hitSet.add(t); } else { puff(e.x, e.y, col); return false; } }
       }
     }
@@ -93,8 +154,18 @@ export function spawnProj(o) {
   };
   e.draw = (rd) => {
     const ang = Math.atan2(e.vy, e.vx), s = e.size;
+    if (tn > 1) {      // the ribbon: oldest faint and thin, newest bright, joined to the head
+      let px = e.x, py = e.y;
+      for (let i = 1; i <= tn; i++) {
+        const j = (th - i + TR) % TR, qx = tx[j], qy = ty[j], dx = px - qx, dy = py - qy, len = Math.hypot(dx, dy);
+        if (len > 0.5) { const u = 1 - i / (tn + 1), w = (shape === 'arrow' || shape === 'bulletS' || shape === 'rocket' ? 6 : 22) * s * (0.3 + 0.7 * u); spr(rd, SHAPES.ribbon, (px + qx) / 2, (py + qy) / 2, len + w * 0.6, w, Math.atan2(dy, dx), [col[0], col[1], col[2], (shape === 'arrow' ? 0.4 : 0.75) * u], 1); if (i < 4 && shape !== 'arrow') spr(rd, SHAPES.ribbon, (px + qx) / 2, (py + qy) / 2, len + 2, w * 0.35, Math.atan2(dy, dx), [core[0], core[1], core[2], 0.8 * u], 1); }
+        px = qx; py = qy;
+      }
+    }
+    if (PL === 1 && shape !== 'arrow' && shape !== 'rocket') light(e.x, e.y, (shape === 'bulletS' ? 100 : 240) * s, col, shape === 'bulletS' ? 0.4 : 0.95);
     if (shape === 'arrow') spr(rd, SHAPES.arrow, e.x, e.y, 62 * s, 12 * s, ang, [1, 1, 1, 1], 0), spr(rd, SHAPES.glow, e.x, e.y, 30 * s, 30 * s, 0, [col[0], col[1], col[2], 0.6], 1);
     else if (shape === 'bulletS') spr(rd, SHAPES.spark, e.x, e.y, 46 * s, 9 * s, ang, [1, 0.9, 0.6, 1], 1);
+    else if (shape === 'rocket') { const ca = Math.cos(ang), sa = Math.sin(ang), fl = 0.8 + 0.2 * Math.sin(e.t * 60); spr(rd, SHAPES.glow, e.x - ca * 18 * s, e.y - sa * 18 * s, 54 * s * fl, 54 * s * fl, 0, [1, 0.55, 0.15, 0.85], 1); spr(rd, SHAPES.flame, e.x - ca * 22 * s, e.y - sa * 22 * s, 18 * s, 40 * s * fl, ang + Math.PI / 2, [1, 0.8, 0.4, 1], 1); spr(rd, SHAPES.thrust, e.x, e.y, 34 * s, 12 * s, ang, [0.2, 0.18, 0.17, 1], 0); spr(rd, SHAPES.dot, e.x + ca * 12 * s, e.y + sa * 12 * s, 9 * s, 9 * s, 0, [0.55, 0.5, 0.45, 1], 0); light(e.x, e.y, 170 * s, [1, 0.6, 0.2], 0.8); }
     else if (shape === 'bolt') spr(rd, SHAPES.bolt, e.x, e.y, 84 * s, 26 * s, ang, [col[0], col[1], col[2], 1], 1), spr(rd, SHAPES.bolt, e.x, e.y, 60 * s, 12 * s, ang, [core[0], core[1], core[2], 1], 1);
     else if (shape === 'shard') spr(rd, SHAPES.shard, e.x, e.y, 16 * s, 34 * s, ang + Math.PI / 2, [core[0], core[1], core[2], 1], 0), spr(rd, SHAPES.glow, e.x, e.y, 34 * s, 34 * s, 0, [col[0], col[1], col[2], 0.55], 1);
     else if (shape === 'spinner') spr(rd, SHAPES.slash, e.x, e.y, 54 * s, 54 * s, e.rot * 1.4, [core[0], core[1], core[2], 1], 0.6), spr(rd, SHAPES.star, e.x, e.y, 30 * s, 30 * s, e.rot, [col[0], col[1], col[2], 1], 1);
@@ -125,17 +196,19 @@ export function blast(o) {
         if (L === 1) { G.parts.burst(o.x, o.y, o.big ? 26 : 12, { shape: 'glow', speed: o.r * 2.6, life: 0.45, size: o.big ? 30 : 20, col, drag: 2.5 });
         G.parts.burst(o.x, o.y, o.big ? 14 : 6, { shape: 'spark', speed: o.r * 3.4, life: 0.35, size: 30, col: core, orient: true, drag: 2 }); }
         if (L === 1) elemBurst(o.el, o.x, o.y, o.r, o.big);
-        if (o.big && L === 1) { G.cam.shake = Math.max(G.cam.shake, 8); G.parts.burst(o.x, o.y, 8, { shape: 'smoke', speed: 90, life: 0.9, size: 50, size2: 110, col: [0.12, 0.1, 0.1], add: 0, a: 0.5, front: false }); }
+        if (L === 1) { const wk = 1 - 0.5 * Math.min(core[0], core[1], core[2]) * Math.min(col[0], col[1], col[2]); G.parts.add({ shape: 'wave', x: o.x, y: o.y, life: o.big ? 0.34 : 0.24, size: o.r * 0.4, size2: o.r * (o.big ? 2.6 : 2.1), asp: ry / o.r, col: core, a: (o.big ? 0.85 : 0.55) * wk }); flashLight(o.x, o.y, o.r * (o.big ? 2.9 : 2.2), col, o.big ? 0.9 : 0.65, o.big ? 0.42 : 0.25); if (o.big || o.r > 90) decal(o.el, o.x, o.y, o.r, o.big ? 4.5 : 3); }
+        if (o.big && L === 1) { G.cam.shake = Math.max(G.cam.shake, 8); G.parts.burst(o.x, o.y, 8, { shape: 'smoke', speed: 90, life: 0.9, size: 50, size2: 110, col: [0.12, 0.1, 0.1], add: 0, a: 0.5, front: false }); if (o.owner && o.owner.kind === 'hero' && o.owner.lvl) { const gp = dropTo(G.map.geo, o.x, o.y - 40); if (gp && gp.y - o.y < 160) G.parts.burst(o.x, gp.y - 4, 6, { shape: 'dot', speed: 260, life: 0.7, size: 5, col: [0.35, 0.3, 0.26], g: 1300, add: 0, dir: -Math.PI / 2, arc: 1.6, floor: gp.y }); } }
+        if (o.ult && L === 1) pulse(o.x, o.y, core, 1);
         if (!o.quiet) sfxAt(o.big ? 'explode' : 'hit_heavy', { x: o.x }, o.big ? 0.8 : 0.4);
       }
     }
     return e.t < 0.32;
   };
   e.draw = (rd) => {
-    if (e.t < 0) { const u = 1 + e.t / (o.delay || 1), a = 0.25 + 0.5 * u; if (e.gy === undefined) { const gp = dropTo(G.map.geo, o.x, o.y - 70); e.gy = gp && gp.y - o.y < 200 ? gp.y : o.y + ry * 0.55; } spr(rd, SHAPES.ring, o.x, e.gy - 5, o.r * 2 * (0.5 + 0.5 * u), Math.min(34, ry * 0.4), 0, [col[0], col[1], col[2], a], 1); if (o.pillar) spr(rd, SHAPES.pillar, o.x, o.y - 300 + u * 100, 20, 600, 0, [col[0], col[1], col[2], 0.25 * u], 1); return; }
-    const u = e.t / 0.32, s = o.r * 2 * (0.45 + u * 0.75);
-    spr(rd, SHAPES.glow, o.x, o.y, s * 1.2, s * 1.2 * (ry / o.r), 0, [col[0], col[1], col[2], (1 - u) * 0.5 * L], 1);
-    spr(rd, SHAPES.ring, o.x, o.y, s * 1.15, s * 1.15 * (ry / o.r), 0, [col[0] * 0.6 + core[0] * 0.4, col[1] * 0.6 + core[1] * 0.4, col[2] * 0.6 + core[2] * 0.4, (1 - u) * 0.7 * L], 1);
+    if (e.t < 0) { const u = 1 + e.t / (o.delay || 1), a = 0.25 + 0.5 * u; if (e.gy === undefined) { const gp = dropTo(G.map.geo, o.x, o.y - 70); e.gy = gp && gp.y - o.y < 200 ? gp.y : o.y + ry * 0.55; } spr(rd, SHAPES.ring, o.x, e.gy - 5, o.r * 2 * (0.5 + 0.5 * u), Math.min(34, ry * 0.4), 0, [col[0], col[1], col[2], a], 1); spr(rd, SHAPES.glow, o.x, e.gy - 6, o.r * 2 * u, Math.min(40, ry * 0.5), 0, [col[0], col[1], col[2], 0.25 * u * L], 1); if (o.pillar) spr(rd, SHAPES.pillar, o.x, o.y - 300 + u * 100, 20, 600, 0, [col[0], col[1], col[2], 0.25 * u], 1); if (L === 1) light(o.x, e.gy - 20, o.r * 1.5 * u, col, 0.3 * u); return; }
+    const u = e.t / 0.32, s = o.r * 2 * (0.45 + u * 0.75), dim = !o.el || o.el === 'phys' ? 0.45 : 1;     // (pale physical blasts would bleach the screen)
+    spr(rd, SHAPES.glow, o.x, o.y, s * 1.2, s * 1.2 * (ry / o.r), 0, [col[0], col[1], col[2], (1 - u) * 0.5 * L * dim], 1);
+    spr(rd, SHAPES.ring, o.x, o.y, s * 1.15, s * 1.15 * (ry / o.r), 0, [col[0] * 0.6 + core[0] * 0.4, col[1] * 0.6 + core[1] * 0.4, col[2] * 0.6 + core[2] * 0.4, (1 - u) * 0.7 * L * dim], 1);
     if (o.pillar) spr(rd, SHAPES.pillar, o.x, o.y - 260, 70 * (1 - u * 0.5) * (L < 1 ? 0.6 : 1), 620, 0, [core[0], core[1], core[2], (1 - u) * L], 1);
   };
   return add(e);
@@ -164,6 +237,7 @@ export function zone(o) {
   };
   e.draw = (rd) => {
     const fade = Math.min(1, e.t * 4, (o.dur - e.t) * 2), pulse = 0.75 + 0.25 * Math.sin(e.t * 5);
+    if (o.style !== 'trap' && loud(o.owner) === 1) light(e.x, e.y - 40, o.rx * (o.style === 'wall' ? 2.2 : 1.8), col, 0.42 * fade * pulse);
     if (o.style === 'trap') { spr(rd, SHAPES.rune, e.x, e.y - 3, 46, 14, 0, [col[0], col[1], col[2], e.t < 0.5 ? 0.4 : 0.9], 1); spr(rd, SHAPES.dot, e.x, e.y - 8, 10, 10, 0, [core[0], core[1], core[2], 0.6 + 0.4 * Math.sin(e.t * 9)], 1); return; }
     if (o.style === 'wall') { for (let i = -2; i <= 2; i++) spr(rd, SHAPES.pillar, e.x + i * o.rx * 0.42, e.y - 60, 46, 150 + Math.sin(e.t * 9 + i) * 18, 0, [col[0], col[1], col[2], 0.55 * fade], 1); spr(rd, SHAPES.glow, e.x, e.y - 8, o.rx * 2.4, 46, 0, [core[0], core[1], core[2], 0.5 * fade], 1); return; }
     spr(rd, SHAPES.rune, e.x, e.y - 2, o.rx * 2, o.rx * 0.5, 0, [col[0], col[1], col[2], 0.75 * fade * pulse], 1);
@@ -194,6 +268,7 @@ export function beam(o) {
   e.draw = (rd) => {
     const a = o.owner, [x0, y0] = org(), f = a.face, fade = Math.min(1, (o.dur - e.t) * 6), fl = 0.85 + 0.15 * Math.sin(e.t * 50);
     spr(rd, SHAPES.glow, x0, y0, 70 * fl, 70 * fl, 0, [core[0], core[1], core[2], fade], 1);
+    if (loud(a) === 1) { const ca = Math.cos(ang) * f, sa = Math.sin(ang); light(x0, y0, 180, col, 0.8 * fade * fl); for (let i = 1; i <= 3; i++) light(x0 + ca * o.len * i / 3.4, y0 + sa * o.len * i / 3.4, 160 + o.thick * 2, col, 0.6 * fade * fl); }
     if (o.breath) return;
     const th = o.thick * 1.5 * fl, rot = f > 0 ? ang : Math.PI - ang, cx = Math.cos(ang) * f, sy = Math.sin(ang), mx = x0 + cx * o.len / 2, my = y0 + sy * o.len / 2, k = KIND_OF(o.el);
     // a wide soft sheath, the coloured body, and a hot core; then what the element does along it
@@ -214,6 +289,7 @@ export function chainFx(points, el) {
   const col = elemRgb(el), core = elemCore(el), e = { t: 0 };
   const segs = [];
   for (let i = 0; i < points.length - 1; i++) { const [x1, y1] = points[i], [x2, y2] = points[i + 1], n = Math.max(2, Math.floor(Math.hypot(x2 - x1, y2 - y1) / 46)); let px = x1, py = y1; for (let k = 1; k <= n; k++) { const u = k / n, nx = x1 + (x2 - x1) * u + (k < n ? rnd(-16, 16) : 0), ny = y1 + (y2 - y1) * u + (k < n ? rnd(-16, 16) : 0); segs.push([px, py, nx, ny]); px = nx; py = ny; } }
+  for (let i = 1; i < points.length; i++) { flashLight(points[i][0], points[i][1], 200, col, 0.85, 0.22); G.parts.burst(points[i][0], points[i][1], 4, { shape: 'spark', speed: 260, life: 0.2, size: 22, col: core, orient: true, drag: 3 }); }
   e.upd = (dt) => { e.t += dt; return e.t < 0.28; };
   e.draw = (rd) => { const a = 1 - e.t / 0.28; for (const s of segs) { const len = Math.hypot(s[2] - s[0], s[3] - s[1]), ang = Math.atan2(s[3] - s[1], s[2] - s[0]), mx = (s[0] + s[2]) / 2, my = (s[1] + s[3]) / 2; spr(rd, SHAPES.spark, mx, my, len * 1.5, 26, ang, [col[0], col[1], col[2], a], 1); spr(rd, SHAPES.zap, mx, my, len * 1.25, 22, ang, [core[0], core[1], core[2], a], 1); } };
   return add(e);
@@ -229,7 +305,7 @@ export function orbit(o) {
     for (let i = 0; i < o.n; i++) { const [x, y] = pos(i); for (const t of inEllipse(o.owner, x, y, 34, 40, 3)) { if (G.time - (e.last.get(t) || 0) < 0.45) continue; e.last.set(t, G.time); const d = o.dmg(); hit(o.owner, t, d.amount, { ...o.hopts, el: o.el, crit: d.crit, kb: 0.3 }); } }
     return e.t < o.dur;
   };
-  e.draw = (rd) => { const fade = Math.min(1, (o.dur - e.t) * 3); for (let i = 0; i < o.n; i++) { const [x, y] = pos(i); spr(rd, SHAPES.glow, x, y, 46, 46, 0, [col[0], col[1], col[2], 0.8 * fade], 1); spr(rd, SHAPES.star, x, y, 30, 30, e.t * 9, [core[0], core[1], core[2], fade], 1); } };
+  e.draw = (rd) => { const fade = Math.min(1, (o.dur - e.t) * 3), L = loud(o.owner) === 1; for (let i = 0; i < o.n; i++) { const [x, y] = pos(i); spr(rd, SHAPES.glow, x, y, 46, 46, 0, [col[0], col[1], col[2], 0.8 * fade], 1); spr(rd, SHAPES.star, x, y, 30, 30, e.t * 9, [core[0], core[1], core[2], fade], 1); if (L && i < 4) light(x, y, 110, col, 0.5 * fade); if (L && G.frame % 3 === i % 3) G.parts.add({ shape: 'glow', x, y, life: 0.25, size: 18, size2: 3, col, a: 0.6 }); } };
   return add(e);
 }
 /** o: { owner, x, y, dir, speed, dur, r, dmg, el, hopts } — a travelling whirl on the ground */
@@ -242,8 +318,27 @@ export function cyclone(o) {
     if (G.frame % 2 === 0) G.parts.add({ shape: 'smoke', x: e.x + rnd(-o.r, o.r) * 0.5, y: e.y - rnd(0, 120), vx: rnd(-200, 200), vy: -rnd(40, 160), life: 0.4, size: 30, col, a: 0.5 });
     return e.t < o.dur;
   };
-  e.draw = (rd) => { const fade = Math.min(1, (o.dur - e.t) * 3, e.t * 5); for (let i = 0; i < 5; i++) { const w = (o.r * 0.6 + i * o.r * 0.32) * (1 + 0.12 * Math.sin(e.t * 14 + i)); spr(rd, SHAPES.ring, e.x + Math.sin(e.t * 11 + i * 1.3) * 8, e.y - 14 - i * 30, w * 2, w * 0.55, 0, [col[0], col[1], col[2], 0.55 * fade], 1); } };
+  e.draw = (rd) => { const fade = Math.min(1, (o.dur - e.t) * 3, e.t * 5); if (loud(o.owner) === 1) light(e.x, e.y - 70, o.r * 2.4, col, 0.45 * fade); for (let i = 0; i < 5; i++) { const w = (o.r * 0.6 + i * o.r * 0.32) * (1 + 0.12 * Math.sin(e.t * 14 + i)); spr(rd, SHAPES.ring, e.x + Math.sin(e.t * 11 + i * 1.3) * 8, e.y - 14 - i * 30, w * 2, w * 0.55, 0, [col[0], col[1], col[2], 0.55 * fade], 1); } };
   return add(e);
+}
+/** A melee swing: a soft smear of the element, a crisp white edge, sparks flicked off the tip, a little light.
+ *  o: { follow, ox, oy, w, h, flip, rot, col, core, dur, around } */
+export function slashFx(o) {
+  const e = { t: 0 }, dur = o.dur || 0.18, a = o.follow, L = loud(a), col = o.col, core = o.core || [1, 1, 1];
+  e.upd = (dt) => {
+    e.t += dt;
+    if (L === 1 && e.t < dur * 0.6 && G.frame % 2 === 0) { const u = e.t / dur, fx = o.flip ? -1 : 1, ang = (o.rot || 0) + (-0.9 + u * 1.9) * fx, x = a.x + (o.ox || 0) + Math.cos(ang) * o.w * 0.42 * fx, y = a.cy + (o.oy || 0) + Math.sin(ang * fx) * o.h * 0.38; G.parts.add({ shape: 'spark', x, y, vx: fx * rnd(120, 260), vy: rnd(-120, 60), drag: 4, life: 0.2, size: 18, col: core, orient: true }); }
+    return e.t < dur;
+  };
+  e.draw = (rd) => {
+    const u = e.t / dur, s = 1 + 0.22 * u, x = a.x + (o.ox || 0), y = a.cy + (o.oy || 0), c = Math.cos(o.rot || 0), sn = Math.sin(o.rot || 0), fx = o.flip ? -1 : 1, w = o.w * s, h = o.h * s, fade = 1 - u * u;
+    const M = [c * fx, sn * fx, -sn, c, x, y];
+    rd.affine(SHAPES.smear, M, -w * 0.55, -h * 0.55, w * 1.1, h * 1.1, [col[0], col[1], col[2], 0.42 * fade * L], null, 1);
+    rd.affine(SHAPES.slash, M, -w / 2, -h / 2, w, h, [col[0], col[1], col[2], 0.8 * fade * L], null, 1);
+    rd.affine(SHAPES.slash, M, -w * 0.47, -h * 0.47, w * 0.94, h * 0.94, [core[0], core[1], core[2], 0.9 * fade * (1 - u) * L], null, 1);
+    if (L === 1) light(x + fx * w * 0.2, y, Math.max(120, w * 0.9), col, 0.45 * fade);
+  };
+  G.effects.push(e); return e;
 }
 /** A one-shot picture: slash arcs, thrusts, rings. o: { shape, x, y, w, h, rot, flip, col, dur, grow, follow, ox, oy, add } */
 export function flashFx(o) {
@@ -259,6 +354,6 @@ export function flashFx(o) {
 export function pillarFx(o) {       // level-ups, strikes from the sky
   const e = { t: 0, kind: 'pillar' }, dur = o.dur || 0.5;
   e.upd = (dt) => { e.t += dt; return e.t < dur; };
-  e.draw = (rd) => { const u = e.t / dur, x = o.follow ? o.follow.x : o.x, y = o.follow ? o.follow.y : o.y, w = (o.w || 90) * (1 - u * 0.4); rd.quad(SHAPES.pillar, x - w / 2, y - 640, w, 640, [o.col[0], o.col[1], o.col[2], (1 - u)], null, 1); spr(rd, SHAPES.ring, x, y - 4, w * 2.4 * (0.5 + u), 26, 0, [o.col[0], o.col[1], o.col[2], 1 - u], 1); };
+  e.draw = (rd) => { const u = e.t / dur, x = o.follow ? o.follow.x : o.x, y = o.follow ? o.follow.y : o.y, w = (o.w || 90) * (1 - u * 0.4); light(x, y - 90, w * 2.6, o.col, 0.6 * (1 - u)); rd.quad(SHAPES.pillar, x - w / 2, y - 640, w, 640, [o.col[0], o.col[1], o.col[2], (1 - u)], null, 1); spr(rd, SHAPES.ring, x, y - 4, w * 2.4 * (0.5 + u), 26, 0, [o.col[0], o.col[1], o.col[2], 1 - u], 1); };
   return add(e);
 }

@@ -7,7 +7,8 @@ import { audio } from '../core/audio.js';
 import { Hero, autoSpend, grantSkills } from './actor.js';
 import { Bot, tickMob } from './brain.js';
 import { cast, ready, tickSummon } from './skillrun.js';
-import { tickDots, tickDrops, heal, floater, levelFx, sfxAt } from './combat.js';
+import { tickDots, tickDrops, heal, floater, levelFx, sfxAt, tickFloaters, drawFloaters } from './combat.js';
+import { tickLights, drawLights, clearLights } from '../gfx/light.js';
 import { SKILLS, xpToNext, CLASSES, classWeapon } from '../data/game.js';
 import { loadMap, tickMap, bossAdds, MAP_BY_ID, DUNGEON_BY_ID } from '../world/map.js';
 import { MAPS, DUNGEONS } from '../data/world.js';
@@ -107,7 +108,7 @@ export const game = {
   async travel(id, from, inst) {
     G.loading = true; emit('loading', { on: true, name: MAP_BY_ID.get(id)?.name });
     G.rd.post.dark = 1;
-    const M = await loadMap(id, from, inst || null);
+    const M = await loadMap(id, from, inst || null); clearLights();
     S.populate(M); Q.onMap(); Q.refreshMarks();
     G.heroes = G.actors.filter(a => a.kind === 'hero');
     for (const h of G.heroes) this.petFor(h);
@@ -222,8 +223,8 @@ export const game = {
     }
     for (const h of G.heroes) if (h.pet) tickPet(h, dt);
     for (let i = G.effects.length - 1; i >= 0; i--) { let alive = false; try { alive = G.effects[i].upd(dt); } catch (e) { console.error(e); } if (!alive) G.effects.splice(i, 1); }
-    tickDrops(dt); G.parts.update(dt); ambient(M, dt);
-    for (let i = G.floaters.length - 1; i >= 0; i--) { const f = G.floaters[i]; f.t += dt; f.y -= (f.slow ? 26 : 44) * dt; if (f.t > (f.slow ? 2 : f.word ? 1.2 : 0.95)) G.floaters.splice(i, 1); }
+    tickDrops(dt); G.parts.update(dt); ambient(M, dt); tickLights(dt);
+    tickFloaters(dt);
     tickMap(M, dt); S.tickSocial(dt); S.driftRoster(dt);
     this.camera(dt);
     const post = G.rd.post; post.flash = Math.max(0, post.flash - dt * 1.6); post.dark = Math.max(0, post.dark - dt * 2.2); post.lowHp = !P.dead && P.hp < P.maxHp * 0.25 ? 1 - P.hp / (P.maxHp * 0.25) : 0;
@@ -272,7 +273,8 @@ export const game = {
     const rd = G.rd, cam = G.cam, M = G.map;
     rd.begin();
     if (G.mode !== 'play' || !M || !M.scene) { rd.camera(0, 0, 1); rd.end(G.time, G.time * 30, 0); return; }
-    const sx = cam.shake ? (Math.random() - 0.5) * cam.shake : 0, sy = cam.shake ? (Math.random() - 0.5) * cam.shake : 0;
+    // shake as a quick rolling wobble rather than white noise (it reads as an impact, not a glitch)
+    const st = G.time * 61, sk = G.settings.shake === false ? 0 : cam.shake, sx = sk ? (Math.sin(st) * 0.6 + Math.sin(st * 1.73 + 1.3) * 0.4) * sk * 0.6 : 0, sy = sk ? (Math.sin(st * 1.31 + 2.1) * 0.6 + Math.sin(st * 2.17) * 0.4) * sk * 0.6 : 0;
     rd.camera(cam.x + sx, cam.y + sy, cam.zoom);
     const light = M.scene.light, vx0 = cam.x - 300, vx1 = cam.x + cam.viewW + 300;
     drawBack(rd, M);
@@ -290,9 +292,11 @@ export const game = {
     for (const e of G.effects) if (!e.back) e.draw(rd);
     G.parts.draw(rd, true, vx0, vx1);
     drawFront(rd, M);
+    // the light pass (gfx/light.js): what spells, blasts and lamps light up, then back to plain drawing for labels
+    rd.camera(cam.x + sx, cam.y + sy, cam.zoom).lit = true; drawLights(rd, M);
+    rd.camera(cam.x + sx, cam.y + sy, cam.zoom);
     G._tags = []; for (const a of vis) if (a.kind === 'npc') drawOverlay(rd, a); for (const a of vis) if (a.isPlayer) drawOverlay(rd, a); for (const a of vis) if (a.kind !== 'npc' && !a.isPlayer) drawOverlay(rd, a);
-    const T = G.text;
-    for (const f of G.floaters) { const al = Math.min(1, (f.slow ? 2 : f.word ? 1.2 : 0.95) - f.t) * 2.2, pop = f.t < 0.12 ? 0.6 + f.t / 0.12 * 0.6 : 1.2 - Math.min(0.2, (f.t - 0.12) * 1.2); if (f.word) T.draw(rd, T.word(f.word, f.color || '#fff', 15), f.x, f.y, Math.min(1, al), f.scale || 1); else if (f.str) T.glyphs(rd, f.str, f.style, f.x, f.y, (f.scale || 1) * pop, Math.min(1, al)); }
+    drawFloaters(rd);
     // screen finish
     rd.camera(0, 0, 1); rd.batches[rd.batches.length - 1].post = true; rd.rect(-10, -10, 1, 1, [0, 0, 0, 0]);
     rd.end(G.time, cam.x, cam.y);

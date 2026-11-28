@@ -3,6 +3,7 @@
 // attacks, a lift and lean-back for casts, recoil when hurt, a topple on death.
 import { G, clamp } from '../state.js';
 import { SHAPES } from './fx.js';
+import { light } from './light.js';
 import { heroSprite, slimeFrame, peopleFrame, sheetPose } from './sprites.js';
 import { dropTo } from '../game/body.js';
 import { rarityColor } from '../game/items.js';
@@ -11,6 +12,17 @@ const M = [1, 0, 0, 1, 0, 0], TINT = [1, 1, 1, 1], FL = [1, 1, 1, 0];
 const sstep = (t) => t * t * (3 - 2 * t);
 const OUT_GREEN = [0.25, 1, 0.35], OUT_BLUE = [0.3, 0.6, 1], OUT_RED = [1, 0.18, 0.15], OT = [1, 1, 1, 1], OF = [0, 0, 0, 1];
 const OX = [1, 0.7, 0, -0.7, -1, -0.7, 0, 0.7], OY = [0, 0.7, 1, 0.7, 0, -0.7, -1, -0.7];
+const GH_N = 6, GH_EVERY = 0.03, GH_LIFE = 0.2, GT = [1, 1, 1, 1], GF = [1, 1, 1, 0.85];
+/** Afterimages while a.ghostUntil is ahead of the clock (dashes, leaps): copies of this frame's transform,
+ *  replayed as fading silhouettes in a.ghostCol behind the actor. */
+function ghosts(rd, a, r, sp) {
+  const now = G.time, live = (a.ghostUntil || 0) > now;
+  if (!a._gh) { if (!live) return; a._gh = []; for (let i = 0; i < GH_N; i++) a._gh.push({ m: [0, 0, 0, 0, 0, 0], t: -9, r: null }); a._ghI = 0; a._ghT = -9; }
+  if (live && now - a._ghT >= GH_EVERY) { const g = a._gh[a._ghI]; a._ghI = (a._ghI + 1) % GH_N; a._ghT = now; for (let k = 0; k < 6; k++) g.m[k] = M[k]; g.t = now; g.r = r; }
+  const c = a.ghostCol || [0.6, 0.8, 1];
+  GF[0] = c[0]; GF[1] = c[1]; GF[2] = c[2];
+  for (const g of a._gh) { const age = now - g.t; if (age > GH_LIFE || !g.r || age < 0.012) continue; GT[3] = (1 - age / GH_LIFE) * 0.6; rd.affine(g.r, g.m, -sp.ax, -sp.ay, sp.w, sp.h, GT, GF, 0.55); }
+}
 
 export function drawShadow(rd, a) {
   const b = a.body; let gy = b.y;
@@ -71,6 +83,7 @@ export function drawActor(rd, a, light) {
     for (let i = 0; i < 8; i++) { M[4] = x0 + OX[i] * d; M[5] = y0 + OY[i] * d; rd.affine(r, M, -sp.ax, -sp.ay, sp.w, sp.h, OT, OF, 0); }
     M[4] = x0; M[5] = y0;
   }
+  if (a._gh || a.ghostUntil > G.time) ghosts(rd, a, r, sp);
   rd.affine(r, M, -sp.ax, -sp.ay, sp.w, sp.h, TINT, flash, 0);
   a._top = b.y - lift - a.h * (a.scale > 1 ? 1 : 1) - 6;     // where bars and bubbles sit
 }
@@ -111,9 +124,25 @@ export function drawOverlay(rd, a) {
 /** A dropped item or coin pile. */
 export function drawDrop(rd, d) {
   const bob = d.landed ? Math.sin(G.time * 3 + d.seed) * 3 : 0, al = d.t < 2 ? d.t / 2 : 1;
-  if (d.kind === 'gold') { const n = d.amount > 200 ? 3 : d.amount > 40 ? 2 : 1; for (let i = 0; i < n; i++) rd.quad(SHAPES.coin, d.x - 8 + (i - (n - 1) / 2) * 9, d.y - 17 - bob - (i % 2) * 4, 16, 16, [1, 1, 1, al]); return; }
+  if (d.kind === 'gold') {
+    const n = d.amount > 200 ? 3 : d.amount > 40 ? 2 : 1; for (let i = 0; i < n; i++) rd.quad(SHAPES.coin, d.x - 8 + (i - (n - 1) / 2) * 9, d.y - 17 - bob - (i % 2) * 4, 16, 16, [1, 1, 1, al]);
+    const tw = Math.sin(G.time * 2.3 + d.seed * 7); if (tw > 0.93) { const k = (tw - 0.93) / 0.07, sz = 18 * k; rd.quad(SHAPES.mote, d.x - 4 - sz / 2, d.y - 24 - bob - sz / 2, sz, sz, [1, 0.95, 0.7, al * k], null, 1); }
+    return;
+  }
   const c = d.color;
-  if (d.rarity >= 2) { const gs = 46 + d.rarity * 8; rd.quad(SHAPES.glow, d.x - gs / 2, d.y - 14 - gs / 2 - bob, gs, gs, [c[0], c[1], c[2], 0.5 * al], null, 1); if (d.rarity >= 3) rd.quad(SHAPES.pillar, d.x - 9, d.y - 150, 18, 150, [c[0], c[1], c[2], 0.5 * al], null, 1); }
+  if (d.rarity >= 2) {
+    // the better the find, the louder it calls: a pulsing ring on the ground, a beam of its colour, sparks climbing it
+    const t = G.time + d.seed, pu = 0.75 + 0.25 * Math.sin(t * 4), gs = 46 + d.rarity * 8;
+    rd.quad(SHAPES.glow, d.x - gs / 2, d.y - 14 - gs / 2 - bob, gs, gs, [c[0], c[1], c[2], 0.5 * al], null, 1);
+    if (d.landed) { const rw = (60 + d.rarity * 14) * (0.9 + 0.1 * Math.sin(t * 3)); rd.quad(SHAPES.wave, d.x - rw / 2, d.y - 8, rw, 16, [c[0], c[1], c[2], 0.7 * al * pu], null, 1); }
+    if (d.rarity >= 3 && d.landed) {
+      const H = d.rarity >= 4 ? 320 : 220, k = Math.min(1, (75 - d.t) * 2);
+      rd.quad(SHAPES.pillar, d.x - 22, d.y - H * k, 44, H * k, [c[0], c[1], c[2], 0.28 * al * pu], null, 1);
+      rd.quad(SHAPES.pillar, d.x - 6, d.y - H * k, 12, H * k, [Math.min(1, c[0] * 0.5 + 0.5), Math.min(1, c[1] * 0.5 + 0.5), Math.min(1, c[2] * 0.5 + 0.5), 0.6 * al], null, 1);
+      for (let i = 0; i < 3; i++) { const u = ((t * 0.45 + i / 3) % 1), sz = 12 * (1 - u); rd.quad(SHAPES.mote, d.x - sz / 2 + Math.sin(t * 3 + i * 2) * 8, d.y - 10 - u * H * 0.8 - sz / 2, sz, sz, [c[0], c[1], c[2], al * (1 - u)], null, 1); }
+    }
+    light(d.x, d.y - 30, 90 + d.rarity * 30, c, 0.3 * al * pu);
+  }
   const m = [Math.cos(d.rot), Math.sin(d.rot), -Math.sin(d.rot), Math.cos(d.rot), d.x, d.y - 14 - bob];
   if (d.icon && d.icon.layer >= 0) rd.affine(d.icon, m, -13, -13, 26, 26, [1, 1, 1, al]);
   else rd.affine(SHAPES.shard, m, -6, -12, 12, 24, [c[0], c[1], c[2], al]);
