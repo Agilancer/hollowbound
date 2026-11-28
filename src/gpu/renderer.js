@@ -268,6 +268,7 @@ export class Renderer {
     if (this.lost) return;
     if (this._batch) this._batch.count = this.count - this._batch.start;
     for (let i = 0; i < this.batches.length - 1; i++) this.batches[i].count = this.batches[i + 1].start - this.batches[i].start;
+    if (this.offscreen && this._gpuBusy) return;        // (?offscreen: software GPUs fall behind; keep one frame in flight)
     this.atlas.flush();
     if (this._bindVersion !== this.atlas.version) {
       this.spriteBind = d.createBindGroup({ layout: this.spriteLayout, entries: [
@@ -315,6 +316,7 @@ export class Renderer {
     if (this.offscreen) this._readback(enc, target);
     d.queue.submit([enc.finish()]);
     if (this._pendingMap) { const f = this._pendingMap; this._pendingMap = null; f(); }
+    if (this.offscreen) { this._gpuBusy = true; d.queue.onSubmittedWorkDone().then(() => { this._gpuBusy = false; }); }
     this.stats.sprites = this.count; this.stats.batches = nb;
   }
 }
