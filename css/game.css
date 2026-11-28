@@ -471,6 +471,13 @@ input[type=range]::-moz-range-thumb{width:14px;height:14px;border-radius:50%;bac
 .cs-trees{display:flex;flex-wrap:wrap;gap:5px;justify-content:center;margin-bottom:12px}.cs-trees span{padding:2px 10px;border:1px solid var(--edge);border-radius:11px;background:#0e0d12;font-size:12.5px;color:var(--bone)}
 .cs-go{display:flex;gap:8px;justify-content:center;margin-bottom:8px}.cs-name{width:170px;height:44px;text-align:center;font:700 16px var(--head)!important;letter-spacing:.04em}
 .cs-info .row{justify-content:center}
+.cs-info .row{gap:8px}
+.cs-card .hc-lv{position:absolute;top:4px;right:4px;z-index:1;padding:0 6px;border:1px solid var(--edge2);border-radius:9px;background:rgba(6,5,9,.85);font:700 10.5px/16px var(--head);font-style:normal;color:var(--gold)}
+.cs-card.hc img{bottom:25%;height:68%}
+.cs-card.hc span b{display:block;font:700 11.5px var(--head);color:var(--bone);overflow:hidden;text-overflow:ellipsis}.cs-card.hc.on span b{color:var(--gold)}
+.cs-card.hc span small{display:block;font:500 10px var(--body);color:var(--dim);overflow:hidden;text-overflow:ellipsis}
+.cs-card.hc-new{border-style:dashed!important;background:#0d0c11!important}.cs-card.hc-new i{position:absolute;left:0;right:0;top:22%;font:400 54px/1 var(--head);font-style:normal;text-align:center;color:var(--edge)}.cs-card.hc-new:hover i{color:var(--gold)}
+.hc-stats{display:grid;grid-template-columns:auto 1fr;gap:3px 14px;max-width:320px;margin:4px auto 14px;text-align:left;font-size:14px}.hc-stats dt{color:var(--dim)}.hc-stats dd{margin:0;color:var(--bone)}
 
 /* ============================================================== touch controls */
 #stick,#pad{display:none}
@@ -579,6 +586,7 @@ body.touch #dialog{bottom:calc(var(--xph) + 44px + var(--sb))}
   .cs-main{grid-template-columns:1fr;grid-template-rows:auto minmax(0,1fr);gap:10px}.cs-grid{max-height:50dvh}
   .cs-grid{grid-template-columns:repeat(auto-fill,minmax(64px,1fr));gap:5px}.cs-card span{font-size:8.5px}
   .cs-art{max-height:150px;flex-basis:70px}.cs-info h3{font-size:20px}.cs-info p{font-size:13.5px}
+  .cs-card.hc span b{font-size:9.5px}.cs-card.hc span small{font-size:8.5px}.cs-card .hc-lv{font-size:9px;line-height:13px;padding:0 4px}.hc-stats{font-size:13px;margin-bottom:10px}
   .title-select h2{margin-bottom:6px}
 }
 @media (max-height:520px){
@@ -586,6 +594,7 @@ body.touch #dialog{bottom:calc(var(--xph) + 44px + var(--sb))}
   .title-select{padding-top:calc(8px + var(--st));padding-bottom:calc(8px + var(--sb))}.title-select h2{display:none}
   .cs-main{grid-template-columns:1fr 46%;gap:10px}.cs-grid{grid-template-columns:repeat(auto-fill,minmax(66px,1fr));gap:5px}.cs-card span{font-size:8.5px}
   .cs-det{flex-direction:row;align-items:center;gap:8px;padding:8px 10px}.cs-art{flex:0 0 27%;width:27%;min-width:0;max-height:96%;height:auto}.cs-info{flex:1;min-width:0}.cs-info h3{font-size:19px}.cs-info p{font-size:12.5px;margin-bottom:6px}.cs-prim{font-size:11px;margin-bottom:3px}
+  .cs-card.hc span b{font-size:9.5px}.cs-card.hc span small{font-size:8.5px}.cs-card .hc-lv{font-size:9px;line-height:13px;padding:0 4px}.hc-stats{font-size:12px;gap:1px 10px;margin-bottom:6px}
   .cs-trees{margin-bottom:7px;gap:3px}.cs-trees span{font-size:11px;padding:1px 7px}.cs-name{width:130px;height:38px}.cs-go .btn.big{min-height:38px;padding:4px 18px!important}
   .inv{grid-template-columns:200px 1fr}.sk-main{grid-template-columns:auto 1fr}
   .sk-cell{height:74px}.sk-cell .skicon{width:38px;height:38px}.sk-grid{grid-template-columns:34px repeat(3,88px);gap:5px}

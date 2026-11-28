@@ -9,7 +9,7 @@
 //   icons.js     skill and item icons               chat.js     the chat log
 //   windows.js   window manager, tooltips, modals   dialog.js   NPC talk, services, gate, death
 //   win_hero.js  bag, hero sheet, skills            touch.js    virtual stick and buttons
-//   win_world.js quests, world map, party, guild    title.js    title screen and class select
+//   win_world.js quests, world map, party, guild    title.js    title, hero and class select
 //   win_misc.js  bestiary, settings
 import { G } from '../state.js';
 import { down, typing, setTyping, KEYMAP } from '../core/input.js';
@@ -62,9 +62,9 @@ export function initUI() {
     fatal(title, msg) { titleFatal(title, msg); },
     ready() {
       titleReady();
-      // developer shortcut: ?cls=wizard[&name=..][&lvl=20][&map=wilds_1][&auto=1] starts a hero straight away
+      // developer shortcut: ?cls=wizard[&name=..][&lvl=20][&map=wilds_1][&auto=1] starts a hero straight away (always the 'dev' save slot)
       const q = new URLSearchParams(location.search);
-      if (q.get('cls') && G.game) G.game.newGame({ name: q.get('name') || 'Tester', cls: q.get('cls') }).then(() => { if (q.get('auto')) G.game.toggleAuto(true); if (q.get('lvl')) { G.char.lvl = +q.get('lvl'); G.char.sp = +q.get('lvl'); G.player.recompute(true); } if (q.get('map')) G.game.travel(q.get('map'), null); });
+      if (q.get('cls') && G.game) G.game.newGame({ name: q.get('name') || 'Tester', cls: q.get('cls'), slot: 'dev' }).then(() => { if (q.get('auto')) G.game.toggleAuto(true); if (q.get('lvl')) { G.char.lvl = +q.get('lvl'); G.char.sp = +q.get('lvl'); G.player.recompute(true); } if (q.get('map')) G.game.travel(q.get('map'), null); });
     },
     frame(dt) {
       const ev = G.events;
