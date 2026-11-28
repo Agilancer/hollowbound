@@ -4,7 +4,8 @@
 import { G, rnd, ri, clamp, pick, chance } from '../state.js';
 import { SKILLS, SUMMONS, manaCost, cooldown, useTime, buffAmount, skillDuration, TILE, ELEM } from '../data/game.js';
 import { hit, heal, skillHit, elemRgb, elemCore, sfxAt, floater } from './combat.js';
-import { loud, spawnProj, blast, zone, beam, chainFx, orbit, cyclone, flashFx, pillarFx, inEllipse, inBox, nearestFoe, friends, foes, puff, elemTrail, elemBurst } from './effects.js';
+import { loud, spawnProj, blast, zone, beam, chainFx, orbit, cyclone, flashFx, slashFx, pillarFx, inEllipse, inBox, nearestFoe, friends, foes, puff, elemTrail, elemBurst } from './effects.js';
+import { flashLight, pulse } from '../gfx/light.js';
 import { Actor } from './actor.js';
 import { dropTo, platAt } from './body.js';
 import { mobDef, BEST } from './bestiary.js';
@@ -64,6 +65,15 @@ export function cast(a, sk, target) {
     flashFx({ shape: 'ring', x: mx, y: my, w: 16, h: 16, col: c, dur: 0.14, grow: 1.4, a: 0.8 });
     flashFx({ shape: 'star', x: mx, y: my, w: 22, h: 22, col: c, dur: 0.07, grow: 0.5, rot: Math.random() * 3, a: 0.9 });
     for (let i = 0; i < 2; i++) elemTrail(sk.el, mx + rnd(-5, 5), my + rnd(-5, 5), 0.7);
+    flashLight(mx, my, 150 + sk.row * 40, c, 0.75, 0.2);
+    // the bigger spells gather first: motes drawn in toward the hand
+    if (sk.row >= 1) for (let i = 0; i < 4 + sk.row * 3; i++) { const ang = rnd(0, 6.28), d = rnd(40, 80); G.parts.add({ shape: 'mote', x: mx + Math.cos(ang) * d, y: my + Math.sin(ang) * d, vx: -Math.cos(ang) * d * 4, vy: -Math.sin(ang) * d * 4, drag: 2, life: 0.25, size: rnd(8, 14), size2: 3, col: i % 2 ? c : elemCore(sk.el) }); }
+  }
+  // the top row of a tree is a show-stopper when it is yours: the screen takes a pulse where it lands
+  if (a.isPlayer && sk.row === 2 && ULT_KINDS[sk.kind] !== undefined) {
+    const at = target && a.enemyOf(target) ? target : aim(a, reach(sk)), px = sk.kind === 'nova' || sk.kind === 'whirl' || sk.kind === 'beam' || !at ? a.x : at.x, py = sk.kind === 'nova' || sk.kind === 'whirl' || sk.kind === 'beam' || !at ? a.cy : at.cy;
+    const col = elemCore(sk.el), d = ULT_KINDS[sk.kind];
+    if (d <= 0) pulse(px, py, col, 0.9); else G.effects.push({ t: 0, upd(dt) { this.t += dt; if (this.t >= d) { pulse(px, py, col, 0.9); return false; } return true; }, draw() {} });
   }
   sfxAt(sk.kind === 'melee' ? (m.cleave || m.n > 2 ? 'swing_heavy' : 'swing') : sk.kind === 'proj' && sk.attack ? 'shoot' : sk.kind === 'buff' ? 'buff' : sk.kind === 'heal' ? 'heal' : sk.kind === 'summon' ? 'summon' : sk.kind === 'dash' || sk.kind === 'blink' ? 'dash' : castSfx(sk.el), a, a.isPlayer ? 0.9 : 0.35);
   if (a.isPlayer && sk.row >= 1 && sk.id !== a.data.basic) { for (let i = G.floaters.length - 1; i >= 0; i--) if (G.floaters[i].banner) G.floaters.splice(i, 1); }
@@ -73,18 +83,21 @@ export function cast(a, sk, target) {
 }
 
 const dm = (a, sk, mul = 1) => () => skillHit(a, sk, mul);
+const ULT_KINDS = { nova: 0, whirl: 0, beam: 0.05, aoe: 0.24, rain: 0.35, strike: 0.14, fissure: 0.1, leap: 0.55, corpse: 0.24, cyclone: 0, chain: 0, wall: 0.05, zone: 0.05 };
+/** Afterimages: the actor leaves fading copies of itself in the element's colour (draw.js). */
+const ghost = (a, col, t = 0.3) => { if (loud(a) !== 1) return; a.ghostUntil = Math.max(a.ghostUntil || 0, G.time + t); a.ghostCol = col; };
 const KIND = {
   melee(a, sk, rank, m) {
     const n = Math.min(8, m.n || 1), around = m.arc >= 300 || m.spin, wide = m.cleave || m.arc || around;
-    const rx = reach(sk), col = elemRgb(sk.el), thrust = /thrust|spear|javelin|lance|dagger/.test(sk.fx);
+    const rx = reach(sk), col = elemRgb(sk.el), core = elemCore(sk.el), thrust = /thrust|spear|javelin|lance|dagger/.test(sk.fx);
     let left = n, t = 0;
     const strike = () => {
       const f = a.face, list = around ? inBox(a, a.x - rx, a.x + rx, a.y - a.h - 40, a.y + 20, 8) : inBox(a, a.x - 18 * f, a.x + rx * f, a.y - a.h - 34, a.y + 24, wide ? 6 : n > 1 ? 2 : 3);
       for (const tg of list) { const d = skillHit(a, sk, n > 1 ? 1 : 1); hit(a, tg, d.amount, { ...hopts(sk), el: sk.el, crit: d.crit, dir: around ? Math.sign(tg.x - a.x) || f : f }); if (m.exp) blast({ owner: a, x: tg.x, y: tg.cy, r: 1.3 * TILE, dmg: dm(a, sk, 0.5), el: sk.el, hopts: {}, skip: tg, quiet: true }); }
       const up = (n - left) % 2 === 1;
-      if (thrust) flashFx({ shape: 'thrust', follow: a, ox: f * (rx * 0.55), oy: -6 + rnd(-8, 8), w: rx * 1.25, h: 34, flip: f < 0, col, dur: 0.14 });
-      else flashFx({ shape: 'slash', follow: a, ox: f * (around ? 0 : rx * 0.42), oy: -4, w: rx * (around ? 2.1 : 1.35), h: (around ? 1.0 : 1.25) * Math.max(100, rx * 0.9), flip: f < 0, rot: (up ? 0.5 : -0.25) * f, col, dur: 0.17, grow: 0.2, a: 0.72 });
-      if (around) flashFx({ shape: 'slash', follow: a, ox: 0, oy: -4, w: rx * 2.1, h: rx, flip: f > 0, col, dur: 0.17, grow: 0.2, a: 0.72 });
+      if (thrust) { flashFx({ shape: 'thrust', follow: a, ox: f * (rx * 0.55), oy: -6 + rnd(-8, 8), w: rx * 1.25, h: 34, flip: f < 0, col, dur: 0.14 }); flashFx({ shape: 'thrust', follow: a, ox: f * (rx * 0.6), oy: -6, w: rx * 1.1, h: 12, flip: f < 0, col: core, dur: 0.1 }); if (loud(a) === 1) flashLight(a.x + f * rx * 0.8, a.cy, 140, col, 0.5, 0.14); }
+      else slashFx({ follow: a, ox: f * (around ? 0 : rx * 0.42), oy: -4, w: rx * (around ? 2.1 : 1.35), h: (around ? 1.0 : 1.25) * Math.max(100, rx * 0.9), flip: f < 0, rot: (up ? 0.5 : -0.25) * f, col, core, dur: 0.17 });
+      if (around) slashFx({ follow: a, ox: 0, oy: -4, w: rx * 2.1, h: rx, flip: f > 0, col, core, dur: 0.17 });
       a.lunge = Math.max(a.lunge, 0.75);
     };
     strike(); left--;
@@ -142,19 +155,22 @@ const KIND = {
   cyclone(a, sk, rank, m) { const n = Math.min(4, m.n || 1); for (let i = 0; i < n; i++) cyclone({ owner: a, x: a.x + a.face * (50 + i * 40), y: a.y, dir: i % 2 && n > 1 ? -a.face : a.face, speed: (m.spd || 3.2) * TILE * (1 + i * 0.15), dur: m.dur || 3.5, r: 1.1 * TILE * (m.r ?? 1), dmg: dm(a, sk), el: sk.el, hopts: hopts(sk) }); },
   whirl(a, sk, rank, m) {
     const dur = m.dur || 2, r = 1.9 * TILE * (m.r ?? 1), col = elemRgb(sk.el); let t = 0, tk = 0; a.useT = 0.1; a.whirl = dur;
-    G.effects.push({ upd(dt) { if (a.dead) return false; t += dt; tk -= dt; a.spin = 1; a.whirl = dur - t; if (tk <= 0) { tk += 0.24; for (const tg of inEllipse(a, a.x, a.cy, r, 80, 8)) { const d = skillHit(a, sk); hit(a, tg, d.amount, { ...hopts(sk), el: sk.el, crit: d.crit, kb: 0.3 }); } flashFx({ shape: 'slash', follow: a, ox: 0, oy: 0, w: r * 2, h: r * 0.9, flip: (t * 8 | 0) % 2 === 0, col, dur: 0.2 }); sfxAt('swing', a, 0.3); } return t < dur; }, draw() {} });
+    G.effects.push({ upd(dt) { if (a.dead) return false; t += dt; tk -= dt; a.spin = 1; a.whirl = dur - t; if (tk <= 0) { tk += 0.24; for (const tg of inEllipse(a, a.x, a.cy, r, 80, 8)) { const d = skillHit(a, sk); hit(a, tg, d.amount, { ...hopts(sk), el: sk.el, crit: d.crit, kb: 0.3 }); } slashFx({ follow: a, ox: 0, oy: 0, w: r * 2, h: r * 0.9, flip: (t * 8 | 0) % 2 === 0, col, core: elemCore(sk.el), dur: 0.2 }); sfxAt('swing', a, 0.3); } return t < dur; }, draw() {} });
   },
   leap(a, sk, rank, m, target) {
     const tg = target && a.enemyOf(target) ? target : aim(a, reach(sk), 260), b = a.body, dx = tg ? clamp(tg.x - a.x, -6.5 * TILE, 6.5 * TILE) : a.face * 4 * TILE;
-    b.plat = null; b.rope = null; b.vy = -760; b.vx = dx / 0.52; a.inv = Math.max(a.inv, 0.6); a.hurtInv = false; a.useT = 0.5; let t = 0; a.leaping = true;
+    b.plat = null; b.rope = null; b.vy = -760; b.vx = dx / 0.52; a.inv = Math.max(a.inv, 0.6); a.hurtInv = false; a.useT = 0.5; let t = 0; a.leaping = true; ghost(a, elemRgb(sk.el), 0.6);
     G.effects.push({ upd(dt) { t += dt; if (a.dead) return false; if (t < 0.12 || !b.plat) { if (t > 1.6) { a.leaping = false; return false; } b.vx = dx / 0.52; return true; }
-      a.leaping = false; b.vx = 0; a.squash = -0.25; blast({ owner: a, x: a.x, y: a.y - 30, r: 2.3 * TILE * (m.r ?? 1), ry: 90, dmg: dm(a, sk), el: sk.el, hopts: hopts(sk), big: true }); return false; }, draw() {} });
+      a.leaping = false; b.vx = 0; a.squash = -0.25; a.ghostUntil = 0; blast({ owner: a, x: a.x, y: a.y - 30, r: 2.3 * TILE * (m.r ?? 1), ry: 90, dmg: dm(a, sk), el: sk.el, hopts: hopts(sk), big: true });
+      if (loud(a) === 1) { G.parts.burst(a.x, a.y - 4, 10, { shape: 'smoke', speed: 260, life: 0.6, size: 30, size2: 80, col: [0.4, 0.36, 0.32], add: 0, a: 0.55, dir: -Math.PI / 2, arc: 3.0, drag: 3 }); G.parts.add({ shape: 'wave', x: a.x, y: a.y - 6, life: 0.4, size: 40, size2: 420, asp: 0.2, col: elemCore(sk.el), a: 0.9 }); }
+      return false; }, draw() {} });
   },
   dash(a, sk, rank, m) {
-    const dist = 4.6 * TILE * (m.range ?? 1), dur = 0.2, f = a.face, seen = new Set(), col = elemRgb(sk.el); let t = 0; a.inv = Math.max(a.inv, 0.3); a.hurtInv = false; a.useT = dur;
+    const dist = 4.6 * TILE * (m.range ?? 1), dur = 0.2, f = a.face, seen = new Set(), col = elemRgb(sk.el); let t = 0; a.inv = Math.max(a.inv, 0.3); a.hurtInv = false; a.useT = dur; ghost(a, col, 0.32);
     G.effects.push({ upd(dt) { if (a.dead) return false; t += dt; a.body.vx = f * dist / dur; a.lunge = 1;
       for (const tg of inBox(a, a.x - 30, a.x + f * 60, a.y - a.h - 20, a.y + 20, 8)) { if (seen.has(tg)) continue; seen.add(tg); const d = skillHit(a, sk); hit(a, tg, d.amount, { ...hopts(sk), el: sk.el, crit: d.crit, dir: f }); if (m.exp) blast({ owner: a, x: tg.x, y: tg.cy, r: 1.3 * TILE, dmg: dm(a, sk, 0.5), el: sk.el, hopts: {}, skip: tg, quiet: true }); }
-      G.parts.add({ shape: 'thrust', x: a.x - f * 30, y: a.cy, life: 0.25, size: 120, asp: 0.5, col, rot: f > 0 ? 0 : Math.PI });
+      if (G.frame % 3 === 0) G.parts.add({ shape: 'thrust', x: a.x - f * 30, y: a.cy, life: 0.22, size: 110, asp: 0.45, col, a: 0.45, rot: f > 0 ? 0 : Math.PI });
+      if (G.frame % 4 === 0 && a.body.plat) G.parts.add({ shape: 'smoke', x: a.x - f * 20, y: a.y - 6, vx: -f * 60, vy: -30, life: 0.45, size: 22, size2: 60, col: [0.45, 0.4, 0.36], add: 0, a: 0.4, front: false });
       if (t >= dur) { a.body.vx = f * 120; return false; } return true; }, draw() {} });
   },
   blink(a, sk, rank, m, target) {
@@ -164,6 +180,7 @@ const KIND = {
     puff(ox, oy, col, 10);
     if (p) { a.body.x = clamp(nx, p.x1 + 10, p.x2 - 10); a.body.y = p.y; a.body.plat = p; a.body.vx = a.body.vy = 0; a.body.rope = null; }
     a.spawnT = 0.15; a.inv = Math.max(a.inv, 0.25); a.hurtInv = false; puff(a.x, a.cy, col, 10);
+    if (loud(a) === 1) { flashLight(ox, oy, 180, col, 0.8, 0.25); flashLight(a.x, a.cy, 200, col, 0.9, 0.3); G.parts.add({ shape: 'wave', x: a.x, y: a.cy, life: 0.25, size: 20, size2: 140, col: elemCore(sk.el), a: 0.8 }); G.parts.add({ shape: 'wave', x: ox, y: oy, life: 0.25, size: 140, size2: 10, col, a: 0.6 }); }
     flashFx({ shape: 'thrust', x: (ox + a.x) / 2, y: oy, w: Math.abs(a.x - ox) + 40, h: 30, flip: a.x < ox, col, dur: 0.22 });
     if ((m.dmg ?? 1) > 0 && tg) blast({ owner: a, x: a.x, y: a.cy, r: 1.6 * TILE, dmg: dm(a, sk), el: sk.el, hopts: hopts(sk) });
   },

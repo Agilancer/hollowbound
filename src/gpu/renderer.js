@@ -51,6 +51,12 @@ struct VOut {
   var c = textureSampleLevel(tex, samp, sp / 2048.0, v.layer, 0.0);   // premultiplied
   let rgb = mix(c.rgb * v.tint.rgb, v.flash.rgb * c.a, v.flash.a) * v.tint.a;
   return vec4f(rgb, c.a * v.tint.a * (1.0 - v.add));
+}
+// The light pass: soft light shapes blended as dst * (1 + light), so a fireball lights the wall, the floor and
+// the faces near it in its own colour while black stays black (see gfx/light.js).
+@fragment fn fsLight(v: VOut) -> @location(0) vec4f {
+  let c = textureSampleLevel(tex, samp, v.uv, v.layer, 0.0);
+  return vec4f(c.rgb * v.tint.rgb * v.tint.a, 0.0);
 }`;
 
 // Procedural sky: vertical gradient, drifting fog bands, a moon/sun disc, embers/stars,
@@ -103,7 +109,7 @@ fn fbm(p: vec2f) -> f32 { return noise(p) * 0.55 + noise(p * 2.1 + 7.3) * 0.3 + 
 
 // Screen-space finishing pass drawn over the world: vignette + darkness + damage flash.
 const POST_WGSL = /* wgsl */`
-struct P { a: vec4f, b: vec4f };   // a: vignette, dark, flashAmt, time ; b: flash rgb, lowHp
+struct P { a: vec4f, b: vec4f, c: vec4f, d: vec4f };   // a: vignette, dark, flashAmt, time ; b: flash rgb, lowHp ; c: pulse x, y (uv), radius, strength ; d: pulse rgb, aspect
 @group(0) @binding(0) var<uniform> p: P;
 struct VOut { @builtin(position) pos: vec4f, @location(0) uv: vec2f };
 @vertex fn vs(@builtin(vertex_index) vi: u32) -> VOut {
@@ -120,7 +126,16 @@ struct VOut { @builtin(position) pos: vec4f, @location(0) uv: vec2f };
   a = max(a, low * 0.8);
   rgb = mix(rgb, p.b.rgb, p.a.z);
   a = max(a, p.a.z);
-  return vec4f(rgb * a, a);
+  // a big spell's pulse: a bright ring racing outward from where it landed, a breath of its colour inside
+  var add = vec3f(0.0);
+  if (p.c.w > 0.001) {
+    let q = (v.uv - p.c.xy) * vec2f(p.d.w, 1.0);
+    let dd = length(q);
+    let ring = exp(-pow((dd - p.c.z) / (0.025 + p.c.z * 0.09), 2.0));
+    let inner = smoothstep(p.c.z, 0.0, dd) * 0.22;
+    add = p.d.rgb * (ring * 0.55 + inner) * p.c.w;
+  }
+  return vec4f(rgb * a + add, a);
 }`;
 
 export class Renderer {
@@ -171,6 +186,14 @@ export class Renderer {
         alpha: { srcFactor: 'one', dstFactor: 'one-minus-src-alpha' } } }] },
       primitive: { topology: 'triangle-strip' },
     });
+    this.litPipe = d.createRenderPipeline({
+      layout: d.createPipelineLayout({ bindGroupLayouts: [this.spriteLayout] }),
+      vertex: { module: mod, entryPoint: 'vs', buffers: [{ arrayStride: FLOATS * 4, stepMode: 'instance', attributes: attrs }] },
+      fragment: { module: mod, entryPoint: 'fsLight', targets: [{ format: this.format, blend: {
+        color: { srcFactor: 'dst', dstFactor: 'one' },
+        alpha: { srcFactor: 'zero', dstFactor: 'one' } } }] },
+      primitive: { topology: 'triangle-strip' },
+    });
     this.camBuf = d.createBuffer({ size: 256 * 8, usage: GPUBufferUsage.UNIFORM | GPUBufferUsage.COPY_DST });
     this.camData = new Float32Array(64 * 8);
     this._bindVersion = -1;
@@ -184,8 +207,8 @@ export class Renderer {
     this.skyBind = d.createBindGroup({ layout: this.skyPipe.getBindGroupLayout(0), entries: [{ binding: 0, resource: { buffer: this.skyBuf } }] });
 
     const post = d.createShaderModule({ code: POST_WGSL });
-    this.postBuf = d.createBuffer({ size: 32, usage: GPUBufferUsage.UNIFORM | GPUBufferUsage.COPY_DST });
-    this.postData = new Float32Array(8);
+    this.postBuf = d.createBuffer({ size: 64, usage: GPUBufferUsage.UNIFORM | GPUBufferUsage.COPY_DST });
+    this.postData = new Float32Array(16);
     this.postPipe = d.createRenderPipeline({ layout: 'auto',
       vertex: { module: post, entryPoint: 'vs' },
       fragment: { module: post, entryPoint: 'fs', targets: [{ format: this.format, blend: {
@@ -194,7 +217,7 @@ export class Renderer {
     this.postBind = d.createBindGroup({ layout: this.postPipe.getBindGroupLayout(0), entries: [{ binding: 0, resource: { buffer: this.postBuf } }] });
     this.sky = { top: [0.02, 0.02, 0.04], mid: [0.07, 0.06, 0.1], bot: [0.12, 0.09, 0.1], fog: [0.2, 0.18, 0.2, 0.5],
       orb: [0.75, 0.2, 0.05, 0.25], orbCol: [0.7, 0.7, 0.8], stars: 1, vignette: 0.55, dark: 0 };
-    this.post = { vignette: 0.5, dark: 0, flash: 0, flashCol: [1, 1, 1], lowHp: 0 };
+    this.post = { vignette: 0.5, dark: 0, flash: 0, flashCol: [1, 1, 1], lowHp: 0, pulse: [0.5, 0.5, 0, 0], pulseCol: [1, 1, 1] };
     this.stats = { sprites: 0, batches: 0 };
   }
 
@@ -216,7 +239,9 @@ export class Renderer {
     const w = this.w, h = this.h, bpr = Math.ceil(w * 4 / 256) * 256;
     const buf = this.device.createBuffer({ size: bpr * h, usage: GPUBufferUsage.COPY_DST | GPUBufferUsage.MAP_READ });
     enc.copyTextureToBuffer({ texture: tex }, { buffer: buf, bytesPerRow: bpr }, [w, h]);
+    const seq = this.readSeq = (this.readSeq || 0) + 1;       // (tests wait for shownSeq to catch up before a capture)
     this._pendingMap = () => buf.mapAsync(GPUMapMode.READ).then(() => {
+      if (seq < (this.shownSeq || 0)) { buf.destroy(); return; } this.shownSeq = seq;
       const src = new Uint8Array(buf.getMappedRange()), img = this.ctx2d.createImageData(w, h);
       for (let y = 0; y < h; y++) img.data.set(src.subarray(y * bpr, y * bpr + w * 4), y * w * 4);
       buf.unmap(); buf.destroy(); if (this.canvas.width === w && this.canvas.height === h) this.ctx2d.putImageData(img, 0, 0);
@@ -229,6 +254,7 @@ export class Renderer {
   camera(x, y, zoom) {
     const b = { x, y, zoom, start: this.count, count: 0 };
     this.batches.push(b); this._batch = b;
+    return b;
   }
 
   // Axis-aligned sprite. r = atlas region {u0,v0,u1,v1,layer}.
@@ -268,6 +294,7 @@ export class Renderer {
     if (this.lost) return;
     if (this._batch) this._batch.count = this.count - this._batch.start;
     for (let i = 0; i < this.batches.length - 1; i++) this.batches[i].count = this.batches[i + 1].start - this.batches[i].start;
+    if (this.offscreen && this._gpuBusy) return;      // headless software WebGPU: never queue frames behind a busy GPU
     this.atlas.flush();
     if (this._bindVersion !== this.atlas.version) {
       this.spriteBind = d.createBindGroup({ layout: this.spriteLayout, entries: [
@@ -294,6 +321,8 @@ export class Renderer {
     const p = this.post, pd = this.postData;
     pd[0] = p.vignette; pd[1] = p.dark; pd[2] = p.flash; pd[3] = time;
     pd[4] = p.flashCol[0]; pd[5] = p.flashCol[1]; pd[6] = p.flashCol[2]; pd[7] = p.lowHp;
+    pd[8] = p.pulse[0]; pd[9] = p.pulse[1]; pd[10] = p.pulse[2]; pd[11] = p.pulse[3];
+    pd[12] = p.pulseCol[0]; pd[13] = p.pulseCol[1]; pd[14] = p.pulseCol[2]; pd[15] = this.w / Math.max(1, this.h);
     d.queue.writeBuffer(this.postBuf, 0, pd);
 
     const enc = d.createCommandEncoder();
@@ -308,13 +337,16 @@ export class Renderer {
       if (b.post && !globalThis.NOPOST) { pass.setPipeline(this.postPipe); pass.setBindGroup(0, this.postBind); pass.draw(3);
         pass.setPipeline(this.spritePipe); pass.setVertexBuffer(0, this.instBuf); }
       if (!b.count) continue;
+      if (b.lit) pass.setPipeline(this.litPipe);
       pass.setBindGroup(0, this.spriteBind, [i * 256]);
       pass.draw(4, b.count, 0, b.start);
+      if (b.lit) pass.setPipeline(this.spritePipe);
     }
     pass.end();
     if (this.offscreen) this._readback(enc, target);
     d.queue.submit([enc.finish()]);
     if (this._pendingMap) { const f = this._pendingMap; this._pendingMap = null; f(); }
+    if (this.offscreen) { this._gpuBusy = true; d.queue.onSubmittedWorkDone().then(() => { this._gpuBusy = false; }); }
     this.stats.sprites = this.count; this.stats.batches = nb;
   }
 }
