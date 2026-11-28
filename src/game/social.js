@@ -69,9 +69,10 @@ const canCome = (f, def) => !f.inParty && !f.companion && f.map !== def.id && !(
 /** The mob kinds the player's own quests ask for (other players leave those to you where they can). */
 function playerQuestMobs() { const s = new Set(); try { for (const q of Q.activeList()) { const o = Q.objective(q); if (o && o.mob) s.add(o.mob); } } catch {} return s; }
 /** Someone on a hunting map is part-way through a kill quest of their own, for one of the map's kinds. */
-function questFor(f, def, avoid, taken) {
-  if (f.q && f.q.map === def.id && f.q.have < f.q.need) return f.q;
-  const kinds = (def.mobs || []).map(m => m[0]).filter(id => mobDef(id)); if (!kinds.length) return null;
+function questFor(f, def, avoid, taken, local) {
+  if (f.q && f.q.map === def.id && f.q.have < f.q.need && (!local || local.has(f.q.mob))) return f.q;
+  let kinds = (def.mobs || []).map(m => m[0]).filter(id => mobDef(id)); if (!kinds.length) return null;
+  if (local) { const k = kinds.filter(id => local.has(id)); if (k.length) kinds = k; }        // something that actually lives where they hunt
   let pool = kinds.filter(k => !avoid.has(k)); if (!pool.length) pool = kinds;
   pool.sort((a, b) => (taken.get(a) || 0) - (taken.get(b) || 0) || (hashStr(a) + f.seed) % 97 - (hashStr(b) + f.seed) % 97);
   const mob = pool[0], need = ri(14, 30);
@@ -95,7 +96,8 @@ function settle(h, M, slot, nSlots, opts = {}) {
     const ps = geo.plats.filter(p => !p.small && p.x2 > zx1 && p.x1 < zx2 && M.spawns.some(s => s.plat === p));
     const p = ps.length ? pick(ps) : null; if (p) zone = [Math.max(p.x1, zx1 - 200) - 60, Math.min(p.x2, zx2 + 200) + 60];
   }
-  f.q = questFor(f, def, opts.avoid || playerQuestMobs(), opts.taken || new Map());
+  const local = new Set(M.spawns.filter(sp => sp.mob && sp.x >= zone[0] && sp.x <= zone[1]).map(sp => sp.mob));
+  f.q = questFor(f, def, opts.avoid || playerQuestMobs(), opts.taken || new Map(), local.size ? local : null);
   h.brain.goal = { type: 'grind', range: 1500, zone, prefer: f.q && f.q.mob, pace: rnd(0.6, 1.7) };
 }
 function placeIn(M, zone) {
