@@ -36,7 +36,8 @@ draws to a texture and reads it back onto a 2D canvas (`src/gpu/renderer.js`); l
 - `src/game/` `body.js` foothold physics, `actor.js` Hero/Mob, `combat.js`, `effects.js` + `skillrun.js`
   (the 23 skill kinds in side view), `brain.js` (monster AI, platform graph, hero Bot), `director.js`
   (auto-play), `social.js` (the 170 simulated players, guilds, chatter), `quests.js`, `items.js`,
-  `actions.js` (everything the UI can ask for), `game.js` (loop, travel, dungeons, save).
+  `actions.js` (everything the UI can ask for), `game.js` (loop, travel, dungeons, save: one localStorage
+  entry per hero, `velscour_hollowbound_v1:<slot>`; `game.heroes()` lists them for the title's hero select).
 - `src/core/loop.js` the frame loop: fixed 1/120 steps on requestAnimationFrame; a Web Worker ticker keeps stepping
   (without drawing) when the tab is hidden or minimised, and time the page spent frozen (mobile background, sleep)
   is replayed fast with sfx hushed (`G.clock.away`, HUD "Catching up" with Skip, capped at 30 min).

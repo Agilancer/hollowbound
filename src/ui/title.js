@@ -1,47 +1,96 @@
-// Title screen and class select.
+// Title screen, hero select (every hero saved on this device) and class select.
 import { G } from '../state.js';
 import { CLASSES, CLASS_IDS } from '../data/game.js';
 import { ATTRS } from '../data/velscour/classes.js';
-import { h, U, A, clear, sfx, btn } from './dom.js';
+import { h, U, A, clear, sfx, btn, fmt } from './dom.js';
 
 const NAMES = ['Aldric', 'Mirelle', 'Osric', 'Ysolde', 'Bram', 'Corvin', 'Elspeth', 'Maeve', 'Silas', 'Tamsin', 'Varric', 'Halvard', 'Brina', 'Ottilie', 'Anselm', 'Isolde', 'Lucan', 'Kestrel'];
-let el = {}, pick = CLASS_IDS[0], ready = false, busy = false;
+let el = {}, pick = CLASS_IDS[0], hsel = null, ready = false, busy = false, selBack = null;
 
 export function initTitle(root) {
   const embers = h('div.embers'); for (let i = 0; i < 28; i++) embers.put(h('i', { style: { left: (Math.random() * 100).toFixed(1) + '%', animationDuration: (7 + Math.random() * 9).toFixed(1) + 's', animationDelay: (-Math.random() * 16).toFixed(1) + 's', '--dx': (Math.random() * 120 - 60).toFixed(0) + 'px', '--s': (0.5 + Math.random()).toFixed(2) } }));
   el.actions = h('div.title-actions', h('div.title-loading', h('span.spin'), 'Waking the Hollow…'));
   el.main = h('div.title-main', h('img.title-logo', { src: A('ui/title_hollowbound.webp'), alt: 'Velscour: Hollowbound', draggable: false }), h('p.tagline', 'A world built upon something that should have stayed dead.'), el.actions,
-    h('p.title-foot', 'Keyboard, gamepad or touch  ·  your hero is saved on this device'));
+    h('p.title-foot', 'Keyboard, gamepad or touch  ·  your heroes are saved on this device'));
   el.grid = h('div.cs-grid.scroll'); el.det = h('div.cs-det');
   el.select = h('div.title-select.hide', h('h2', 'Choose who wakes'), h('div.cs-main', el.grid, el.det));
-  el.root = h('div#title', h('div.title-bg', h('div.fog.f1'), h('div.fog.f2'), h('div.moon'), embers, h('div.vignette')), el.main, el.select);
+  el.hgrid = h('div.cs-grid.scroll'); el.hdet = h('div.cs-det');
+  el.heroes = h('div.title-select.hide', h('h2', 'Your heroes'), h('div.cs-main', el.hgrid, el.hdet));
+  el.root = h('div#title', h('div.title-bg', h('div.fog.f1'), h('div.fog.f2'), h('div.moon'), embers, h('div.vignette')), el.main, el.heroes, el.select);
   root.put(el.root);
-  U.toTitle = (deleted) => { if (deleted) G.char = null; G.mode = 'title'; G.paused = false; U.hudShow(false); U.chatShow(false); el.root.classList.remove('hide', 'out'); showMain(); };
+  // toTitle(deleted, toHeroes): back from the game; toHeroes opens the hero select straight away
+  U.toTitle = (deleted, toHeroes) => {
+    if (deleted) G.char = null; G.mode = 'title'; G.paused = false; U.hudShow(false); U.chatShow(false); el.root.classList.remove('hide', 'out');
+    showMain(); if (toHeroes && G.game.hasSave()) showHeroes();
+  };
 }
 export function titleFatal(title, msg) {
   if (!el.root) return; el.root.classList.remove('hide');
   clear(el.actions).put(h('div.fatal', h('h3', title), h('p', msg)));
 }
 export function titleReady() { ready = true; showMain(); }
+
+const screen = (s) => { for (const k of ['main', 'heroes', 'select']) el[k].classList.toggle('hide', k !== s); };
+const heroLine = (i) => `Level ${i.lvl} ${CLASSES[i.cls]?.name || ''}`;
+
 function showMain() {
-  if (!ready) return; el.select.classList.add('hide'); el.main.classList.remove('hide'); clear(el.actions); busy = false;
-  const g = G.game, info = g.hasSave() ? g.saveInfo() : null;
-  if (info) el.actions.put(h('button.tbtn.primary', { type: 'button', onclick: () => start(() => g.loadGame()) }, h('b', 'Continue'), h('small', `${info.name}  ·  Level ${info.lvl} ${CLASSES[info.cls]?.name || ''}${info.map ? '  ·  ' + info.map : ''}`)));
-  el.actions.put(h('button.tbtn' + (info ? '' : '.primary'), { type: 'button', onclick: () => { sfx('ui_open'); showSelect(); } }, h('b', 'New Game'), info ? h('small', 'Begin again with a new hero') : h('small', 'Nineteen callings. One Hollow.')));
+  if (!ready) return; screen('main'); clear(el.actions); busy = false;
+  const g = G.game, list = g.heroes(), info = list[0];
+  if (info) el.actions.put(h('button.tbtn.primary', { type: 'button', onclick: () => play(info.slot) }, h('b', 'Continue'), h('small', `${info.name}  ·  ${heroLine(info)}${info.map ? '  ·  ' + info.map : ''}`)));
+  if (list.length > 1) el.actions.put(h('button.tbtn', { type: 'button', onclick: () => { sfx('ui_open'); showHeroes(); } }, h('b', 'Choose Hero'), h('small', `${list.length} heroes wait on this device`)));
+  el.actions.put(h('button.tbtn' + (info ? '' : '.primary'), { type: 'button', onclick: () => { sfx('ui_open'); showSelect(showMain); } }, h('b', 'New Hero'), info ? h('small', 'Another calling; your others are kept') : h('small', 'Nineteen callings. One Hollow.')));
 }
 async function start(fn) {
   if (busy) return; busy = true; sfx('ui_click'); el.root.classList.add('out');
   try { await fn(); } catch (e) { console.error(e); busy = false; el.root.classList.remove('out'); U.toast && U.toast('That save could not be read.'); }
 }
-function showSelect() {
-  el.main.classList.add('hide'); el.select.classList.remove('hide'); clear(el.grid);
-  for (const id of CLASS_IDS) { const C = CLASSES[id]; el.grid.put(h('button.cs-card' + (id === pick ? '.on' : ''), { type: 'button', data: { id }, style: { '--cc': C.color }, onclick: () => { pick = id; sfx('ui_click'); for (const c of el.grid.children) c.classList.toggle('on', c.dataset.id === id); detail(); } }, h('img', { src: A('sprites/select/' + id + '.webp'), alt: '', draggable: false, loading: 'lazy' }), h('span', C.name))); }
+const play = (slot) => start(() => G.game.loadGame(slot));
+
+// ------------------------------------------------------------------ hero select
+function showHeroes() {
+  const list = G.game.heroes(); if (!list.length) { showMain(); return; }
+  screen('heroes'); clear(el.hgrid);
+  if (!list.some((i) => i.slot === hsel)) hsel = list[0].slot;
+  for (const i of list) {
+    const C = CLASSES[i.cls] || {};
+    el.hgrid.put(h('button.cs-card.hc' + (i.slot === hsel ? '.on' : ''), { type: 'button', data: { slot: i.slot }, style: { '--cc': C.color || '#888' },
+      onclick: () => { if (hsel === i.slot) return; hsel = i.slot; sfx('ui_click'); for (const c of el.hgrid.children) c.classList.toggle('on', c.dataset.slot === hsel); heroDetail(list); },
+      ondblclick: () => play(i.slot) },
+    h('img', { src: A('sprites/select/' + i.cls + '.webp'), alt: '', draggable: false, loading: 'lazy' }), h('em.hc-lv', 'Lv ' + i.lvl), h('span', h('b', i.name), h('small', C.name || i.cls))));
+  }
+  el.hgrid.put(h('button.cs-card.hc.hc-new', { type: 'button', onclick: () => { sfx('ui_open'); showSelect(showHeroes); } }, h('i', '+'), h('span', h('b', 'New hero'), h('small', 'Choose a calling'))));
+  heroDetail(list);
+}
+function heroDetail(list) {
+  const i = list.find((x) => x.slot === hsel), C = CLASSES[i.cls] || {};
+  const del = () => U.confirm({ title: `Delete ${i.name}?`, text: `${i.name}, ${heroLine(i).toLowerCase()}, will be erased from this device for good.`, yes: 'Delete forever', danger: true }, () => { G.game.deleteSave(i.slot); sfx('ui_close'); hsel = null; showHeroes(); });
+  const row = (k, v) => v ? [h('dt', k), h('dd', v)] : null;
+  clear(el.hdet).put(
+    h('img.cs-art', { src: A('sprites/select/' + i.cls + '.webp'), alt: C.name, draggable: false }),
+    h('div.cs-info',
+      h('h3', { style: { color: C.color } }, i.name), h('div.cs-prim', heroLine(i)),
+      h('dl.hc-stats', row('Resting at', i.map || '—'), row('Guild', i.guild ? `<${i.guild}>` : ''), row('Time played', playTime(i.playT)), row('Last played', ago(i.last)), row('Quests done', i.quests ? fmt(i.quests) : ''), row('Foes slain', i.kills ? fmt(i.kills) : '')),
+      h('div.cs-go', btn('Play', () => play(i.slot), 'primary big')),
+      h('div.row', btn('‹ Back', () => showMain(), 'sm'), btn('Delete…', del, 'sm danger'))));
+}
+function playTime(s) { const m = Math.floor((s || 0) / 60); return m < 1 ? 'a few moments' : m < 60 ? m + 'm' : Math.floor(m / 60) + 'h ' + (m % 60) + 'm'; }
+function ago(t) {
+  if (!t) return ''; const d0 = new Date(), d = new Date(t), day = 864e5;
+  const days = Math.round((new Date(d0.toDateString()) - new Date(d.toDateString())) / day);
+  return days <= 0 ? 'Today' : days === 1 ? 'Yesterday' : days < 14 ? days + ' days ago' : d.toLocaleDateString();
+}
+
+// ------------------------------------------------------------------ class select (a new hero)
+function showSelect(back) {
+  selBack = back || showMain; screen('select'); clear(el.grid);
+  const best = {}; for (const i of G.game.heroes()) best[i.cls] = Math.max(best[i.cls] || 0, i.lvl);
+  for (const id of CLASS_IDS) { const C = CLASSES[id]; el.grid.put(h('button.cs-card' + (id === pick ? '.on' : ''), { type: 'button', data: { id }, style: { '--cc': C.color }, onclick: () => { pick = id; sfx('ui_click'); for (const c of el.grid.children) c.classList.toggle('on', c.dataset.id === id); detail(); } }, h('img', { src: A('sprites/select/' + id + '.webp'), alt: '', draggable: false, loading: 'lazy' }), best[id] ? h('em.hc-lv', { title: 'You already have a hero of this calling' }, 'Lv ' + best[id]) : null, h('span', C.name))); }
   if (!el.name) el.name = h('input.inp.cs-name', { type: 'text', maxLength: 14, placeholder: 'Name your hero', spellcheck: false, autocomplete: 'off', value: NAMES[Math.floor(Math.random() * NAMES.length)] });
   detail();
 }
 function detail() {
   const C = CLASSES[pick], g = G.game;
-  const begin = () => { const name = el.name.value.trim().replace(/\s+/g, ' ').slice(0, 14) || 'Hero'; const go = () => start(() => g.newGame({ name, cls: pick })); if (g.hasSave()) U.confirm({ title: 'Begin a new hero?', text: 'Your saved hero will be replaced once the new one sets out.', yes: 'Begin anew', danger: true }, go); else go(); };
+  const begin = () => { const name = el.name.value.trim().replace(/\s+/g, ' ').slice(0, 14) || 'Hero'; start(() => g.newGame({ name, cls: pick })); };
   el.name.onkeydown = (e) => { e.stopPropagation(); if (e.key === 'Enter') begin(); };
   clear(el.det).put(
     h('img.cs-art', { src: A('sprites/select/' + pick + '.webp'), alt: C.name, draggable: false }),
@@ -50,6 +99,6 @@ function detail() {
       h('p', C.desc),
       h('div.cs-trees', C.trees.map((t) => h('span', t))),
       h('div.cs-go', el.name, btn('Begin', begin, 'primary big')),
-      h('div.row', btn('‹ Back', () => showMain(), 'sm'))));
+      h('div.row', btn('‹ Back', () => selBack(), 'sm'))));
 }
 export function titleEvent(e) { if (e.type === 'started') { el.root.classList.add('hide'); el.root.classList.remove('out'); busy = false; } }
