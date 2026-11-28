@@ -65,8 +65,9 @@ defineWin('menu', {
         h('div.row', h('span', 'Quality'), h('div.seg', [['High', 1], ['Low', 0]].map(([l, v]) => h('button.tab' + ((S.quality >= 1) === (v >= 1) ? '.on' : ''), { type: 'button', onclick: () => { S.quality = v; keep(); sfx('ui_click'); dispatchEvent(new Event('resize')); this.refresh(); } }, l)))),
         h('div.sec-h', 'Game'),
         h('div.col', btn('Resume', () => U.closeWin('menu'), 'primary wide'), btn('Save now', () => { g.save(); U.toast('Game saved.'); }, 'wide'),
+          btn('Change hero', () => { g.save(); U.closeAll(); U.toTitle(false, true); }, 'wide'),
           btn('Return to title', () => { g.save(); U.closeAll(); U.toTitle(); }, 'wide'),
-          btn('Delete save…', () => U.confirm({ title: 'Delete this hero?', text: `${G.char.name}, level ${G.char.lvl}, will be erased from this device for good.`, yes: 'Delete forever', danger: true }, () => { g.deleteSave(); U.closeAll(); U.toTitle(true); }), 'wide danger'))),
+          btn('Delete this hero…', () => U.confirm({ title: 'Delete this hero?', text: `${G.char.name}, level ${G.char.lvl}, will be erased from this device for good. Your other heroes are kept.`, yes: 'Delete forever', danger: true }, () => { g.deleteSave(); U.closeAll(); U.toTitle(true); }), 'wide danger'))),
       h('div.set-col', h('div.sec-h', 'Controls'), h('table.keys', KEYS.map(([a, k]) => h('tr', h('td', a), h('td', k)))),
         h('p.note', 'Gamepad: stick or d-pad to move, A jump, X attack, B/Y/LB/RB skills, LT potion. On a phone: the left stick moves (push up to climb or enter), the right-hand ring holds your skills.'))));
   },

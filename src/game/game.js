@@ -26,7 +26,14 @@ import { TAUNTS, MILESTONES } from '../data/velscour/taunts.js';
 import { actions } from './actions.js';
 import { Director } from './director.js';
 
-const SAVE_KEY = 'velscour_hollowbound_v1';
+const SAVE_KEY = 'velscour_hollowbound_v1', SLOT_PREFIX = SAVE_KEY + ':';
+const newSlot = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
+// the single save of earlier builds becomes the first hero slot
+function migrateSave() {
+  const old = localStorage.getItem(SAVE_KEY); if (!old) return;
+  try { const c = JSON.parse(old); if (c && c.cls) { c.slot = c.slot || newSlot(); c.last = c.last || Date.now(); localStorage.setItem(SLOT_PREFIX + c.slot, JSON.stringify(c)); } } catch {}
+  localStorage.removeItem(SAVE_KEY);
+}
 // Pets: Velscour's 730 familiars trot behind their owners; yours also fetches loot.
 function givePet(h, id, scope) { const def = mobDef(id); if (!def) return; const hw = Math.max(26, Math.min(46, def.hw * 0.62)); h.pet = { def, x: h.x - 40, y: h.y, t: Math.random() * 9, face: 1, sp: mobSprite(def, scope), k: hw / def.h, hop: 0 }; }
 function tickPet(h, dt) {
@@ -50,31 +57,52 @@ export const game = {
     await Promise.all([loadBestiary(), loadNpcMeta(), loadHeldIndex()]);
     G.heroes = []; G.roster = S.makeRoster(7);
   },
-  hasSave() { try { return !!localStorage.getItem(SAVE_KEY); } catch { return false; } },
-  saveInfo() { try { const c = JSON.parse(localStorage.getItem(SAVE_KEY)); return c ? { name: c.name, cls: c.cls, lvl: c.lvl, map: MAP_BY_ID.get(c.map)?.name } : null; } catch { return null; } },
+  // Saves: one localStorage entry per hero (SAVE_KEY + ':' + slot), so every hero you have
+  // played stays on this device and the title's hero select can pick any of them.
+  heroes() {
+    const out = [];
+    try {
+      migrateSave();
+      for (let i = 0; i < localStorage.length; i++) {
+        const k = localStorage.key(i); if (!k || !k.startsWith(SLOT_PREFIX)) continue;
+        try { const c = JSON.parse(localStorage.getItem(k)); if (c && c.cls) out.push({ slot: k.slice(SLOT_PREFIX.length), name: c.name, cls: c.cls, lvl: c.lvl, map: MAP_BY_ID.get(c.map)?.name, guild: c.guild?.name || '', playT: c.playT || 0, last: c.last || 0, kills: c.kills || 0, quests: Object.keys(c.quests?.done || {}).length }); } catch {}
+      }
+    } catch {}
+    return out.sort((a, b) => b.last - a.last || b.lvl - a.lvl);
+  },
+  hasSave() { return this.heroes().length > 0; },
+  saveInfo(slot) { const l = this.heroes(); return (slot ? l.find(i => i.slot === slot) : l[0]) || null; },
   save() {
     const c = G.char; if (!c) return;
-    c.map = G.map && !G.map.instance ? G.map.def.id : c.map; c.playT = (c.playT || 0) + (G.time - (c._t0 || G.time)); c._t0 = G.time;
+    if (!c.slot) c.slot = newSlot();
+    c.map = G.map && !G.map.instance ? G.map.def.id : c.map; c.playT = (c.playT || 0) + (G.time - (c._t0 || G.time)); c._t0 = G.time; c.last = Date.now();
     c.roster = G.roster.map(f => [f.id, f.lvl, f.map, f.friend, f.companion ? 1 : 0, f.guild]);
-    try { localStorage.setItem(SAVE_KEY, JSON.stringify(c, (k, v) => (k === '_t0' ? undefined : v))); } catch (e) { console.warn('save failed', e); }
+    try { localStorage.setItem(SLOT_PREFIX + c.slot, JSON.stringify(c, (k, v) => (k === '_t0' ? undefined : v))); } catch (e) { console.warn('save failed', e); }
   },
-  deleteSave() { try { localStorage.removeItem(SAVE_KEY); } catch {} },
-  async newGame({ name, cls }) {
-    const c = { v: 1, name: name || 'Hero', cls, lvl: 1, xp: 0, sp: 0, equip: {}, ranks: {}, bar: [], autoSkills: true, gold: 60, bag: [], bagMax: 40, potions: { hp: 8, mp: 5 }, etc: {},
-      quests: { active: {}, done: {} }, map: 'hh_west', guild: null, kills: 0, deaths: 0, settings: { ...G.settings }, autoGear: true };
+  deleteSave(slot = G.char?.slot) {
+    if (!slot) return; try { localStorage.removeItem(SLOT_PREFIX + slot); } catch {}
+    if (G.char && G.char.slot === slot) G.char = null;        // so the unload save cannot bring it back
+  },
+  async newGame({ name, cls, slot }) {
+    const c = { v: 1, slot: slot || newSlot(), name: name || 'Hero', cls, lvl: 1, xp: 0, sp: 0, equip: {}, ranks: {}, bar: [], autoSkills: true, gold: 60, bag: [], bagMax: 40, potions: { hp: 8, mp: 5 }, etc: {},
+      quests: { active: {}, done: {} }, map: 'hh_west', guild: null, kills: 0, deaths: 0, settings: { ...G.settings }, autoGear: true, created: Date.now() };
     c.pet = 'wf0';
     const kit = kitFor(cls, 1); c.equip = { weapon: kit.weapon, body: kit.body, head: kit.head }; if (kit.offhand) c.equip.offhand = kit.offhand;
     for (const k in c.equip) c.equip[k].rarity = 0;
+    G.roster = S.makeRoster(7);                                // the other players start fresh for every hero
     await this.begin(c);
   },
-  async loadGame() {
-    const c = JSON.parse(localStorage.getItem(SAVE_KEY)); let mx = 1; for (const it of [...c.bag, ...Object.values(c.equip)]) if (it && it.id >= mx) mx = it.id + 1; setNextItemId(mx);
+  async loadGame(slot) {
+    slot = slot || this.saveInfo()?.slot; if (!slot) throw new Error('no saved hero');
+    const c = JSON.parse(localStorage.getItem(SLOT_PREFIX + slot)); c.slot = slot;
+    let mx = 1; for (const it of [...c.bag, ...Object.values(c.equip)]) if (it && it.id >= mx) mx = it.id + 1; setNextItemId(mx);
+    G.roster = S.makeRoster(7);                                // friends, companions and guildmates belong to this hero
     for (const r of c.roster || []) { const f = G.roster[r[0]]; if (f) { f.lvl = r[1]; f.map = r[2]; f.friend = r[3]; f.companion = !!r[4]; f.guild = r[5] ?? f.guild; } }
     Object.assign(G.settings, c.settings || {});
     await this.begin(c);
   },
   async begin(c) {
-    G.char = c; c._t0 = G.time;
+    timers.length = 0; G.char = c; c._t0 = G.time;
     const P = G.player = new Hero(c, 0, 0); P.isPlayer = true; P.guild = c.guild ? c.guild.name : ''; P.guildColor = '#7ae0a0'; P.bot = new Bot(P); P.director = new Director(P);
     G.actors = [P]; G.party = []; G.auto = !!c.auto;
     for (const k of ['music', 'sfx', 'amb']) audio.setVolume(k, G.settings[k]);
