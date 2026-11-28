@@ -140,7 +140,7 @@ export function startTitleFx(canvas, root) {
     for (let i = 0; i < 90; i++) { const x = rnd() * W, y = rnd() * H * 0.55, tw = 0.35 + 0.65 * Math.abs(Math.sin(t * (0.5 + rnd() * 1.5) + i)); g.globalAlpha = tw * 0.55 * (1 - y / (H * 0.6)); g.fillRect(x - mouse.x * 4, y, 1.3, 1.3); }
     g.globalAlpha = 1;
     // moon and its halo, up and to the right of the logo
-    const mx = W * 0.79 - mouse.x * 8, my = H * 0.17 - mouse.y * 5, mr = Math.min(W, H) * 0.085;
+    const wide = W / H > 1.9, mx = W * (wide ? 0.91 : 0.79) - mouse.x * 8, my = H * (wide ? 0.13 : 0.17) - mouse.y * 5, mr = Math.min(W, H) * (wide ? 0.075 : 0.085);      // clear of the logo on a wide, short phone
     let hg = g.createRadialGradient(mx, my, mr * 0.8, mx, my, mr * 5);
     hg.addColorStop(0, 'rgba(210,200,235,.26)'); hg.addColorStop(0.35, 'rgba(130,110,160,.10)'); hg.addColorStop(1, 'rgba(0,0,0,0)');
     g.fillStyle = hg; g.fillRect(0, 0, W, H);
