@@ -61,6 +61,7 @@ defineWin('menu', {
         h('div.sec-h', 'Display'),
         toggle('Show names over heads', () => S.names, (v) => { S.names = v; keep(); }),
         toggle('Damage numbers', () => S.dmgNumbers, (v) => { S.dmgNumbers = v; keep(); }),
+        toggle('Character outlines (O): green you, blue players, red enemies', () => S.outlines !== false, (v) => { S.outlines = v; keep(); }),
         h('div.row', h('span', 'Quality'), h('div.seg', [['High', 1], ['Low', 0]].map(([l, v]) => h('button.tab' + ((S.quality >= 1) === (v >= 1) ? '.on' : ''), { type: 'button', onclick: () => { S.quality = v; keep(); sfx('ui_click'); dispatchEvent(new Event('resize')); this.refresh(); } }, l)))),
         h('div.sec-h', 'Game'),
         h('div.col', btn('Resume', () => U.closeWin('menu'), 'primary wide'), btn('Save now', () => { g.save(); U.toast('Game saved.'); }, 'wide'),

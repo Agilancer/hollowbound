@@ -215,6 +215,7 @@ export const game = {
     const P = G.player, b = P.body, geo = G.map.geo; if (P.dead) return;
     const manual = down.left || down.right || down.attack || down.jump || down.up || down.down;
     if (pressed('auto')) this.toggleAuto();
+    if (pressed('outlines')) { G.settings.outlines = !G.settings.outlines; G.char.settings = { ...G.settings }; emit('toast', { text: 'Character outlines ' + (G.settings.outlines ? 'on' : 'off') }); }
     if (manual) this.manualT = 1.2; else if (this.manualT > 0) this.manualT -= dt;
     if (pressed('potion')) this.usePotion('hp'); if (pressed('mpotion')) this.usePotion('mp');
     if (pressed('interact')) this.interact();

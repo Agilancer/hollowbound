@@ -9,6 +9,8 @@ import { rarityColor } from '../game/items.js';
 
 const M = [1, 0, 0, 1, 0, 0], TINT = [1, 1, 1, 1], FL = [1, 1, 1, 0];
 const sstep = (t) => t * t * (3 - 2 * t);
+const OUT_GREEN = [0.25, 1, 0.35], OUT_BLUE = [0.3, 0.6, 1], OUT_RED = [1, 0.18, 0.15], OT = [1, 1, 1, 1], OF = [0, 0, 0, 1];
+const OX = [1, 0.7, 0, -0.7, -1, -0.7, 0, 0.7], OY = [0, 0.7, 1, 0.7, 0, -0.7, -1, -0.7];
 
 export function drawShadow(rd, a) {
   const b = a.body; let gy = b.y;
@@ -62,6 +64,13 @@ export function drawActor(rd, a, light) {
   }
   let flash = null;
   if (a.flash > 0) { FL[0] = a.flashCol ? a.flashCol[0] : 1; FL[1] = a.flashCol ? a.flashCol[1] : 1; FL[2] = a.flashCol ? a.flashCol[2] : 1; FL[3] = Math.min(0.5, a.flash * 1.1); flash = FL; }
+  // outline: the same sprite as a flat silhouette, nudged eight ways behind the real one
+  if (G.settings.outlines && !a.dead && a.kind !== 'npc') {
+    const oc = a.kind === 'mob' || a.team === 2 ? OUT_RED : a.isPlayer || (a.owner && a.owner.isPlayer) ? OUT_GREEN : OUT_BLUE, d = 1.6, x0 = M[4], y0 = M[5];
+    OT[3] = alpha * 0.95; OF[0] = oc[0]; OF[1] = oc[1]; OF[2] = oc[2];
+    for (let i = 0; i < 8; i++) { M[4] = x0 + OX[i] * d; M[5] = y0 + OY[i] * d; rd.affine(r, M, -sp.ax, -sp.ay, sp.w, sp.h, OT, OF, 0); }
+    M[4] = x0; M[5] = y0;
+  }
   rd.affine(r, M, -sp.ax, -sp.ay, sp.w, sp.h, TINT, flash, 0);
   a._top = b.y - lift - a.h * (a.scale > 1 ? 1 : 1) - 6;     // where bars and bubbles sit
 }
