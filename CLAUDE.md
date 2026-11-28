@@ -42,6 +42,8 @@ draws to a texture and reads it back onto a 2D canvas (`src/gpu/renderer.js`); l
   (without drawing) when the tab is hidden or minimised, and time the page spent frozen (mobile background, sleep)
   is replayed fast with sfx hushed (`G.clock.away`, HUD "Catching up" with Skip, capped at 30 min).
 - `src/ui/` DOM HUD, windows and touch controls. The UI reads `G` and `G.events` and calls `G.game.*`.
+  `titlefx.js` is the title's atmosphere: one WebGL2 shader (storm sky, moon rays, ruined keep, graveyard, rolling fog,
+  a wisp that follows the pointer, eyes, lightning that also lights the logo); `HB_TITLEFX.strike()` / `.eyes()` to test.
 
 ## Rules of thumb
 - World units: the hero is ~100 tall; Velscour tiles are 62 units (`TILE`); Velscour creature heights ×1.8.
