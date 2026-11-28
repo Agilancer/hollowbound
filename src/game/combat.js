@@ -30,7 +30,7 @@ export function skillHit(hero, sk, mul = 1) {
 // A flurry of small hits on one target ticks up one number instead of stacking a column; at most three numbers
 // ride over a target at once, in three lanes; DoT ticks gather into one quiet number; crits pop.
 const LIFE = { n: 0.78, c: 1.05, p: 0.9, h: 0.95, x: 1.05, s: 0.7 };
-const MERGE = 0.3, LANES = [0, -26, 26];
+const MERGE = 0.3, LANES = [0, -46, 46];        // (far enough apart that two numbers never read as one)
 const ease = (u) => 1 - (1 - u) * (1 - u);
 export function floater(x, y, str, style = 'n', scale = 1) {
   if (!(G.settings.dmgNumbers || style === 'x' || style === 'h')) return null;
@@ -48,7 +48,7 @@ function numberOn(tgt, amt, style, scale, kind) {
   const [n, oldest] = ofTarget(tgt); if (n >= 3 && oldest) G.floaters.splice(G.floaters.indexOf(oldest), 1);
   const lane = tgt._fLane = ((tgt._fLane ?? -1) + 1) % 3;
   const top = Math.min(tgt._top ?? tgt.y - tgt.h, tgt.y - tgt.h) - (tgt.kind === 'mob' || tgt.barT > 0 ? 34 : 14);
-  const dx = LANES[lane] + rnd(-4, 4), f = { tgt, dx, x: tgt.x + dx, y0: top - (lane ? 12 : 0), y: 0, val: amt, str: String(amt), style, scale, t: 0, life: LIFE[style] || 0.8, born: now, hits: 1, crit: style === 'c' };
+  const dx = LANES[lane] + rnd(-4, 4), f = { tgt, dx, x: tgt.x + dx, y0: top - lane * 14, y: 0, val: amt, str: String(amt), style, scale, t: 0, life: LIFE[style] || 0.8, born: now, hits: 1, crit: style === 'c' };
   f.y = f.y0; G.floaters.push(f); tgt[key] = f;
 }
 /** A word over a target (BLOCK, MISS, IMMUNE): refreshed rather than repeated. */
@@ -124,7 +124,7 @@ export function hit(src, tgt, amount, opts = {}) {
   const mine = src && (src.isPlayer || src.owner === G.player), ours = mine || sideOf(src), hurtOurs = sideOf(tgt);
   if (ours || hurtOurs || G.settings.allNumbers) {
     const style = tgt.isPlayer ? 'p' : opts.crit && !opts.dot ? 'c' : mine && !opts.dot ? 'n' : hurtOurs ? 'p' : 's';
-    numberOn(tgt, amt, style, (opts.crit && !opts.dot ? 1.3 : 1) * (mine || tgt.isPlayer ? 1 : opts.dot ? 0.62 : 0.78), opts.dot ? 'dot' : 'hit');
+    numberOn(tgt, amt, style, (opts.crit && !opts.dot ? 1.3 : 1) * (mine || tgt.isPlayer ? 1 : opts.dot ? 0.55 : 0.62), opts.dot ? 'dot' : 'hit');
   }
   if (!opts.dot && !opts.silent) {
     sfxAt(opts.crit ? 'crit' : 'hit', tgt, mine || tgt.isPlayer ? 1 : 0.5);
