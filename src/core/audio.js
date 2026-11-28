@@ -7,6 +7,7 @@
 //   audio.ambience(id)      crossfade to a looping bed (an id from audio.json, or an AMB_FOR key); null stops
 //   audio.sfx(name, opts)   one-shot, opts { vol = 1, rate = 1, pan = 0 }; unknown names are silent
 //   audio.list()            { music, amb, sfx }
+//   audio.hush(on)          silence sfx() (the background catch-up in core/loop.js)
 // Nothing here throws: a missing file, a blocked autoplay or a suspended context just means silence.
 import { asset } from './paths.js';
 
@@ -349,7 +350,7 @@ function steal(v) {   // fade the voice out in 30 ms and unplug it
 
 function sfx(name, opts) {
   try {
-    if (!ac || !Object.prototype.hasOwnProperty.call(DEFS, name)) return;
+    if (hushed || !ac || !Object.prototype.hasOwnProperty.call(DEFS, name)) return;
     const d = DEFS[name];
     if (d.s) for (const k of d.s) loadSample(k);           // first call: start decoding (the synth voice covers it)
     if (ac.state !== 'running' || vols.sfx <= 0 || vols.master <= 0) return;
@@ -502,7 +503,11 @@ function list() {
   };
 }
 
-export const audio = { init, setVolume, music, ambience, sfx, list };
+// a replay of time spent in the background runs many times faster than real time: its blows stay silent
+let hushed = false;
+function hush(on) { hushed = !!on; }
+
+export const audio = { init, setVolume, music, ambience, sfx, list, hush };
 
 /** For tests and tooling: what is loaded and playing, and which files the tables above reference. */
 export function audioDebug() {
