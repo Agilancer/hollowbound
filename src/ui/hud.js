@@ -1,12 +1,13 @@
 // The heads-up display: status bar, quick slots, minimap, buffs, quest tracker, party
 // frames, boss bar, toasts, banners, the loading fade and the talk / enter prompts.
 import { G } from '../state.js';
-import { press, release } from '../core/input.js';
+import { press, release, PAD_GLYPH } from '../core/input.js';
 import { SKILLS, CLASSES, xpToNext, manaCost, cooldown } from '../data/game.js';
 import { rageCost } from '../data/velscour/skills.js';
 import { rarityColor } from '../game/items.js';
 import { h, U, A, ICON, clear, esc, fmt, sfx, setText, setCls, setVar } from './dom.js';
 import { paintSkill } from './icons.js';
+import { initTicker, tickLine, tickHeadline, tickerOn } from './ticker.js';
 
 let el = {}, slotViews = [], mm = null, tAcc = { mm: 0, slow: 0, mid: 0 };
 const MENU = [['inv', 'Bag', 'I', 'pack'], ['char', 'Hero', 'C', 'view3'], ['skills', 'Skills', 'V', 'book'], ['quests', 'Quests', 'L', 'journal'], ['map', 'Map', 'M', 'map'],
@@ -21,6 +22,8 @@ export function makeSlot(idx, key, cls = '') {
   root.addEventListener('drop', (e) => { e.preventDefault(); const id = e.dataTransfer.getData('text/plain'); if (!SKILLS[id]) return; const i = v.idx(); if (i < 0) G.game.setBasic(id); else G.game.setBar(i, id); sfx('equip'); });
   slotViews.push(v); return v;
 }
+/** A gamepad button glyph, shown instead of the key letter while the pad is in hand (body.pad). */
+export function padTag(action) { const g = PAD_GLYPH[action]; if (!g) return null; const m = g.match(/^LB\+(.+)$/); return h('span.pk', { data: { g: m ? m[1] : g } }, m ? h('small', 'LB') : null, m ? m[1] : g); }
 export function skillCost(sk) { const P = G.player; return P.cls === 'barbarian' ? rageCost(sk) : manaCost(sk, Math.max(1, G.char.ranks[sk.id] || 1)); }
 function updateSlots() {
   const c = G.char, P = G.player;
@@ -46,11 +49,11 @@ export function initHud(root) {
   const bar = (cls, lab) => { const fill = h('i'), txt = h('span.bt'), l = h('span.bl', lab); return { root: h('div.gbar.' + cls, fill, l, txt), fill, txt, l }; };
   el.hp = bar('hp', 'HP'); el.mp = bar('mp', 'MP');
   el.lv = h('div.lv', h('small', 'Lv'), h('b', '1')); el.name = h('div.who-name'); el.cls = h('div.who-cls');
-  const atk = makeSlot(-1, 'X', 'atk'); hold(atk.el, 'attack');
+  const atk = makeSlot(-1, 'X', 'atk'); hold(atk.el, 'attack'); atk.el.put(padTag('attack'));
   const slots = h('div.slots', atk.el);
-  for (let i = 0; i < 8; i++) { const s = makeSlot(i, String(i + 1)); hold(s.el, 's' + (i + 1)); slots.put(s.el); }
-  const pot = (kind, key, img) => { const n = h('span.cnt', '0'); const b = h('button.pot.' + kind, { type: 'button', title: kind === 'hp' ? 'Blood Draught' : 'Wit Tincture', onclick: () => G.game.usePotion(kind) }, h('img', { src: A('ui/' + img), draggable: false }), n, h('span.key', key)); el['pot_' + kind] = n; el['potb_' + kind] = b; return b; };
-  el.auto = h('button#auto', { type: 'button', title: 'Auto-play (T): quests, hunts and loots for you', onclick: () => G.game.toggleAuto() }, h('span.auto-rune'), h('b', 'AUTO'), h('span.key', 'T'));
+  for (let i = 0; i < 8; i++) { const s = makeSlot(i, String(i + 1), i >= 4 ? 'pg2' : 'pg1'); hold(s.el, 's' + (i + 1)); s.el.put(padTag('s' + (i + 1))); slots.put(s.el); }
+  const pot = (kind, key, img) => { const n = h('span.cnt', '0'); const b = h('button.pot.' + kind, { type: 'button', title: kind === 'hp' ? 'Blood Draught' : 'Wit Tincture', onclick: () => G.game.usePotion(kind) }, h('img', { src: A('ui/' + img), draggable: false }), n, h('span.key', key), padTag(kind === 'hp' ? 'potion' : 'mpotion')); el['pot_' + kind] = n; el['potb_' + kind] = b; return b; };
+  el.auto = h('button#auto', { type: 'button', title: 'Auto-play (T): quests, hunts and loots for you', onclick: () => G.game.toggleAuto() }, h('span.auto-rune'), h('b', 'AUTO'), h('span.key', 'T'), padTag('auto'));
   el.gold = h('span.gold-n', '0');
   el.xpFill = h('i'); el.xpTxt = h('span');
   el.bar = h('div#bar',
@@ -79,7 +82,7 @@ export function initHud(root) {
   el.away = h('div#away.hide', h('span.away-rune'), el.awayTxt, h('button.away-skip', { type: 'button', title: 'Stop catching up and carry on from here', onclick: () => G.clock && G.clock.skip() }, 'Skip'));
   el.fade = h('div#fade', h('div.fade-in', h('div.fade-rune'), el.fadeName = h('div.fade-name'), h('div.fade-sub', 'travelling')));
   el.root = h('div#hud.hide', el.mm, el.buffs, el.tracker, el.party, el.boss, el.toasts, el.flourish, el.taunt, el.hint, el.away, el.menu, el.bar, el.xp);
-  root.put(el.root, el.fade);
+  root.put(el.root, el.fade); initTicker(root);
   U.toast = toast; U.flourish = flourish; U.hudShow = (on) => el.root.classList.toggle('hide', !on);
   U.refreshHud = () => { last.sig = last.party = last.buffs = null; };
 }
@@ -90,6 +93,13 @@ function toast(text, kind, rarity) {
   if (kind === 'item' && rarity != null) t.style.color = rarityColor(rarity);
   el.toasts.put(t); while (el.toasts.children.length > 4) el.toasts.firstChild.remove();
   setTimeout(() => t.classList.add('out'), 3200); setTimeout(() => t.remove(), 3700);
+}
+// toasts ride the notice bar when it is on (ui/ticker.js); the big centre banners keep level-ups, quest completions and bosses
+const TOAST_KIND = { quest: 'quest', boss: 'warn', item: 'loot', loot: 'loot', warn: 'warn', auto: 'auto', info: 'info' };
+function tickToast(e) {
+  const text = String(e.text || '');
+  if (/^Quest complete:/i.test(text)) return tickerOn();          // (the Quest Complete banner says it)
+  return tickLine(text, TOAST_KIND[e.kind] || null, e.kind === 'item' && e.rarity != null ? rarityColor(e.rarity) : null);
 }
 const fq = []; let fBusy = false;
 function flourish(title, sub, cls = '', ms = 2300) { fq.push({ title, sub, cls, ms }); if (fq.length > 4) fq.splice(0, fq.length - 4); if (!fBusy) nextFlourish(); }
@@ -110,14 +120,16 @@ export function hudEvent(e) {
     case 'started': el.root.classList.remove('hide'); last.sig = last.party = last.buffs = null; mm = null; identity(); break;
     case 'loading': if (e.on) { setText(el.fadeName, e.name || ''); el.fade.classList.add('on'); } else el.fade.classList.remove('on'); break;
     case 'mapChanged': mm = null; break;
-    case 'toast': toast(e.text, e.kind, e.rarity); break;
+    case 'toast': if (!tickToast(e)) toast(e.text, e.kind, e.rarity); break;
+    case 'notice': if (!tickHeadline(e.head || e.text, e.rest || '', e.kind)) toast((e.head || e.text) + (e.rest ? ' — ' + e.rest : ''), e.kind === 'warn' ? 'boss' : e.kind === 'quest' ? 'quest' : null); break;
+    case 'auto': if (!e.on) tickLine('Auto-play off: the hero is yours again.', 'auto'); break;
     case 'levelUp': flourish('Level ' + e.lvl, 'You grow stronger. A skill point is yours to spend.', 'gold'); identity(); break;
     case 'taunt': setTimeout(() => taunt(e.lines || [], e.lvl), 1500); break;
     case 'quest': last.sig = null; if (e.what === 'done') flourish('Quest Complete', e.q ? e.q.name : '', 'gold'); break;
-    case 'roomCleared': flourish('Room Cleared', 'The way onward is open.', 'pale', 1900); break;
+    case 'roomCleared': if (!tickHeadline('Room Cleared', 'The way onward is open.', 'quest')) flourish('Room Cleared', 'The way onward is open.', 'pale', 1900); break;
     case 'bossSpawn': flourish(e.name, 'A great foe stirs', 'blood', 2600); break;
     case 'bossDown': flourish(e.name, 'has fallen', 'gold', 2600); break;
-    case 'rareDrop': if (e.item) toast('Rare find: ' + e.item.name, 'item', e.item.rarity); break;
+    case 'rareDrop': if (e.item && !tickHeadline('Rare find', e.item.name, 'loot', rarityColor(e.item.rarity))) toast('Rare find: ' + e.item.name, 'item', e.item.rarity); break;
     case 'party': last.party = null; break;
     case 'skills': identity(); break;
   }
@@ -167,7 +179,7 @@ function findHint() {
 }
 function pinHint() {
   const t = hintTarget, on = !!t && !U.blocking(); setCls(el.hint, 'hide', !on); if (!on) return;
-  const sig = t.key + t.text + t.sub; if (el.hint._s !== sig) { el.hint._s = sig; el.hint._portal = !!t.portal; el.hint.innerHTML = `<kbd>${t.key}</kbd><span class="tapk">Tap</span> <b>${t.text}</b> <em>${esc(t.sub || '')}</em>`; }
+  const sig = t.key + t.text + t.sub; if (el.hint._s !== sig) { el.hint._s = sig; el.hint._portal = !!t.portal; const pk = t.portal ? '↑' : 'Y'; el.hint.innerHTML = `<kbd class="kb">${t.key}</kbd><span class="pk" data-g="${pk}">${pk}</span><span class="tapk">Tap</span> <b>${t.text}</b> <em>${esc(t.sub || '')}</em>`; }
   const [x, y] = t.a ? G.game.toScreen(t.a.x, t.a.y - (t.a.h || 100) - 26) : G.game.toScreen(t.po.x, t.po.y - 132);
   const X = Math.round(Math.max(70, Math.min(innerWidth - 70, x))), Y = Math.round(Math.max(60, Math.min(innerHeight - 120, y)));
   if (el.hint._x !== X || el.hint._y !== Y) { el.hint._x = X; el.hint._y = Y; el.hint.style.transform = `translate(${X}px,${Y}px) translate(-50%,-100%)`; }
