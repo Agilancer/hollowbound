@@ -189,14 +189,14 @@ export const game = {
       a.tickBase(dt);
       if (a.dead) { a.deadT += dt; if (a.kind === 'mob' || a.kind === 'summon') { if (!a.body.fly) a.body.step(geo, dt, 0, {}); if (a.deadT > 1.3) { a.remove = true; G.actors.splice(i, 1); if (a.owner) { const k = a.owner.summons.indexOf(a); if (k >= 0) a.owner.summons.splice(k, 1); } } } else if (a.kind === 'hero') a.body.step(geo, dt, 0, {}); continue; }
       if (a.dots.length) tickDots(a, dt);
-      if (a.kind === 'mob') { if (Math.abs(a.x - P.x) < 2600 || a.aggro) tickMob(a, dt); }
+      if (a.kind === 'mob') { if (Math.abs(a.x - P.x) < 2600 || a.aggro) { try { tickMob(a, dt); } catch (e) { if (!a._err) { a._err = true; console.error('mob tick failed', a.def && a.def.id, e); } } } }
       else if (a.kind === 'summon') tickSummon(a, dt);
       else if (a.kind === 'hero') {
         // regeneration; rage ebbs away out of battle
         if (a.cls === 'barbarian') { if (!a.target) a.mp = Math.max(0, a.mp - dt * 3); } else a.mp = Math.min(a.maxMp, a.mp + (a.maxMp * 0.012 + 0.6) * dt);
         a.hp = Math.min(a.maxHp, a.hp + (a.stats.regen + (G.map.def.kind === 'town' ? a.maxHp * 0.05 : 0)) * dt);
         if (a.potT > 0) a.potT -= dt;
-        if (a !== P && a.brain) a.brain.tick(dt);
+        if (a !== P && a.brain) { try { a.brain.tick(dt); } catch (e) { if (!a._err) { a._err = true; console.error('hero tick failed', a.name, e); } } }
       }
     }
     for (const h of G.heroes) if (h.pet) tickPet(h, dt);
@@ -257,6 +257,7 @@ export const game = {
     G.parts.draw(rd, false, vx0, vx1);
     drawTerrain(rd, M);
     const vis = G.actors.filter(a => a.x > vx0 && a.x < vx1);
+    { const P = G.player, L = light, dark = M.scene.theme.backwall ? 0.2 : 0.1; rd.quad(SHAPES.glow, P.x - 240, P.cy - 220, 480, 440, [L[0], L[1] * 0.95, L[2] * 0.85, dark], null, 1); }        // the hero carries a little light
     for (const a of vis) if (!a.body.fly) drawShadow(rd, a);
     for (const d of G.drops) if (d.x > vx0 && d.x < vx1) drawDrop(rd, d);
     const order = { npc: 0, mob: 1, summon: 2, hero: 3 };

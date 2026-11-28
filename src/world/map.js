@@ -54,13 +54,14 @@ export async function loadMap(id, from, inst) {
   // spawn points: spread over the footholds by length, away from the doors
   const plats = geo.plats.filter(p => !p.small && (def.kind !== 'town'));
   const total = plats.reduce((s, p) => s + (p.x2 - p.x1), 0);
-  const scale = inst ? (inst.raid ? 1.5 : 1.15) : 1;
+  const scale = inst ? (inst.raid ? 1.5 : 1.15) : 1.6;
   const place = (mobId, opts = {}) => {
     for (let tries = 0; tries < 12; tries++) {
       let t = r() * total, p = plats[0]; for (const q of plats) { t -= q.x2 - q.x1; if (t <= 0) { p = q; break; } }
       const x = p.x1 + 50 + r() * (p.x2 - p.x1 - 100);
       if (M.portals.some(po => Math.abs(po.x - x) < 330 && Math.abs(po.y - p.y) < 60) && tries < 10) continue;
-      if (M.spawns.some(s => s.plat === p && Math.abs(s.x - x) < 70) && tries < 8) continue;
+      if (geo.ropes.some(q => Math.abs(q.x - x) < 130 && (Math.abs(q.y1 - p.y) < 6 || Math.abs(q.y2 + 14 - p.y) < 30)) && tries < 11) continue;
+      if (M.spawns.some(s => s.plat === p && Math.abs(s.x - x) < 56) && tries < 8) continue;
       const s = { mob: mobId, x, y: p.y, plat: p, alive: false, t: 0, respawn: inst ? Infinity : 0, ...opts }; M.spawns.push(s); return s;
     }
   };

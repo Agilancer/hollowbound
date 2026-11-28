@@ -303,7 +303,13 @@ export function drawPortal(rd, x, y, col, rift) {
   if (rift) for (let i = 0; i < 3; i++) { const a = t * (1.3 + i * 0.4) + i * 2.1; rd.quad(SHAPES.shard, x + Math.cos(a) * 92 - 7, cy + Math.sin(a) * 120 - 14, 14, 28, [col[0] * 0.6, col[1] * 0.6, col[2] * 0.6, 1]); }
   if (G.frame % 4 === 0) G.parts.add({ shape: Math.random() < 0.5 ? 'star' : 'glow', x: x + (Math.random() - 0.5) * 120, y: y - Math.random() * 16, vy: -70 - Math.random() * 130, vx: (Math.random() - 0.5) * 30, life: 1.4, size: 6 + Math.random() * 8, size2: 1, col, front: Math.random() < 0.4 });
 }
-export function drawFront(rd, M) { const S = M.scene; if (S) drawProps(rd, S.props.front, S, 0.45, G.cam.x, G.cam.x + G.cam.viewW, null, 0.85); }
+export function drawFront(rd, M) {
+  const S = M.scene; if (!S) return; const cam = G.cam;
+  drawProps(rd, S.props.front, S, 0.45, cam.x, cam.x + cam.viewW, null, 0.85);
+  // ground mist: slow banks of fog rolling along the lowest ground, in the colour of the sky's haze
+  const f = S.theme.sky.fog, gy = M.geo.groundY, t = G.time, a = (S.theme.backwall ? 0.07 : 0.13) * Math.min(1, f[3] * 2 + 0.3);
+  for (let i = 0; i < 7; i++) { const w = 620 + (i % 3) * 180, x = ((i * 517 + t * (14 + i * 3)) % (cam.viewW + w * 2)) - w + cam.x - ((cam.x * 0.15) % 1), y = gy - 150 - (i % 4) * 34 + Math.sin(t * 0.3 + i) * 12; rd.quad(SHAPES.smoke, x, y, w, 250, [f[0] * 1.6 + 0.08, f[1] * 1.6 + 0.08, f[2] * 1.6 + 0.1, a], null, 0.25); }
+}
 function drawProps(rd, list, S, k, vx0, vx1, cool, alpha = 1) { const L = S.light, c = cool || [1, 1, 1], t = [L[0] * k * c[0], L[1] * k * c[1], L[2] * k * c[2], alpha]; for (const p of list) { if (p.x < vx0 - 420 || p.x > vx1 + 420) continue; drawProp(rd, p.s, p.x, p.y, p.flip, p.d.light && k > 0.5 ? [1, 1, 1, 1] : t); } }
 function drawProp(rd, s, x, y, flip, tint) {
   const r = s.r; if (!r || r.layer < 0) return;
