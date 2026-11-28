@@ -4,8 +4,9 @@
 // its way over ropes, drops and ledges with a small platform graph.
 import { G, rnd, ri, clamp, pick, chance } from '../state.js';
 import { TILE, SKILLS } from '../data/game.js';
-import { hit, heal, sfxAt } from './combat.js';
-import { spawnProj, blast, zone, nearestFoe, flashFx } from './effects.js';
+import { hit, heal, sfxAt, elemRgb, elemCore } from './combat.js';
+import { spawnProj, blast, zone, beam, nearestFoe, flashFx, spr } from './effects.js';
+import { SHAPES } from '../gfx/fx.js';
 import { cast, ready, reach, costOf } from './skillrun.js';
 import { dropTo } from './body.js';
 
@@ -37,19 +38,27 @@ export function tickMob(m, dt) {
         if (next && next.y < b.plat.y) { want.jump = true; }                         // a ground step up: hop it
         else if (next) { /* step down: walk off */ }
         else if (tg.y > m.y + 60) { m.edgeT = (m.edgeT || 0) + dt; if (m.edgeT < 1.2) move = 0; }
+        else if (tg.body.rope) { m.pace = (m.pace || 0) + dt; move = Math.sin(m.pace * 1.3 + m.uid) > 0 ? -move : 0; }
         else move = 0;
       } else m.edgeT = 0;
     }
+    if (tg.body.rope && !m.rangedAtk && !b.fly && adx < 70) { m.pace = (m.pace || 0) + dt; move = Math.sin(m.pace * 1.6 + m.uid) > 0 ? 1 : -1; if (b.plat) { const nx = m.x + move * 30; if (nx < b.plat.x1 + 12 || nx > b.plat.x2 - 12) move = -move; } m.aggroT -= dt * 2; }
+    if (special(m, tg, dt, adx, dy)) { /* a signature move is under way */ } else
     attack(m, tg, dt, adx, dy);
     // out of reach on another foothold for a while: it leaps to where its quarry stands
     if (!b.fly && tg.body.plat && b.plat && tg.body.plat !== b.plat && Math.abs(tg.y - m.y) > 60 && !m.rangedAtk || (G.map.instance && adx > 1200)) { m.unreach = (m.unreach || 0) + dt; if (m.unreach > (G.map.instance ? 5 : 9) && tg.body.plat) { m.unreach = 0; const p = tg.body.plat, nx = clamp(tg.x + (m.x > tg.x ? 1 : -1) * rnd(110, 200), p.x1 + 20, p.x2 - 20); G.parts.burst(m.x, m.cy, 10, { shape: 'smoke', speed: 80, life: 0.6, size: 40, size2: 80, col: [0.2, 0.15, 0.2], add: 0, a: 0.6 }); b.x = nx; b.y = p.y; b.plat = p; b.vx = b.vy = 0; m.spawnT = 0.3; m.atkT = Math.max(m.atkT, 0.8); } } else m.unreach = 0;
   } else {
     // idle wander: every ~1.6s pick stand / left / right; turn at the edge of the foothold
     m.thinkT -= dt;
-    if (m.thinkT <= 0) { m.thinkT = rnd(1.1, 2.4); m.move = pick([0, 0, -1, 1]); }
+    if (m.thinkT <= 0) {
+      // mostly on the move: a stroll of a few seconds one way, a short pause, then on again
+      m.thinkT = rnd(1.4, 4.2); m.move = pick([0, -1, 1, -1, 1, m.move || 1]);
+      if (b.plat && !m.move) { const rope = geo.ropes.find(q => Math.abs(q.x - m.x) < 120 && (Math.abs(q.y1 - b.plat.y) < 6 || Math.abs(q.y2 + 14 - b.plat.y) < 30)); if (rope) { m.move = m.x >= rope.x ? 1 : -1; m.thinkT = rnd(1.2, 2.2); } }   // never stand guard on a rope
+      if (!m.move) m.thinkT = rnd(0.6, 1.4);
+    }
     move = m.move;
     if (b.plat && move) { const nx = m.x + move * 30; if (nx < b.plat.x1 + 12 || nx > b.plat.x2 - 12) { m.move = move = -move; } }
-    if (m.spawn && Math.abs(m.x - m.spawn.x) > 520) m.move = move = Math.sign(m.spawn.x - m.x);
+
     if (b.fly) { const hy = (m.spawn ? m.spawn.y : geo.groundY) - 130; want.up = m.y > hy + 30; want.down = m.y < hy - 30; }
   }
   if (st.stun > 0 || st.freeze > 0 || m.windup > 0) move = 0;
@@ -65,10 +74,10 @@ export function tickMob(m, dt) {
   }
 }
 function attack(m, tg, dt, adx, dy) {
-  if (m.windup > 0) { m.windup -= dt; if (m.windup <= 0 && m.pending) { const f = m.pending; m.pending = null; if (!m.dead && m.status.stun <= 0 && m.status.freeze <= 0) f(); } return; }
+  if (m.windup > 0) { m.windup -= dt; if (m.windup <= 0 && m.pending) { const f = m.pending; m.pending = null; if (!m.dead && m.status.stun <= 0 && m.status.freeze <= 0) { try { f(); } catch (e) { console.error('mob move failed', m.def && m.def.id, e); } } } return; }
   m.atkT -= dt; if (m.atkT > 0 || m.status.stun > 0 || m.status.freeze > 0) return;
   const el = m.el, dmg = () => ({ amount: m.dmg * rnd(0.85, 1.15) * (m.status.weaken > 0 ? 0.7 : 1), crit: false });
-  const tele = (t, f) => { m.windup = t; m.pending = f; m.flash = 0.6; m.flashCol = [1, 0.3, 0.2]; m.castT = 1; };
+  const tele = (t, f) => { m.windup = t; m.pending = f; m.flash = 0.6; m.flashCol = [1, 0.3, 0.2]; m.castT = 1; if (m.boss || m.elite) { const d = { t: 0, danger: { x: m.x, y: m.cy, r: m.w * 0.5 + 190 }, upd(dt) { this.t += dt; if (this.t >= t || m.dead) { this.danger = null; return false; } return true; }, draw() {} }; G.effects.push(d); } };
   if (m.boss) return bossAttack(m, tg, adx, dy, dmg, tele);
   const reachM = m.w * 0.5 + 58;
   if (m.ai === 'ranged' || m.ai === 'beamer') {
@@ -83,6 +92,57 @@ function attack(m, tg, dt, adx, dy) {
     if (adx < 420 && adx > 120 && Math.abs(dy) < 60) { m.atkT = rnd(3, 4.5); const f = Math.sign(tg.x - m.x) || 1; tele(0.5, () => { m.body.vx = f * 720; m.lunge = 1; m.stagger = 0.01; let t = 0; const seen = new Set(); G.effects.push({ upd(d) { t += d; m.body.vx = f * 720 * (1 - t / 0.5); for (const h of G.heroes) { if (seen.has(h) || h.dead || h.team === m.team) continue; if (Math.abs(h.x - m.x) < 60 && Math.abs(h.cy - m.cy) < 80) { seen.add(h); hit(m, h, m.dmg * 1.4, { el: 'phys', kb: 1.4 }); } } return t < 0.5 && !m.dead; }, draw() {} }); }); }
     else if (adx < reachM && Math.abs(dy) < 90) melee(m, tg, dmg, reachM);
   } else if (adx < reachM && Math.abs(dy) < 90) melee(m, tg, dmg, reachM);
+}
+// Signature moves. Each creature has two, picked from the set that suits its temperament by a hash of its id,
+// so a Gravehound always pounces and howls while a Crowmask Sneak always vanishes and throws knives.
+const hashId = (s) => { let h = 2166136261; for (let i = 0; i < s.length; i++) { h ^= s.charCodeAt(i); h = Math.imul(h, 16777619); } return h >>> 0; };
+const MOVESETS = {
+  melee: ['pounce', 'whirl', 'spikes', 'frenzy', 'slam', 'vanish', 'roar', 'cleave'], brute: ['slam', 'spikes', 'quake', 'roar', 'cleave', 'boulder'], swarm: ['pounce', 'frenzy', 'vanish', 'spit'],
+  charger: ['pounce', 'quake', 'frenzy', 'cleave'], ranged: ['volley', 'bombs', 'vanish', 'snare', 'rain'], caster: ['rain', 'orbs', 'snare', 'vanish', 'ward', 'beam'], beamer: ['beam', 'orbs', 'rain'],
+  nova: ['quake', 'orbs', 'ward', 'spikes'], exploder: ['pounce', 'frenzy'], fly: ['dive', 'volley', 'orbs', 'spit'], boss: [],
+};
+export function movesOf(m) { if (m.moves) return m.moves; const set = MOVESETS[m.ai] || MOVESETS.melee, h = hashId(m.def.id); const a = set[h % set.length]; let b2 = set[(h >>> 8) % set.length]; if (b2 === a) b2 = set[(set.indexOf(a) + 1) % set.length]; return (m.moves = [a, b2]); }
+const mark = (m, x, y, r, t) => { const d = { t: 0, danger: { x, y, r }, upd(dt) { this.t += dt; if (this.t >= t || m.dead) { this.danger = null; return false; } return true; }, draw(rd) { const u = this.t / t, c = elemRgb(m.el); spr(rd, SHAPES.ring, x, y, r * 2 * (0.5 + 0.5 * u), 30, 0, [c[0], c[1], c[2], 0.3 + 0.5 * u], 1); } }; G.effects.push(d); };
+function special(m, tg, dt, adx, dy) {
+  if (m.boss || m.windup > 0 || m.busyT > 0) { if (m.busyT > 0) m.busyT -= dt; return m.busyT > 0; }
+  m.spT = (m.spT ?? rnd(2.5, 6)) - dt; if (m.spT > 0 || m.status.stun > 0 || m.status.freeze > 0 || Math.abs(dy) > 170 || adx > 560) return false;
+  const mv = movesOf(m), name = mv[(m.spN = (m.spN || 0) + 1) % 2], el = m.el, b = m.body, f = Math.sign(tg.x - m.x) || 1, geo = G.map.geo;
+  const D = (k = 1) => () => ({ amount: m.dmg * k * rnd(0.85, 1.15) * (m.status.weaken > 0 ? 0.7 : 1), crit: false });
+  const wind = (t, fn) => { m.windup = t; m.pending = fn; m.flash = 0.7; m.flashCol = elemRgb(el === 'phys' ? 'fire' : el); m.castT = 1; };
+  const gy = (x) => { const p = dropTo(geo, x, tg.y - 60); return p ? p.y : tg.y; };
+  m.spT = rnd(5, 9) * (m.elite ? 0.7 : 1); b.face = f;
+  switch (name) {
+    case 'pounce': if (adx < 90 || adx > 420 || !b.plat) return (m.spT = 1, false);
+      wind(0.35, () => { b.plat = null; b.vy = -560; b.vx = clamp((tg.x - m.x) / 0.42, -900, 900); m.lunge = 1; m.busyT = 0.5; let t = 0; G.effects.push({ upd(d) { t += d; if (m.dead) return false; if (t > 0.12 && b.plat) { b.vx = 0; m.squash = -0.25; blast({ owner: m, x: m.x, y: m.y - 30, r: 85, dmg: D(1.2), el: 'phys', hopts: { kb: 1.1 } }); return false; } return t < 1.4; }, draw() {} }); }); return true;
+    case 'slam': if (adx > 200) return (m.spT = 1, false);
+      mark(m, m.x + f * 70, m.y - 4, 150, 0.7); wind(0.7, () => { m.squash = -0.3; G.cam.shake = Math.max(G.cam.shake, 6); blast({ owner: m, x: m.x + f * 70, y: m.y - 40, r: 150, ry: 80, dmg: D(1.5), el, hopts: { kb: 1.4, stun: 0.5 }, big: true }); }); return true;
+    case 'quake': { mark(m, m.x, m.y - 4, 210, 0.8); wind(0.8, () => { m.squash = -0.3; G.cam.shake = Math.max(G.cam.shake, 8); for (const s2 of [-1, 1]) { let i = 0, t = 0; G.effects.push({ upd(d) { t += d; while (t > 0.07 && i < 6) { t -= 0.07; i++; const x = m.x + s2 * i * 62; blast({ owner: m, x, y: gy(x) - 26, r: 52, dmg: D(0.9), el, hopts: { kb: 0.8 }, pillar: i % 2 === 0, quiet: i % 2 === 1 }); } return i < 6 && !m.dead; }, draw() {} }); } }); return true; }
+    case 'spikes': if (adx > 480) return (m.spT = 1, false);
+      { const x0 = m.x; for (let i = 1; i <= 7; i++) mark(m, x0 + f * i * 60, m.y - 4, 34, 0.55 + i * 0.07); wind(0.5, () => { let i = 0, t = 0; G.effects.push({ upd(d) { t += d; while (t > 0.07 && i < 7) { t -= 0.07; i++; const x = x0 + f * i * 60; blast({ owner: m, x, y: gy(x) - 34, r: 40, ry: 70, dmg: D(1.1), el, hopts: { kb: 0.7 }, pillar: true, quiet: i % 2 === 0 }); for (let k = 0; k < 3; k++) G.parts.add({ shape: 'shard', x: x + rnd(-14, 14), y: gy(x), vy: -rnd(260, 520), g: 1500, life: 0.5, size: rnd(12, 22), col: elemCore(el), add: 0.3 }); } return i < 7 && !m.dead; }, draw() {} }); }); return true; }
+    case 'whirl': if (adx > 150) return (m.spT = 1, false);
+      wind(0.3, () => { m.busyT = 1.1; let t = 0, tk = 0; G.effects.push({ upd(d) { t += d; tk -= d; m.spin = 1; b.vx = f * 90; if (tk <= 0) { tk += 0.22; for (const h of G.heroes) if (!h.dead && h.team !== m.team && Math.abs(h.x - m.x) < m.w * 0.5 + 80 && Math.abs(h.cy - m.cy) < 100) hit(m, h, m.dmg * 0.6, { el: 'phys', kb: 0.5 }); flashFx({ shape: 'slash', follow: m, ox: 0, oy: 0, w: m.w + 150, h: m.h * 0.8, flip: (t * 9 | 0) % 2 === 0, col: [1, 0.85, 0.7], dur: 0.18, a: 0.6 }); } return t < 1.1 && !m.dead; }, draw() {} }); }); return true;
+    case 'cleave': if (adx > 170) return (m.spT = 1, false);
+      mark(m, m.x + f * 80, m.y - 4, 130, 0.5); wind(0.5, () => { m.lunge = 1; for (const h of G.heroes) if (!h.dead && h.team !== m.team && (h.x - m.x) * f > -30 && Math.abs(h.x - m.x) < m.w * 0.5 + 150 && Math.abs(h.cy - m.cy) < 120) hit(m, h, m.dmg * 1.6, { el: 'phys', kb: 1.5, bleed: true }); flashFx({ shape: 'slash', follow: m, ox: f * (m.w * 0.5 + 40), oy: 0, w: m.w + 190, h: m.h * 1.3, flip: f < 0, col: [1, 0.3, 0.25], dur: 0.2, grow: 0.2 }); }); return true;
+    case 'frenzy': m.buffT = 6; m.aura = [1, 0.2, 0.15]; m.stats.speed *= 1.45; m.frenzy = true; flashFx({ shape: 'ring', follow: m, ox: 0, oy: 0, w: 60, h: 60, col: [1, 0.2, 0.15], dur: 0.35, grow: 2.5 }); G.game.later(6, () => { if (m.frenzy) { m.frenzy = false; m.stats.speed /= 1.45; if (!m.elite) m.aura = null; } }); m.atkT = 0; return false;
+    case 'roar': if (adx > 260) return (m.spT = 1, false);
+      wind(0.45, () => { sfxAt('boss_roar', m, 0.35); flashFx({ shape: 'ring', follow: m, ox: 0, oy: 0, w: 80, h: 60, col: [0.9, 0.85, 0.7], dur: 0.45, grow: 5 }); for (const h of G.heroes) if (!h.dead && h.team !== m.team && Math.abs(h.x - m.x) < 280 && Math.abs(h.cy - m.cy) < 140) { h.status.slow = Math.max(h.status.slow, 2.5); h.status.weaken = Math.max(h.status.weaken, 4); h.body.vx = Math.sign(h.x - m.x) * 300; } for (const o of G.actors) if (o.kind === 'mob' && !o.dead && o !== m && Math.abs(o.x - m.x) < 420 && !o.aggro) { o.aggro = tg; o.aggroT = 10; } }); return true;
+    case 'vanish': if (!tg.body.plat) return (m.spT = 1, false);
+      wind(0.3, () => { const p = tg.body.plat || b.plat; if (!p) return; const nx = clamp(tg.x - tg.face * 70, p.x1 + 20, p.x2 - 20); G.parts.burst(m.x, m.cy, 12, { shape: 'smoke', speed: 90, life: 0.6, size: 36, size2: 80, col: [0.12, 0.1, 0.16], add: 0, a: 0.7 }); b.x = nx; b.y = p.y; b.plat = p; b.vx = b.vy = 0; b.face = tg.x > nx ? 1 : -1; m.spawnT = 0.25; m.atkT = 0.25; G.parts.burst(nx, p.y - m.h * 0.5, 12, { shape: 'smoke', speed: 90, life: 0.6, size: 36, size2: 80, col: [0.12, 0.1, 0.16], add: 0, a: 0.7 }); }); return true;
+    case 'volley': wind(0.45, () => { const base = Math.atan2(tg.cy - m.cy, tg.x - m.x); for (let i = -1; i <= 1; i++) spawnProj({ owner: m, x: m.x + f * 20, y: m.cy, vx: Math.cos(base + i * 0.16) * 470, vy: Math.sin(base + i * 0.16) * 470, dmg: D(0.7), el, fx: el === 'phys' ? 'arrow' : 'orb', hopts: { kb: 0.5 }, range: 680 }); sfxAt('shoot', m, 0.4); }); return true;
+    case 'bombs': for (let i = 0; i < 3; i++) { const x = tg.x + (i - 1) * 110; mark(m, x, gy(x) - 4, 70, 0.95 + i * 0.12); }
+      wind(0.3, () => { for (let i = 0; i < 3; i++) { const x = tg.x + (i - 1) * 110 + rnd(-20, 20), T = 0.65 + i * 0.12; spawnProj({ owner: m, x: m.x, y: m.cy - 20, vx: (x - m.x) / T, vy: -420, grav: 1300, dmg: D(1.1), el: el === 'phys' ? 'fire' : el, fx: 'bomb', hopts: { kb: 1 }, range: 2000, exp: 75 }); } }); return true;
+    case 'spit': wind(0.3, () => { const T = 0.6, e2 = el === 'phys' ? 'poison' : el; spawnProj({ owner: m, x: m.x + f * 16, y: m.cy, vx: (tg.x - m.x) / T, vy: -300, grav: 1000, dmg: D(0.8), el: e2, fx: 'blob', hopts: { poison: true, slow: 1.5, kb: 0.3 }, range: 1500, exp: 55 }); }); return true;
+    case 'rain': { const cx = tg.x; mark(m, cx, gy(cx) - 4, 200, 1.5); wind(0.4, () => { for (let i = 0; i < 6; i++) { const x = cx + rnd(-180, 180); blast({ owner: m, x, y: gy(x) - 30, r: 58, dmg: D(0.9), el, hopts: { kb: 0.6 }, delay: 0.6 + i * 0.16, pillar: true, quiet: i % 2 === 1 }); } sfxAt('cast', m, 0.5); }); return true; }
+    case 'orbs': wind(0.4, () => { for (let i = 0; i < 4; i++) { const a = -Math.PI / 2 + (i - 1.5) * 0.5; spawnProj({ owner: m, x: m.x, y: m.cy - 20, vx: Math.cos(a) * 240 + f * 120, vy: Math.sin(a) * 240, dmg: D(0.75), el, fx: 'orb', hopts: { kb: 0.5 }, range: 1200, home: true }); } sfxAt('cast_arcane', m, 0.4); }); return true;
+    case 'snare': { const x = tg.x; mark(m, x, gy(x) - 4, 110, 0.8); wind(0.8, () => { zone({ owner: m, x, y: gy(x), rx: 110, ry: 80, dur: 4.5, tick: 0.6, dmg: D(0.3), el: el === 'phys' ? 'shadow' : el, hopts: { slow: 1.2 }, style: 'field' }); }); return true; }
+    case 'ward': m.inv = 2.2; m.aura = elemRgb(el); flashFx({ shape: 'ring', follow: m, ox: 0, oy: 0, w: m.w + 60, h: m.h + 40, col: elemRgb(el), dur: 2.2, grow: 0.15, a: 0.8 }); G.game.later(2.2, () => { if (!m.elite && !m.frenzy) m.aura = null; }); m.atkT = 0; return false;
+    case 'beam': if (Math.abs(dy) > 70) return (m.spT = 1, false);
+      wind(0.7, () => { m.busyT = 1.0; beam({ owner: m, dur: 1.0, len: 430, thick: 22, dmg: D(0.35), el: el === 'phys' ? 'arcane' : el, hopts: {}, tick: 0.2, origin: () => [m.x + m.face * m.w * 0.4, m.cy - m.h * 0.15] }); }); return true;
+    case 'boulder': wind(0.6, () => { const T = 0.8; mark(m, tg.x, gy(tg.x) - 4, 95, T); spawnProj({ owner: m, x: m.x, y: m.y - m.h, vx: (tg.x - m.x) / T, vy: -520, grav: 1300, dmg: D(1.6), el: 'phys', fx: 'rock', hopts: { kb: 1.4, stun: 0.6 }, range: 2200, exp: 95, size: 1.8 }); }); return true;
+    case 'dive': if (!b.fly) return (m.spT = 1, false);
+      wind(0.4, () => { m.busyT = 0.7; const sx = m.x, sy = m.y, tx = tg.x, ty = tg.y - 10; let t = 0, hitOnce = false; G.effects.push({ upd(d) { t += d; const u = Math.min(1, t / 0.7), k = u < 0.5 ? u * 2 : 2 - u * 2; b.x = sx + (tx - sx) * Math.min(1, u * 1.6); b.y = sy + (ty - sy) * k; m.lunge = 1; if (!hitOnce && u > 0.4) for (const h of G.heroes) if (!h.dead && h.team !== m.team && Math.abs(h.x - m.x) < 70 && Math.abs(h.cy - m.cy) < 90) { hit(m, h, m.dmg * 1.4, { el: 'phys', kb: 1.2 }); hitOnce = true; } return u < 1 && !m.dead; }, draw() {} }); }); return true;
+  }
+  return false;
 }
 function melee(m, tg, dmg, reachM) {
   m.atkT = rnd(1.1, 1.9) / (m.ai === 'swarm' ? 1.5 : 1); m.windup = 0.28; m.lunge = 0.5;
@@ -119,8 +179,8 @@ export function buildNav(geo) {
   }
   P.forEach((p, i) => {
     if (p.ground) return;
-    for (const x of [p.x1 - 24, p.x2 + 24]) { const q = dropTo(geo, clamp(x, 40, geo.w - 40), p.y + 6); if (q) add(i, ix.get(q), { type: 'walkoff', x, dir: x < p.x1 ? -1 : 1 }); }
-    for (const f of [0.25, 0.5, 0.75]) { const x = p.x1 + (p.x2 - p.x1) * f; let q = null; for (const o of P) if (o !== p && x >= o.x1 && x <= o.x2 && o.y > p.y + 10 && (!q || o.y < q.y)) q = o; if (q) add(i, ix.get(q), { type: 'drop', x }); }
+    for (const x of [p.x1 - 45, p.x2 + 45]) { const q = dropTo(geo, clamp(x, 40, geo.w - 40), p.y + 6), q2 = dropTo(geo, clamp(x < p.x1 ? x + 30 : x - 30, 40, geo.w - 40), p.y + 6); if (q && q === q2) add(i, ix.get(q), { type: 'walkoff', x, dir: x < p.x1 ? -1 : 1, edge: x < p.x1 ? p.x1 : p.x2 }); }
+    for (const f of [0.25, 0.5, 0.75]) { const x = p.x1 + (p.x2 - p.x1) * f; let q = null; for (const o of P) if (o !== p && x >= o.x1 && x <= o.x2 && o.y > p.y + 10 && (!q || o.y < q.y)) q = o; if (q && x >= q.x1 + 40 && x <= q.x2 - 40) add(i, ix.get(q), { type: 'drop', x }); }
     // hop up onto this ledge from something just below it
     for (const o of P) { if (o === p || o.y <= p.y || o.y - p.y > 108) continue; const lo = Math.max(o.x1, p.x1 - 70), hi = Math.min(o.x2, p.x2 + 70); if (lo < hi) { const x = clamp((p.x1 + p.x2) / 2, lo, hi); add(ix.get(o), i, { type: 'jump', x, tx: clamp(x, p.x1 + 16, p.x2 - 16) }); } }
   });
@@ -142,20 +202,22 @@ export class Bot {
   go(x, plat, tol = 26) {
     const h = this.h, b = h.body, nav = G.map.nav, w = this.want;
     if (b.rope) {                       // on a rope: keep climbing the way the route wants
-      const l = this.link;
+      const l = this.link; if (plat) this.ropeTo = plat;
       if (l && l.type === 'rope' && l.rope === b.rope) { if (l.up) w.up = true; else w.down = true; } else if (plat && plat.y > h.y) w.down = true; else w.up = true;
       return false;
     }
-    const cur = b.plat; if (!cur) { this.move = Math.sign(x - h.x) * (Math.abs(x - h.x) > 20 ? 1 : 0); return false; }
+    // in the air: keep the heading the jump was made with (a hop up a step or onto a ledge must carry through)
+    const cur = b.plat; if (!cur) { this.move = this.airDir != null ? this.airDir : Math.sign(x - h.x) * (Math.abs(x - h.x) > 20 ? 1 : 0); return false; }
+    this.airDir = null;
     if (!plat || plat === cur) { this.link = null; const dx = x - h.x; if (Math.abs(dx) <= tol) return true; this.move = Math.sign(dx); this.unstick(); return false; }
     const l = this.link = nextLink(nav, nav.ix.get(cur), nav.ix.get(plat));
     if (!l) { const dx = x - h.x; this.move = Math.abs(dx) > tol ? Math.sign(dx) : 0; return Math.abs(dx) <= tol; }
     const dx = l.x - h.x;
     if (l.type === 'rope') { if (Math.abs(dx) > 9) this.move = Math.sign(dx); else { this.move = 0; b.vx = 0; if (l.up) w.up = true; else w.down = true; } }
-    else if (l.type === 'drop') { if (Math.abs(dx) > 30) this.move = Math.sign(dx); else { w.down = true; w.jump = true; } }
-    else if (l.type === 'walkoff') { this.move = l.dir; }
-    else if (l.type === 'step') { this.move = l.dir; if (l.up && Math.abs(dx) < 60) w.jump = true; }
-    else if (l.type === 'jump') { if (Math.abs(dx) > 34) this.move = Math.sign(dx); else { w.jump = true; this.move = Math.sign(l.tx - h.x) || h.face; } }
+    else if (l.type === 'drop') { if (Math.abs(dx) > 14) { this.move = Math.sign(dx); if (Math.abs(dx) < 60 && Math.abs(b.vx) > 90) b.vx = Math.sign(b.vx) * 90; } else { b.vx = 0; w.down = true; w.jump = true; this.airDir = 0; } }
+    else if (l.type === 'walkoff') { this.move = l.dir; this.airDir = 0; if (Math.abs(l.edge - h.x) < 50 && Math.abs(b.vx) > 80) b.vx = Math.sign(b.vx) * 80; }      // step off the edge, do not sprint off it
+    else if (l.type === 'step') { this.move = l.dir; this.airDir = l.dir; if (l.up && Math.abs(dx) < 60) w.jump = true; }
+    else if (l.type === 'jump') { if (Math.abs(dx) > 34) this.move = Math.sign(dx); else { w.jump = true; this.move = Math.sign(l.tx - h.x) || 0; this.airDir = this.move; } }
     this.unstick();
     return false;
   }
@@ -167,7 +229,10 @@ export class Bot {
       if (!h.enemyOf(o)) continue; if (f && !f(o) && !(o.aggro === h && Math.abs(o.x - h.x) < 320 && Math.abs(o.y - h.y) < 90)) continue;
       const dx = Math.abs(o.x - h.x), dy = Math.abs(o.y - h.y); if (dx > range) continue;
       let s = dx + dy * 2.2; if (o.body.plat === h.body.plat) s -= 260; if (o.aggro === h) s -= 300; if (o.boss && !G.map.instance) s += 400;
-      if (h.fake && o.tagged && o.tagged !== h && o.tagged.kind === 'hero' && !h.fake.bad && !h.inParty) s += 500;   // polite players leave your kills alone
+      if (dx > 700) s += 1500 + dx;                                  // far quarry only when nothing is near
+      if (o === h.target) s -= 220;                                  // stick with what we are fighting
+      if (h.fake && !h.inParty && o.tagged && o.tagged !== h && (o.tagged === G.player || o.tagged.inParty)) { if (!h.fake.bad) continue; s += 600; }   // only the rude ones steal your kills
+      else if (h.fake && o.tagged && o.tagged !== h && o.tagged.kind === 'hero' && !h.fake.bad && !h.inParty) s += 500;
       if (s < bs) { bs = s; best = o; }
     }
     return best;
@@ -205,10 +270,10 @@ export class Bot {
   /** Fight tg: close in, keep range if ranged, throw skills. */
   fight(tg) {
     const h = this.h; let dx = tg.x - h.x, adx = Math.abs(dx), dy = Math.abs(tg.y - h.y), basic = SKILLS[h.data.basic];
-    const want = h.ranged ? Math.min(380, reach(basic) * 0.75) : Math.max(60, reach(basic) - 34 + tg.w * 0.35);
+    const slot = (h.uid % 5), want = (h.ranged ? Math.min(380, reach(basic) * 0.75) + slot * 16 : Math.max(60, reach(basic) - 34 + tg.w * 0.35)) + (h.inParty && !h.ranged ? slot * 9 : 0);
     h.target = tg;
     if (!h.body.rope && h.body.plat && (adx > want + 80 || dy > 50)) { const b = this.blocker(); if (b && b !== tg) { tg = b; h.target = b; return this.fight(b); } }
-    if (h.body.rope) { if (dy > 50 && tg.body.plat) { this.go(tg.x, tg.body.plat, want); return; } }      // mid-climb: finish it (or let go if the quarry came to us)
+    if (h.body.rope) { this.go(tg.x, this.ropeTo || tg.body.plat || null, want); return; }      // on a rope: always finish the climb and step off before fighting      // mid-climb: finish it (or let go if the quarry came to us)
     else if (tg.body.plat && h.body.plat && tg.body.plat !== h.body.plat && dy > 50 && !tg.body.fly) { this.go(tg.x, tg.body.plat, want); if (!(h.ranged && adx < 460 && dy < 150)) return; }
     else if (adx > want) this.move = Math.sign(dx);
     else if (h.ranged && adx < 130 && !tg.boss && this.t > 0) this.move = -Math.sign(dx);
@@ -234,7 +299,8 @@ export class Bot {
     if (this.wait > 0) { this.wait -= dt; }
     else if (g.type === 'grind' || g.type === 'duel') {
       let tg = h.target; this.scan = (this.scan || 0) - dt;
-      if (!tg || tg.dead || tg.remove || !h.enemyOf(tg) || this.scan <= 0 || (g.filter && !g.filter(tg))) { this.scan = 0.6; const n = this.pickTarget(g.range || 1400); if (n && (!tg || tg.dead || tg.remove || n.aggro === h || Math.abs(n.x - h.x) + 200 < Math.abs(tg.x - h.x))) tg = n; if (tg && (tg.dead || tg.remove)) tg = null; h.target = tg; }
+      const gone = !tg || tg.dead || tg.remove || !h.enemyOf(tg); this.lockT = (this.lockT || 0) - dt;
+      if (gone || (this.scan <= 0 && this.lockT <= 0)) { this.scan = 0.6; const n = this.pickTarget(g.range || 1400); if (n && n !== tg && (gone || (n.aggro === h && tg.aggro !== h) || Math.abs(n.x - h.x) + 260 < Math.abs(tg.x - h.x))) { tg = n; this.lockT = 2; } if (tg && (tg.dead || tg.remove)) tg = null; h.target = tg; }
       if (tg) this.fight(tg);
       else if (g.home) { if (this.go(g.home.x, g.home.plat, 60)) { if (chance(0.01)) g.home = this.roam(); } }
       else { this.roamT = (this.roamT || 0) - dt; if (!this.roamTo || this.roamT <= 0) { this.roamTo = this.roam(); this.roamT = 8; } if (this.go(this.roamTo.x, this.roamTo.plat, 50)) this.roamTo = null; }
@@ -254,10 +320,13 @@ export class Bot {
       if (!g.to) { g.to = this.roam(true); g.stay = rnd(4, 22); }
       if (this.go(g.to.x, g.to.plat, 30)) { g.stay -= dt; if (chance(0.004)) this.want.jump = true; if (g.stay <= 0) g.to = null; h.body.face = g.faceTo ? Math.sign(g.faceTo.x - h.x) || 1 : h.body.face; }
     }
-    if (h.body.rope && !this.want.up && !this.want.down) { this.want.jump = true; if (!this.move) this.move = h.face; }   // nothing to climb for: let go
+    if (h.body.rope && !this.want.up && !this.want.down) { const r = h.body.rope; if (h.y - r.y1 < 140) this.want.up = true; else this.want.down = true; this.move = 0; }   // never jump off a rope: climb to the nearer end
+    if (!h.body.rope) this.ropeTo = null;
+    // a marked patch of ground about to erupt under us: get out of it (unless mid-climb)
+    if (!h.body.rope && h.body.plat) for (const e of G.effects) { const d = e.danger; if (!d || Math.abs(d.y - h.cy) > 160) continue; const dx = h.x - d.x; if (Math.abs(dx) < d.r) { this.move = dx >= 0 ? 1 : -1; this.dodge = 0.2; const p = h.body.plat; if ((this.move > 0 && h.x > p.x2 - 30) || (this.move < 0 && h.x < p.x1 + 30)) this.move = -this.move; this.dodging = 0.25; break; } }
     if (this.move) this.lastMove = this.move;
     if (h.status.stun > 0 || h.status.freeze > 0) { this.move = 0; this.want = {}; }
-    if (h.useT > 0 && !h.whirl) this.move *= h.ranged ? 0.25 : 0.4;
+    if (this.dodge > 0) { this.dodge -= dt; h.useT = Math.min(h.useT, 0); } else if (h.useT > 0 && !h.whirl) this.move *= h.ranged ? 0.25 : 0.4;
     const ev = h.body.step(G.map.geo, dt, this.move, this.want);
     if (ev === 'land') h.squash = -0.14; else if (ev === 'jump') h.squash = 0.1;
   }
