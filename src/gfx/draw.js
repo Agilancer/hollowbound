@@ -80,7 +80,7 @@ export function drawActor(rd, a, light) {
   // outline: the same sprite as a flat silhouette, nudged eight ways behind the real one
   if (G.settings.outlines && !a.dead && a.kind !== 'npc') {
     const oc = a.kind === 'mob' || a.team === 2 ? OUT_RED : a.isPlayer || (a.owner && a.owner.isPlayer) ? OUT_GREEN : OUT_BLUE, d = 1.6, x0 = M[4], y0 = M[5];
-    OT[3] = alpha >= 0.99 ? 0.95 : alpha * alpha * alpha * 0.45; OF[0] = oc[0];          // (8 stacked copies: a blinking body must not leave a solid silhouette) OF[1] = oc[1]; OF[2] = oc[2];
+    OT[3] = alpha >= 0.99 ? 0.95 : alpha * alpha * alpha * 0.45; OF[0] = oc[0]; OF[1] = oc[1]; OF[2] = oc[2];          // (8 stacked copies: a blinking body must not leave a solid silhouette)
     for (let i = 0; i < 8; i++) { M[4] = x0 + OX[i] * d; M[5] = y0 + OY[i] * d; rd.affine(r, M, -sp.ax, -sp.ay, sp.w, sp.h, OT, OF, 0); }
     M[4] = x0; M[5] = y0;
   }

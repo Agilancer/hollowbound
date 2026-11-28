@@ -93,7 +93,7 @@ def downscale(im, tw, th):
     return np.concatenate([np.clip(rgb, 0, 1), al], -1)
 
 
-def pixelize(arr, g, wrap=False, rim=True, cut=0.42):
+def pixelize(arr, g, wrap=False, rim=True, cut=0.42, mode=False):
     """arr (h,w,4) float 0..1 -> uint8 RGBA: hard alpha, graded, quantised, orphans removed, moonlit rim."""
     h, w = arr.shape[:2]
     op = arr[..., 3] >= cut
@@ -119,6 +119,11 @@ def pixelize(arr, g, wrap=False, rim=True, cut=0.42):
         for (y, x) in zip(*np.nonzero(lonely)):
             v = eight[y, x]; v = v[v >= 0]
             if len(v): idx[y, x] = np.bincount(v).argmax()
+    if mode:
+        # 3x3 majority: quiet surfaces read as a few calm shapes, not camouflage noise
+        st = np.stack([nb(idx, dy, dx) for dy in (-1, 0, 1) for dx in (-1, 0, 1)])
+        cnt = np.stack([(st == j).sum(0) for j in range(len(pal))])
+        m2 = cnt.argmax(0); idx = np.where(op, m2, idx)
     out = np.zeros((h, w, 4), np.float32)
     out[op, :3] = pal[idx[op]]; out[op, 3] = 1
     if rim and g['rim'] > 0 and not wrap:
@@ -183,8 +188,9 @@ class Baker:
         mid0, mid1 = x0 + cap, x1 - cap
         lum = (a8[..., :3].astype(np.float32).mean(2) * (a8[..., 3] > 0))
         prof = lum[:, mid0:mid1].mean(0)
-        P, sc = period(prof, 4, max(5, (mid1 - mid0) // 2)) if mid1 - mid0 > 12 else (None, 0)
-        if P and sc > 0.55:
+        lo = max(10, (mid1 - mid0) // 5)
+        P, sc = period(prof, lo, max(lo + 1, (mid1 - mid0) // 2)) if mid1 - mid0 > lo * 2 else (None, 0)
+        if P and P >= lo and sc > 0.6:
             c = (mid0 + mid1) // 2; seg = [c - P // 2, c - P // 2 + P]
         else:
             seg = [mid0, mid1]
@@ -213,11 +219,14 @@ class Baker:
         ref = {'w': tw * AP, 'period': th * AP, 'box': [box[0], 0, box[2], th]}
         return self._add(a8, ref)
 
-    def tile(self, tex, wrap=True, colors=None):
-        """a 128px seamless texture tile at half resolution (one art pixel = 2 world units), graded."""
+    def tile(self, tex, wrap=True, colors=None, kind='ground'):
+        """a 128px seamless texture tile at half resolution (one art pixel = 2 world units), graded. Grounds sit a step
+        below the characters in value; back walls are muted, low-contrast and majority-filtered so they recede."""
         im = image(tex['src']); x, y, w, h = tex['rect']; im = im.crop((x, y, x + w, y + h))
         g = dict(self.g); g['colors'] = colors or 24
-        a8 = pixelize(downscale(im, w // AP, h // AP), g, wrap=True, rim=False, cut=0.0)
+        if kind == 'ground': g['value'] *= 0.84
+        if kind == 'wall': g.update(sat=g['sat'] * 0.55, contrast=0.72, value=g['value'] * 0.8, colors=colors or 14)
+        a8 = pixelize(downscale(im, w // AP, h // AP), g, wrap=True, rim=False, cut=0.0, mode=kind == 'wall')
         a8[..., 3] = 255
         return self._add(a8, {'scale': AP})
 

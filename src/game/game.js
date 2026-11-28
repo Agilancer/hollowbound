@@ -275,7 +275,7 @@ export const game = {
     if (cam.shake > 0) cam.shake = Math.max(0, cam.shake - dt * 40);
     cam.cx = cam.x + cam.viewW / 2;
   },
-  clampCam() { const cam = G.cam, geo = G.map.geo; cam.x = geo.w <= cam.viewW ? (geo.w - cam.viewW) / 2 : clamp(cam.x, 0, geo.w - cam.viewW); cam.y = clamp(cam.y, Math.min(0, geo.h - 150 - cam.viewH), geo.h - 150 - cam.viewH); cam.cx = cam.x + cam.viewW / 2; },
+  clampCam() { const cam = G.cam, geo = G.map.geo; cam.x = geo.w <= cam.viewW ? (geo.w - cam.viewW) / 2 : clamp(cam.x, 0, geo.w - cam.viewW); cam.y = clamp(cam.y, Math.min(0, geo.h - 40 - cam.viewH), geo.h - 40 - cam.viewH); cam.cx = cam.x + cam.viewW / 2; },
 
   render() {
     const rd = G.rd, cam = G.cam, M = G.map;
@@ -303,11 +303,11 @@ export const game = {
     // in a boss fight the boss is drawn again over the spell effects, then its warnings over everything: the two
     // things a player must read never drown in the party's fireworks
     if (G.bossFight) for (const a of vis) if (a.boss && !a.dead) drawActor(rd, a, light);
-    for (const e of G.effects) if (e.over) e.draw(rd);
     drawFront(rd, M);
     // the light pass (gfx/light.js): what spells, blasts and lamps light up, then back to plain drawing for labels
     rd.camera(cam.x + sx, cam.y + sy, cam.zoom).lit = true; drawLights(rd, M);
     rd.camera(cam.x + sx, cam.y + sy, cam.zoom);
+    for (const e of G.effects) if (e.over) e.draw(rd);              // boss warnings: over everything, untouched by the light pass
     G._tags = []; for (const a of vis) if (a.kind === 'npc') drawOverlay(rd, a); for (const a of vis) if (a.isPlayer) drawOverlay(rd, a); for (const a of vis) if (a.kind !== 'npc' && !a.isPlayer) drawOverlay(rd, a);
     drawFloaters(rd);
     // screen finish

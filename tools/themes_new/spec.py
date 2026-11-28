@@ -16,7 +16,7 @@ LIGHTS = {'warm': [1.0, 0.78, 0.42], 'fire': [1.0, 0.62, 0.25], 'green': [0.45, 
 THEMES = {
  'town': dict(
   ground=('s_005', 's_028'), ledge=('s_015', 'wood'), backwall=None,
-  ledges='e02#16 e02#17 e02#18 e02#19 e12#16 e12#18 e12#19 e01#16', bridges='e12#6 e01#6', ladders='e03#8', doors='e12#12',
+  ledges='e02#16 e02#17 e02#18 e02#19 e12#16 e12#18 e12#19 e01#16', bridges='e01#6', ladders='e03#8', doors='e12#12',
   props='''e01#1 400 back floor 2|e03#0 320 back floor 1|e02#6 280 back floor 1|e02#14 200 back floor 1|e12#9 140 back ground 2
    e12#0 220 back floor 1|e12#3 220 back floor 1|e01#9 140 back ground 1|e01#8 70 back ground 2|e03#9 75 back ground 1|a04#9 55 back ground 1
    e02#0 170 mid floor 1|e02#1 200 mid floor 2|e02#2 100 mid ground 2|e02#3 55 mid ground 3|e02#4 60 mid ground 1|e02#9 190 mid ground 4 warm
@@ -24,7 +24,7 @@ THEMES = {
    x008#2 80 mid ground 2|a04#2 45 front ground 2|e02#3 50 front ground 1'''),
  'wilds': dict(
   ground=('s_022', 's_021'), ledge=('s_044', 'wood'), backwall=None,
-  ledges='a01#9 a05#9 a05#1 a03#1 e03#15 e03#19 a02#1', bridges='e01#6 e03#16', ladders='a02#8', doors='a04#7',
+  ledges='a01#9 a05#9 a05#1 a03#1 e03#15 e03#19 a02#1', bridges='e01#6', ladders='a02#8', doors='a04#7',
   props='''e03#0 320 back floor 2|e01#2 380 back floor 2|e03#1 160 back ground 2|a03#7 230 back floor 1|a03#5 160 back ground 1|a03#8 170 back floor 1
    e03#13 150 back floor 2|e03#14 150 back floor 1|a01#8 200 back floor 1|a05#8 200 back floor 1|a04#6 140 back ground 1|e03#6 75 back ground 3
    e03#5 75 back ground 1|e03#7 75 back ground 1|e03#9 80 back ground 1|a04#5 120 back ground 1|a04#3 70 mid ground 3|a03#6 80 back ground 1
@@ -32,14 +32,14 @@ THEMES = {
    e03#2 80 mid ground 2|a04#9 60 mid ground 1|e09#4 190 mid ground 1 warm|a04#2 45 front ground 2|a04#4 50 front ground 3|a04#3 60 front ground 1'''),
  'forest': dict(
   ground=('s_023', 's_024'), ledge=('s_040', 'root'), backwall=None,
-  ledges='e04#13 e04#14 e04#15 e04#16 e04#17 a05#5 d16#0', bridges='e04#5 e01#6', ladders='e04#6', doors='e04#1',
+  ledges='e04#13 e04#14 e04#15 e04#16 e04#17 a05#5 d16#0', bridges='e01#6', ladders='e04#6', doors='e04#1',
   props='''e04#0 440 back floor 3|e04#2 420 back floor 3|e01#1 410 back floor 2|e09#0 380 back floor 1|e04#7 420 back floor 1|e04#1 280 back floor 1
    e04#3 150 back ground 2|e03#1 160 back ground 1|e04#11 80 back ground 2|e04#4 60 back ground 4|d16#4 170 back ground 1|a04#8 160 back ground 1|a04#7 220 back floor 1
    e04#10 60 mid ground 2|e04#12 190 mid ground 2 amber|d16#3 80 mid ground 1 fire|d33#3 60 mid ground 1 amber|e03#3 150 mid ground 1|a03#5 160 mid ground 1
    x093#2 100 mid ground 1|e03#2 80 mid ground 1|e04#4 50 front ground 3|a04#4 50 front ground 2'''),
  'graveyard': dict(
   ground=('s_001', 's_026'), ledge=('m_002_1', 'stone'), backwall=None,
-  ledges='e05#15 e05#16 e05#17 e05#18 e05#19 d04#2 d01#0', bridges='e17#6 e12#6', ladders='e03#8', doors='e05#12 e05#7',
+  ledges='e05#15 e05#16 e05#17 e05#18 e05#19 d04#2 d01#0', bridges='', ladders='e03#8', doors='e05#12 e05#7',
   props='''e05#3 420 back floor 3|e01#2 380 back floor 2|e05#11 320 back floor 1|e05#13 240 back floor 1|e05#7 220 back floor 1|e05#2 160 back ground 2
    e17#2 230 back floor 1|d08#3 230 back floor 1|e12#0 210 back floor 1|e17#1 120 back ground 1|e05#8 70 back ground 2
    e05#0 80 mid ground 5|e05#1 60 mid ground 2|d01#3 55 mid ground 1|e05#4 185 mid ground 2 warm|d04#3 120 mid ground 1|d04#5 80 mid ground 1 warm
@@ -47,28 +47,28 @@ THEMES = {
    d40#5 40 front ground 1|a04#4 50 front ground 2'''),
  'catacombs': dict(
   ground=('s_007', 's_009'), ledge=('s_008', 'bone'), backwall=('s_003', [0.62, 0.56, 0.5]),
-  ledges='e07#15 e07#16 e07#17 e07#18 e07#19 d01#2 d02#1 d01#0', bridges='e17#6', ladders='d02#3', doors='e07#12',
+  ledges='e07#15 e07#16 e07#17 e07#18 e07#19 d01#2 d01#0', bridges='', ladders='d02#3', doors='e07#12',
   props='''e07#0 210 back floor 2|e07#14 210 back floor 1|e07#13 190 back floor 1|e07#2 170 back floor 1|d01#4 170 back floor 2|d02#4 220 back floor 2
    e07#9 200 back floor 1|e07#11 140 back floor 1|x046#3 130 back floor 1|d02#5 90 back ground 1|d04#3 130 back ground 1|e07#3 170 back ground 1 warm
    e07#1 60 mid ground 2|d01#3 55 mid ground 1|d01#5 110 mid ground 2 warm|d04#5 90 mid ground 1 warm|x046#2 75 mid ground 1 fire|x091#2 120 mid ground 1
-   d40#5 45 mid ground 2|e07#4 70 back wall 3 warm|d03#5 100 back wall 1 fire|d08#5 110 back hang 1|d37#5 100 back hang 2 warm|d40#5 40 front ground 2'''),
+   d40#5 45 mid ground 2|e07#4 70 back wall 3 warm|d03#5 100 back wall 1 fire|d37#5 72 back hang 2 warm|d40#5 40 front ground 2'''),
  'sewers': dict(
   ground=('s_042', 's_041'), ledge=('s_017', 'iron'), backwall=('m_009_1', [0.5, 0.58, 0.46]),
-  ledges='e06#16 e06#17 d09#1 d11#2 d35#0', bridges='e06#5 ay=86', ladders='e06#7 d09#3', doors='e06#11',
+  ledges='e06#16 e06#17 d09#1 d11#2 d35#0', bridges='', ladders='e06#7 d09#3', doors='e06#11',
   props='''e06#0 200 back floor 2|e06#3 190 back floor 2|e06#12 180 back floor 1|e06#13 170 back floor 1|e06#14 170 back floor 1|x061#3 160 back floor 2
    e06#1 150 back ground 2|e06#2 160 back floor 1|e06#4 210 back floor 1 green|d10#5 170 back floor 1|d12#3 150 back ground 1|d12#4 160 back ground 1
    x062#2 130 back ground 1|d10#3 140 mid ground 1|d12#1 120 mid ground 1|x062#3 120 mid ground 1|x063#3 80 mid ground 2|x012#3 90 mid ground 1
-   d35#4 100 back hang 2 amber'''),
+   d35#4 72 back hang 2 amber'''),
  'march': dict(
   ground=('s_025', 's_043'), ledge=('s_045', 'wood'), backwall=None,
-  ledges='e09#15 e09#16 e09#17 e09#18 e09#19 e09#6 a05#1 d34#1', bridges='e01#6 e08#6', ladders='a02#8', doors='e09#12',
+  ledges='e09#15 e09#16 e09#17 e09#18 e09#19 a05#1 d34#1', bridges='e01#6', ladders='a02#8', doors='e09#12',
   props='''e09#0 400 back floor 3|e01#2 380 back floor 2|e05#3 400 back floor 2|e09#14 380 back floor 1|e09#12 240 back floor 1|e09#13 160 back ground 2
    e09#9 100 back ground 2|e09#1 70 mid ground 4|a04#6 140 back ground 1|a03#7 230 back floor 1|e03#1 160 back ground 1|a03#8 170 back floor 1
    e09#2 110 mid ground 2|e09#3 110 mid ground 2|e09#4 190 mid ground 3 warm|a04#0 170 mid ground 1|a04#1 80 mid ground 1|d34#5 140 mid ground 1 warm
    e03#3 150 mid ground 1|a04#8 160 mid ground 1|a03#5 150 mid ground 1|e09#1 60 front ground 3|a04#4 50 front ground 2'''),
  'castle': dict(
   ground=('s_003', 's_006'), ledge=('s_005', 'stone'), backwall=None,
-  ledges='e10#16 e10#17 e10#18 e10#19 e01#15 e01#17 e01#18 e01#19', bridges='e17#6 e01#6', ladders='d13#4', doors='e10#12 e01#13',
+  ledges='e10#16 e10#17 e10#18 e10#19 e01#15 e01#17 e01#18 e01#19', bridges='e01#6', ladders='d13#4', doors='e10#12 e01#13',
   props='''e01#14 440 back floor 1|e17#14 400 back floor 1|e01#12 300 back floor 2|e10#5 200 back floor 2|e10#14 320 back floor 1|e10#13 270 back floor 1
    e10#6 170 back floor 1|e10#7 170 back floor 1|e10#3 150 back floor 1|e10#4 170 back ground 1|e10#9 230 back floor 1|e17#9 320 back floor 1
    e17#5 200 back floor 1|e17#7 200 back floor 1|e01#2 380 back floor 1|e01#9 140 back ground 1|e17#2 230 back floor 1
@@ -77,14 +77,14 @@ THEMES = {
    d40#5 40 front ground 2|d07#3 50 front ground 1'''),
  'caves': dict(
   ground=('s_085', 's_030'), ledge=('s_057', 'stone'), backwall=('s_036', [0.55, 0.58, 0.68]),
-  ledges='e08#14 e08#16 e08#17 e08#18 e08#19 d15#0 d14#0 d13#1', bridges='e08#5 e08#6', ladders='d13#4', doors='e08#11',
+  ledges='e08#14 e08#16 e08#17 e08#18 e08#19 d15#0 d14#0 d13#1', bridges='', ladders='d13#4', doors='e08#11',
   props='''e08#1 220 back floor 3|e08#11 240 back floor 2|e08#12 220 back floor 1|d15#3 150 back ground 3|d15#5 150 back ground 1|a03#5 140 back ground 1
    e08#2 120 back ground 2 amber|e08#3 190 back floor 2 warm|d16#4 170 back ground 1|d13#3 80 mid ground 2|d13#5 170 mid ground 2 warm|d14#3 90 mid ground 2 crystal
    d15#4 50 mid ground 3|d16#3 80 mid ground 1 fire|x039#2 120 mid floor 1|x039#3 130 mid ground 1|x040#2 110 mid ground 1|x040#3 80 mid ground 1
    x041#3 130 mid ground 1|d15#4 45 front ground 2'''),
  'breach': dict(
   ground=('s_057', 's_059'), ledge=('s_055', 'stone'), backwall=None,
-  ledges='e16#15 e16#16 e16#17 e16#18 e16#19 d23#1 d21#0 d32#0', bridges='e16#6', ladders='e16#9', doors='e16#12',
+  ledges='e16#15 e16#16 e16#17 e16#18 e16#19 d23#1 d21#0 d32#0', bridges='', ladders='e16#9', doors='e16#12',
   props='''e16#0 400 back floor 3|e16#13 260 back floor 2|e16#14 230 back floor 1|e16#12 290 back floor 1|e17#7 200 back floor 1|e13#12 300 back floor 1
    d23#5 170 back ground 2|d24#3 170 back ground 1|d21#4 200 back floor 1 fire
    e16#1 80 mid ground 2|e16#2 140 mid ground 1|e16#3 110 mid ground 3|e16#4 180 mid ground 3 fire|e16#8 70 mid ground 2|d23#3 80 mid ground 1
@@ -94,16 +94,15 @@ THEMES = {
   ground=('s_080', 's_077'), ledge=('s_015', 'wood'), backwall=('s_072', [0.5, 0.46, 0.42]),
   ledges='e11#14 e11#15 e11#16 e11#17 e11#18 e11#19 d39#0 d37#1', bridges='', ladders='a02#8', doors='e11#11',
   props='''e11#13 150 back wall 2 pale|e15#2 140 back wall 1|e13#2 90 back wall 2|d39#3 130 back wall 2 fire|e11#3 160 back wall 2|e13#3 160 back wall 1
-   d37#5 100 back hang 2 warm
+   d37#5 72 back hang 2 warm
    e11#10 210 back floor 2|e11#12 300 back floor 2|e11#1 180 back floor 1|e11#2 210 back floor 1|e11#8 180 back floor 1|d37#3 200 back floor 1
    x087#2 200 back floor 1|e15#4 200 back floor 1|e11#0 110 mid ground 2 fire|e13#0 130 mid ground 2 warm|e15#1 150 mid ground 1 warm|e15#3 100 mid ground 1
    d37#4 100 mid ground 1|d06#3 100 mid ground 1|d06#4 130 mid ground 2|x085#3 45 mid ground 1|x086#2 130 mid ground 1|x089#2 60 mid ground 1
    x089#3 130 mid ground 1|x098#3 90 mid ground 1 warm|x098#2 170 mid ground 1|x004#2 140 mid ground 1'''),
  'arena': dict(
   ground=('s_068', 's_006'), ledge=('s_016', 'wood'), backwall=('s_012', [0.42, 0.36, 0.32]),
-  ledges='e17#15 e17#16 e17#18 e17#19 d06#0 d06#1 d38#0 d07#2', bridges='e17#6', ladders='d13#4', doors='e17#12',
+  ledges='e17#15 e17#16 e17#18 e17#19 d38#0 d07#2', bridges='', ladders='d13#4', doors='e17#12',
   props='''e17#3 110 back wall 3 fire|x097#3 100 back wall 2|x099#3 100 back wall 1|d05#4 100 back wall 1|e13#2 90 back wall 1|e10#2 150 back wall 1
-   d08#5 110 back hang 2
    x088#2 170 back floor 1|x094#3 190 back floor 1|x009#1 100 back ground 2|x009#2 140 back floor 1|d06#2 120 back ground 1
    e17#4 110 mid ground 3|e17#0 200 mid ground 2|e10#1 110 mid ground 3 fire|d06#3 100 mid ground 2|d06#4 130 mid ground 1|d06#5 90 mid ground 1
    d07#5 120 mid ground 1|x097#2 110 mid ground 2|x088#3 130 mid ground 1|x094#2 90 mid ground 1|x010#3 50 mid ground 1|x008#2 80 mid ground 1
@@ -117,32 +116,32 @@ THEMES = {
    e04#10 60 mid ground 1|e04#4 55 mid ground 1|x093#3 60 mid ground 1|d01#3 55 mid ground 1|e09#13 150 mid ground 1|e04#4 50 front ground 2|a04#4 50 front ground 2'''),
  'cistern': dict(
   ground=('s_097', 's_099'), ledge=('s_019', 'iron'), backwall=('s_042', [0.5, 0.62, 0.64]),
-  ledges='d11#0 d09#1 d11#2 d03#0 d03#2 d35#2 x065#1 x012#1', bridges='e06#5 ay=86', ladders='d09#3 e06#7', doors='e06#11',
+  ledges='d11#0 d09#1 d11#2 d03#0 d03#2 d35#2 x065#1 x012#1', bridges='', ladders='d09#3 e06#7', doors='e06#11',
   props='''d11#5 150 back floor 2|d03#4 90 back floor 1|x012#2 140 back floor 2|x061#3 160 back floor 2|e06#3 180 back floor 1|e06#14 170 back floor 1
    d35#5 170 back floor 1|d11#3 200 back floor 1|d10#5 170 back floor 1|d12#3 150 back ground 1|x066#2 190 back floor 1|e06#4 200 back floor 1 green
    d12#4 160 back ground 1|d10#3 140 mid ground 1|d12#1 120 mid ground 1|d03#3 45 mid ground 1|x063#3 80 mid ground 2|x062#3 120 mid ground 1
-   x005#2 120 mid floor 1|x012#3 90 mid ground 1|d03#5 100 back wall 2 fire|d35#4 100 back hang 2 amber'''),
+   x005#2 120 mid floor 1|x012#3 90 mid ground 1|d03#5 100 back wall 2 fire|d35#4 72 back hang 2 amber'''),
  'ossuary': dict(
   ground=('s_010', 's_039'), ledge=('s_091', 'bone'), backwall=('s_008', [0.46, 0.42, 0.36]),
-  ledges='d02#1 d01#2 d04#2 e07#17 e07#19 d40#2 x046#0 e15#17', bridges='', ladders='d02#3', doors='e15#11',
+  ledges='d01#2 d04#2 e07#17 e07#19 d40#2 x046#0 e15#17', bridges='', ladders='d02#3', doors='e15#11',
   props='''e07#4 70 back wall 3 warm|e15#0 110 back wall 2 warm|e15#2 140 back wall 1|d40#4 150 back wall 1|x044#2 150 back wall 1
    e07#11 140 back floor 2|x046#3 130 back floor 1|d01#4 170 back floor 2|e07#0 210 back floor 1|d02#4 220 back floor 2|d02#5 90 back ground 1|e07#2 170 back floor 1
    d04#4 80 mid ground 2|d04#5 90 mid ground 2 warm|d04#3 130 mid ground 1|d01#3 55 mid ground 2|d01#5 110 mid ground 2 warm|e15#1 150 mid ground 1 warm
    e15#3 100 mid ground 1|x045#1 130 mid ground 1 warm|x045#2 150 mid ground 1|x046#2 75 mid ground 1 fire|x090#2 170 mid ground 1|x091#2 130 mid ground 1
-   d37#5 100 back hang 1 warm'''),
+   d37#5 72 back hang 1 warm'''),
  'gatehouse': dict(
   ground=('s_020', 's_013'), ledge=('s_083', 'iron'), backwall=('s_005', [0.5, 0.47, 0.5]),
-  ledges='d05#0 d08#1 d08#2 e13#14 e13#18 d06#0', bridges='e12#6', ladders='e06#7 d09#3', doors='e13#11',
+  ledges='d05#0 d08#1 d08#2 e13#14 e13#18', bridges='', ladders='e06#7 d09#3', doors='e13#11',
   props='''d05#4 100 back wall 2|e13#2 90 back wall 2|x097#3 100 back wall 2|x099#3 100 back wall 1|d39#3 130 back wall 2 fire|e17#3 110 back wall 2 fire
-   e13#3 160 back wall 1|d08#5 110 back hang 2|d37#5 100 back hang 1 warm
+   e13#3 160 back wall 1|d37#5 72 back hang 1 warm
    e13#4 200 back floor 1|d05#1 120 back floor 1|d08#3 230 back floor 1|d08#4 220 back floor 1|d06#2 120 back ground 1
    d05#3 120 mid ground 2|d05#5 170 mid ground 3 warm|e13#0 130 mid ground 1 warm|d06#3 100 mid ground 2|d06#4 130 mid ground 2
    d06#5 90 mid ground 1|d07#0 60 mid ground 1|d07#4 55 mid ground 1|x007#2 110 mid ground 1|x008#2 80 mid ground 2
    x010#2 120 mid ground 1|x097#2 110 mid ground 1|e10#1 110 mid ground 2 fire|d07#3 45 front ground 1'''),
  'vault': dict(
   ground=('s_081', 's_029'), ledge=('s_092', 'bone'), backwall=('m_003_2', [0.4, 0.34, 0.46]),
-  ledges='d02#1 d01#2 d36#0 e07#15 e07#17 x091#0', bridges='', ladders='d02#3', doors='d39#5',
-  props='''e07#4 70 back wall 2 warm|d03#5 100 back wall 2 fire|d08#5 110 back hang 2|d21#5 110 back hang 1 fire|d37#5 100 back hang 1 warm
+  ledges='d01#2 d36#0 e07#15 e07#17', bridges='', ladders='d02#3', doors='d39#5',
+  props='''e07#4 70 back wall 2 warm|d03#5 100 back wall 2 fire|d37#5 72 back hang 1 warm
    e07#11 140 back floor 2|d24#4 150 back floor 1|d02#4 220 back floor 3|d02#5 90 back ground 2|d36#3 190 back floor 1|d36#5 190 back floor 1|d36#4 170 back floor 1
    e07#0 210 back floor 1|e07#14 210 back floor 1|d01#4 170 back floor 2|d39#4 200 back floor 1|x091#2 130 mid ground 3|x090#2 170 mid ground 2
    x090#3 190 mid ground 2 warm|d01#3 55 mid ground 1|e07#1 60 mid ground 2|d32#6 150 mid ground 1 violet|d32#3 150 mid ground 1|d23#3 80 mid ground 1
@@ -158,4 +157,10 @@ FACADE_TILES = {
  'masonry_grey_ashlar_01': 's_005', 'masonry_grey_ashlar_05': 's_001', 'masonry_slate_03': 's_003', 'masonry_blackstone_02': 's_020',
  'masonry_mossy_ashlar_02': 'm_009_1', 'castle_roof_black': 's_057', 'castle_roof_blue': 's_046', 'castle_roof_char': 's_055',
  'castle_roof_violet': 's_081', 'masonry_blackstone_05': 's_006', 'met_02_riveted_black_iron': 's_017',
+}
+
+# per-theme grade over bake.DEFAULT_GRADE (bright floors and walls pushed a step below the characters)
+GRADE = {
+ 'catacombs': dict(value=0.84), 'ossuary': dict(value=0.86), 'hall': dict(value=0.7, sat=0.7), 'arena': dict(value=0.88),
+ 'vault': dict(value=0.88), 'town': dict(value=0.88),
 }

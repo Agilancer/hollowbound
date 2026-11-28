@@ -66,7 +66,7 @@ export function initUI() {
       titleReady();
       // developer shortcut: ?cls=wizard[&name=..][&lvl=20][&map=wilds_1][&auto=1] starts a hero straight away (always the 'dev' save slot)
       const q = new URLSearchParams(location.search);
-      if (q.get('cls') && G.game) G.game.newGame({ name: q.get('name') || 'Tester', cls: q.get('cls'), slot: 'dev' }).then(() => { if (q.get('auto')) G.game.toggleAuto(true); if (q.get('lvl')) { G.char.lvl = +q.get('lvl'); G.char.sp = +q.get('lvl'); G.player.recompute(true); } if (q.get('map')) G.game.travel(q.get('map'), null); });
+      // (the ?cls= dev start itself lives in main.js: starting it here too ran two heroes into the same map)
     },
     frame(dt) {
       const ev = G.events;

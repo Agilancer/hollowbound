@@ -89,8 +89,8 @@ def lines(name, arr):
     return f'    {name}: [\n' + ''.join(f'      {js(x)},\n' for x in arr) + '    ],\n'
 
 
-def baked_tex(B, code, colors=None):
-    t = tex(code); r = B.tile(t, colors=colors); return r
+def baked_tex(B, code, colors=None, kind='ground'):
+    t = tex(code); r = B.tile(t, colors=colors, kind=kind); return r
 
 def slices(B, txt, frac, thick):
     out = []
@@ -119,7 +119,7 @@ def main():
         refs['ground'] = {"top": baked_tex(B, top), "fill": baked_tex(B, fill), "lip": g["lip"], "lipColor": g["lipColor"]}
         refs['ledge'] = {"tex": baked_tex(B, s["ledge"][0]), "style": s["ledge"][1]}
         bw = s['backwall']
-        refs['backwall'] = None if bw is None else {"tex": baked_tex(B, bw[0], colors=20), "tint": bw[1], "alpha": 1.0}
+        refs['backwall'] = None if bw is None else {"tex": baked_tex(B, bw[0], kind='wall'), "tint": bw[1], "alpha": 1.0}
         refs['ledgeSprites'] = slices(B, s['ledges'], 0.6, th)
         refs['bridges'] = slices(B, s['bridges'], 0.85, th)
         refs['ladders'] = [B.ladder(sid(c), s.get('ladderW', 44)) for c in s['ladders'].split()]

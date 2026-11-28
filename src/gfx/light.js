@@ -65,14 +65,20 @@ export function drawLights(rd, M) {
     const fl = l.soft ? 1 : 0.86 + 0.14 * Math.sin(t * 8.7 + l.seed) * Math.sin(t * 5.1 + l.seed * 2.3);
     if (!l._lt) l._lt = {}; const q = l._lt; q.x = l.x; q.y = l.y + 10; q.r = l.r * 1.7; q.c0 = l.col[0]; q.c1 = l.col[1]; q.c2 = l.col[2]; q.a = 0.32 * fl; list.push(q);
   }
-  const n = Math.min(list.length, cap());
-  if (list.length > n) { for (const l of list) l._w = (l.ka ?? l.a) * l.r; list.sort((p, q) => q._w - p._w); }
-  for (let i = 0; i < n; i++) {
-    const l = list[i], a = l.ka ?? l.a, r = Math.min(520, l.r);
+  // Lights multiply what they touch (dst * (1 + light)), so overlapping lights compound and a crowd of spells on one
+  // spot bleaches it white. Lights that sit on top of a stronger one merge into it instead (max, plus a little), each
+  // is capped, and a boss fight runs them softer still: the boss and its warnings must stay readable.
+  for (const l of list) l._w = (l.ka ?? l.a) * l.r;
+  list.sort((p, q) => q._w - p._w);
+  const lim = cap(), soft = G.bossFight ? 0.5 : 1, kept = [];
+  for (let i = 0; i < list.length && kept.length < lim; i++) {
+    const l = list[i], r = Math.min(520, l.r); let a = Math.min(0.62, (l.ka ?? l.a)) * soft;
     if (l.x < x0 - r || l.x > x1 + r || l.y < y0 - r || l.y > y1 + r) continue;
-    T4[0] = l.c0; T4[1] = l.c1; T4[2] = l.c2; T4[3] = Math.min(1, a);
-    rd.quad(SHAPES.light, l.x - r, l.y - r, r * 2, r * 2, T4);
+    let merged = false;
+    for (const k of kept) if (Math.hypot(k.x - l.x, k.y - l.y) < Math.min(k.r, r) * 0.7) { k.a = Math.min(0.72 * soft, k.a + a * 0.15); merged = true; break; }
+    if (!merged) kept.push({ x: l.x, y: l.y, r, a, c0: l.c0, c1: l.c1, c2: l.c2 });
   }
+  for (const l of kept) { T4[0] = l.c0; T4[1] = l.c1; T4[2] = l.c2; T4[3] = l.a; rd.quad(SHAPES.light, l.x - l.r, l.y - l.r, l.r * 2, l.r * 2, T4); }
   for (const l of timed) l.ka = undefined;
   nf = 0;
 }
