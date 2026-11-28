@@ -239,5 +239,5 @@ class Baker:
             for i, x, y in pl:
                 a8, ref = self.items[i]; h, w = a8.shape[:2]; sheet[y:y + h, x:x + w] = a8
                 ref['src'] = 'env/baked/' + name; ref['rect'] = [x, y, w, h]
-            Image.fromarray(sheet, 'RGBA').save(os.path.join(OUT, name), lossless=True, quality=100, method=6)
+            Image.fromarray(sheet, 'RGBA').save(os.path.join(OUT, name), lossless=True, quality=100, method=4)
         return len(pages)

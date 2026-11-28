@@ -112,7 +112,7 @@ def main():
     for tid, b in BASE['THEMES'].items():
         s = spec.THEMES[tid]; B = Baker(tid, getattr(spec, 'GRADE', {}).get(tid))
         g = b['ground']; top, fill = s['ground']
-        th = s.get('thick', 40)
+        th = s.get('thick', 36)
         o = f'  {tid}: {{\n'
         o += f'    name: {js(b["name"])},\n    sky: {js(b["sky"])},\n    light: {js(b["light"])},\n'
         refs = {}
