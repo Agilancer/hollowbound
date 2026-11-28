@@ -9,7 +9,7 @@ export const KEYMAP = {
   KeyZ: 'loot', KeyF: 'interact', Enter: 'chat',
   Digit1: 's1', Digit2: 's2', Digit3: 's3', Digit4: 's4', Digit5: 's5', Digit6: 's6', Digit7: 's7', Digit8: 's8',
   KeyQ: 'potion', KeyE: 'mpotion', KeyT: 'auto',
-  KeyI: 'inv', KeyC: 'char', KeyV: 'skills', KeyL: 'quests', KeyM: 'map', KeyG: 'guild', KeyP: 'party', KeyB: 'bestiary',
+  KeyI: 'inv', KeyC: 'char', KeyV: 'skills', KeyL: 'quests', KeyM: 'map', KeyG: 'guild', KeyP: 'party', KeyB: 'bestiary', KeyO: 'outlines',
   Escape: 'menu', Tab: 'map',
 };
 export const down = Object.create(null);

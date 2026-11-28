@@ -50,7 +50,7 @@ export const MAPS = [
     ],
     npcs: [
       { id: "agatha", at: 0.14 }, { id: "cael", at: 0.24 }, { id: "thessaly", at: 0.38 }, { id: "elsabet", at: 0.46 },
-      { id: "zebulon", at: 0.6 }, { id: "pell", at: 0.7 }, { id: "hask", at: 0.84 },
+      { id: "zebulon", at: 0.6 }, { id: "pell", at: 0.655 }, { id: "hask", at: 0.795 },
     ] },
 
   // ───────────────────────────── The Forsaken Wilds (1-6) ─────────────────────────────

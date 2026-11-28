@@ -36,7 +36,7 @@ export function build(desc) {
     if (x + len > w - 500) len = w - x;
     plats.push({ x1: x, x2: x + len, y, ground: true, tier: 0 });
     x += len;
-    if (!flat) { const d = r.pick([-STEP, -STEP, 0, STEP, STEP]); y = Math.max(groundY - STEP * 2, Math.min(groundY + STEP, y + d)); if (y === plats[plats.length - 1].y) y -= STEP * (r.chance(0.5) ? 1 : -1); y = Math.max(groundY - STEP * 2, Math.min(groundY + STEP, y)); }
+    if (!flat) { const d = r.pick([-STEP, -STEP, 0, STEP, STEP]); y = Math.max(groundY - STEP, Math.min(groundY + STEP, y + d)); if (y === plats[plats.length - 1].y) y += STEP * (y > groundY - STEP ? -1 : 1); y = Math.max(groundY - STEP, Math.min(groundY + STEP, y)); }
   }
   const surfaceBelow = (px, py) => { let best = null; for (const p of plats) if (px >= p.x1 + 20 && px <= p.x2 - 20 && p.y > py + 20 && (!best || p.y < best.y)) best = p; return best; };
   // ---- tiers of floating ledges, each joined to what lies under it by a rope or ladder
@@ -58,6 +58,9 @@ export function build(desc) {
         const rx = Math.round(k < 6 ? p.x1 + 60 + r() * (p.x2 - p.x1 - 120) : p.x1 + 40 + (k - 6) * (p.x2 - p.x1 - 80) / 7);
         const below = surfaceBelow(rx, p.y);
         if (!below) continue;
+        // a rope hangs clear: not grazing the end of any ledge on its way down, and not absurdly long
+        if (k < 12 && plats.some(q => q !== p && q !== below && q.y > p.y + 10 && q.y < below.y - 10 && rx > q.x1 - 40 && rx < q.x2 + 40)) continue;
+        if (k < 12 && below.y - p.y > 430) continue;
         if (ropes.some(q => Math.abs(q.x - rx) < 170 && q.y1 < below.y && q.y2 > p.y - 250) && k < 12) continue;
         ropes.push({ x: rx, y1: p.y, y2: below.y - 14, ladder: r.chance(0.4) });
         if (p.x2 - p.x1 > 900 && k === 0 && r.chance(0.6)) continue;   // long ledges get a second rope
