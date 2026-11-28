@@ -11,6 +11,7 @@ python3 -m http.server 8200              # from the repo root
 node tools/check_content.mjs -v          # world / npc / quest data cross-checks
 node tools/check_nav.mjs                 # every foothold of every map reachable
 node tools/check_bot.mjs [mapId]         # the hero Bot walks/jumps/climbs to every foothold and back with the real physics
+node tools/check_raid.mjs [ids] [shots] [field]  # every scripted boss with a party on auto-play (needs the server): kill time, deaths and their causes, phases, abilities
 python3 tools/extract_newgfx.py          # cut assets/newgfx sheets into assets/env/new (sprites.json, tiles.json); needs numpy, scipy, Pillow
 python3 tools/themes_new/gen.py          # spec.py + base.json -> src/data/themes.js (which sprite/tile goes in which area)
 node tools/gen_bestiary.mjs /path/to/velscour   # rebuild assets/bestiary.json from Velscour's data modules
@@ -38,6 +39,13 @@ draws to a texture and reads it back onto a 2D canvas (`src/gpu/renderer.js`); l
   (auto-play), `social.js` (the 170 simulated players, guilds, chatter), `quests.js`, `items.js`,
   `actions.js` (everything the UI can ask for), `game.js` (loop, travel, dungeons, save: one localStorage
   entry per hero, `velscour_hollowbound_v1:<slot>`; `game.heroes()` lists them for the title's hero select).
+- `src/game/raid.js` boss encounters (after Velscour's docs/RAID_MECHANICS.md): per-boss scripts (`SCRIPTS`, keyed by bestiary id;
+  field/breach bosses get a lighter `fieldScript`) with life-threshold phases and a timeline of abilities, one cast at a time with a
+  cast bar (HUD under the boss bar). Mechanics: soak, spread, drop (pools to the edge), frontal, beam, nova, wave (jump it), pull,
+  flood (climb a ledge), collapse (floor and ledges), rain, adds (a warder makes the boss immune), kick (a break bar sized to the
+  party's DPS), stacks on the boss's swings (tank swap + Font of Mercy), enrage timer, EXPOSED burn windows. Warnings go out as
+  `emit('notice', { head, rest, kind })`. The Bot reads `planFor(h)` / `focusFor(h)` / `stepOk(h, x)`; floor telegraphs draw in the
+  `mid` effect layer (after the terrain, before the actors). Damage is a share of the hero's life (`hit(..., { raw: true })`).
 - `src/core/loop.js` the frame loop: fixed 1/120 steps on requestAnimationFrame; a Web Worker ticker keeps stepping
   (without drawing) when the tab is hidden or minimised, and time the page spent frozen (mobile background, sleep)
   is replayed fast with sfx hushed (`G.clock.away`, HUD "Catching up" with Skip, capped at 30 min).

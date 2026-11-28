@@ -166,6 +166,21 @@ h3,h4{font-family:var(--head);font-weight:700;margin:0;letter-spacing:.04em}
 .boss-bar{position:relative;height:20px;background:#09080c;border:1px solid #000;box-shadow:0 0 0 1px #a8793a,0 0 0 2px #000,0 0 18px rgba(180,20,10,.5);border-radius:3px;overflow:hidden}
 .boss-bar i{position:absolute;left:0;top:0;bottom:0;width:var(--w,100%);background:#8f1410 url(../assets/ui/kit/bar_foe.webp) center/100% 100%;transition:width .25s}
 .boss-bar span{position:absolute;inset:0;display:grid;place-items:center;font:700 12px var(--body);text-shadow:0 0 3px #000,0 1px 1px #000}
+/* boss cast bar (game/raid.js): orange for a telegraphed ability, violet with a break meter for a great cast to interrupt */
+.boss-cast{position:relative;margin:4px auto 0;width:78%;height:15px;background:#0b0a0e;border:1px solid #000;box-shadow:0 0 0 1px #8a6a3a;border-radius:2px;overflow:hidden}
+.boss-cast i{position:absolute;left:0;top:0;bottom:0;width:var(--w,0%);background:linear-gradient(#ffcf6a,#e0801a 55%,#9a4a08)}
+.boss-cast em{position:absolute;left:0;bottom:0;height:4px;width:var(--w,0%);background:#fff;box-shadow:0 0 6px #fff}
+.boss-cast b{position:absolute;left:8px;top:0;bottom:0;display:flex;align-items:center;font:700 11px var(--head);letter-spacing:.06em;color:#fff;text-shadow:0 0 3px #000,0 1px 1px #000}
+.boss-cast span{position:absolute;right:7px;top:0;bottom:0;display:flex;align-items:center;font:700 11px var(--body);color:#fff;text-shadow:0 1px 2px #000}
+.boss-cast.kick{box-shadow:0 0 0 1px #b07aff,0 0 14px rgba(160,90,255,.7);animation:bcKick .5s ease-in-out infinite alternate}
+.boss-cast.kick i{background:linear-gradient(#d9b6ff,#8a4ae0 55%,#4a1a8a)}
+@keyframes bcKick{to{box-shadow:0 0 0 1px #d8b8ff,0 0 22px rgba(190,120,255,.95)}}
+.boss-info{margin-top:3px;font:600 11.5px var(--body);color:#e8d6c0;text-shadow:0 1px 2px #000,0 0 6px #000;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.boss-info:empty{display:none}.boss-info i{font-style:normal;margin:0 6px;color:#8a7a68}
+.boss-info b.enr{color:#ff5a3a}.boss-info b.ward{color:#ffd86a}.boss-info b.exp{color:#ffe9a0;text-shadow:0 0 8px #ff9a2a,0 1px 2px #000}
+#boss.warded .boss-bar{box-shadow:0 0 0 1px #ffd86a,0 0 0 2px #000,0 0 22px rgba(255,210,90,.7)}
+.raid-mark{margin:6px auto 0;display:inline-block;padding:3px 10px;border:1px solid #b07aff;border-radius:3px;background:rgba(60,20,90,.78);font:700 12.5px var(--body);color:#f0dcff;text-shadow:0 1px 2px #000;animation:bcKick .45s ease-in-out infinite alternate}
+body.touch .boss-cast{height:12px}body.touch .boss-cast b,body.touch .boss-cast span{font-size:9.5px}body.touch .boss-info{font-size:10px}body.touch .raid-mark{font-size:10.5px}
 
 #toasts{left:50%;top:calc(96px + var(--st));transform:translateX(-50%);display:flex;flex-direction:column;align-items:center;gap:5px;z-index:9;pointer-events:none;width:min(560px,92vw)}
 .toast{padding:5px 16px;max-width:100%;text-align:center;font-size:14.5px;font-weight:500;color:var(--bone);background:linear-gradient(90deg,transparent,rgba(10,8,14,.86) 14%,rgba(10,8,14,.86) 86%,transparent);text-shadow:0 1px 2px #000;animation:toastin .25s ease-out;transition:opacity .45s,transform .45s}
