@@ -160,6 +160,7 @@ export function dialogEvent(e) {
     case 'playerMenu': U.playerMenu(e.hero, e.info); break;
     case 'dungeonGate': gate(e.dungeon); break;
     case 'dungeonDone': dungeonDone(e.dungeon); break;
+    case 'mapChanged': if (el.done) el.done.classList.add('hide'); break;
     case 'playerDied': closeDialog(); showDeath(e.by); break;
     case 'bag': case 'quest': case 'skills': if (D && (D.view === 'service' || (e.type === 'quest' && D.view === 'main'))) render(); break;
     case 'loading': if (e.on) { closeDialog(); el.done.classList.add('hide'); } break;

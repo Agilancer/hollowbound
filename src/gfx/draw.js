@@ -75,11 +75,12 @@ export function drawActor(rd, a, light) {
     rd.quad(SHAPES.glow, b.x - gs / 2, b.y - a.h * 0.5 - gs / 2 - lift, gs, gs, [g[0], g[1], g[2], 0.42 * alpha], null, 1);
   }
   let flash = null;
-  if (a.flash > 0) { FL[0] = a.flashCol ? a.flashCol[0] : 1; FL[1] = a.flashCol ? a.flashCol[1] : 1; FL[2] = a.flashCol ? a.flashCol[2] : 1; FL[3] = Math.min(0.5, a.flash * 1.1); flash = FL; }
+  if (a.flash > 0) { const hero = a.kind === 'hero', fc = hero ? null : a.flashCol;          // heroes flash a brief white, never a colour wash
+    FL[0] = fc ? fc[0] : 1; FL[1] = fc ? fc[1] : 1; FL[2] = fc ? fc[2] : 1; FL[3] = Math.min(hero ? 0.22 : 0.5, a.flash * 1.1); flash = FL; }
   // outline: the same sprite as a flat silhouette, nudged eight ways behind the real one
   if (G.settings.outlines && !a.dead && a.kind !== 'npc') {
     const oc = a.kind === 'mob' || a.team === 2 ? OUT_RED : a.isPlayer || (a.owner && a.owner.isPlayer) ? OUT_GREEN : OUT_BLUE, d = 1.6, x0 = M[4], y0 = M[5];
-    OT[3] = alpha * 0.95; OF[0] = oc[0]; OF[1] = oc[1]; OF[2] = oc[2];
+    OT[3] = alpha >= 0.99 ? 0.95 : alpha * alpha * alpha * 0.45; OF[0] = oc[0];          // (8 stacked copies: a blinking body must not leave a solid silhouette) OF[1] = oc[1]; OF[2] = oc[2];
     for (let i = 0; i < 8; i++) { M[4] = x0 + OX[i] * d; M[5] = y0 + OY[i] * d; rd.affine(r, M, -sp.ax, -sp.ay, sp.w, sp.h, OT, OF, 0); }
     M[4] = x0; M[5] = y0;
   }
@@ -97,13 +98,15 @@ export function drawOverlay(rd, a) {
     if (a.barT > 0 || a.boss || a.elite) {
       const w = clamp(a.w * 1.1, 44, 150), f = clamp(a.hp / a.maxHp, 0, 1), x = b.x - w / 2, y = top - 8;
       rd.rect(x - 1.5, y - 1.5, w + 3, 8, [0, 0, 0, 0.75]); rd.rect(x, y, w * f, 5, a.elite ? [1, 0.72, 0.15, 1] : [0.86, 0.14, 0.12, 1]);
-      if (G.settings.names || a.elite) T.draw(rd, T.tag('Lv.' + a.lvl + ' ' + a.name, a.elite ? '#ffc04a' : a.lvl > G.player.lvl + 4 ? '#ff7a6a' : '#e8e0d0'), b.x, y - 26, Math.min(1, a.barT + (a.elite ? 1 : 0)));
+      if ((G.settings.names || a.elite) && !(a.boss && G.bossFight)) T.draw(rd, T.tag('Lv.' + a.lvl + ' ' + a.name, a.elite ? '#ffc04a' : a.lvl > G.player.lvl + 4 ? '#ff7a6a' : '#e8e0d0'), b.x, y - 26, Math.min(1, a.barT + (a.elite ? 1 : 0)));
     }
   } else if (a.kind === 'hero') {
     const col = a.isPlayer ? '#ffe9a0' : a.inParty ? '#9fd0ff' : a.team === 2 ? '#ff8a7a' : a.fake && a.fake.bad ? '#e8d0d0' : '#ffffff';
-    const e = T.tag(a.name, col, a.guild ? '<' + a.guild + '>' : '', a.guildColor || '#c9b27a');
+    // in a boss fight only you keep a name tag (the party frames name the rest), so tags never tower over the fight
+    const quiet = G.bossFight && !a.isPlayer;
+    const e = quiet ? null : T.tag(a.name, col, a.guild ? '<' + a.guild + '>' : '', a.guildColor || '#c9b27a');
     let ty = b.y + 5; if (e) { const tags = G._tags || (G._tags = []); for (let k = 0; k < 3; k++) { if (tags.some(q => Math.abs(q[0] - b.x) < (q[2] + e.w) / 2 && Math.abs(q[1] - ty) < 20)) ty += 22; else break; } tags.push([b.x, ty, e.w]); }
-    T.draw(rd, e, b.x, ty, a.alpha);
+    if (e) T.draw(rd, e, b.x, ty, a.alpha);
     if (a.isPlayer) rd.quad(SHAPES.shard, b.x - 5, (a._top ?? b.y - a.h) - 20 + Math.sin(G.time * 4) * 2, 10, 14, [1, 0.85, 0.3, 0.9]);
     if (!a.isPlayer && (a.inParty || a.barT > 0 || a.team === 2) && !a.dead) {
       const w = 54, f = clamp(a.hp / a.maxHp, 0, 1), x = b.x - w / 2, y = top - 4;

@@ -677,3 +677,26 @@ body.touch #pad{width:270px;height:262px}
 @keyframes comboPop { from { transform: scale(1.35); } to { transform: scale(1); } }
 body.touch #combo b { font-size: 38px; } body.touch #combo { top: 26%; }
 @media (prefers-reduced-motion: reduce) { #combo.pop b { animation: none; } }
+
+/* ---- critic pass: bigger cast bar, a loud INTERRUPT call, the centre warning */
+.boss-cast{height:21px}
+.boss-cast b{font-size:15px;left:10px}
+.boss-cast span{font-size:14px}
+.boss-cast.kick{border-color:#e6d2ff;box-shadow:0 0 0 2px #b07aff,0 0 20px rgba(170,100,255,.9)}
+.boss-cast.kick b{left:118px}
+.boss-cast.kick::before{content:'\26E8  INTERRUPT';position:absolute;z-index:2;left:0;top:0;bottom:0;width:108px;display:flex;align-items:center;justify-content:center;
+  font:900 12px var(--head);letter-spacing:.14em;color:#1a0630;background:linear-gradient(#f2e2ff,#c29aff);clip-path:polygon(0 0,92% 0,100% 50%,92% 100%,0 100%);animation:tkBlink2 .6s steps(1,end) infinite}
+@keyframes tkBlink2{50%{background:linear-gradient(#ffffff,#e8d4ff)}}
+body.touch .boss-cast{height:16px}body.touch .boss-cast b,body.touch .boss-cast span{font-size:12px}body.touch .boss-cast.kick b{left:92px}body.touch .boss-cast.kick::before{width:84px;font-size:9.5px}
+#callout{position:fixed;left:50%;top:calc(118px + var(--st, 0px));transform:translateX(-50%);z-index:13;pointer-events:none;text-align:center;white-space:nowrap}
+#callout.hide{display:none}
+#callout b{display:block;font:900 32px var(--head);letter-spacing:.08em;color:#ffd23a;text-shadow:0 2px 0 #000,0 0 14px rgba(255,40,10,.85),0 0 2px #000}
+#callout span{display:block;margin-top:2px;font:700 17px var(--body);color:#fff;text-shadow:0 1px 2px #000,0 0 8px #000}
+#callout.go b{animation:callIn .35s cubic-bezier(.2,1.5,.4,1)}
+@keyframes callIn{from{transform:scale(1.6);opacity:0}to{transform:scale(1);opacity:1}}
+body.touch #callout b{font-size:22px}body.touch #callout span{font-size:13px}body.touch #callout{top:calc(96px + var(--st, 0px))}
+#chat.under:not(.open){opacity:.2}
+#chat .chat-log{background:linear-gradient(180deg,rgba(8,6,12,.62),rgba(8,6,12,.8))}
+/* the stick lives only in the lower 45% of a touch screen (never under the minimap); a smaller minimap on touch */
+body.touch #stick{height:min(45%,330px)}
+body.touch #mm{width:118px}body.touch #mm canvas{height:auto}

@@ -7,7 +7,7 @@ import { rageCost } from '../data/velscour/skills.js';
 import { rarityColor } from '../game/items.js';
 import { h, U, A, ICON, clear, esc, fmt, sfx, setText, setCls, setVar } from './dom.js';
 import { paintSkill } from './icons.js';
-import { initTicker, tickLine, tickHeadline, tickerOn } from './ticker.js';
+import { initTicker, tickLine, tickHeadline, tickerOn, tickerClear } from './ticker.js';
 
 let el = {}, slotViews = [], mm = null, tAcc = { mm: 0, slow: 0, mid: 0 };
 const MENU = [['inv', 'Bag', 'I', 'pack'], ['char', 'Hero', 'C', 'view3'], ['skills', 'Skills', 'V', 'book'], ['quests', 'Quests', 'L', 'journal'], ['map', 'Map', 'M', 'map'],
@@ -79,6 +79,7 @@ export function initHud(root) {
   el.bossCast = h('div.boss-cast.hide', el.castFill, el.castBrk, el.castName, el.castTime);
   el.bossInfo = h('div.boss-info'); el.raidMark = h('div.raid-mark.hide');
   el.boss = h('div#boss.hide', el.bossName, h('div.boss-bar', el.bossFill, el.bossPct), el.bossCast, el.bossInfo, el.raidMark);
+  el.callHead = h('b'); el.callRest = h('span'); el.callout = h('div#callout.hide', el.callHead, el.callRest);
   el.comboN = h('b'); el.comboL = h('small', 'HIT COMBO'); el.comboT = h('i');
   el.combo = h('div#combo.hide', el.comboN, el.comboL, el.comboT);
   el.toasts = h('div#toasts'); el.flourish = h('div#flourish.hide'); el.taunt = h('div#taunt.hide');
@@ -87,7 +88,7 @@ export function initHud(root) {
   el.awayTxt = h('span.away-t');
   el.away = h('div#away.hide', h('span.away-rune'), el.awayTxt, h('button.away-skip', { type: 'button', title: 'Stop catching up and carry on from here', onclick: () => G.clock && G.clock.skip() }, 'Skip'));
   el.fade = h('div#fade', h('div.fade-in', h('div.fade-rune'), el.fadeName = h('div.fade-name'), h('div.fade-sub', 'travelling')));
-  el.root = h('div#hud.hide', el.mm, el.buffs, el.tracker, el.party, el.boss, el.combo, el.toasts, el.flourish, el.taunt, el.hint, el.away, el.menu, el.bar, el.xp);
+  el.root = h('div#hud.hide', el.mm, el.buffs, el.tracker, el.party, el.boss, el.callout, el.combo, el.toasts, el.flourish, el.taunt, el.hint, el.away, el.menu, el.bar, el.xp);
   root.put(el.root, el.fade); initTicker(root);
   U.toast = toast; U.flourish = flourish; U.hudShow = (on) => el.root.classList.toggle('hide', !on);
   U.refreshHud = () => { last.sig = last.party = last.buffs = null; };
@@ -125,16 +126,17 @@ export function hudEvent(e) {
   switch (e.type) {
     case 'started': el.root.classList.remove('hide'); last.sig = last.party = last.buffs = null; mm = null; identity(); break;
     case 'loading': if (e.on) { setText(el.fadeName, e.name || ''); el.fade.classList.add('on'); } else el.fade.classList.remove('on'); break;
-    case 'mapChanged': mm = null; break;
+    case 'mapChanged': mm = null; tickerClear(); break;
     case 'comboEnd': emit_notice(`${e.n} hit combo`, `+${e.gold} gold`); break;
     case 'toast': if (!tickToast(e)) toast(e.text, e.kind, e.rarity); break;
-    case 'notice': if (!tickHeadline(e.head || e.text, e.rest || '', e.kind)) toast((e.head || e.text) + (e.rest ? ' — ' + e.rest : ''), e.kind === 'warn' ? 'boss' : e.kind === 'quest' ? 'quest' : null); break;
+    case 'notice': if (e.kind === 'warn' && G.bossFight) callout(e.head || e.text, e.rest || '');
+      if (!tickHeadline(e.head || e.text, e.rest || '', e.kind)) toast((e.head || e.text) + (e.rest ? ' — ' + e.rest : ''), e.kind === 'warn' ? 'boss' : e.kind === 'quest' ? 'quest' : null); break;
     case 'auto': if (!e.on) tickLine('Auto-play off: the hero is yours again.', 'auto'); break;
     case 'levelUp': flourish('Level ' + e.lvl, 'You grow stronger. A skill point is yours to spend.', 'gold'); identity(); break;
     case 'taunt': setTimeout(() => taunt(e.lines || [], e.lvl), 1500); break;
     case 'quest': last.sig = null; if (e.what === 'done') flourish('Quest Complete', e.q ? e.q.name : '', 'gold'); break;
     case 'roomCleared': if (!tickHeadline('Room Cleared', 'The way onward is open.', 'quest')) flourish('Room Cleared', 'The way onward is open.', 'pale', 1900); break;
-    case 'bossSpawn': flourish(e.name, 'A great foe stirs', 'blood', 2600); break;
+    case 'bossSpawn': tickerClear(); flourish(e.name, 'A great foe stirs', 'blood', 2600); break;
     case 'bossDown': flourish(e.name, 'has fallen', 'gold', 2600); break;
     case 'rareDrop': if (e.item && !tickHeadline('Rare find', e.item.name, 'loot', rarityColor(e.item.rarity))) toast('Rare find: ' + e.item.name, 'item', e.item.rarity); break;
     case 'party': last.party = null; break;
@@ -149,6 +151,13 @@ function identity() {
 
 // ------------------------------------------------------------------ frame
 const last = {};
+// a mechanic's warning, big and still, under the boss bar: the ticker keeps the history, this is the call to act now
+let callT = 0;
+function callout(head, rest) {
+  setText(el.callHead, String(head).toUpperCase()); setText(el.callRest, rest || '');
+  el.callout.classList.remove('hide', 'go'); void el.callout.offsetWidth; el.callout.classList.add('go');
+  clearTimeout(callT); callT = setTimeout(() => el.callout.classList.add('hide'), 1700); sfx('warn');
+}
 const emit_notice = (head, rest) => { if (!tickHeadline(head, rest, 'loot')) toast(head + ' · ' + rest, 'item'); };
 export function hudFrame(dt) {
   const P = G.player, c = G.char; if (!P || !c || G.mode !== 'play') return;

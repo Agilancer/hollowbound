@@ -27,6 +27,7 @@ import { TAUNTS, MILESTONES } from '../data/velscour/taunts.js';
 import { actions } from './actions.js';
 import { Director } from './director.js';
 import { givePet, tickPet, drawPet } from './pet.js';
+import { activeEncounters } from './raid.js';
 export { givePet };
 
 const SAVE_KEY = 'velscour_hollowbound_v1', SLOT_PREFIX = SAVE_KEY + ':';
@@ -227,7 +228,8 @@ export const game = {
     tickFloaters(dt);
     tickMap(M, dt); S.tickSocial(dt); S.driftRoster(dt);
     this.camera(dt);
-    const post = G.rd.post; post.flash = Math.max(0, post.flash - dt * 1.6); post.dark = Math.max(0, post.dark - dt * 2.2); post.lowHp = !P.dead && P.hp < P.maxHp * 0.25 ? 1 - P.hp / (P.maxHp * 0.25) : 0;
+    { const P = G.player; let bf = false; for (const E of activeEncounters()) if (E.engaged && !E.boss.dead && Math.abs(E.boss.x - P.x) < 2400 && Math.abs(E.boss.y - P.y) < 900) bf = true; G.bossFight = bf; }
+    const post = G.rd.post; if (!G.player.dead) post.flash = Math.min(post.flash, 0.25); post.flash = Math.max(0, post.flash - dt * 1.6); post.dark = Math.max(0, post.dark - dt * 2.2); post.lowHp = !P.dead && P.hp < P.maxHp * 0.25 ? 1 - P.hp / (P.maxHp * 0.25) : 0;
     this.saveT = (this.saveT || 0) + dt; if (this.saveT > 30) { this.saveT = 0; this.save(); }
     if (G.frame % 300 === 0) sweepLooks();
     G.text.tick();
@@ -260,7 +262,13 @@ export const game = {
   footsteps(dt) { const P = G.player; if (P.body.plat && Math.abs(P.body.vx) > 80) { this.stepT = (this.stepT || 0) - dt; if (this.stepT <= 0) { this.stepT = 0.3; audio.sfx('step', { vol: 0.25 }); } } },
   toggleAuto(v) { G.auto = v ?? !G.auto; G.char.auto = G.auto; emit('auto', { on: G.auto }); audio.sfx('ui_click'); if (G.auto) emit('toast', { text: 'Auto-play on: questing, hunting, looting.' }); },
   camera(dt) {
-    const cam = G.cam, P = G.player, tx = P.x - cam.viewW / 2 + P.face * 40, ty = P.y - cam.viewH * 0.76;
+    const cam = G.cam, P = G.player, portrait = cam.viewH > cam.viewW * 1.15;
+    let tx = P.x - cam.viewW / 2 + P.face * 40;
+    // a portrait phone keeps the hero in the upper half, clear of the thumbs; elsewhere the floor sits ~a quarter up
+    const ty = P.y - cam.viewH * (portrait ? 0.5 : 0.74);
+    // in a boss fight the camera leans toward the boss so both stay in frame (the hero never leaves the middle 70%)
+    if (G.bossFight) { let b = null; for (const E of activeEncounters()) if (E.engaged && !E.boss.dead && (!b || Math.abs(E.boss.x - P.x) < Math.abs(b.x - P.x))) b = E.boss;
+      if (b && Math.abs(b.x - P.x) < cam.viewW * 1.1) { const mid = P.x + (b.x - P.x) * 0.42; tx = clamp(mid - cam.viewW / 2, P.x - cam.viewW * 0.85, P.x - cam.viewW * 0.15); } }
     const k = 1 - Math.exp(-dt * 5.5);
     if (Math.abs(tx - cam.x) > 4) cam.x += (tx - cam.x) * k; if (Math.abs(ty - cam.y) > 4) cam.y += (ty - cam.y) * (1 - Math.exp(-dt * 4));
     this.clampCam();
@@ -290,8 +298,12 @@ export const game = {
     vis.sort((p, q) => (p.isPlayer ? 9 : order[p.kind]) - (q.isPlayer ? 9 : order[q.kind]) || p.y - q.y);
     for (const a of vis) if (a.pet && a.kind === 'hero' && !a.dead) drawPet(rd, a, light);
     for (const a of vis) { if (a.kind === 'npc' && !a.sprite) { a.cls = a.heroSpec; a.equip = a.equip || kitFor(a.cls, 12); a.kind = 'hero'; heroSprite(a); a.kind = 'npc'; } drawActor(rd, a, light); }
-    for (const e of G.effects) if (!e.back && !e.mid) e.draw(rd);
+    for (const e of G.effects) if (!e.back && !e.mid && !e.over) e.draw(rd);
     G.parts.draw(rd, true, vx0, vx1);
+    // in a boss fight the boss is drawn again over the spell effects, then its warnings over everything: the two
+    // things a player must read never drown in the party's fireworks
+    if (G.bossFight) for (const a of vis) if (a.boss && !a.dead) drawActor(rd, a, light);
+    for (const e of G.effects) if (e.over) e.draw(rd);
     drawFront(rd, M);
     // the light pass (gfx/light.js): what spells, blasts and lamps light up, then back to plain drawing for labels
     rd.camera(cam.x + sx, cam.y + sy, cam.zoom).lit = true; drawLights(rd, M);

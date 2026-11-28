@@ -33,7 +33,8 @@ export function nearestFoe(a, x, y, range, skip, yTol = 1e9) {
 }
 const add = (e) => { G.effects.push(e); return e; };
 /** How loudly an effect is drawn: yours, your party's and the monsters' at full strength, bystanders' quietly. */
-export const loud = (o) => { const r = o && (o.owner || o); return !r || r.kind === 'mob' || r.isPlayer || r.inParty && !(G.map.instance && G.map.instance.raid) ? 1 : 0.38; };
+export const loud = (o) => { const r = o && (o.owner || o); return !r || r.kind === 'mob' || r.isPlayer || r.inParty && !G.bossFight && !(G.map.instance && G.map.instance.raid) ? 1 : G.bossFight ? 0.3 : 0.38; };
+// (in a boss fight only your own spells and the monsters' are drawn at full strength: the boss and its warnings must read)
 
 // ------------------------------------------------------------------ element dressing
 const KIND_OF = (el) => (el === 'fire' ? 'fire' : el === 'cold' ? 'cold' : el === 'light' ? 'light' : el === 'poison' || el === 'acid' ? 'tox' : el === 'shadow' || el === 'blood' ? 'dark' : el === 'holy' ? 'holy' : el === 'phys' ? 'phys' : 'arc');

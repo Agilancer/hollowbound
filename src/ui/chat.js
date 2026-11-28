@@ -9,7 +9,7 @@ let el = {}, lines = [], tab = 'all', idle = 0, stick = true;
 
 export function initChat(root) {
   el.log = h('div.chat-log.scroll'); el.tabs = h('div.chat-tabs');
-  el.input = h('input.chat-in', { type: 'text', maxLength: 120, placeholder: 'Press Enter to speak…', autocomplete: 'off', spellcheck: false, enterKeyHint: 'send' });
+  el.input = h('input.chat-in', { type: 'text', maxLength: 120, placeholder: (document.body.classList.contains('touch') || matchMedia('(pointer: coarse)').matches) ? 'Tap to chat…' : 'Press Enter to speak…', autocomplete: 'off', spellcheck: false, enterKeyHint: 'send' });
   for (const [k, l] of TABS) el.tabs.put(h('button' + (k === tab ? '.on' : ''), { type: 'button', data: { k }, onclick: () => { tab = k; for (const b of el.tabs.children) b.classList.toggle('on', b.dataset.k === k); rebuild(); wake(); sfx('ui_click'); } }, l));
   el.root = h('div#chat.hide', el.tabs, el.log, h('div.chat-row', el.input, h('button.chat-send', { type: 'button', 'aria-label': 'Send', onclick: send }, '➤')));
   root.put(el.root);
@@ -38,7 +38,7 @@ function push(l) {
 function rebuild() { clear(el.log); for (const l of lines) if (shows(l)) el.log.put(lineEl(l)); el.log.scrollTop = el.log.scrollHeight; stick = true; }
 export function chatEvent(e) {
   switch (e.type) {
-    case 'started': lines = []; rebuild(); el.root.classList.remove('hide'); push({ chan: 'sys', text: 'You wake in Velscour. Press Enter to speak.' }); break;
+    case 'started': lines = []; rebuild(); el.root.classList.remove('hide'); push({ chan: 'sys', text: 'You wake in Velscour.' + (matchMedia('(pointer: coarse)').matches ? ' Tap the chat to speak.' : ' Press Enter to speak.') }); break;
     case 'chat': push({ chan: e.chan || 'say', from: e.from, text: e.text, guild: e.guild }); break;
     case 'gotItem': if (e.item) push({ chan: 'sys', text: 'You receive: ' + e.item.name + '.' }); break;
     case 'levelUp': push({ chan: 'sys', text: 'You have reached level ' + e.lvl + '.' }); break;
@@ -46,5 +46,13 @@ export function chatEvent(e) {
     case 'taunt': push({ chan: 'evil', from: 'Velscour', text: (e.lines || []).join(' ') }); break;
   }
 }
-export function chatFrame(dt) { if (document.activeElement === el.input) { idle = 0; return; } idle += dt; if (idle > 9 && !el.root.classList.contains('idle')) el.root.classList.add('idle'); }
+let rect = null, rectT = 0, under = false;
+export function chatFrame(dt) {
+  // the log turns almost see-through while the hero (or a boss) stands behind it
+  rectT -= dt; if (rectT <= 0) { rectT = 0.5; const r = el.root.getBoundingClientRect(); rect = r.width ? r : null; }
+  const cam = G.cam, z = cam.cssZoom || 1, behind = (a) => a && rect && (a.x - cam.x) * z > rect.left - 30 && (a.x - cam.x) * z < rect.right + 30 && (a.y - cam.y) * z > rect.top && (a.y - a.h - cam.y) * z < rect.bottom;
+  let u = behind(G.player); if (!u && G.bossFight) for (const a of G.actors) if (a.boss && !a.dead && behind(a)) { u = true; break; }
+  if (u !== under) { under = u; el.root.classList.toggle('under', u); }
+  if (document.activeElement === el.input) { idle = 0; return; } idle += dt; if (idle > 9 && !el.root.classList.contains('idle')) el.root.classList.add('idle');
+}
 export const chatShow = (on) => el.root.classList.toggle('hide', !on);
