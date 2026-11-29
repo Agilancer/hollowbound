@@ -174,8 +174,9 @@ export async function buildScene(M) {
     if (bm) for (const rp of geo.ropes) if (rp.ladder || String(th.rope).startsWith('ladder')) S.ladders.set(rp, ladderCanvas(at, bm, Ld, rp.y1 - 18, rp.y2 + 6)); }
   // ---- town facades under the rooftops
   if (town && th.facade) await facades(S, M, th, r);
-  // ---- props
-  placeProps(S, M, th, r);
+  // ---- props (their sheets first: pixel-grid art is enlarged onto the atlas as it is placed)
+  const sheets = new Map(); for (const src of new Set((th.props || []).filter(d => d.up > 1).map(d => d.src))) sheets.set(src, await page(src));
+  placeProps(S, M, th, r, sheets);
   // ---- portal frames + rune disc
   const doors = th.doors || [];
   for (const po of M.portals) { po.door = null; po.doorH = 0; }
@@ -254,12 +255,12 @@ function slice3(at, bm, L, p) {
   }
   return [{ r: at.addCanvas(c, 'map'), x: p.x1 - over, y: p.y - L.top * ap, w: W * ap, h: rh * ap, x2: p.x1 - over + W * ap, ledge: true }];
 }
-/** A ladder of any height: one rung period of the source art (Ld.ap world units per source pixel) stacked from the
- * floor up (the bottom rung always sits the same height above the floor), rails standing a little proud of the ledge
- * it leads onto. */
+/** A ladder of any height: one rung period of its art (Ld.ap world units per pixel) stacked from the floor up (the
+ * bottom rung always sits the same height above the floor), rails standing a little proud of the ledge it leads onto.
+ * Art on the heroes' pixel grid (Ld.up) is drawn that many times larger with hard pixels, as the heroes are. */
 function ladderCanvas(at, bm, Ld, top, bot) {
-  const [rx, ry, rw, rh] = Ld.rect, ap = Ld.ap || AP, H = Math.ceil((bot - top) / ap), div = fit(H);
-  const [c, g] = mk(rw / div, H / div); g.scale(1 / div, 1 / div); g.imageSmoothingEnabled = div > 1;
+  const [rx, ry, rw, rh] = Ld.rect, ap = Ld.ap || AP, H = Math.ceil((bot - top) / ap), up = (Ld.up || 1) / fit(H * (Ld.up || 1));
+  const [c, g] = mk(rw * up, H * up); g.scale(up, up); g.imageSmoothingEnabled = up < 1;
   for (let y = H; y > 0; y -= rh) { const h = Math.min(rh, y); g.drawImage(bm, rx, ry + rh - h, rw, h, 0, y - h, rw, h); }
   return { r: at.addCanvas(c, 'map'), w: rw * ap, h: H * ap };
 }
@@ -333,8 +334,12 @@ function silhouette(g, kind, W, H, r) {
 }
 
 // ---- props
-function propSprite(d) {
+function propSprite(d, bm) {
   const at = G.rd.atlas, url = asset(d.src);
+  // art on the heroes' pixel grid (tools/themes_new/pixel.py): enlarged `up` times with hard pixels, as the heroes are,
+  // so the linear sampler shows crisp art pixels and not a blur
+  if (d.up > 1 && d.rect && bm) { const [x, y, w, h] = d.rect, u = d.up, [c, g] = mk(w * u, h * u); g.imageSmoothingEnabled = false; g.drawImage(bm, x, y, w, h, 0, 0, w * u, h * u);
+    const r = at.addCanvas(c, 'map'); if (r) return { r, w, h, ax: d.anchor ? d.anchor[0] : w / 2, ay: d.anchor ? d.anchor[1] : h, k: d.h / h, def: d }; }
   if (d.rect) { const [x, y, w, h] = d.rect; return { r: at.cell(url, x, y, w, h, 'map'), w, h, ax: d.anchor ? d.anchor[0] : w / 2, ay: d.anchor ? d.anchor[1] : h, k: d.h / h, def: d }; }
   const r = at.get(url, 'map'); const sp = { r, w: 0, h: 0, ax: d.anchor ? d.anchor[0] : null, ay: d.anchor ? d.anchor[1] : null, k: 1, def: d, full: true };
   return sp;
@@ -345,10 +350,10 @@ const pickW = (list, r) => { let t = 0; for (const p of list) t += p.weight || 1
 // townsfolk. Wall fixtures (sconces, plaques) hang at one mount height on interior walls; hanging pieces only drop
 // from a long ledge with walking room left beneath them. Spacing leaves the floor readable for the fight.
 const LEDGE_BAND = 40;                                  // how far a ledge's art reaches below its walk line
-function placeProps(S, M, th, r) {
+function placeProps(S, M, th, r, sheets) {
   const geo = M.geo, props = th.props || [], cache = new Map(), placed = [], last = new Map();
   if (S.sup) for (const c of S.sup.cols) placed.push({ x1: c.x - 30, x2: c.x + 30, y1: c.y0, y2: c.y1 });      // the columns are solid
-  const sp = (d) => { let s = cache.get(d); if (!s) { s = propSprite(d); cache.set(d, s); } return s; };
+  const sp = (d) => { let s = cache.get(d); if (!s) { s = propSprite(d, sheets.get(d.src)); cache.set(d, s); } return s; };
   const k = (d) => d.h / (d.rect ? d.rect[3] : d.h);
   // world box of d placed with its anchor at (x, y)
   const boxAt = (d, x, y, flip) => { const kk = k(d), b = d.box || [0, 0, d.rect[2], d.rect[3]], ax = d.anchor[0], ay = d.anchor[1];
