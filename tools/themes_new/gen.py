@@ -124,6 +124,11 @@ def main():
         refs['bridges'] = slices(B, s['bridges'], 0.85, th)
         refs['ladders'] = [B.ladder(sid(c), s.get('ladderW', 44)) for c in s['ladders'].split()]
         refs['props'] = props(s['props'], B)
+        # the platform-topper kit (ledges, stepping blocks, ground ends) and the ground's walk surfaces and body
+        refs['kit'] = B.kit(s['kit']) if s.get('kit') else None
+        refs['gstrips'] = [B.strip(m) for m in s.get('gstrips', '').split()]
+        refs['gmat'] = B.mat(s['gmat']) if s.get('gmat') else None
+        refs['cmat'] = B.mat(s['cmat'], world=64, kind='wall') if s.get('cmat') else None
         n = B.pack()
         for p in refs['props']:
             r = p.pop('_ref'); p.update({k: (list(v) if isinstance(v, list) else v) for k, v in r.items()})
@@ -137,6 +142,7 @@ def main():
         o += lines('bridges', refs['bridges'])
         o += lines('ladders', refs['ladders'])
         o += lines('props', [{k: v for k, v in p.items()} for p in refs['props']])
+        o += f'    kit: {js(refs["kit"])},\n    gstrips: {js(refs["gstrips"])},\n    gmat: {js(refs["gmat"])},\n    cmat: {js(refs["cmat"])},\n'
         drs = []
         for c in s['doors'].split():
             i = sid(c); drs.append({**spr(c), 'anchor': [BY_ID[i]['rect'][2] // 2, ground_anchor(i)[1]], 'h': 300})

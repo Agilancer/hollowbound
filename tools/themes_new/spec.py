@@ -164,3 +164,27 @@ GRADE = {
  'catacombs': dict(value=0.84), 'ossuary': dict(value=0.86), 'hall': dict(value=0.7, sat=0.7), 'arena': dict(value=0.88),
  'vault': dict(value=0.88), 'town': dict(value=0.88),
 }
+
+# The platform-topper kits (assets/newgfx/Hollowbound_Platform_Toppers_041-070: sheet number) build every ledge (end cap,
+# flats, end cap; the suspended piece or the landing for short ones) and the stepping blocks; gstrips (071-080 toppers,
+# 'sheet_piece') are the ground's walk surfaces, gmat (081-090) the ground's body, cmat what the columns are cut from.
+KITS = {
+ 'town': dict(kit='047', gstrips='', gmat='', cmat='83_04'),
+ 'wilds': dict(kit='041', gstrips='71_04 71_09 71_20 71_14', gmat='81_18', cmat=''),
+ 'forest': dict(kit='042', gstrips='71_02 71_13', gmat='81_01', cmat=''),
+ 'march': dict(kit='043', gstrips='77_03 77_10 77_17 77_08', gmat='81_08', cmat=''),
+ 'graveyard': dict(kit='056', gstrips='74_01 74_07 74_13', gmat='81_16', cmat='83_06'),
+ 'catacombs': dict(kit='057', gstrips='74_17 74_01', gmat='84_13', cmat='84_08'),
+ 'sewers': dict(kit='058', gstrips='76_13 76_06 76_01', gmat='86_13', cmat='86_01'),
+ 'caves': dict(kit='059', gstrips='75_01 75_03 75_17', gmat='85_17', cmat=''),
+ 'castle': dict(kit='053', gstrips='73_09 73_17 73_18 73_03', gmat='83_01', cmat='83_01'),
+ 'breach': dict(kit='069', gstrips='80_09 80_16 80_20', gmat='89_20', cmat='89_03'),
+ 'hall': dict(kit='054', gstrips='74_19 74_09 80_02', gmat='83_10', cmat='83_06'),
+ 'arena': dict(kit='055', gstrips='73_14 73_17', gmat='83_12', cmat='83_04'),
+ 'barrow': dict(kit='042', gstrips='71_02 71_18 75_14', gmat='81_07', cmat=''),
+ 'cistern': dict(kit='064', gstrips='76_08 76_12 76_16', gmat='86_11', cmat='86_08'),
+ 'ossuary': dict(kit='068', gstrips='74_10 74_11 74_17 74_03', gmat='84_02', cmat='84_08'),
+ 'gatehouse': dict(kit='044', gstrips='73_04 73_13 73_16 73_02', gmat='83_04', cmat='83_04'),
+ 'vault': dict(kit='070', gstrips='80_18 80_08 80_03', gmat='84_01', cmat='84_18'),
+}
+for _t, _k in KITS.items(): THEMES[_t].update(_k)

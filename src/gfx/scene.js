@@ -37,14 +37,14 @@ function tile(g, bm, x, y, w, h, scale = 1, ox = 0) {
 // above where nothing does. Earth, roots and rock clods float as the genre allows; the stepping stones are solid
 // blocks already. Columns keep clear of ropes, ladders and portals, and the prop placer treats them as solid.
 const EARTHY = new Set(['wilds', 'forest', 'march', 'caves', 'barrow']);
-function supports(S, M, th, r, tex) {
+function supports(S, M, th, r, tex, tsc0) {
   const at = G.rd.atlas, geo = M.geo, inside = !!th.backwall;
   // a column: 22 x 256 art pixels of the stone, banded light (lit left edge, flutes, a shadowed right side)
-  const [c, g] = mk(22, 256); tile(g, tex, 0, 0, 22, 256, tsc(th.ledge.tex) / AP, 0);
+  const [c, g] = mk(22, 256); tile(g, tex, 0, 0, 22, 256, tsc0 / AP, 0);
   for (const [x0, w, col] of [[0, 2, 'rgba(0,0,0,.55)'], [2, 2, 'rgba(255,240,210,.12)'], [7, 1, 'rgba(0,0,0,.3)'], [11, 1, 'rgba(0,0,0,.3)'], [15, 1, 'rgba(0,0,0,.3)'], [16, 3, 'rgba(0,0,0,.25)'], [19, 3, 'rgba(0,0,0,.6)']]) { g.fillStyle = col; g.fillRect(x0, 0, w, 256); }
   g.fillStyle = 'rgba(8,6,14,.3)'; g.fillRect(0, 0, 22, 256);
   const shaft = at.addCanvas(c, 'map');
-  const [c2, g2] = mk(30, 8); tile(g2, tex, 0, 0, 30, 8, tsc(th.ledge.tex) / AP, 0); g2.fillStyle = 'rgba(255,240,210,.14)'; g2.fillRect(0, 0, 30, 1); g2.fillStyle = 'rgba(0,0,0,.5)'; g2.fillRect(0, 6, 30, 2); g2.fillStyle = 'rgba(8,6,14,.25)'; g2.fillRect(0, 0, 30, 8);
+  const [c2, g2] = mk(30, 8); tile(g2, tex, 0, 0, 30, 8, tsc0 / AP, 0); g2.fillStyle = 'rgba(255,240,210,.14)'; g2.fillRect(0, 0, 30, 1); g2.fillStyle = 'rgba(0,0,0,.5)'; g2.fillRect(0, 6, 30, 2); g2.fillStyle = 'rgba(8,6,14,.25)'; g2.fillRect(0, 0, 30, 8);
   const cap = at.addCanvas(c2, 'map');
   S.sup = { shaft, cap, cols: [] };
   const below = (x, y) => { let b = null; for (const q of geo.plats) if (x > q.x1 + 14 && x < q.x2 - 14 && q.y > y + 40 && (!b || q.y < b.y)) b = q; return b; };
@@ -76,6 +76,11 @@ export async function buildScene(M) {
   const S = { theme: th, platSprites: [], stairs: [], chunks: [], far: [], props: { far: [], back: [], mid: [], front: [] }, buildings: [], lights: [], ropes: [], chains: [], deep: null, wall: null, light: th.light || [1, 1, 1] };
   Object.assign(G.rd.sky, { top: th.sky.top, mid: th.sky.mid, bot: th.sky.bot, fog: th.sky.fog, orb: th.sky.orb, orbCol: th.sky.orbCol, stars: th.sky.stars, vignette: th.sky.vignette, dark: 0 });
   const [top, fill, ledge, wall] = await Promise.all([bitmap(th.ground.top), bitmap(th.ground.fill), bitmap(th.ledge.tex), th.backwall ? bitmap(th.backwall.tex) : null]);
+  const pages = new Map(); const page = (src) => { if (!pages.has(src)) pages.set(src, bitmapFile(src)); return pages.get(src); };
+  // the platform-topper kit and the pixel materials (tools/themes_new/bake.py: kit, strip, mat)
+  const K = th.kit, kbm = K ? await page(K.flat_turf_or_paving.src) : null;
+  const gmat = th.gmat ? await bitmap(th.gmat) : null, cmat = th.cmat ? await bitmap(th.cmat) : null;
+  const GS = th.gstrips || [], gstrip = GS.length ? GS[Math.floor(r() * GS.length)] : null, gsbm = gstrip ? await page(gstrip.src) : null;
   const town = M.def.kind === 'town';
 
   // ---- ground: fill body, a top band of the walk surface, a lip, and side cliffs where it steps. Baked at art-pixel
@@ -83,6 +88,7 @@ export async function buildScene(M) {
   const grounds = geo.plats.filter(p => p.ground);
   for (let gi = 0; gi < grounds.length; gi++) {
     const p = grounds[gi], L = grounds[gi - 1], R = grounds[gi + 1];
+    if (gsbm) { S.chunks.push(...groundStrip(at, p, L, R, gsbm, gstrip, gmat || fill, th, r)); continue; }
     for (let x = p.x1; x < p.x2; x += CH) {
       const w = Math.min(CH, p.x2 - x), cw = Math.ceil(w / AP), chh = Math.ceil(GROUND_H / AP), [c, g] = mk(cw, chh);
       tile(g, fill, 0, 0, cw, chh, tsc(th.ground.fill) / AP, x / AP);
@@ -107,13 +113,17 @@ export async function buildScene(M) {
   // One main style per map (a second for the little stepping stones), bridges now and then on long spans.
   const LS = th.ledgeSprites || [], BR = th.bridges || [];
   const mainL = LS.length ? LS[Math.floor(r() * LS.length)] : null, stepL = LS.length ? LS[Math.floor(r() * LS.length)] : null;
-  const pages = new Map(); const page = (src) => { if (!pages.has(src)) pages.set(src, bitmapFile(src)); return pages.get(src); };
   for (const p of geo.plats) {
     if (p.ground) continue;
     if (town && !p.small) { p.roof = true; continue; }               // town ledges are rooftops (drawn with the building)
     const len = p.x2 - p.x1;
     // a stepping stone half-way up is built as a solid block rising from the floor under it (it reads as something
     // you can stand on, never as a plank hanging in the air)
+    if (K && kbm) {
+      let below = null; if (p.small) for (const q of geo.plats) if (q !== p && q.x1 <= p.x1 + 10 && q.x2 >= p.x2 - 10 && q.y > p.y && (!below || q.y < below.y)) below = q;
+      if (below && below.y - p.y < 300) p.block = below.y;
+      S.chunks.push(kitLedge(at, kbm, K, p, r, p.block ? { bm: cmat || gmat || fill, h: p.block - p.y } : null)); continue;
+    }
     if (p.small) { let below = null; for (const q of geo.plats) if (q !== p && q.x1 <= p.x1 + 10 && q.x2 >= p.x2 - 10 && q.y > p.y && (!below || q.y < below.y)) below = q;
       if (below && below.y - p.y < 300) { p.block = below.y; const bw = Math.ceil((len + 8) / AP), bh = Math.ceil((below.y - p.y + 14) / AP), [c, g] = mk(bw, bh);
         tile(g, fill, 0, 0, bw, bh, tsc(th.ground.fill) / AP, p.x1 / AP); tile(g, top, 0, 0, bw, Math.round(30 / AP), tsc(th.ground.top) / AP, p.x1 / AP);
@@ -133,7 +143,7 @@ export async function buildScene(M) {
   }
   // ---- what holds a stone ledge up: columns down to whatever lies beneath, or chains from above where
   // nothing does (earth, roots and rock clods float as the genre allows; pieces with legs carry their own)
-  if (!EARTHY.has(M.area.theme) && !town) supports(S, M, th, r, ledge || fill);
+  if (!EARTHY.has(M.area.theme) && !town) supports(S, M, th, r, cmat || ledge || fill, cmat ? tsc(th.cmat) : tsc(th.ledge.tex));
   // ---- backwall (interiors)
   if (wall) { const [c, g] = mk(512, 512); tile(g, wall, 0, 0, 512, 512, tsc(th.backwall.tex), 0); const t = th.backwall.tint; g.globalCompositeOperation = 'multiply'; g.fillStyle = rgb(t); g.fillRect(0, 0, 512, 512); g.globalCompositeOperation = 'source-over'; g.fillStyle = 'rgba(0,0,0,0.42)'; g.fillRect(0, 0, 512, 512);
     // big soft stains and damp patches (wrapping at the edges) so the wall repeats every 512 units, not every tile
@@ -173,6 +183,43 @@ function lipBody(g, gr, w, r) {
   else if (gr.lip === 'bone') { for (let x = 8; x < w; x += 26 + r() * 60) { g.fillStyle = rgb(c, 0.9); g.beginPath(); g.arc(x, 4, 4 + r() * 3, 0, 7); g.fill(); g.fillRect(x + 6, 3, 9 + r() * 10, 3); } }
   else if (gr.lip === 'ash') { for (let x = 0; x < w; x += 4) { g.fillStyle = rgb(c, 0.25 + r() * 0.4); g.fillRect(x, 0, 4, 2 + r() * 4); } }
   else if (gr.lip === 'stone') { g.fillStyle = rgb(c, 0.55); g.fillRect(0, 0, w, 3); for (let x = 30; x < w; x += 60 + r() * 120) { g.fillStyle = 'rgba(0,0,0,0.5)'; g.fillRect(x, 0, 2, 5); } }
+}
+/** A ledge from the biome's topper kit, at one world unit per pixel: its left end cap, flats (plain and weathered, at
+ * random, the last one cut to fit exactly), its right end cap. With `block`, the stepping stone's body of the theme's
+ * material runs down to the floor under it. */
+function kitLedge(at, bm, K, p, r, block) {
+  const over = 6, W = Math.ceil(p.x2 - p.x1 + over * 2), wk = K.walk, top = 0, bodyH = block ? Math.ceil(block.h + 14) : 0;
+  const H = Math.max(K.flat_turf_or_paving.rect[3], K.suspended_ledge.rect[3]) + bodyH, [c, g] = mk(W, H); g.imageSmoothingEnabled = false;
+  const put = (q, sx, sw, dx, dy = 0) => { const [rx, ry, , rh] = q.rect; if (sw > 0) g.drawImage(bm, rx + sx, ry, sw, rh, dx, dy, sw, rh); };
+  if (block) {    // body first: the material, banded dark toward the floor, lit left edge and shadowed right
+    const mh = bodyH; tile(g, block.bm, 0, 16, W, mh, AP, p.x1); for (const [y0, a] of [[16, 0.16], [40, 0.14], [80, 0.14]]) { g.fillStyle = `rgba(0,0,0,${a})`; g.fillRect(0, y0, W, mh + 16 - y0); }
+    for (let i = 0; i < 3; i++) { g.fillStyle = `rgba(0,0,0,${0.5 - i * 0.14})`; g.fillRect(W - (i + 1) * 3, 16, 3, mh); } g.fillStyle = 'rgba(255,240,210,0.1)'; g.fillRect(0, 16, 2, mh);
+  }
+  const cl = K.left_end_cap.rect[2], cr = K.right_end_cap.rect[2];
+  if (!block && W <= K.suspended_ledge.rect[2] + 8 && W >= K.suspended_ledge.rect[2] - 30) { const q = K.suspended_ledge, sw = q.rect[2]; put(q, 0, sw, Math.round((W - sw) / 2)); }
+  else if (W < cl + cr) { const hl = Math.floor(W / 2); put(K.left_end_cap, 0, hl, 0); put(K.right_end_cap, cr - (W - hl), W - hl, hl); }
+  else {
+    put(K.left_end_cap, 0, cl, 0); let x = cl; const end = W - cr;
+    while (x < end) { const q = end - x >= 124 || end - x < 62 ? (r() < 0.35 ? K.weathered_flat : K.flat_turf_or_paving) : K.single_tile_flat, sw = Math.min(q.rect[2], end - x); put(q, 0, sw, x); x += sw; }
+    put(K.right_end_cap, 0, cr, end);
+  }
+  return { r: at.addCanvas(c, 'map'), x: p.x1 - over, y: p.y - wk, w: W, h: H, x2: p.x2 + over, ledge: true };
+}
+/** A run of ground with a themed walk surface (an 071-080 topper repeated along it) over a body of the theme's
+ * material, at one world unit per pixel, in chunks; cliff faces shaded where it drops to lower ground. */
+function groundStrip(at, p, L, R, bm, st, body, th, r) {
+  const out = [], [rx, ry, rw, rh] = st.rect, wk = st.walk, H = GROUND_H + wk;
+  for (let x = p.x1; x < p.x2; x += CH) {
+    const w = Math.min(CH, p.x2 - x), [c, g] = mk(w, H); g.imageSmoothingEnabled = false;
+    tile(g, body, 0, wk + 10, w, H - wk - 10, tsc(th.gmat || th.ground.fill), x);
+    for (const [y0, a] of [[wk + 30, 0.1], [wk + 60, 0.14], [wk + 100, 0.16], [wk + 150, 0.18]]) { g.fillStyle = `rgba(0,0,0,${a})`; g.fillRect(0, y0, w, H - y0); }
+    for (let sx = -(((x % rw) + rw) % rw); sx < w; sx += rw) g.drawImage(bm, rx, ry, rw, rh, sx, 0, rw, rh);
+    const edge = (left) => { for (let i = 0; i < 4; i++) { g.fillStyle = `rgba(0,0,0,${0.6 - i * 0.13})`; g.fillRect(left ? i * 5 : w - (i + 1) * 5, wk + 2, 5, H); } };
+    if (x === p.x1 && (!L || L.y > p.y)) edge(true);
+    if (x + w >= p.x2 && (!R || R.y > p.y)) edge(false);
+    out.push({ r: at.addCanvas(c, 'map'), x, y: p.y - wk, w, h: H, x2: x + w });
+  }
+  return out;
 }
 /** A ledge of any length from a baked 3-slice: the sprite's own left end + first repeat, the repeat as often as it
  * takes, and the last repeat + right end, so both joins are the sprite's own pixels. One canvas per ledge. */

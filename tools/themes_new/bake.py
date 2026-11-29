@@ -10,7 +10,7 @@ Used by gen.py; `python3 tools/themes_new/gen.py` re-bakes everything.
 import os, math
 import numpy as np
 from PIL import Image
-from lib import ASSETS, crop as crop_sprite, image
+from lib import ASSETS, crop as crop_sprite, image, TOPPER_KITS, MATERIALS, frame_crop
 
 AP = 2                      # world units per art pixel
 PAGE = 2048
@@ -60,8 +60,8 @@ def kmeans(x, k, iters=12, seed=7):
     c = [x[rs.randint(n)]]
     d2 = ((x - c[0]) ** 2).sum(1)
     for _ in range(1, k):
-        p = d2 / max(d2.sum(), 1e-9)
-        c.append(x[rs.choice(n, p=p)])
+        tot = d2.sum()
+        c.append(x[rs.choice(n, p=d2 / tot)] if tot > 1e-9 else x[rs.randint(n)])
         d2 = np.minimum(d2, ((x - c[-1]) ** 2).sum(1))
     c = np.array(c)
     for _ in range(iters):
@@ -229,6 +229,48 @@ class Baker:
         a8 = pixelize(downscale(im, w // AP, h // AP), g, wrap=True, rim=False, cut=0.0, mode=kind == 'wall')
         a8[..., 3] = 255
         return self._add(a8, {'scale': AP})
+
+
+    # ---- the platform-topper kits (041-070) and pixel materials (071-090)
+    KIT_PARTS = ['left_end_cap', 'right_end_cap', 'flat_turf_or_paving', 'weathered_flat', 'single_tile_flat', 'suspended_ledge', 'freestanding_landing']
+
+    def kit(self, num):
+        """a biome's topper kit on the art-pixel grid at its own world size (1 world unit per source pixel): caps, flats,
+        the single flat, the suspended ledge and the landing, quantised TOGETHER (one palette, so the joins never show a
+        colour step), plus its seamless material (wrapping) for blocks, bodies and columns. walk = walk line in art px."""
+        K = TOPPER_KITS[num]; crops = []
+        for n in self.KIT_PARTS:              # (native size: these are hand-pixelled at one world unit per pixel)
+            a = K[n]; im = frame_crop(a['src'], a['frame'])
+            crops.append((n, np.asarray(im).astype(np.float32) / 255.0))
+        H = max(c[1].shape[0] for c in crops); W = sum(c[1].shape[1] + 3 for c in crops)
+        big = np.zeros((H, W, 4), np.float32); x = 0; spans = []
+        for n, arr in crops:
+            h, w = arr.shape[:2]; big[:h, x:x + w] = arr; spans.append((n, x, w, h)); x += w + 3
+        g = dict(self.g); g['colors'] = 28
+        a8 = pixelize(big, g, rim=False)
+        ref = {'walk': 4, 'ap': 1}
+        for n, x, w, h in spans: ref[n] = self._add(a8[:h, x:x + w].copy(), {})
+        sm = K['seamless_material']; im = frame_crop(sm['src'], sm['frame'])
+        t = pixelize(downscale(im, im.width // AP, im.height // AP), {**self.g, 'colors': 18, 'value': self.g['value'] * 0.86}, wrap=True, rim=False, cut=0.0, mode=True); t[..., 3] = 255
+        ref['seam'] = self._add(t, {'scale': AP})
+        return ref
+
+    def strip(self, mid):
+        """one of the 071-080 toppers as a ground walk surface that repeats along x, at its own size (one world unit per
+        pixel, like the kits). walk = the first row that is solid across most of its width."""
+        m = MATERIALS[mid]; im = frame_crop(m['src'], m['frame']); a = np.asarray(im)[..., 3] > 40
+        cov = a.sum(1) / max(1, a.shape[1]); rows = np.nonzero(cov >= 0.6)[0]
+        top = int(rows[0]) if len(rows) else 0
+        a8 = pixelize(np.asarray(im).astype(np.float32) / 255.0, dict(self.g, colors=24, value=self.g['value'] * 0.8, contrast=0.9, sat=self.g['sat'] * 0.85), rim=False)
+        return self._add(a8, {'walk': top, 'w': im.width, 'ap': 1})
+
+    def mat(self, mid, world=80, kind='ground'):
+        """an 071-090 material tile (wraps both ways) at `world` units across, graded like the ground tiles."""
+        m = MATERIALS[mid]; im = frame_crop(m['src'], m['frame']); n = max(8, round(world / AP))
+        g = dict(self.g, colors=16); g['value'] *= 0.7 if kind == 'ground' else 0.72
+        g.update(sat=g['sat'] * (0.55 if kind == 'wall' else 0.75), contrast=0.72 if kind == 'wall' else 0.82)
+        t = pixelize(downscale(im, n, n), g, wrap=True, rim=False, cut=0.0, mode=True); t[..., 3] = 255
+        return self._add(t, {'scale': AP})
 
     def pack(self):
         """shelf-pack every baked image into PAGE x PAGE sheets; fill src/rect into the refs; write webp files."""
