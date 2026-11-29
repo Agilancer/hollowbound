@@ -334,6 +334,94 @@ export const QUESTS = [
     steps: [ { t: "dungeon", id: "vault" }, { t: "talk", npc: "thessaly" } ],
     reward: rw(28, 1.2, gear("weapon", 3), 2) },
 
+  // ── Inner Thornwall: the Household (the Hulking Castle Knights) and the seventh key ──
+  { id: "q_inner_gate", name: "Sworn to the Keep", giver: "elsabet", turnin: "linnet", level: 30, after: "q_ossuarch", area: "ward", main: true,
+    offer: [
+      "Seven keys were cut for seven seals. Six have been turned. The seventh was never in my keeping, nor my seneschal's. It belongs to the Household.",
+      "My household knights. Five houses, sworn to the keep and not to its castellan, which I took for a quaint distinction until the night they shut the Inner Gate in my face.",
+      "Vane's scout has a foot inside the Lower Ward. Go through the Great Keep and find her, and thin the red house on your way. Ten of the Flange Guard will do for a greeting.",
+    ],
+    progress: ["Through the Great Keep, out by the Inner Gate. The red house holds the yard. You will know them. They are the size of the furniture."],
+    done: [
+      "The Castellan sent you? Then she's told you about the houses. Did she tell you they don't sleep? She leaves that out.",
+      "Ten down. They'll have replaced them by the next bell. There isn't a bell. It's that sort of place.",
+    ],
+    steps: [ { t: "visit", map: "ward_1" }, { t: "kill", mob: "phx_hk_01_02_crimson_flange_guard", n: 10 }, { t: "talk", npc: "linnet" } ],
+    reward: rw(30, 1.0, gear("body", 3)) },
+
+  { id: "q_crimson", name: "The Gate Inside the Gate", giver: "linnet", turnin: "linnet", level: 32, after: "q_inner_gate", area: "ward", main: true,
+    offer: [
+      "There's a barbican inside the ward. A gate inside the gate. The red house built it facing inward, which tells you who they were expecting.",
+      "The Margrave holds it, and until he doesn't, nobody goes down to the Forge or up to the Library without his say. I've tried saying. He doesn't listen. He fetches.",
+      "Sergeant Hobb's found a way in, round by the barracks. He needs five. He'd settle for five who aren't him.",
+    ],
+    progress: ["Hobb's in the Red Barracks, minding a ladder. Yes, a ladder. It's a good ladder."],
+    done: [
+      "The Margrave's down? I heard the gate go. Like a cart of anvils falling down a well. Lovely.",
+      "That opens the stairs. Down is the Armoury and Forge, grey and gold. A knight called Brenna used to run the place. If she's alive she'll want a word. If she's dead she'll probably still want a word, the way things are here.",
+    ],
+    steps: [ { t: "talk", npc: "hobb" }, { t: "dungeon", id: "crimson" } ],
+    reward: rw(32, 1.2, gear("weapon", 3), 1) },
+
+  { id: "q_hammer_hall", name: "Poor Metal", giver: "linnet", turnin: "brenna", level: 34, after: "q_crimson", area: "armoury", main: true,
+    offer: [
+      "Down the Armoury Stair it's the grey house. They don't patrol. They work. Day and night, hammering plate for an army nobody's raised yet.",
+      "I'd like it to stay unraised. Break ten of the Maulmen at the Great Forge, then find Dame Brenna. She made half that armour. She'll know where it comes apart.",
+    ],
+    progress: ["Down the stair from the Crimson Yard. Follow the noise. You can't not."],
+    done: [
+      "Veygor's hammers have stopped. Both. I've not heard this forge quiet since I was a girl with a file.",
+      "He was making plate for a household that would never need to take it off. Do you follow? Never. Look at the gorgets. There's no hinge. I checked nine. I stopped checking.",
+      "Go up, to the Library. Whatever they were armed for, somebody wrote it down. Somebody always writes it down.",
+    ],
+    steps: [ { t: "visit", map: "armoury_1" }, { t: "kill", mob: "phx_hk_02_08_drossmask_maulman", n: 10 }, { t: "talk", npc: "brenna" }, { t: "dungeon", id: "hammerhall" } ],
+    reward: rw(34, 1.2, gear("body", 3), 1) },
+
+  { id: "q_last_key", name: "A Misuse of a Key", giver: "brenna", turnin: "perrin", level: 36, after: "q_hammer_hall", area: "library", main: true,
+    offer: [
+      "There's a clerk hiding in the Long Stacks. Perrin. He sends me notes on the backs of overdue slips. The last one said: they have made the key into a weapon, come at once, bring nobody who dog-ears.",
+      "The seventh key, he means. The one your Castellan is missing. The blue house keeps it in the Book Vault, on the end of a pole, in the hands of something they call the Seal.",
+      "Take five and take it from him. And be civil to Perrin. He's the last librarian in Thornwall, and he knows it.",
+    ],
+    progress: ["Up the Library Stair from the yard, through the Reading Galleries. Quietly. He'll insist."],
+    done: [
+      "You have it? Don't show me. I've read what it opens. Put it somewhere deep, with a lid.",
+      "It was never stolen, you know. I found the ledger. The Household signed for it. Five seals of the five houses, and the date is the night Thornwall fell. They didn't lose the castle. They closed it.",
+      "They are waiting to be told to turn the last one. So ask yourself who gives the Household its orders. It isn't the Castellan. She's in the ledger too. Under 'not to be informed'.",
+    ],
+    steps: [ { t: "visit", map: "library_1" }, { t: "talk", npc: "perrin" }, { t: "dungeon", id: "bookvault" } ],
+    reward: rw(36, 1.2, gear("amulet", 3), 2) },
+
+  { id: "q_menagerie", name: "Feed at Dusk", giver: "perrin", turnin: "tam", level: 38, after: "q_last_key", area: "conservatory", main: true,
+    offer: [
+      "There is one more entry in that ledger I can't account for. 'Fourth Pen: one, sealed, feed at dusk.' The green house keeps it, in the glass-houses beyond the barracks.",
+      "I don't know what the Household would keep in a menagerie that needs a seal on it. I'm a librarian. I know exactly enough to be frightened.",
+      "The Hunters of the Fourth Pen carry the nets. Ten fewer and the stable-boy can get you to the gate. His name is Tam. He will tell you he only did the horses.",
+    ],
+    progress: ["Through the Red Barracks, along the Glass Walk. Mind the ponds. Tam says they know names."],
+    done: [
+      "The Duke's down? And the pen? ...Empty. It was empty when you got there. That's what I couldn't tell anybody. It's been empty a year.",
+      "They fed it every dusk and it was never there. The Duke used to say: it's not for keeping a thing in, lad. It's for keeping a place warm.",
+      "The white house knows what's coming to fill it. They're down in the bone chapels, saying the offices for somebody who hasn't died yet.",
+    ],
+    steps: [ { t: "visit", map: "conservatory_1" }, { t: "kill", mob: "phx_hk_04_09_hunter_of_the_fourth_pen", n: 10 }, { t: "talk", npc: "tam" }, { t: "dungeon", id: "menagerie" } ],
+    reward: rw(38, 1.2, gear("ring", 3), 1) },
+
+  { id: "q_white_aisle", name: "The House Was Never Asked", giver: "tam", turnin: "elsabet", level: 40, after: "q_menagerie", area: "sanctuary", main: true,
+    offer: [
+      "There's a knight sits at the bottom of the Ossuary Chapel who used to wear the white. Ser Aldric. He took it off. He's the only one of the hundred that ever did.",
+      "He says there's a brass coffin at the end of the White Aisle with nobody in it yet, and a tyrant with an axe standing watch for the day there is.",
+      "Twenty, he says. I can count to twenty. I'd rather not have to count back down.",
+    ],
+    progress: ["Through the White Door in the barracks, down past the Chantry Cloister. Ser Aldric keeps the way. Twenty."],
+    done: [
+      "The Tyrant has fallen, and the coffin is empty. Good. I had begun to think it was meant for me. But it is a lord's coffin, and Thornwall has had no lord since my father.",
+      "Five houses, sworn to the keep and not to its castellan. Sworn to hold it shut, with the last seal inside, until its lord came home to turn the key. They were not traitors. They were obedient. I find I prefer traitors.",
+      "So. Somebody is expected. Somebody the Household calls lord, who wants a pen kept warm, a hundred knights who never lift a visor, and a coffin made ready. We have the key and, I think, a little time. Rest. Then come and tell me what was under the visors.",
+    ],
+    steps: [ { t: "talk", npc: "aldric" }, { t: "dungeon", id: "whiteaisle" } ],
+    reward: rw(40, 1.2, gear("weapon", 3), 2) },
+
   // ═════════════════════════════ THE FORSAKEN WILDS ═════════════════════════════
   { id: "q_w_bells", name: "Left in a Neat Row", giver: "rowena", turnin: "rowena", level: 2, after: null, area: "wilds",
     offer: [
@@ -1051,6 +1139,166 @@ export const QUESTS = [
     ],
     steps: [ { t: "boss", mob: "ck_the_veiled_seneschal" }, { t: "collect", item: "Seneschal's Key-Ring", from: "ck_the_veiled_seneschal", n: 25, chance: 1 } ],
     reward: rw(30, 1.2, gear("amulet", 3), 2) },
+
+  // ── the old castle: two of the Household outside their wings ──
+  { id: "q_k_besieger", name: "Besieging the Besiegers", giver: "vane", turnin: "vane", level: 26, after: "q_gatehouse", area: "castle",
+    offer: [
+      "There's a knight in the Outer Bailey with an arbalest the size of a hay cart. Red mantle. He's not one of the dead garrison. He's something else, and he's shooting at my camp from inside my own siege.",
+      "I am the besieger here. I've the paperwork. Go and explain it to him.",
+    ],
+    progress: ["Outer Bailey. Big red fellow, bigger crossbow. If you can see him, he's already aiming."],
+    done: [
+      "No more bolts? I had one through the soup kettle yesterday. Ilse is still grieving.",
+      "He wasn't garrison. The garrison's dead. That one was Household, and the Household doesn't come out. Unless it's started to. Don't tell the men.",
+    ],
+    steps: [ { t: "boss", mob: "phx_hk_06_10_the_blood_mantle_besieger" } ],
+    reward: rw(26, 1.1, gear("offhand", 3)) },
+  { id: "q_k_anvil", name: "It Is Still My Anvil", giver: "ilse", turnin: "ilse", level: 29, after: "q_k_forge", area: "castle",
+    offer: [
+      "The steel in the Forge Cellars is stamped. I have traced the stamp. It belongs to a master smith of the grey house, who is listed in my books as an asset of the castle and therefore, by right of siege, of me.",
+      "He is using my anvil. Retrieve the smith. In whatever condition proves practical.",
+    ],
+    progress: ["The Forge Cellars, under the bailey. He's the one with a hammer like a tombstone."],
+    done: [
+      "Practical turned out to mean 'in several pieces'. I see. I shall enter him as scrap.",
+      "This came off his bench. It's better work than anything we've been issued. I resent that enormously. Take it.",
+    ],
+    steps: [ { t: "boss", mob: "phx_hk_07_01_master_of_the_fallen_anvil" } ],
+    reward: rw(29, 1.1, gear("weapon", 3)) },
+
+  // ── Inner Thornwall: the five wings ──
+  { id: "q_w_quarrels", name: "Stamped This Month", giver: "linnet", turnin: "linnet", level: 30, after: "q_inner_gate", area: "ward",
+    offer: [
+      "The Red Visors carry their quarrels in a belt case. I want to know how many, and how new. An army that's making bolts is an army that's planning to need them.",
+      "Twenty quarrels. Out of the case, for preference. Not out of you.",
+    ],
+    progress: ["The crossbow knights in the Crimson Yard. When one goes quiet, jump."],
+    done: [
+      "Twenty. All stamped this month. And numbered. This one's four thousand and six.",
+      "Four thousand bolts for a castle nobody's attacking from inside. Well. Nobody was. Here, for the ones you caught with your face.",
+    ],
+    steps: [ { t: "collect", item: "Stamped Quarrel", from: "phx_hk_01_09_the_red_visor", n: 20, chance: 0.6 } ],
+    reward: rw(30, 0.9, "potions") },
+  { id: "q_w_executioner", name: "A Block in the Yard", giver: "hobb", turnin: "hobb", level: 31, after: "q_inner_gate", area: "ward",
+    offer: [
+      "They've set up a block in the Crimson Yard. A headsman's block. And a headsman, with a sword you could roof a barn with.",
+      "Nobody's been brought to it. He just stands there, patient, like a man who knows the queue's coming. I'd take it kindly if he stopped.",
+    ],
+    progress: ["The Tallowsteel Executioner, middle of the Crimson Yard. Don't stand in front. That's the whole trick with headsmen."],
+    done: [
+      "Down? And the block?",
+      "Leave the block. I'll have it for a table. Thirty years a sergeant and I've never had a table.",
+    ],
+    steps: [ { t: "boss", mob: "phx_hk_06_04_tallowsteel_executioner" } ],
+    reward: rw(31, 1.1, gear("head", 3)) },
+  { id: "q_w_count", name: "Before Breakfast", giver: "dunmow", turnin: "dunmow", level: 31, after: "q_inner_gate", area: "ward",
+    offer: [
+      "There's one in the barracks swings a great iron clapper on a chain. Round and round, dear, from first light. The Black-Clapper Count, the scout calls him.",
+      "Every time it lands my loaves fall. I've not had a risen loaf in a week. This is a siege. Morale is bread.",
+    ],
+    progress: ["The Red Barracks, past the yard. You'll hear him. So will my dough."],
+    done: [
+      "Quiet! Oh, listen to that. You could prove a brioche in that.",
+      "First loaf out of the helmet is yours. And these. You'll be wanting these more, I expect.",
+    ],
+    steps: [ { t: "boss", mob: "phx_hk_06_02_the_black_clapper_count" } ],
+    reward: rw(31, 1.0, "potions") },
+  { id: "q_a_gorgets", name: "No Hinge", giver: "brenna", turnin: "brenna", level: 32, after: "q_crimson", area: "armoury",
+    offer: [
+      "The Brass Collar Warders in the Hall of Arms. Look at the collar. That's a gorget of my pattern, and somebody has brazed it shut.",
+      "Bring me twenty. I want to see whether it was done from the outside. I want very much for it to have been done from the outside.",
+    ],
+    progress: ["The Hall of Arms, down the stair. Brass collars. You'll have to insist."],
+    done: [
+      "Twenty. Give me the lamp.",
+      "...From the inside. Every one. They sealed their own collars, and then somebody handed the torch along to the next man. Take your pay. I need to sit down.",
+    ],
+    steps: [ { t: "collect", item: "Brazed Gorget", from: "phx_hk_02_02_brass_collar_warder", n: 20, chance: 0.6 } ],
+    reward: rw(32, 1.0, gear("head", 2)) },
+  { id: "q_a_gilt", name: "Gilt Is Not Gold", giver: "brenna", turnin: "brenna", level: 33, after: "q_crimson", area: "armoury",
+    offer: [
+      "Two of the grey house's lords walk the floor. Karrest, who had himself gilded, and the Manacle Lord, who had everybody else chained.",
+      "Karrest was my apprentice. He never learned the difference between a finish and a metal. Go and demonstrate it. Then the other one. I never liked the other one either.",
+    ],
+    progress: ["Karrest in the Hall of Arms, the Manacle Lord at the Great Forge. Mind the chain. It's longer than it looks."],
+    done: [
+      "Both? Good. Gilt comes off under a hammer. I told him. I told him every year.",
+      "This is from the master's rack. Real work, from before. You can tell: it has hinges.",
+    ],
+    steps: [ { t: "boss", mob: "phx_hk_07_02_karrest_the_ash_gilded" }, { t: "boss", mob: "phx_hk_07_07_the_gilt_manacle_lord" } ],
+    reward: rw(33, 1.2, gear("body", 3)) },
+  { id: "q_l_overdue", name: "Overdue", giver: "perrin", turnin: "perrin", level: 34, after: "q_hammer_hall", area: "library",
+    offer: [
+      "The Blue Folio Guard have been taking books out. Out! Of a library! Without a slip. Each of them has one chained to his belt like a prisoner.",
+      "Twenty folios. Unchain them gently. The books, I mean. Do as you like with the knights.",
+    ],
+    progress: ["The Reading Galleries. They parry. It's the dagger you want to watch, not the rapier."],
+    done: [
+      "Twenty. Oh, look at the spines. Barbarians. Hulking, visored barbarians.",
+      "They'd all been opened at the same page, did you notice? A list of names. The fine is waived. Take this, and don't tell me which names.",
+    ],
+    steps: [ { t: "collect", item: "Overdue Folio", from: "phx_hk_03_01_the_blue_folio_guard", n: 20, chance: 0.6 } ],
+    reward: rw(34, 1.0, gear("offhand", 2)) },
+  { id: "q_l_shelves", name: "Destroyed by a Mace", giver: "perrin", turnin: "perrin", level: 35, after: "q_hammer_hall", area: "library",
+    offer: [
+      "There is a knight in the Reading Galleries with a ram-headed club who is reorganising the collection. By weight. Through the shelves.",
+      "And Lord Tervain, in the Long Stacks, has an index. A silver one. He is crossing things out of it with a halberd. Stop them both. This is how knowledge is lost. One oaf at a time.",
+    ],
+    progress: ["The Cobalt Shelfbreaker in the Galleries, Lord Tervain in the Long Stacks. Try to fall on the floor and not on the books."],
+    done: [
+      "Both of them. Thank you. I shall begin re-shelving. It should take me roughly the rest of my life.",
+      "This was returned in the book drop the night of the fall. Nobody's claimed it. I believe that makes it yours, under the by-laws.",
+    ],
+    steps: [ { t: "boss", mob: "phx_hk_08_01_the_cobalt_shelfbreaker" }, { t: "boss", mob: "phx_hk_08_02_lord_tervain_of_the_silver_index" } ],
+    reward: rw(35, 1.2, gear("amulet", 3)) },
+  { id: "q_c_toads", name: "The Small One", giver: "tam", turnin: "tam", level: 37, after: "q_last_key", area: "conservatory",
+    offer: [
+      "The toads got out when the ponds came up. Lockjaws. They get hold and they don't let go, it's in the name.",
+      "Twelve of them, round the Fourth Pen. I'd do it myself, only one's got my boot, and it's not let go since Michaelmas.",
+    ],
+    progress: ["Round the Fourth Pen. They're the size of a cart. The little ones."],
+    done: [
+      "Twelve? Did any of them have a boot? Brown. Left.",
+      "No. Well. Here. I've no use for it, I only did the horses.",
+    ],
+    steps: [ { t: "kill", mob: "ck_lockjaw_toad", n: 12 } ],
+    reward: rw(37, 0.9, "potions") },
+  { id: "q_c_hunt", name: "Nobody Wearing Bells", giver: "tam", turnin: "tam", level: 37, after: "q_last_key", area: "conservatory",
+    offer: [
+      "Lady Varenne walks the Glass Walk with a hooked sword, cutting back whatever's grown. She doesn't mind much what. And the Huntsman's at the Fourth Pen, all frosted over, with a crossbow.",
+      "He shot the last of the horses. From the far end of the long glass-house. I only did the horses. So I'd count it a favour.",
+    ],
+    progress: ["Lady Varenne on the Glass Walk, the Frosted Glass Huntsman by the Fourth Pen. Don't stand still for him. The horses stood still."],
+    done: [
+      "Both. Right. Good. I'll tell the stalls. There's nobody in them, but I'll tell them.",
+      "This was the Master of Horse's. He'd have wanted it used on something that deserved it.",
+    ],
+    steps: [ { t: "boss", mob: "phx_hk_09_04_lady_varenne_of_the_broken_trellis" }, { t: "boss", mob: "phx_hk_09_09_the_frosted_glass_huntsman" } ],
+    reward: rw(37, 1.2, gear("ring", 3)) },
+  { id: "q_s_offices", name: "The Long Silence", giver: "aldric", turnin: "aldric", level: 38, after: "q_menagerie", area: "sanctuary",
+    offer: [
+      "The Bell Knights keep the hours in the Chantry Cloister. Matins, lauds, and then the long silence. I kept them myself, for eleven years.",
+      "Twelve of them. I can't. I know the responses, and if one of them began the office I would answer. Before I could stop.",
+    ],
+    progress: ["The Chantry Cloister. The ones with the barbed spears. Don't let them finish a sentence."],
+    done: [
+      "Twelve. Then the cloister's quiet. Properly quiet, not their kind.",
+      "I'd give you my blessing, but I handed it back with the armour. Take this. It's worth more.",
+    ],
+    steps: [ { t: "kill", mob: "phx_hk_05_01_ossuary_bell_knight", n: 12 } ],
+    reward: rw(38, 1.0, gear("head", 3)) },
+  { id: "q_s_gallows", name: "Brothers of the White", giver: "aldric", turnin: "aldric", level: 39, after: "q_menagerie", area: "sanctuary",
+    offer: [
+      "Two of my old captains hold the upper chapels. The Portico Champion, who taught me the axe. And the Gallows Lord, who taught me what it was for.",
+      "They'll not know you. I'm less sure they'd not know me. Lay them down, and say nothing over them. They've had every word said over them already.",
+    ],
+    progress: ["The Ivory Portico Champion in the Chantry Cloister. The Ossuary Gallows Lord in the chapel below. Mind the hooks. Both of them use hooks."],
+    done: [
+      "Both down. Did either of them speak?",
+      "No. No, they wouldn't. Here. I was keeping this for the day I went back in. I find I'm not going back in.",
+    ],
+    steps: [ { t: "boss", mob: "phx_hk_10_01_the_ivory_portico_champion" }, { t: "boss", mob: "phx_hk_10_04_the_ossuary_gallows_lord" } ],
+    reward: rw(39, 1.2, gear("weapon", 3)) },
 
   // ═════════════════════════════ TOWN ERRANDS ═════════════════════════════
   { id: "q_e_jelly", name: "Mainly Newt", giver: "wren", turnin: "wren", level: 1, after: null, area: "hollow",

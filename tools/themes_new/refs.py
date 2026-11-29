@@ -68,18 +68,27 @@ KIT_PARTS = ['left_end_cap', 'right_end_cap', 'flat_turf_or_paving', 'weathered_
 def kit(num):
     """a biome's topper kit: caps, flats, the single flat, the suspended ledge and the landing, plus its seamless
     material (wrapping). walk = the walk line in px from the top of each part."""
-    K = TOPPER_KITS[num]; ref = {'walk': 4, 'ap': 1}
+    K = TOPPER_KITS[num]; ref = {'walk': 3, 'ap': 1}          # (a kit's top face is 6 to 8 rows deep: the line runs through its middle)
     for n in KIT_PARTS: ref[n] = sheet_ref(K[n])
     ref['seam'] = {'scale': 1, **sheet_ref(K['seamless_material'])}
     return ref
 
 
+# Feet on the ground: the figures were drawn for an isometric game, so the walk line is not the top edge of the art but
+# runs through the top FACE of a floor: FACE_UP rows of it lie behind the line and FACE_DOWN in front, and the game
+# stands every figure with the line between its far and its near foot (src/gfx/sprites.js footAnchor).
+FACE_UP, FACE_DOWN = 6, 8
+
+
 def strip(mid):
-    """one of the 071-080 toppers as a ground walk surface that repeats along x. walk = the first row that is solid
-    across most of its width."""
+    """one of the 071-080 toppers as a ground walk surface that repeats along x. walk = the walk line, FACE_UP rows
+    below the first row that is solid across most of its width; lip = the row where its walked-on top face ends
+    (FACE_DOWN below the line). A strip whose art has a deeper top face says so in spec.py: '73_17@13/27' = the line
+    13 rows into a face 27 rows deep."""
+    mid, _, ov = mid.partition('@'); up, face = (int(v) for v in ov.split('/')) if ov else (FACE_UP, FACE_UP + FACE_DOWN)
     m = MATERIALS[mid]; a = np.asarray(frame_crop(m['src'], m['frame']))[..., 3] > 40
-    cov = a.sum(1) / max(1, a.shape[1]); rows = np.nonzero(cov >= 0.6)[0]
-    return {'walk': int(rows[0]) if len(rows) else 0, 'w': int(m['frame'][2]), 'ap': 1, **sheet_ref(m)}
+    cov = a.sum(1) / max(1, a.shape[1]); rows = np.nonzero(cov >= 0.6)[0]; top = int(rows[0]) if len(rows) else 0
+    return {'walk': top + up, 'lip': top + face, 'w': int(m['frame'][2]), 'ap': 1, **sheet_ref(m)}
 
 
 def mat(mid):

@@ -8,6 +8,7 @@ import { hit, heal, sfxAt, elemRgb, elemCore } from './combat.js';
 import { spawnProj, blast, zone, beam, nearestFoe, flashFx, spr } from './effects.js';
 import { SHAPES } from '../gfx/fx.js';
 import { cast, ready, reach, costOf } from './skillrun.js';
+import { sigAllows, sigWants } from './sigs.js';
 import { dropTo } from './body.js';
 import { encounterFor, planFor, focusFor, stepOk } from './raid.js';
 
@@ -19,7 +20,7 @@ export function tickMob(m, dt) {
   // who am I angry at
   if (m.aggro && (m.aggro.dead || m.aggro.remove || Math.abs(m.aggro.x - m.x) > 1500)) m.aggro = null;
   if (m.aggro) { m.aggroT -= dt; if (m.aggroT <= 0 && !m.boss) { m.aggro = null; m.threat.clear(); } }
-  if (!m.aggro && (m.boss || m.elite || AGGRESSIVE.has(m.ai) || G.map.instance)) {
+  if (!m.aggro && (m.boss || m.elite || AGGRESSIVE.has(m.ai) || m.def.guard || G.map.instance)) {
     m.lookT = (m.lookT || 0) - dt;
     if (m.lookT <= 0) { m.lookT = 0.5; const r = G.map.instance ? 2600 : m.boss ? 900 : 300; const t = nearestFoe(m, m.x, m.cy, r, null, G.map.instance ? 2000 : m.boss || b.fly ? 500 : 110); if (t) { m.aggro = t; m.aggroT = 10; } }
   }
@@ -82,7 +83,7 @@ function attack(m, tg, dt, adx, dy) {
   m.atkT -= dt; if (m.atkT > 0 || m.status.stun > 0 || m.status.freeze > 0) return;
   const el = m.el, dmg = () => ({ amount: m.dmg * rnd(0.85, 1.15) * (m.status.weaken > 0 ? 0.7 : 1), crit: false });
   const tele = (t, f) => { m.windup = t; m.pending = f; m.flash = 0.6; m.flashCol = [1, 0.92, 0.6]; m.squash = -0.1; m.castT = 1; if (m.boss || m.elite) { const d = { t: 0, danger: { x: m.x, y: m.cy, r: m.w * 0.5 + 190 }, upd(dt) { this.t += dt; if (this.t >= t || m.dead) { this.danger = null; return false; } return true; }, draw() {} }; G.effects.push(d); } };
-  const reachM = m.w * 0.5 + 58;
+  const reachM = m.w * 0.5 + 58 + (m.def.reach || 0);              // (a polearm's plain blow lands from further off)
   if (m.ai === 'ranged' || m.ai === 'beamer') {
     if (adx < 560 && Math.abs(dy) < 150) { m.atkT = rnd(1.8, 3); tele(0.35, () => { m.lunge = 0.8; const a = Math.atan2(tg.cy - m.cy, tg.x - m.x), sp = 430; spawnProj({ owner: m, x: m.x + m.face * 20, y: m.cy, vx: Math.cos(a) * sp, vy: Math.sin(a) * sp, dmg, el, fx: el === 'phys' ? 'arrow' : 'orb', hopts: { kb: 0.6 }, range: 640 }); sfxAt('shoot', m, 0.4); }); }
   } else if (m.ai === 'caster') {
@@ -104,8 +105,11 @@ const MOVESETS = {
   charger: ['pounce', 'quake', 'frenzy', 'cleave'], ranged: ['volley', 'bombs', 'vanish', 'snare', 'rain'], caster: ['rain', 'orbs', 'snare', 'vanish', 'ward', 'beam'], beamer: ['beam', 'orbs', 'rain'],
   nova: ['quake', 'orbs', 'ward', 'spikes'], exploder: ['pounce', 'frenzy'], fly: ['dive', 'volley', 'orbs', 'spit'], boss: [],
 };
-export function movesOf(m) { if (m.moves) return m.moves; const set = MOVESETS[m.ai] || MOVESETS.melee, h = hashId(m.def.id); const a = set[h % set.length]; let b2 = set[(h >>> 8) % set.length]; if (b2 === a) b2 = set[(set.indexOf(a) + 1) % set.length]; return (m.moves = [a, b2]); }
+export function movesOf(m) { if (m.moves) return m.moves; if (m.def.moves) return (m.moves = m.def.moves);      // a creature with a kit of its own (the Hulking Castle Knights: its weapon's two moves)
+  const set = MOVESETS[m.ai] || MOVESETS.melee, h = hashId(m.def.id); const a = set[h % set.length]; let b2 = set[(h >>> 8) % set.length]; if (b2 === a) b2 = set[(set.indexOf(a) + 1) % set.length]; return (m.moves = [a, b2]); }
 const mark = (m, x, y, r, t) => { const d = { t: 0, danger: { x, y, r }, upd(dt) { this.t += dt; if (this.t >= t || m.dead) { this.danger = null; return false; } return true; }, draw(rd) { const u = this.t / t, c = elemRgb(m.el); spr(rd, SHAPES.ring, x, y, r * 2 * (0.5 + 0.5 * u), 30, 0, [c[0], c[1], c[2], 0.3 + 0.5 * u], 1); } }; G.effects.push(d); };
+// a straight warning along the floor: a thrust, a charge, a hook's reach (danger: false for one no step aside answers)
+const lane = (m, x1, x2, y, t, danger = true) => { const lo = Math.min(x1, x2), hi = Math.max(x1, x2), d = { t: 0, danger: danger ? { x: (lo + hi) / 2, y, r: (hi - lo) / 2 + 20 } : null, upd(dt) { this.t += dt; if (this.t >= t || m.dead) { this.danger = null; return false; } return true; }, draw(rd) { const u = this.t / t, c = elemRgb(m.el === 'phys' ? 'fire' : m.el); rd.rect(lo, y - 16, hi - lo, 16, [c[0], c[1], c[2], 0.1 + 0.22 * u], 1); rd.rect(lo, y - 3, hi - lo, 4, [c[0], c[1], c[2], 0.45 + 0.45 * u], 1); rd.rect(lo, y - 16, (hi - lo) * u, 2, [c[0], c[1], c[2], 0.7], 1); } }; G.effects.push(d); };
 function special(m, tg, dt, adx, dy) {
   if (m.boss || m.windup > 0 || m.busyT > 0) { if (m.busyT > 0) m.busyT -= dt; return m.busyT > 0; }
   m.spT = (m.spT ?? rnd(2.5, 6)) - dt; if (m.spT > 0 || m.status.stun > 0 || m.status.freeze > 0 || Math.abs(dy) > 170 || adx > 560) return false;
@@ -142,6 +146,45 @@ function special(m, tg, dt, adx, dy) {
     case 'beam': if (Math.abs(dy) > 70) return (m.spT = 1, false);
       wind(0.7, () => { m.busyT = 1.0; beam({ owner: m, dur: 1.0, len: 430, thick: 22, dmg: D(0.35), el: el === 'phys' ? 'arcane' : el, hopts: {}, tick: 0.2, origin: () => [m.x + m.face * m.w * 0.4, m.cy - m.h * 0.15] }); }); return true;
     case 'boulder': wind(0.6, () => { const T = 0.8; mark(m, tg.x, gy(tg.x) - 4, 95, T); spawnProj({ owner: m, x: m.x, y: m.y - m.h, vx: (tg.x - m.x) / T, vy: -520, grav: 1300, dmg: D(1.6), el: 'phys', fx: 'rock', hopts: { kb: 1.4, stun: 0.6 }, range: 2200, exp: 95, size: 1.8 }); }); return true;
+    // ---- the Hulking Castle Knights' weapons (def.moves, read off each one's weapon brief by tools/gen_bestiary.mjs)
+    case 'thrust': {          // a pike, a lance, an estoc: everything down the lane in front
+      const L = m.w * 0.5 + 300; if (adx > L + 20 || Math.abs(dy) > 70) return (m.spT = 1, false);
+      lane(m, m.x + f * m.w * 0.3, m.x + f * L, m.y - 2, 0.55);
+      wind(0.55, () => { m.lunge = 1; for (const h of G.heroes) if (!h.dead && h.team !== m.team && (h.x - m.x) * f > -10 && Math.abs(h.x - m.x) < L + 16 && Math.abs(h.cy - m.cy) < 100) hit(m, h, m.dmg * 1.5, { el: 'phys', kb: 1.2, bleed: true });
+        flashFx({ shape: 'thrust', follow: m, ox: f * (m.w * 0.3 + L * 0.5), oy: -m.h * 0.08, w: L, h: 44, flip: f < 0, col: [1, 0.92, 0.8], dur: 0.2 }); sfxAt('hit_heavy', m, 0.5); }); return true; }
+    case 'hook': {            // a polehook, a guisarme: reaches out, bites and drags its catch to the knight's feet
+      const L = m.w * 0.5 + 340; if (adx < 110 || adx > L || Math.abs(dy) > 70) return (m.spT = 1, false);
+      lane(m, m.x + f * m.w * 0.3, m.x + f * L, m.y - 2, 0.6);
+      wind(0.6, () => { m.lunge = 1; const got = []; for (const h of G.heroes) if (!h.dead && h.team !== m.team && (h.x - m.x) * f > 60 && Math.abs(h.x - m.x) < L + 16 && Math.abs(h.cy - m.cy) < 100) { hit(m, h, m.dmg * 0.9, { el: 'phys', kb: 0, noHop: true, slow: 1.2 }); if (!h.dead && !h.body.rope) got.push(h); }
+        flashFx({ shape: 'thrust', follow: m, ox: f * (m.w * 0.3 + L * 0.5), oy: -m.h * 0.08, w: L, h: 30, flip: f > 0, col: [0.9, 0.86, 0.8], dur: 0.3 });
+        if (got.length) { const to = m.x + f * (m.w * 0.5 + 46); let t = 0; m.atkT = Math.min(m.atkT, 0.35); G.effects.push({ upd(d) { t += d; for (const h of got) { const hb = h.body; if (h.dead || hb.rope) continue; let nx = hb.x + (to - hb.x) * Math.min(1, d * 14); if (hb.plat) nx = clamp(nx, hb.plat.x1 + 4, hb.plat.x2 - 4); hb.x = nx; hb.vx = 0; } return t < 0.28 && !m.dead; }, draw() {} }); sfxAt('gate', m, 0.4); } }); return true; }
+    case 'sweep': {           // a flail, a glaive, a fauchard: one wide stroke on both sides
+      const R = m.w * 0.5 + 170 + (m.def.reach || 0); if (adx > R - 20 || Math.abs(dy) > 90) return (m.spT = 1, false);
+      mark(m, m.x, m.y - 4, R, 0.65); wind(0.65, () => { m.spin = 1; m.squash = -0.15; G.cam.shake = Math.max(G.cam.shake, 4);
+        for (const h of G.heroes) if (!h.dead && h.team !== m.team && Math.abs(h.x - m.x) < R && Math.abs(h.cy - m.cy) < 120) hit(m, h, m.dmg * 1.35, { el: 'phys', kb: 1.3 });
+        for (const s2 of [1, -1]) flashFx({ shape: 'slash', follow: m, ox: s2 * R * 0.45, oy: 0, w: R * 1.1, h: m.h * 1.1, flip: s2 < 0, col: [1, 0.88, 0.72], dur: 0.22, grow: 0.2 }); sfxAt('hit_heavy', m, 0.5); }); return true; }
+    case 'bolt': {            // a heavy crossbow, an arbalest: one long aim, one bolt that knocks its mark flat (jump it, or be elsewhere)
+      if (adx < 150 || adx > 660 || Math.abs(dy) > 60) return (m.spT = 1, false);
+      const y = m.cy - m.h * 0.05; lane(m, m.x + f * m.w * 0.4, m.x + f * 720, y + 8, 0.9, false);
+      wind(0.9, () => { m.lunge = 0.8; spawnProj({ owner: m, x: m.x + f * m.w * 0.4, y, vx: f * 980, vy: 0, dmg: D(1.9), el: 'phys', fx: 'arrow', hopts: { kb: 1.5, stun: 0.3 }, range: 760, size: 1.7 }); sfxAt('shoot', m, 0.7); }); return true; }
+    case 'ram': {             // a battering maul, a lance, a spiked shield: a charge down the length of its foothold
+      const p = b.plat; if (!p || adx < 140 || adx > 640 || Math.abs(dy) > 60) return (m.spT = 1, false);
+      const x1 = clamp(m.x + f * 660, p.x1 + 24, p.x2 - 24), dist = Math.abs(x1 - m.x); if (dist < 150) return (m.spT = 1, false);
+      lane(m, m.x + f * m.w * 0.3, x1 + f * m.w * 0.4, m.y - 2, 0.7);
+      wind(0.7, () => { const T = dist / 860, seen = new Set(); let t = 0; m.busyT = T + 0.25; m.lunge = 1;
+        G.effects.push({ upd(d) { t += d; if (m.dead || m.status.stun > 0 || m.status.freeze > 0 || b.plat !== p) { b.vx = 0; return false; } b.vx = f * 860; b.face = f; m.lunge = 1;
+          for (const h of G.heroes) { if (seen.has(h) || h.dead || h.team === m.team) continue; if (Math.abs(h.x - m.x) < m.w * 0.5 + 34 && Math.abs(h.cy - m.cy) < 90) { seen.add(h); hit(m, h, m.dmg * 1.6, { el: 'phys', kb: 1.7, stun: 0.4 }); } }
+          if (G.frame % 3 === 0) G.parts.add({ shape: 'smoke', x: m.x - f * m.w * 0.3, y: m.y - 8, vx: -f * 60, vy: -40, life: 0.45, size: 26, size2: 60, col: [0.3, 0.26, 0.22], add: 0, a: 0.5, front: false });
+          if (t >= T || (x1 - m.x) * f <= 0) { b.vx = f * 120; m.squash = -0.2; G.cam.shake = Math.max(G.cam.shake, 5); return false; } return true; }, draw() {} }); }); return true; }
+    case 'guard': {           // a pavise, a tower shield: nothing in front of it bites until somebody gets behind it
+      if (m.guardT > 0 || adx > 420) return (m.spT = 1, false);
+      m.guardT = 3.4; m.spT = rnd(6, 9); const col = elemRgb(el === 'phys' ? 'holy' : el);
+      G.effects.push({ upd(d) { m.guardT -= d; if (m.dead || m.guardT <= 0) { m.guardT = 0; m.takeMul = 1; return false; }
+          let flanked = false; for (const h of G.heroes) if (!h.dead && h.team !== m.team && (h.x - m.x) * m.face < -24 && Math.abs(h.x - m.x) < 260 && Math.abs(h.cy - m.cy) < 130) { flanked = true; break; }
+          m.takeMul = flanked || m.status.stun > 0 || m.status.freeze > 0 ? 1 : 0.3; this.open = m.takeMul === 1; return true; },
+        draw(rd) { if (m.dead) return; const fc = m.face, a = this.open ? 0.25 : 0.75 + 0.2 * Math.sin(G.time * 9), x = m.x + fc * (m.w * 0.5 + 14);
+          spr(rd, SHAPES.pillar, x, m.cy, 26, m.h * 1.05, 0, [col[0], col[1], col[2], a * 0.8], 1); spr(rd, SHAPES.slash, x + fc * 6, m.cy, m.h * 0.7, m.h * 1.15, fc > 0 ? 0 : Math.PI, [col[0], col[1], col[2], a * 0.5], 1); } });
+      flashFx({ shape: 'ring', follow: m, ox: m.face * m.w * 0.4, oy: 0, w: 70, h: m.h, col, dur: 0.3, grow: 0.6 }); sfxAt('block', m, 0.6); return false; }
     case 'dive': if (!b.fly) return (m.spT = 1, false);
       wind(0.4, () => { m.busyT = 0.7; const sx = m.x, sy = m.y, tx = tg.x, ty = tg.y - 10; let t = 0, hitOnce = false; G.effects.push({ upd(d) { t += d; const u = Math.min(1, t / 0.7), k = u < 0.5 ? u * 2 : 2 - u * 2; b.x = sx + (tx - sx) * Math.min(1, u * 1.6); b.y = sy + (ty - sy) * k; m.lunge = 1; if (!hitOnce && u > 0.4) for (const h of G.heroes) if (!h.dead && h.team !== m.team && Math.abs(h.x - m.x) < 70 && Math.abs(h.cy - m.cy) < 90) { hit(m, h, m.dmg * 1.4, { el: 'phys', kb: 1.2 }); hitOnce = true; } return u < 1 && !m.dead; }, draw() {} }); }); return true;
   }
@@ -249,9 +292,12 @@ export class Bot {
     let crowd = -1;
     for (const id of d.bar) {
       const sk = SKILLS[id]; if (!sk || !ready(h, sk)) continue;
+      if (!sigAllows(h, sk)) continue;                                                        // a Bard does not overfill his measure (a Discord)
+      if (sigWants(h, sk) && dist <= reach(sk)) return sk;                                    // ...and plays the note that completes it (a Cadence)
+      if (h.cls === 'rogue' && sk.m.fin) { if ((h.cp || 0) >= 4 && dist <= reach(sk)) return sk; if ((h.cp || 0) < 3) continue; }      // finishers wait for Combo Points
       if (sk.kind === 'buff') { if (!h.buffs.some(b => b.id === id)) return sk; continue; }
       if (sk.kind === 'heal') { if (h.hp < h.maxHp * 0.6) return sk; continue; }
-      if (sk.kind === 'summon') { const cap = Math.min(10, sk.m.max || Math.max(sk.m.n || 1, 3)); if (h.summons.filter(s => !s.dead && s.skId === id).length < Math.min(cap, sk.m.n || 1)) return sk; continue; }
+      if (sk.kind === 'summon') { const cap = Math.min(10, sk.m.max || Math.max(sk.m.n || 1, 3)); if (h.summons.filter(s => !s.dead && s.skId === id).length < (sk.m.sum === 'grub' ? 7 : Math.min(cap, sk.m.n || 1))) return sk; continue; }
       if (sk.kind === 'zone' && (sk.m.heal || sk.m.follow)) { if (dist < 200) best = best || sk; continue; }
       if (h.cls !== 'barbarian' && h.mp < h.maxMp * 0.2 && costOf(h, sk) > 0) continue;
       if (dist > reach(sk)) continue;

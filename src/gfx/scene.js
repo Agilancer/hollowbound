@@ -6,11 +6,16 @@ import { THEMES } from '../data/themes.js';
 import { rng, hashStr } from '../world/layout.js';
 import { asset } from '../core/paths.js';
 import { SHAPES } from './fx.js';
+import { pixelShapes, flicker } from './light.js';
 
 const CH = 1016;                 // chunk width
 const AP = 2;                    // the grid the composed terrain (ground, blocks, columns) is laid out on, in world units
 const tsc = (t) => (t && t.scale) || 1;          // a tile's own scale (world units per texel)
 const GROUND_H = 210;
+// Feet on the ground: a floor's walk line runs THROUGH its top face, FACE_UP units of the face behind the line and
+// FACE_DOWN in front of it (tools/themes_new/refs.py sets a ground strip's `walk` and `lip` to match; sprites.js stands
+// every figure with the line between its far and its near foot).
+const FACE_UP = 6, FACE_DOWN = 8;
 const mk = (w, h) => { const c = new OffscreenCanvas(Math.max(1, Math.ceil(w)), Math.max(1, Math.ceil(h))); return [c, c.getContext('2d')]; };
 // A canvas measured in grid units (AP world units each) but holding one pixel per world unit, so the original tiles
 // land on it texel for texel: the art is never resampled, only the shading drawn over it sits on the grid.
@@ -111,7 +116,7 @@ export async function buildScene(M) {
       const edge = (left) => { for (let i = 0; i < 4; i++) { g.fillStyle = `rgba(0,0,0,${0.62 - i * 0.14})`; g.fillRect(left ? i * 3 : cw - (i + 1) * 3, 1, 3, chh); } g.fillStyle = 'rgba(255,240,210,0.12)'; g.fillRect(left ? 0 : cw - 1, 0, 1, 18); };
       if (x === p.x1 && (!L || L.y > p.y)) edge(true);
       if (x + w >= p.x2 && (!R || R.y > p.y)) edge(false);
-      S.chunks.push({ r: at.addCanvas(c, 'map'), x, y: p.y - 5, w: cw * AP, h: chh * AP, x2: x + w });
+      S.chunks.push({ r: at.addCanvas(c, 'map'), x, y: p.y - FACE_UP, w: cw * AP, h: chh * AP, x2: x + w });
     }
   }
   if (th.stairs && th.stairs.rect) { const st = propSprite({ src: th.stairs.src, rect: th.stairs.rect, h: 80 }); for (let gi = 0; gi < grounds.length - 1; gi++) { const a = grounds[gi], b = grounds[gi + 1]; if (a.y === b.y) continue; const up = b.y < a.y; S.stairs.push({ s: st, x: a.x2, y: Math.max(a.y, b.y), up, h: Math.abs(a.y - b.y) }); } }
@@ -162,8 +167,9 @@ export async function buildScene(M) {
     S.wall = { r: at.sub(at.addCanvas(c, 'map'), 1, 1, 510, 510), alpha: th.backwall.alpha ?? 1 }; }
   // ---- far silhouettes
   for (const f of th.far || []) { const [c0, g0] = mk(1016, 420); silhouette(g0, f.kind, 1016, 420, r);
-    const [c1, g1] = mk(254, 105); g1.imageSmoothingEnabled = true; g1.drawImage(c0, 0, 0, 254, 105); { const d = g1.getImageData(0, 0, 254, 105), a = d.data; for (let i = 3; i < a.length; i += 4) a[i] = a[i] > 110 ? 255 : 0; g1.putImageData(d, 0, 0); }
-    const [c, g] = mk(1016, 420); g.imageSmoothingEnabled = false; g.drawImage(c1, 0, 0, 1016, 420);
+    // (a hard edge at the figures' own pixel size, the haze inside in flat bands: no blocks coarser than the heroes, no airbrush)
+    { const d = g0.getImageData(0, 0, 1016, 420), a = d.data; for (let i = 0; i < a.length; i += 4) { a[i + 3] = a[i + 3] > 110 ? 255 : 0; a[i] = a[i + 1] = a[i + 2] = Math.min(255, Math.round(a[i] / 21) * 21); } g0.putImageData(d, 0, 0); }
+    const c = c0;
     const sk = th.sky.top, col = f.color.map((v, k) => Math.max(v, sk[k] * 1.25 + 0.05));
     S.far.push({ r: at.addCanvas(c, 'map'), color: col, parallax: f.parallax, height: f.height }); }
   // ---- ropes
@@ -230,7 +236,7 @@ function groundStrip(at, p, L, R, bm, st, body, th, r) {
     tile(g, body, 0, wk + 10, w, H - wk - 10, tsc(th.gmat || th.ground.fill), x);
     for (const [y0, a] of [[wk + 30, 0.1], [wk + 60, 0.14], [wk + 100, 0.16], [wk + 150, 0.18]]) { g.fillStyle = `rgba(0,0,0,${a})`; g.fillRect(0, y0, w, H - y0); }
     for (let sx = -(((x % rw) + rw) % rw); sx < w; sx += rw) g.drawImage(bm, rx, ry, rw, rh, sx, 0, rw, rh);
-    { const lip = wk + 12; g.fillStyle = 'rgba(8,6,14,0.34)'; g.fillRect(0, lip, w, H - lip); g.fillStyle = 'rgba(0,0,0,0.35)'; g.fillRect(0, lip, w, 2); }      // the walk lip bright, everything under it a step down (the floor never competes with the play surface)
+    { const lip = st.lip ?? wk + FACE_DOWN; g.fillStyle = 'rgba(8,6,14,0.34)'; g.fillRect(0, lip, w, H - lip); g.fillStyle = 'rgba(0,0,0,0.35)'; g.fillRect(0, lip, w, 2); }      // the walk lip bright, everything under it a step down (the floor never competes with the play surface)
     const edge = (left) => { for (let i = 0; i < 4; i++) { g.fillStyle = `rgba(0,0,0,${0.6 - i * 0.13})`; g.fillRect(left ? i * 5 : w - (i + 1) * 5, wk + 2, 5, H); } };
     if (x === p.x1 && (!L || L.y > p.y)) edge(true);
     if (x + w >= p.x2 && (!R || R.y > p.y)) edge(false);
@@ -345,85 +351,172 @@ function propSprite(d, bm) {
   return sp;
 }
 const pickW = (list, r) => { let t = 0; for (const p of list) t += p.weight || 1; let x = r() * t; for (const p of list) { x -= p.weight || 1; if (x <= 0) return p; } return list[0]; };
-// Set dressing. Every piece is placed where it could physically stand: on a foothold it fits on (base on the walk line),
-// clear of the ledges above it, never overlapping another piece, and out of the way of ladders, portals and the
-// townsfolk. Wall fixtures (sconces, plaques) hang at one mount height on interior walls; hanging pieces only drop
-// from a long ledge with walking room left beneath them. Spacing leaves the floor readable for the fight.
+// Set dressing: every piece stands where a set dresser could say why (the tags are tools/themes_new/spec.py TAGS).
+// Nothing is scattered. The map's ANCHORS are found first (doors, portals, shopkeepers, ladder feet, terrace steps,
+// lane ends, columns, and once the layouts name them, a platform's `role`), and each kind of piece is placed against
+// the anchors that give it a job:
+//   gate    behind the portal at a road's end           stall   behind a shopkeeper (a cart beside the first)
+//   well    one, in the widest open stretch, a bench by it      board/sign  by a portal, on its inner side
+//   lamp    at doors, street portals, ladder feet and terrace steps; then a street's rhythm where a stretch is unlit
+//   fire, banner   in pairs flanking a dungeon door or any portal indoors
+//   tree, set, lone  the back wall's composition: one to a bay, evenly spaced, trees at the lane's ends, never the same
+//           piece twice in sight; goods/offerings at a monument's foot, plants at a tree's foot
+//   bound   runs of two or three along a boundary: a lane's ends and the edge of a terrace
+//   grave   rows of three to five, evenly spaced, a path between rows       work  stations of one or two pieces
+//   siege   at a lane's end, facing out            rubble  at the foot of columns        goods  by doors, stalls, stations
+//   ledges  at most one small piece, at an end: the landing in the middle stays clear to fight on
+//   wall    interior fixtures in a steady rhythm at one height, light and ornament alternating
+//   hang    one lantern under the middle of a long gallery, mounted on its underside
+// Physically: a piece stands wholly on its foothold, clear of ledges (back-wall architecture may tuck its top behind
+// one), ladders, portals, townsfolk, doors and other pieces. Back pieces stand at the back of the floor's top face,
+// mid pieces on the walk line with the figures, front tufts at its front edge.
+const SOFT = new Set(['wilds', 'forest', 'march', 'caves', 'barrow']);      // earth, roots and rock: plants grow on their ledges
 const LEDGE_BAND = 40;                                  // how far a ledge's art reaches below its walk line
 function placeProps(S, M, th, r, sheets) {
-  const geo = M.geo, props = th.props || [], cache = new Map(), placed = [], last = new Map();
+  const geo = M.geo, props = (th.props || []).filter(d => d.tag), cache = new Map(), placed = [], last = new Map();
+  const town = M.def.kind === 'town', inside = !!th.backwall, K = th.kit;
   if (S.sup) for (const c of S.sup.cols) placed.push({ x1: c.x - 30, x2: c.x + 30, y1: c.y0, y2: c.y1 });      // the columns are solid
   const sp = (d) => { let s = cache.get(d); if (!s) { s = propSprite(d, sheets.get(d.src)); cache.set(d, s); } return s; };
-  const k = (d) => d.h / (d.rect ? d.rect[3] : d.h);
+  const k = (d) => d.h / (d.rect ? d.rect[3] : d.h), wOf = (d) => ((d.box ? d.box[2] - d.box[0] : d.rect[2]) * k(d));
   // world box of d placed with its anchor at (x, y)
   const boxAt = (d, x, y, flip) => { const kk = k(d), b = d.box || [0, 0, d.rect[2], d.rect[3]], ax = d.anchor[0], ay = d.anchor[1];
     const xa = (b[0] - ax) * kk, xb = (b[2] - ax) * kk; return { x1: flip ? x - xb : x + xa, x2: flip ? x - xa : x + xb, y1: y + (b[1] - ay) * kk, y2: y + (b[3] - ay) * kk }; };
   const hitsLedge = (B, self) => geo.plats.some(q => q !== self && !q.roof && B.x2 > q.x1 - 6 && B.x1 < q.x2 + 6 && B.y2 > q.y - 6 && B.y1 < (q.block || q.y + LEDGE_BAND));
   const hitsRope = (B) => geo.ropes.some(q => q.x > B.x1 - 34 && q.x < B.x2 + 34 && q.y2 > B.y1 && q.y1 - 30 < B.y2);
-  const hitsPortal = (B) => M.portals.some(po => po.x > B.x1 - 150 && po.x < B.x2 + 150 && po.y > B.y1 - 40 && po.y - 260 < B.y2);
+  const hitsPortal = (B, m = 150) => M.portals.some(po => po.x > B.x1 - m && po.x < B.x2 + m && po.y > B.y1 - 40 && po.y - 260 < B.y2);
   const hitsNpc = (B) => M.npcSpots.some(n => n > B.x1 - 60 && n < B.x2 + 60);
   const hitsProp = (B, gap) => placed.some(o => B.x2 + gap > o.x1 && B.x1 - gap < o.x2 && B.y2 > o.y1 && B.y1 < o.y2);
   const hitsBuilding = (B) => S.buildings.some(b => B.x2 > b.x - 20 && B.x1 < b.x + b.w + 20);
+  const hitsDoor = (B) => (S.doors || []).some(d => B.x2 > d.x - 48 && B.x1 < d.x + 48);
   const hitsStairs = (B) => S.stairs.some(st => B.x2 > st.x - 150 && B.x1 < st.x + 150);
+  const floorUnder = (x, y) => { let gy = null; for (const q of geo.plats) if (x > q.x1 && x < q.x2 && q.y > y + 8 && q.y - y < 280 && (gy == null || q.y < gy)) gy = q.y; return gy; };
   const put = (layer, d, x, y, flip, B) => {
-    placed.push(B); last.set(d.src + d.rect, x);
-    S.props[layer].push({ s: sp(d), x, y, flip, d });
-    if (d.light) S.lights.push({ x: (B.x1 + B.x2) / 2, y: B.y1 + (B.y2 - B.y1) * 0.3, col: d.light, r: Math.max(120, d.h * 1.4), seed: r() * 9 });
+    placed.push(B); last.set(d, x);
+    const e = { s: sp(d), x, y, flip, d, B }; S.props[layer].push(e);
+    if (d.light) {      // the light sits on the flame (gen.py measured it), and knows the floor beneath it
+      const kk = k(d), b = d.box || [0, 0, d.rect[2], d.rect[3]], f = d.flame || [(b[0] + b[2]) / 2, b[1] + (b[3] - b[1]) * 0.3, 8];
+      const lx = x + (flip ? -1 : 1) * (f[0] - d.anchor[0]) * kk, ly = y + (f[1] - d.anchor[1]) * kk;
+      S.lights.push({ x: lx, y: ly, col: d.light, r: clamp(f[2] * kk * 3.4, 30, 64), R: clamp(d.h * 0.95, 105, 175), gy: floorUnder(lx, ly), seed: r() * 9 });
+    }
+    return e;
   };
-  const clone = (d, x) => last.has(d.src + d.rect) && Math.abs(last.get(d.src + d.rect) - x) < 1100;     // the same piece twice on one screen reads as a copy
+  const clone = (d, x) => last.has(d) && Math.abs(last.get(d) - x) < 1000;     // the same big piece twice on one screen reads as a copy
   // back-wall architecture may run up behind a ledge if the ledge hides its whole top (it reads as built under it)
   const tucked = (B, self) => { const qs = geo.plats.filter(q => q !== self && !q.roof && B.x2 > q.x1 - 6 && B.x1 < q.x2 + 6 && B.y2 > q.y - 6 && B.y1 < q.y + LEDGE_BAND);
     return qs.length === 1 && qs[0].x1 <= B.x1 + 6 && qs[0].x2 >= B.x2 - 6 && B.y1 >= qs[0].y + 2 && B.y1 <= qs[0].y + LEDGE_BAND - 10 && B.y2 - qs[0].y > 120; };
-  const tryStand = (d, x, p, layer) => {
-    const flip = r() < 0.5, y = p.y + 2, B = boxAt(d, x, y, flip);
-    if (B.x1 < p.x1 + 8 || B.x2 > p.x2 - 8) return false;                                    // fully on its own foothold
-    if (hitsLedge(B, p) && !(layer === 'back' && tucked(B, p))) return false;
-    if (clone(d, x) || hitsRope(B) || hitsPortal(B) || hitsNpc(B) || hitsProp(B, 26) || hitsBuilding(B) || (p.ground && hitsStairs(B))) return false;
-    put(layer, d, x, y, flip, B); return true;
+  /** Stand d on foothold p with its anchor at x. o: { flip, gap, portal (may stand at a portal), npc (may stand by one), twin (no copy check) }. */
+  const stand = (d, x, p, o = {}) => {
+    if (!d || !p || (d.on === 'floor' && !p.ground)) return null;
+    const layer = d.layer === 'front' ? 'mid' : d.layer, flip = o.flip ?? r() < 0.5, y = p.y + (layer === 'back' ? -3 : 2), B = boxAt(d, x, y, flip);
+    if (B.x1 < p.x1 + 6 || B.x2 > p.x2 - 6) return null;                                    // wholly on its own foothold
+    if (hitsLedge(B, p) && !(layer === 'back' && tucked(B, p))) return null;
+    if (hitsRope(B) || (!o.portal && hitsPortal(B, o.pm ?? 150)) || (!o.npc && hitsNpc(B)) || hitsProp(B, o.gap ?? 22) || hitsDoor(B)) return null;
+    if (layer === 'back' && d.h > 150 && hitsBuilding(B)) return null;                     // big back pieces stand between houses, not in them
+    if (p.ground && d.h > 90 && hitsStairs(B)) return null;
+    if (!o.twin && d.h > 90 && clone(d, x)) return null;
+    return put(layer, d, x, y, flip, B);
   };
-  const ok = (d, p) => d.on === 'any' || d.on === 'ground' || (p.ground ? d.on === 'floor' : d.on === 'ledge');
-  for (const p of geo.plats) {
-    if (p.roof) continue;
-    const len = p.x2 - p.x1;
-    const pool = props.filter(d => (d.layer === 'back' || d.layer === 'mid') && ok(d, p) && (p.ground || d.h <= 150));
-    if (!pool.length) continue;
-    // walk the foothold: a piece, then a breathing gap; ledges stay sparse (one or two pieces) so they read as ledges
-    let x = p.x1 + 40 + r() * (p.ground ? 260 : 180), n = 0;
-    const maxN = p.ground ? 99 : p.small ? 0 : len > 700 ? 3 : 2;
-    while (x < p.x2 - 30 && n < maxN) {
-      let done = false;
-      for (let t = 0; t < 6 && !done; t++) { const d = pickW(pool, r); done = tryStand(d, x + (d.rect[2] * k(d)) / 2, p, d.layer); }
-      if (done) { const B = placed[placed.length - 1]; x = B.x2 + (p.ground ? 70 + r() * 300 : 180 + r() * 320); n++; } else x += 70;
-    }
-    // a few low tufts in front of the fighters, on the ground only
-    const front = props.filter(d => d.layer === 'front' && d.h <= 60);
-    if (p.ground && front.length) for (let fx = p.x1 + 120 + r() * 300; fx < p.x2 - 100; fx += (th.backwall ? 700 : 380) + r() * 600) {
-      const d = pickW(front, r), B = boxAt(d, fx, p.y + 8, false);
-      if (!hitsPortal(B) && !hitsRope(B) && !hitsNpc(B)) S.props.front.push({ s: sp(d), x: fx, y: p.y + 8, flip: r() < 0.5, d });
-    }
+  /** The first place d fits, trying x then stepping away from it (dir = +1/-1, or 0 for both sides). */
+  const near = (d, x, p, dir = 0, o = {}, reach = 5, step = 26) => { for (let i = 0; i <= reach; i++) for (const s of dir ? [dir] : i ? [1, -1] : [1]) { const e = stand(d, x + s * i * step, p, o); if (e) return e; } return null; };
+  const of = (tag, maxH = 1e9, minH = 0) => props.filter(d => d.tag === tag && d.layer !== 'front' && d.h <= maxH && d.h >= minH);
+  const pick = (tag, maxH, minH) => { const l = of(tag, maxH, minH); return l.length ? pickW(l, r) : null; };
+  /** A clump beside a placed piece e (dir = which side): n small pieces of a tag, touching. */
+  const beside = (e, p, tag, n = 1, dir = r() < 0.5 ? 1 : -1, maxH = 90) => { let edge = dir > 0 ? e.B.x2 : e.B.x1, c = 0;
+    for (let i = 0; i < n; i++) { const d = pick(tag, maxH); if (!d) break; const q = near(d, edge + dir * (wOf(d) / 2 + 4), p, dir, { gap: 2, twin: true, npc: true, pm: 120 }, 2, 14); if (!q) break; edge = dir > 0 ? q.B.x2 : q.B.x1; c++; } return c; };
+
+  // ---- the anchors
+  const grounds = geo.plats.filter(p => p.ground).sort((a, b) => a.x1 - b.x1), platOf = (x, y) => geo.plats.find(q => Math.abs(q.y - y) < 4 && x >= q.x1 - 2 && x <= q.x2 + 2);
+  const lane = (x) => grounds.find(p => x >= p.x1 && x <= p.x2);
+  const steps = []; for (let i = 0; i < grounds.length - 1; i++) { const a = grounds[i], b = grounds[i + 1]; if (a.y !== b.y) steps.push({ x: a.x2, up: a.y < b.y ? a : b, dir: a.y < b.y ? -1 : 1 }); }
+  const portals = M.portals.filter(po => !po.hidden).map(po => ({ po, x: po.x, p: po.plat || platOf(po.x, po.y), end: po.x < 420 ? -1 : po.x > geo.w - 420 ? 1 : 0, grand: !!(po.dungeon || po.kind) }));
+  const vendors = (M.npcs || []).filter(n => n.N && /^shop/.test(n.N.role || '') && n.body.plat && n.body.plat.ground);
+  const feet = geo.ropes.map(o => ({ x: o.x, p: platOf(o.x, o.y2) })).filter(f => f.p && f.p.ground);
+  const A = S.anchors = { doors: S.doors || [], portals, vendors, feet, steps };
+
+  // ---- 1. gateways: the portal at a road's end stands in the gate
+  for (const a of portals) if (a.end && a.p && a.p.ground) { const d = pick('gate'); if (d) a.gate = stand(d, a.x, a.p, { portal: true, npc: true, flip: false }); }
+  // ---- 2. shopkeepers stand at their stalls; a cart is drawn up beside the first one
+  { let carted = false; for (const n of vendors) { const d = pick('stall'); if (!d) break; const e = near(d, n.x, n.body.plat, 0, { npc: true, twin: true }, 3, 30); if (e && !carted) { const c = pick('cart'); if (c) carted = !!near(c, (n.x < geo.w / 2 ? e.B.x2 : e.B.x1) + (n.x < geo.w / 2 ? 1 : -1) * (wOf(c) / 2 + 10), n.body.plat, n.x < geo.w / 2 ? 1 : -1, { gap: 4 }, 3); } if (e) beside(e, n.body.plat, 'goods', 1 + (r() < 0.5 ? 1 : 0)); } }
+  // ---- 3. portals: a street portal gets a lamp on one side and a signpost (the first one a notice board) on the
+  // other; a dungeon door, and any portal indoors, is flanked by a pair of fires or standards
+  { let board = false; for (const a of portals) { const p = a.p; if (!p) continue;
+      const inner = a.end ? -a.end : (a.x < geo.w / 2 ? 1 : -1), pair = (a.grand || inside) && (of('fire', 150).length || of('banner').length);
+      if (pair) { const d = pick(r() < 0.7 && of('fire', 150).length ? 'fire' : 'banner', 200) || pick('fire', 150); for (const s of [-1, 1]) near(d, a.x + s * (118 + wOf(d) / 2), p, s, { portal: true, twin: true, gap: 6, flip: s < 0 }, 3, 16); }
+      else { const d = pick('lamp'); if (d) near(d, a.x - inner * 150, p, -inner, { portal: true, twin: true, flip: inner > 0 }, 3);
+        const sg = !board && pick('board') ? pick('board') : pick('sign'); if (sg && p.ground) { if (near(sg, a.x + inner * (150 + wOf(sg) / 2), p, inner, { portal: true, flip: inner < 0 }, 4) && sg.tag === 'board') board = true; } } } }
+  // ---- 4. doors: a lamp on the latch side, the trade's goods on the other
+  for (const dr of A.doors) { const p = lane(dr.x); if (!p) continue; const d = pick('lamp'); if (d) near(d, dr.x - 92, p, -1, { twin: true, npc: true, flip: false }, 2, 18);
+    if (r() < 0.7) { const g = pick('goods', 90); if (g) { const e = near(g, dr.x + 78 + wOf(g) / 2, p, 1, { twin: true, gap: 4 }, 2, 16); if (e && r() < 0.6) beside(e, p, 'goods', 1, 1); } } }
+  // ---- 5. the square's well or fountain: one, in the widest open stretch, with a bench beside it
+  { const d = pick('well'); if (d && grounds.length) { let best = null;
+      for (const p of grounds) { let run = null; for (let x = p.x1 + 60; x <= p.x2 - 60; x += 30) { const B = boxAt(d, x, p.y, false), free = !(hitsPortal(B, 200) || hitsNpc(B) || hitsProp(B, 40) || hitsDoor(B) || hitsRope(B) || hitsLedge(B, p) || hitsStairs(B));
+          if (free) { run = run || { p, a: x }; run.b = x; if (!best || run.b - run.a > best.b - best.a) best = run; } else run = null; } }
+      if (best && best.b - best.a >= 60) { const e = stand(d, (best.a + best.b) / 2, best.p, { flip: false }); if (e) { const s = pick('seat'); if (s) near(s, e.B.x2 + 26 + wOf(s) / 2, best.p, 1, { gap: 8 }, 3) || near(s, e.B.x1 - 26 - wOf(s) / 2, best.p, -1, { gap: 8 }, 3); } } } }
+  // ---- 6. ladder feet and terrace steps are lit (outdoors and in mines; halls have their wall lights)
+  if (!inside || !props.some(d => d.on === 'wall' && d.light)) {
+    for (const f of feet) { const d = pick('lamp'); if (d && !S.lights.some(l => Math.abs(l.x - f.x) < 320 && Math.abs((l.gy ?? l.y) - f.p.y) < 60)) near(d, f.x + (f.x < (f.p.x1 + f.p.x2) / 2 ? 1 : -1) * 64, f.p, f.x < (f.p.x1 + f.p.x2) / 2 ? 1 : -1, { twin: true }, 3); }
+    for (const st of steps) { const d = pick('lamp'); if (d && !S.lights.some(l => Math.abs(l.x - st.x) < 360)) near(d, st.x + st.dir * 60, st.up, st.dir, { twin: true }, 3); }
   }
-  // open air: the tall set pieces (trees, towers, mausoleums) also stand in a hazy band behind the play space, moving
-  // slower than the world (parallax), so the skyline is full even where the ledges leave no room on the ground
-  if (!th.backwall) { const tall = props.filter(d => d.on === 'floor' && d.h >= 170);
+  // ---- 7. siege engines at the ends of a lane, facing out; boundaries in runs at a lane's ends and along a terrace's edge
+  if (grounds.length) { const L = grounds[0], R = grounds[grounds.length - 1];
+    for (const [p, dir] of [[L, -1], [R, 1]]) { const d = pick('siege'); if (d && r() < 0.8) near(d, (dir < 0 ? p.x1 + 300 : p.x2 - 300), p, -dir, { flip: dir > 0 }, 6, 40); }
+    const run = (d, x, p, dir, n) => { let c = 0; for (let i = 0; i < n; i++) { const e = stand(d, x, p, { flip: false, gap: i ? -8 : 20, twin: true }); if (!e) { if (c) break; x += dir * 30; if (i > 1) break; continue; } c++; x += dir * (wOf(d) - 6); } return c; };
+    for (const [p, dir] of [[L, 1], [R, -1]]) { const d = pick('bound', 150); if (d) run(d, (dir > 0 ? p.x1 + 14 : p.x2 - 14) + dir * wOf(d) / 2, p, dir, 2 + (r() < 0.5 ? 1 : 0)); }
+    for (const st of steps) { const d = pick('bound', 110); if (d && r() < 0.75) run(d, st.x + st.dir * (150 + wOf(d) / 2), st.up, st.dir, 2); }
+  }
+  // ---- 8. the back wall, bay by bay: trees close a lane's ends, architecture and monuments share the bays between,
+  // each centred in its bay; no piece twice in sight. A monument gets offerings at its foot, a tree its undergrowth.
+  const bigs = [];
+  for (const p of grounds) { const len = p.x2 - p.x1, bayW = town ? 520 : inside ? 600 : 560, n = Math.max(1, Math.round(len / bayW)), recent = [];
+    for (let i = 0; i < n; i++) { const cx = p.x1 + (i + 0.5) * len / n, atEnd = (i === 0 && p === grounds[0]) || (i === n - 1 && p === grounds[grounds.length - 1]);
+      let pool = !inside && atEnd && of('tree').length ? of('tree') : i % 3 === 1 && of('lone').length ? of('lone') : [...of('set'), ...(inside ? [] : of('tree'))];
+      let head = 1e9; for (const q of geo.plats) if (q !== p && !q.roof && q.y < p.y && cx > q.x1 - 90 && cx < q.x2 + 90) head = Math.min(head, p.y - q.y - LEDGE_BAND);      // what hangs over this bay
+      pool = pool.filter(d => !recent.includes(d) && (d.h <= head - 8 || (inside && d.layer === 'back'))); 
+      let e = null; for (let t = 0; t < 4 && !e && pool.length; t++) { const d = pickW(pool, r); for (const dx of [0, 70, -70, 140, -140]) if ((e = stand(d, cx + dx, p, { gap: 30 }))) break; }
+      if (e) { bigs.push({ e, p }); recent.push(e.d); if (recent.length > 3) recent.shift(); }
+      else if (!inside && !town && head < 1e9 && r() < 0.7) { const d = pick('plant', Math.min(110, head - 20)), q = d && near(d, cx, p, 0, { twin: true }, 4, 30); if (q) beside(q, p, 'plant', 1 + (r() < 0.5 ? 1 : 0), r() < 0.5 ? 1 : -1, Math.min(90, head - 20)); } } }      // (shade under a ledge: ferns and fungus, not a tree)
+  for (const { e, p } of bigs) { const t = e.d.tag;
+    if (t === 'tree') { if (r() < 0.75) beside(e, p, 'plant', 1 + (r() < 0.4 ? 1 : 0), r() < 0.5 ? 1 : -1, 110); }
+    else if (t === 'lone') { if (r() < 0.5) beside(e, p, r() < 0.5 && of('goods', 90).length ? 'goods' : 'plant', 1); }
+    else if (r() < (inside ? 0.45 : 0.6)) beside(e, p, inside ? (r() < 0.5 && of('goods', 90).length ? 'goods' : 'rubble') : (r() < 0.6 ? 'plant' : 'rubble'), 1 + (r() < 0.3 ? 1 : 0)); }
+  // ---- 9. what is left of the floor, stretch by stretch: a row of graves, a work station, or nothing (room to fight)
+  for (const p of grounds) { let x = p.x1 + 120;
+    while (x < p.x2 - 200) { const what = of('grave').length && r() < 0.7 ? 'grave' : of('work').length && r() < 0.6 ? 'work' : null; let made = false;
+      if (what === 'grave') { const d = pick('grave'), n = 3 + (r() * 3 | 0), gap = Math.max(86, wOf(d) + 34), row = []; for (let i = 0; i < n; i++) { const e = stand(i % 3 === 2 ? pick('grave') || d : d, x + i * gap, p, { twin: true, gap: 12, flip: false }); if (e) row.push(e); else if (row.length) break; }
+        made = row.length >= 2; if (row.length === 1 && r() < 0.5) beside(row[0], p, 'plant', 1); if (made) x = row[row.length - 1].B.x2; }
+      else if (what === 'work') { const d = pick('work'), e = near(d, x + wOf(d) / 2, p, 1, { gap: 26 }, 4, 40); if (e) { made = true; if (r() < 0.6) beside(e, p, r() < 0.5 && of('work', 130).length ? 'work' : 'goods', 1, 1, 130); x = e.B.x2 + 120; } }
+      x += (made ? 420 : 300) + r() * 320; } }
+  // ---- 10. rubble gathers at the foot of the columns
+  if (S.sup) for (const c of S.sup.cols) if (r() < 0.3) { const d = pick('rubble', 70), p = platOf(c.x, c.y1 - 4) || geo.plats.find(q => Math.abs(q.y - (c.y1 - 4)) < 8 && c.x > q.x1 && c.x < q.x2); if (d && p) near(d, c.x + (r() < 0.5 ? 1 : -1) * (34 + wOf(d) / 2), p, 0, { gap: 0, twin: true }, 1, 10); }
+  // ---- 11. the street's rhythm: where a long stretch of an outdoor lane is still unlit, lamps at even intervals
+  if (!inside && of('lamp').length) { const span = town ? 700 : 1500;
+    for (const p of grounds) { const xs = [p.x1, ...S.lights.filter(l => l.gy != null && Math.abs(l.gy - p.y) < 6 && l.x > p.x1 && l.x < p.x2).map(l => l.x).sort((a, b) => a - b), p.x2];
+      for (let i = 0; i < xs.length - 1; i++) { const gapW = xs[i + 1] - xs[i], n = Math.floor(gapW / span); for (let j = 1; j <= n; j++) near(pick('lamp'), xs[i] + j * gapW / (n + 1), p, 0, { twin: true, npc: true }, 4, 30); } } }
+  // ---- 12. ledges: at most one small piece, at an end (the landing stays clear); every other ledge stays bare
+  { let nth = 0; for (const p of geo.plats) { if (p.ground || p.roof || p.small || p.x2 - p.x1 < 300) continue; if (nth++ % 2 && r() < 0.7) continue;
+      const tag = SOFT.has(M.area.theme) ? 'plant' : ['rubble', 'goods', 'fire', 'grave'].filter(t => of(t, 110).length)[(r() * 4) | 0], d = tag && pick(tag, 110); if (!d) continue;
+      const left = r() < 0.5; near(d, left ? p.x1 + 26 + wOf(d) / 2 : p.x2 - 26 - wOf(d) / 2, p, left ? 1 : -1, { twin: true }, 2, 20); } }
+  // ---- 13. undergrowth in front of the figures only where something stands for it to grow against
+  { const front = (th.props || []).filter(d => d.layer === 'front' && d.h <= 60);
+    if (front.length) for (const { e, p } of bigs) if (r() < 0.5) { const d = pickW(front, r), fx = (r() < 0.5 ? e.B.x1 + 10 : e.B.x2 - 10), B = boxAt(d, fx, p.y + FACE_DOWN, false); if (!hitsPortal(B) && !hitsRope(B) && !hitsNpc(B)) S.props.front.push({ s: sp(d), x: fx, y: p.y + FACE_DOWN, flip: r() < 0.5, d }); } }
+  // ---- open air: the tall set pieces (trees, towers, mausoleums) also stand in a hazy band behind the play space,
+  // moving slower than the world (parallax), so the skyline is full even where the ledges leave no room on the ground
+  if (!inside) { const tall = props.filter(d => d.on === 'floor' && d.h >= 170 && (d.tag === 'tree' || d.tag === 'set'));
     if (tall.length) for (let x = 150 + r() * 300; x < geo.w + 400; x += 330 + r() * 420) { const d = pickW(tall, r); S.props.far.push({ s: sp(d), x, flip: r() < 0.5, d, sc: 0.9 + r() * 0.15, pf: 0.72 + r() * 0.1 }); } }
-  // wall fixtures: interiors only, at one mount height above the floor, in a steady rhythm
-  const wallP = props.filter(q => q.on === 'wall');
-  if (wallP.length && th.backwall) for (const p of geo.plats.filter(q => q.ground)) {
-    for (let x = p.x1 + 220 + r() * 200; x < p.x2 - 160; x += 520 + r() * 260) {
-      const d = pickW(wallP, r), y = p.y - 150, B = boxAt(d, x, y, false);
-      if (B.y2 > p.y - 70 || hitsLedge(B, p) || hitsRope(B) || hitsPortal(B) || hitsProp(B, 30) || clone(d, x)) continue;
-      put('back', d, x, y, false, B);
-    }
-  }
-  // hanging pieces: from long ledges, behind them, with walking room under
-  const hang = props.filter(q => q.on === 'hang');
+  // ---- wall fixtures: interiors only, at one mount height, a steady rhythm of light, ornament, light
+  const wallP = props.filter(q => q.on === 'wall'), wLit = wallP.filter(q => q.light), wDec = wallP.filter(q => !q.light);
+  if (wallP.length && inside) for (const p of grounds) { const len = p.x2 - p.x1, n = Math.max(1, Math.round(len / 430));
+    for (let i = 0; i < n; i++) { const pool = (i % 2 === 0 ? wLit : wDec).length ? (i % 2 === 0 ? wLit : wDec) : wallP, d = pickW(pool, r), y = p.y - 158;
+      for (const dx of [0, 50, -50, 100, -100]) { const x = p.x1 + (i + 0.5) * len / n + dx, B = boxAt(d, x, y, false);
+        if (B.y2 > p.y - 70 || hitsLedge(B, p) || hitsRope(B) || hitsPortal(B) || hitsProp(B, 24)) continue; put('back', d, x, y, false, B); break; } } }
+  // ---- hanging lanterns: one under the middle of a long gallery, its mount on the ledge's underside
+  const hang = props.filter(q => q.on === 'hang'), under = K ? K.flat_turf_or_paving.rect[3] - K.walk - 4 : LEDGE_BAND - 6;
   if (hang.length) for (const p of geo.plats) {
-    if (p.ground || p.small || p.roof || p.x2 - p.x1 < 420 || r() > 0.45) continue;
-    const d = pickW(hang, r), x = p.x1 + 120 + r() * (p.x2 - p.x1 - 240), y = p.y + LEDGE_BAND + 18 + r() * 16, B = boxAt(d, x, y, false);
-    let below = null; for (const q of geo.plats) if (x >= q.x1 && x <= q.x2 && q.y > p.y + 20 && (!below || q.y < below.y)) below = q;
-    if (!below || below.y - B.y2 < 140 || hitsRope(B) || hitsProp(B, 20) || clone(d, x)) continue;
+    if (p.ground || p.small || p.roof || p.block || p.x2 - p.x1 < 420) continue;
+    const d = pickW(hang, r), x = (p.x1 + p.x2) / 2, y = p.y + under, B = boxAt(d, x, y, false), below = floorUnder(x, p.y + 20);
+    if (below == null || below - B.y2 < 130 || hitsRope(B) || hitsProp(B, 16)) continue;
     if (geo.plats.some(q => q !== p && B.x2 > q.x1 && B.x1 < q.x2 && B.y2 > q.y - 6 && B.y1 < q.y + LEDGE_BAND)) continue;
-    put('back', d, x, y, false, B); S.chains.push({ x, y1: p.y + 10, y2: B.y1 + 3 });
+    put('back', d, x, y, false, B);
   }
 }
 
@@ -431,17 +524,18 @@ function placeProps(S, M, th, r, sheets) {
 async function facades(S, M, th, r) {
   const F = th.facade, at = G.rd.atlas, geo = M.geo, roofs = geo.plats.filter(p => p.roof);
   const recipes = F.recipes || [];
+  S.doors = [];
   let i = 0;
   for (const p of roofs) {
     const g0 = geo.plats.find(q => q.ground && p.x1 >= q.x1 - 1 && p.x1 <= q.x2) || geo.plats.find(q => q.ground);
-    const w = Math.min(640, p.x2 - p.x1 - 30), x = (p.x1 + p.x2) / 2 - w / 2, bodyH = g0.y - p.y, rec = recipes.length ? recipes[i % recipes.length] : null; i++;
-    const roofH = 110 + r() * 50, H = bodyH + roofH, [c, g] = mk(w + 60, H);
+    const w = Math.min(640, p.x2 - p.x1 - 30), x = (p.x1 + p.x2) / 2 - w / 2, full = g0.y - p.y + 9, rec = recipes.length ? recipes[i % recipes.length] : null; i++;
+    const roofH = Math.round(Math.min(84 + r() * 30, full * 0.4)), H = full, bodyH = H - roofH, [c, g] = mk(w + 60, H);          // (ridge to street: the canvas is exactly as tall as the house is drawn)
     const wallT = await bitmap(rec?.wall || F.wall[i % F.wall.length]), roofT = await bitmap(rec?.roof || F.roof[i % F.roof.length]), found = await bitmap(F.foundation[0]), trim = await bitmap(F.trim[0]);
     const X = 30;
     tile(g, wallT, X, roofH, w, bodyH, 1, 0);
     tile(g, found, X, H - 34, w, 34, 0.6, 0);
     // timber frame
-    g.fillStyle = '#1d140c'; for (const tx of [X, X + w - 10, X + w * 0.5 - 5]) g.fillRect(tx, roofH, 10, bodyH - 34); g.fillRect(X, roofH + bodyH * 0.42, w, 9); g.fillRect(X, roofH, w, 10);
+    g.fillStyle = '#1d140c'; for (const tx of [X, X + w - 10, X + w * 0.5 - 5]) g.fillRect(tx, roofH, 10, bodyH - 34); g.fillRect(X, roofH + Math.round(bodyH * 0.46), w, 9); g.fillRect(X, roofH, w, 10);
     // shade: darker toward the ground and edges so it sits behind the street
     const sh = g.createLinearGradient(0, roofH, 0, H); sh.addColorStop(0, 'rgba(8,6,14,0.5)'); sh.addColorStop(1, 'rgba(8,6,14,0.7)'); g.fillStyle = sh; g.fillRect(X, roofH, w, bodyH);
     // roof: a gable whose ridge is the walkable rooftop line
@@ -450,19 +544,19 @@ async function facades(S, M, th, r) {
     g.fillStyle = 'rgba(14,12,24,0.5)'; g.fillRect(0, 0, w + 60, roofH + 16);
     const rs = g.createLinearGradient(0, 0, 0, roofH + 16); rs.addColorStop(0, 'rgba(255,255,255,0.1)'); rs.addColorStop(1, 'rgba(0,0,0,0.55)'); g.fillStyle = rs; g.fillRect(0, 0, w + 60, roofH + 16); g.restore();
     g.fillStyle = '#120c08'; g.fillRect(X + 20, 0, w - 40, 8); g.fillRect(0, roofH + 10, w + 60, 8);
-    // windows (lit) and the door
+    // windows (lit: the glow on the wall around them in flat steps) and the door
     const ropesHere = geo.ropes.filter(o => o.x > x && o.x < x + w).map(o => o.x - x + X);
     const doorX = [0.28, 0.5, 0.72].map(f => X + w * f).sort((a, b) => Math.min(...ropesHere.map(q => Math.abs(q - b)), 1e9) - Math.min(...ropesHere.map(q => Math.abs(q - a)), 1e9))[0];
     const wins = F.windows || [], nW = Math.max(1, Math.floor(w / 190));
-    for (let k = 0; k < nW; k++) { const wx = X + (k + 0.5) * w / nW + (nW === 1 ? w * 0.22 : 0), wy = roofH + bodyH * 0.12, ww = 46, wh = 60; if (Math.abs(wx - doorX) < 80) continue; const lit = r() < 0.7; g.fillStyle = lit ? '#b86f24' : '#141a26'; g.fillRect(wx - ww / 2, wy, ww, wh); if (lit) { const gl = g.createRadialGradient(wx, wy + wh / 2, 4, wx, wy + wh / 2, 70); gl.addColorStop(0, 'rgba(255,170,70,0.28)'); gl.addColorStop(1, 'rgba(255,190,90,0)'); g.fillStyle = gl; g.fillRect(wx - 80, wy - 50, 160, 160); } g.strokeStyle = '#1d140c'; g.lineWidth = 5; g.strokeRect(wx - ww / 2, wy, ww, wh); g.beginPath(); g.moveTo(wx, wy); g.lineTo(wx, wy + wh); g.moveTo(wx - ww / 2, wy + wh / 2); g.lineTo(wx + ww / 2, wy + wh / 2); g.lineWidth = 3; g.stroke(); if (lit) S.lights.push({ x: x + wx - X, y: p.y + (wy - roofH) + wh / 2, col: [1, 0.72, 0.35], r: 150, seed: r() * 9, soft: true }); }
+    for (let k = 0; k < nW; k++) { const wx = X + (k + 0.5) * w / nW + (nW === 1 ? w * 0.22 : 0), wy = roofH + bodyH * 0.12, ww = 46, wh = 60; if (wx > doorX - 150 && wx < doorX + 80) continue; const lit = r() < 0.7; g.fillStyle = lit ? '#b86f24' : '#141a26'; g.fillRect(wx - ww / 2, wy, ww, wh); if (lit) for (const [gw, gh, ga] of [[35, 42, 0.1], [29, 36, 0.12]]) { g.fillStyle = `rgba(255,170,70,${ga})`; g.fillRect(Math.round(wx - gw), Math.round(wy + wh / 2 - gh), gw * 2, gh * 2); } g.strokeStyle = '#1d140c'; g.lineWidth = 5; g.strokeRect(wx - ww / 2, wy, ww, wh); g.beginPath(); g.moveTo(wx, wy); g.lineTo(wx, wy + wh); g.moveTo(wx - ww / 2, wy + wh / 2); g.lineTo(wx + ww / 2, wy + wh / 2); g.lineWidth = 3; g.stroke(); if (lit) S.lights.push({ x: x + wx - X, y: p.y - 7 + wy + wh / 2, col: [1, 0.72, 0.35], r: 44, R: 120, gy: g0.y, seed: r() * 9, soft: true }); }
     const dk = rec?.door ? F.doors.find(d => d._key && d._key.includes(rec.door)) : null, dd = dk || F.doors[i % F.doors.length], dbm = await bitmap(dd.src);
-    if (dbm) { const dh = 160, dw = dbm.width * dh / dbm.height; g.imageSmoothingEnabled = false; g.drawImage(dbm, doorX - dw / 2, H - dh - 2, dw, dh); }
+    let dh = 150; if (dbm) { const ks = Math.max(0.5, Math.round(Math.min(150, bodyH - 24) / dbm.height * 2) / 2), dw = Math.round(dbm.width * ks); dh = Math.round(dbm.height * ks); g.imageSmoothingEnabled = false; g.drawImage(dbm, Math.round(doorX - dw / 2), H - dh - 2, dw, dh); S.doors.push({ x: x - X + doorX, y: g0.y, w: dw, h: dh }); }
     const signPath = rec?.sign ? (F.signs.find(s => s.includes(rec.sign)) || rec.sign) : F.signs[i % F.signs.length], sbm = signPath && await bitmap(signPath.startsWith('env/') ? signPath : 'env/textures/biome/signs/' + signPath + '.png');
-    if (sbm) { const sh2 = 62, sw = sbm.width * sh2 / sbm.height; g.fillStyle = '#120c08'; g.fillRect(doorX + 44, H - 186, 46, 5); g.drawImage(sbm, doorX + 52, H - 182, sw, sh2); }
+    if (sbm) { const ks = Math.max(0.5, Math.round(60 / sbm.height * 2) / 2), sh2 = Math.round(sbm.height * ks), sw = Math.round(sbm.width * ks), sy = H - dh - 30; g.fillStyle = '#120c08'; g.fillRect(Math.round(doorX + 44), sy - 4, sw + 14, 5); g.imageSmoothingEnabled = false; g.drawImage(sbm, Math.round(doorX + 52), sy, sw, sh2); }
     S.buildings.push({ r: at.addCanvas(c, 'map'), x: x - 30, y: p.y - 8 - 0, w: w + 60, h: H, top: p.y });
     // the building's canvas top is the ridge (roof line) = walkable; align so the ridge sits on the platform
     S.buildings[S.buildings.length - 1].y = p.y - 7; S.buildings[S.buildings.length - 1].h = H; S.buildings[S.buildings.length - 1].gy = g0.y;
-    S.buildings[S.buildings.length - 1].h = g0.y - (p.y - 7) + 2;
+    S.buildings[S.buildings.length - 1].h = H;          // (one canvas pixel per world unit: nothing is squashed)
   }
 }
 // ------------------------------------------------------------------ drawing
@@ -487,8 +581,8 @@ export function drawBack(rd, M) {
   for (const b of S.buildings) if (b.x < vx1 && b.x + b.w > vx0) rd.quad(b.r, b.x, b.y, b.w, b.h);
   { const ct = S.chainTex, L = S.light, T = [L[0] * 0.6, L[1] * 0.6, L[2] * 0.62, 1]; if (ct && ct.layer >= 0) for (const c of S.chains) { if (c.x < vx0 - 40 || c.x > vx1 + 40) continue; for (let y = c.y1; y < c.y2; y += 32) { const h = Math.min(32, c.y2 - y); rd.quad({ layer: ct.layer, u0: ct.u0, v0: ct.v0, u1: ct.u1, v1: ct.v0 + (ct.v1 - ct.v0) * h / 64 }, c.x - 6, y, 13, h, T); } } }
   drawProps(rd, S.props.back, S, S.theme.backDim ?? 0.56, vx0, vx1, [0.92, 0.97, 1.08]);
-  // light pools behind everything solid
-  for (const l of S.lights) { if (l.x < vx0 - l.r || l.x > vx1 + l.r) continue; const fl = l.soft ? 1 : 0.85 + 0.15 * Math.sin(G.time * 9 + l.seed) * Math.sin(G.time * 5.3 + l.seed * 2); rd.quad(SHAPES.glow, l.x - l.r, l.y - l.r, l.r * 2, l.r * 2, [l.col[0], l.col[1], l.col[2], 0.36 * fl], null, 1); }
+  // lamp halos: a small stepped glow around each flame, behind its lantern (what the lamp LIGHTS is drawn in the light pass, gfx/light.js)
+  { const P = pixelShapes(), t = G.time; for (const l of S.lights) { if (l.x < vx0 - l.r || l.x > vx1 + l.r) continue; rd.quad(P.glow, l.x - l.r, l.y - l.r, l.r * 2, l.r * 2, [l.col[0], l.col[1], l.col[2], (l.soft ? 0.3 : 0.55) * flicker(l, t)], null, 1); } }
 }
 export function drawTerrain(rd, M) {
   const S = M.scene, cam = G.cam; if (!S) return;

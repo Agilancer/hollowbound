@@ -1,0 +1,149 @@
+// Meshes built in code for spells and other effects (drawn by gfx/beasts3d.js like any loaded model).
+// Each is flat-shaded (faceted reads as pixel art once it is in its cell), about 1 model unit in radius, coloured per
+// vertex in neutral tones so `tint` can make it any element, and carries a glow mask in the vertex alpha: `glow`
+// lights the cracks of the meteor, the core of the shard, the edge of the blade.
+//   meteor    a craggy rock with deep cracks (glow = molten)        boulder   a rounder, cooler rock
+//   shard     a long crystal / icicle, point along +z               crystal   a cluster of spikes 1 unit tall, standing on
+//                                                                           its origin (grow `scale` and it erupts from the floor)
+//   blade     a crescent glaive in the xy plane (spins about z)     boomerang a two-armed thrown blade in the xy plane
+//   ring      a torus lying in the xz plane (axis y)                bone      a long bone along z
+// MESHES[name]() builds one; meshModel(name) returns it in gfx/glb.js's model shape (built once).
+const TAU = Math.PI * 2;
+const hash = (x, y, z) => { const s = Math.sin(x * 127.1 + y * 311.7 + z * 74.7) * 43758.5453; return s - Math.floor(s); };
+function noise3(x, y, z) {
+  const xi = Math.floor(x), yi = Math.floor(y), zi = Math.floor(z), xf = x - xi, yf = y - yi, zf = z - zi;
+  const u = xf * xf * (3 - 2 * xf), v = yf * yf * (3 - 2 * yf), w = zf * zf * (3 - 2 * zf), L = (a, b, t) => a + (b - a) * t;
+  return L(L(L(hash(xi, yi, zi), hash(xi + 1, yi, zi), u), L(hash(xi, yi + 1, zi), hash(xi + 1, yi + 1, zi), u), v),
+    L(L(hash(xi, yi, zi + 1), hash(xi + 1, yi, zi + 1), u), L(hash(xi, yi + 1, zi + 1), hash(xi + 1, yi + 1, zi + 1), u), v), w);
+}
+const sub = (a, b) => [a[0] - b[0], a[1] - b[1], a[2] - b[2]], mixv = (a, b, t) => a.map((v, i) => v + (b[i] - v) * t);
+const norm = (v) => { const l = Math.hypot(v[0], v[1], v[2]) || 1; return [v[0] / l, v[1] / l, v[2] / l]; };
+
+/** Collects flat-shaded triangles. Colours are [r, g, b, glowMask]. */
+class Soup {
+  constructor() { this.v = []; this.c = []; }
+  tri(a, b, c, ca, cb = ca, cc = cb) { this.v.push(a, b, c); this.c.push(ca, cb, cc); return this; }
+  quad(a, b, c, d, ca, cb = ca, cc = cb, cd = cc) { return this.tri(a, b, c, ca, cb, cc).tri(a, c, d, ca, cc, cd); }
+  model(name) {
+    const n = this.v.length, vtx = new Float32Array(n * 12), jc = new ArrayBuffer(n * 12), c8 = new Uint8Array(jc), idx = new Uint16Array(n);
+    let rad = 0;
+    for (let t = 0; t < n; t += 3) {
+      const a = this.v[t], b = this.v[t + 1], c = this.v[t + 2], u = sub(b, a), w = sub(c, a), nr = norm([u[1] * w[2] - u[2] * w[1], u[2] * w[0] - u[0] * w[2], u[0] * w[1] - u[1] * w[0]]);
+      for (let k = 0; k < 3; k++) {
+        const p = this.v[t + k], col = this.c[t + k], o = (t + k) * 12;
+        vtx[o] = p[0]; vtx[o + 1] = p[1]; vtx[o + 2] = p[2]; vtx[o + 3] = nr[0]; vtx[o + 4] = nr[1]; vtx[o + 5] = nr[2]; vtx[o + 8] = 1;
+        for (let e = 0; e < 4; e++) c8[o + 8 + e] = Math.max(0, Math.min(255, Math.round((col[e] ?? 0) * 255)));
+        idx[t + k] = t + k; rad = Math.max(rad, Math.hypot(p[0], p[1], p[2]));
+      }
+    }
+    return { procedural: true, nodes: [{ name: 'root', mesh: 0, skin: -1 }], byName: { root: 0 }, parent: new Int16Array([-1]), order: new Int16Array([0]),
+      rest: new Float32Array([0, 0, 0, 0, 0, 0, 1, 1, 1, 1]), pal: new Uint16Array([0]), ibm: new Float32Array([1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1]),
+      prims: [{ name, mesh: name, part: 0, vtx, jc, idx, count: n, material: 0 }],
+      materials: [{ name, color: [1, 1, 1, 1], tex: -1, emissive: [0, 0, 0], etex: -1, mask: false, blend: false, cutoff: 0, doubleSided: true }], images: [], clips: {}, extras: {}, rad };
+  }
+}
+
+/** An icosphere's faces, subdivided n times: [[a, b, c], ...] of unit vectors. */
+function icosphere(n) {
+  const t = (1 + Math.sqrt(5)) / 2, V = [[-1, t, 0], [1, t, 0], [-1, -t, 0], [1, -t, 0], [0, -1, t], [0, 1, t], [0, -1, -t], [0, 1, -t], [t, 0, -1], [t, 0, 1], [-t, 0, -1], [-t, 0, 1]].map(norm);
+  let F = [[0, 11, 5], [0, 5, 1], [0, 1, 7], [0, 7, 10], [0, 10, 11], [1, 5, 9], [5, 11, 4], [11, 10, 2], [10, 7, 6], [7, 1, 8], [3, 9, 4], [3, 4, 2], [3, 2, 6], [3, 6, 8], [3, 8, 9], [4, 9, 5], [2, 4, 11], [6, 2, 10], [8, 6, 7], [9, 8, 1]].map(f => f.map(i => V[i]));
+  for (let k = 0; k < n; k++) { const G = []; for (const [a, b, c] of F) { const ab = norm(mixv(a, b, 0.5)), bc = norm(mixv(b, c, 0.5)), ca = norm(mixv(c, a, 0.5)); G.push([a, ab, ca], [b, bc, ab], [c, ca, bc], [ab, bc, ca]); } F = G; }
+  return F;
+}
+function rock(seed, crag, cracks, cool) {
+  const S = new Soup(), sx = 0.92 + hash(seed, 1, 2) * 0.2, sy = 0.82 + hash(seed, 3, 4) * 0.2;
+  const disp = (p) => {
+    const big = noise3(p[0] * 1.6 + seed, p[1] * 1.6, p[2] * 1.6), fine = noise3(p[0] * 4.2, p[1] * 4.2 + seed, p[2] * 4.2);
+    const cell = Math.abs(noise3(p[0] * 2.6 + 9, p[1] * 2.6 + seed * 3, p[2] * 2.6) - 0.5) * 2;             // 0 along the cracks
+    const crack = Math.max(0, 1 - cell / 0.2);
+    const r = 0.74 + crag * (big - 0.5) * 0.7 + crag * (fine - 0.5) * 0.22 - crack * cracks * 0.13;
+    return { p: [p[0] * r * sx, p[1] * r * sy, p[2] * r], crack, h: big };
+  };
+  for (const f of icosphere(2)) {
+    const d = f.map(disp), col = d.map((q) => { const m = q.crack * cracks, k = cool ? 0.34 + q.h * 0.32 : 0.2 + q.h * 0.24; return cool ? [k * 1.02 * (1 - m * 0.6), k * 1.0 * (1 - m * 0.6), k * 0.98 * (1 - m * 0.6), 0] : [k * (1 - m * 0.6) * 1.08, k * 0.86 * (1 - m * 0.7), k * 0.78 * (1 - m * 0.75), Math.min(1, m * 1.5)]; });
+    S.tri(d[0].p, d[1].p, d[2].p, col[0], col[1], col[2]);
+  }
+  return S;
+}
+/** A faceted spike from a ring at z0 (radius r) to a point at z1, and back to a blunt butt. */
+function spike(S, at, dir, len, r, sides, tw, light, dark) {
+  const d = norm(dir), up = Math.abs(d[1]) > 0.9 ? [1, 0, 0] : [0, 1, 0], a = norm([d[1] * up[2] - d[2] * up[1], d[2] * up[0] - d[0] * up[2], d[0] * up[1] - d[1] * up[0]]), b = [d[1] * a[2] - d[2] * a[1], d[2] * a[0] - d[0] * a[2], d[0] * a[1] - d[1] * a[0]];
+  const P = (u, ang, rr) => [at[0] + d[0] * u + (a[0] * Math.cos(ang) + b[0] * Math.sin(ang)) * rr, at[1] + d[1] * u + (a[1] * Math.cos(ang) + b[1] * Math.sin(ang)) * rr, at[2] + d[2] * u + (a[2] * Math.cos(ang) + b[2] * Math.sin(ang)) * rr];
+  const tip = P(len, 0, 0), butt = P(-len * 0.12, 0, 0), sh = len * 0.3;
+  for (let i = 0; i < sides; i++) {
+    const a0 = tw + i / sides * TAU, a1 = tw + (i + 1) / sides * TAU, w0 = r * (0.8 + 0.4 * hash(i, sides, len)), w1 = r * (0.8 + 0.4 * hash((i + 1) % sides, sides, len));
+    const p0 = P(sh, a0, w0), p1 = P(sh, a1, w1), q0 = P(0, a0, w0 * 0.72), q1 = P(0, a1, w1 * 0.72), c = i % 2 ? light : dark;
+    S.tri(p0, p1, tip, [c[0], c[1], c[2], 0.15], [c[0], c[1], c[2], 0.15], [1, 1, 1, 0.9]);
+    S.quad(q0, q1, p1, p0, [dark[0] * 0.8, dark[1] * 0.8, dark[2] * 0.8, 0.55], undefined, [c[0], c[1], c[2], 0.2], [c[0], c[1], c[2], 0.2]);
+    S.tri(q1, q0, butt, [dark[0] * 0.6, dark[1] * 0.6, dark[2] * 0.6, 0.6]);
+  }
+  return S;
+}
+/** A flat outline (points in the xy plane) as a plate: `mid` is the inner outline where it is thickest, bevelled to the edge. */
+function plate(pts, mid, th, face, edge) {
+  const S = new Soup(), n = pts.length, c = [0, 0];
+  for (const p of pts) { c[0] += p[0] / n; c[1] += p[1] / n; }
+  for (let i = 0; i < n; i++) {
+    const p = pts[i], q = pts[(i + 1) % n], pi = mid ? mid[i] : mixv(p, c, 0.45), qi = mid ? mid[(i + 1) % n] : mixv(q, c, 0.45);
+    for (const s of [1, -1]) {
+      const z = s * th, A = [p[0], p[1], 0], B = [q[0], q[1], 0], C = [qi[0], qi[1], z], D = [pi[0], pi[1], z], O = [c[0], c[1], z];
+      const e = [edge[0], edge[1], edge[2], 0.9], f = [face[0], face[1], face[2], 0.1], f2 = [face[0] * 0.8, face[1] * 0.8, face[2] * 0.8, 0];
+      if (s > 0) { S.quad(A, B, C, D, e, e, f, f); S.tri(D, C, O, f, f, f2); } else { S.quad(B, A, D, C, e, e, f, f); S.tri(C, D, O, f, f, f2); }
+    }
+  }
+  return S;
+}
+
+export const MESHES = {
+  meteor: () => rock(3, 1, 1, false).model('meteor'),
+  boulder: () => rock(11, 0.6, 0.35, true).model('boulder'),
+  shard: () => spike(new Soup(), [0, 0, -0.75], [0, 0, 1], 1.75, 0.3, 6, 0.3, [0.86, 0.95, 1], [0.55, 0.74, 0.92]).model('shard'),
+  crystal: () => {
+    const S = new Soup(), L = [0.86, 0.95, 1], D = [0.52, 0.72, 0.92];
+    spike(S, [0, 0, 0], [0.05, 1, 0.05], 1.0, 0.17, 6, 0.2, L, D);
+    spike(S, [0.14, 0, 0.06], [0.55, 1, 0.2], 0.66, 0.13, 5, 1.1, L, D); spike(S, [-0.14, 0, -0.03], [-0.6, 1, 0.1], 0.72, 0.14, 5, 2.0, L, D);
+    spike(S, [0.03, 0, 0.14], [0.1, 1, 0.9], 0.5, 0.12, 5, 0.6, L, D); spike(S, [-0.03, 0, -0.14], [-0.2, 1, -0.8], 0.46, 0.12, 5, 2.9, L, D);
+    return S.model('crystal');
+  },
+  blade: () => {       // a crescent: outer arc of radius 1, inner arc pulled toward the back, horns at both ends, a ridge between
+    const S = new Soup(), N = 14, a0 = -2.25, a1 = 2.25, th = 0.08, O = [], I = [];
+    for (let i = 0; i <= N; i++) { const a = a0 + (a1 - a0) * i / N, w = Math.sin(Math.PI * i / N); O.push([Math.cos(a), Math.sin(a), 0]); I.push([Math.cos(a) * (1 - 0.46 * w) + 0.16 * w, Math.sin(a) * (1 - 0.3 * w), 0]); }
+    const e = [0.95, 0.97, 1, 0.9], f = [0.62, 0.66, 0.72, 0.1], bk = [0.42, 0.45, 0.52, 0];
+    for (let i = 0; i < N; i++) for (const z of [th, -th]) {
+      const m0 = mixv(O[i], I[i], 0.55), m1 = mixv(O[i + 1], I[i + 1], 0.55); m0[2] = z * Math.sin(Math.PI * i / N); m1[2] = z * Math.sin(Math.PI * (i + 1) / N);
+      S.quad(O[i], O[i + 1], m1, m0, e, e, f, f); S.quad(m0, m1, I[i + 1], I[i], f, f, bk, bk);
+    }
+    return S.model('blade');
+  },
+  boomerang: () => {   // two tapered arms meeting at an elbow
+    const pts = [[-0.98, -0.62], [-0.86, -0.82], [0.0, -0.18], [0.86, -0.82], [0.98, -0.62], [0.16, 0.42], [0, 0.5], [-0.16, 0.42]];
+    const mid = [[-0.86, -0.66], [-0.82, -0.7], [0, 0.08], [0.82, -0.7], [0.86, -0.66], [0.1, 0.2], [0, 0.24], [-0.1, 0.2]];
+    return plate(pts, mid, 0.09, [0.7, 0.62, 0.5], [0.98, 0.95, 0.85]).model('boomerang');
+  },
+  ring: () => {
+    const S = new Soup(), N = 20, M = 6, R = 0.86, r = 0.13;
+    const P = (i, j) => { const a = i / N * TAU, b = j / M * TAU, rr = R + Math.cos(b) * r; return [Math.cos(a) * rr, Math.sin(b) * r, Math.sin(a) * rr]; };
+    for (let i = 0; i < N; i++) for (let j = 0; j < M; j++) { const k = j === 1 || j === 0 ? 0.95 : 0.72, g = j === 0 || j === M - 1 ? 0.8 : 0.25, c = [k, k, k, g]; S.quad(P(i, j), P(i, j + 1), P(i + 1, j + 1), P(i + 1, j), c); }
+    return S.model('ring');
+  },
+  bone: () => {
+    const S = new Soup(), N = 7, prof = [[-1, 0.0], [-0.98, 0.17], [-0.84, 0.25], [-0.7, 0.17], [-0.58, 0.1], [0, 0.085], [0.58, 0.1], [0.7, 0.17], [0.84, 0.25], [0.98, 0.17], [1, 0.0]];
+    for (let s = 0; s < prof.length - 1; s++) for (let i = 0; i < N; i++) {
+      const a0 = i / N * TAU, a1 = (i + 1) / N * TAU, [z0, r0] = prof[s], [z1, r1] = prof[s + 1];
+      // the two knuckles of each end: the ring is squeezed into a figure of eight near the ends
+      const kn = (z, a) => 1 + 0.32 * Math.max(0, (Math.abs(z) - 0.62) / 0.38) * Math.cos(2 * a);
+      const P = (z, r, a) => [Math.cos(a) * r * kn(z, a), Math.sin(a) * r * (2 - kn(z, a)) * 0.9, z];
+      const k = 0.8 + 0.14 * hash(s, i, 5), c = [k, k * 0.96, k * 0.84, 0];
+      if (r0 === 0) S.tri(P(z0, 0, 0), P(z1, r1, a1), P(z1, r1, a0), c); else if (r1 === 0) S.tri(P(z0, r0, a0), P(z0, r0, a1), P(z1, 0, 0), c);
+      else S.quad(P(z0, r0, a0), P(z0, r0, a1), P(z1, r1, a1), P(z1, r1, a0), c);
+    }
+    return S.model('bone');
+  },
+};
+const built = new Map();
+/** The model for a procedural mesh name (built on first use), or null. */
+export function meshModel(name) {
+  if (!MESHES[name]) return null;
+  if (!built.has(name)) built.set(name, MESHES[name]());
+  return built.get(name);
+}

@@ -1,4 +1,5 @@
 // Pets: Velscour's familiars trot behind their owners (the player's also fetches loot; see combat.js).
+// Dragons, ravens and the ember crow are drawn as live 3D models (gfx/beasts3d.js petLook), the rest as painted sprites.
 // Fliers (dragons, crows) just drift after their owner. Walkers keep to the footholds: on the owner's
 // level they trot alongside; once the owner climbs, drops or jumps to another level they follow the
 // owner's own trail, so they go up and down ropes and ladders a little behind the hero.
@@ -7,6 +8,7 @@ import { mobDef } from './bestiary.js';
 import { mobSprite } from '../gfx/sprites.js';
 import { SHAPES } from '../gfx/fx.js';
 import { platAt } from './body.js';
+import { petLook, drawBeastPet } from '../gfx/beasts3d.js';
 
 const FLIERS = /dragon|drake|whelp|wyvern|raven|crow|bat|owl|hawk|bird|wisp|sprite|fairy|faerie|ghost|spectre/i;
 const GAP = 46;         // how far behind the owner a pet keeps
@@ -17,7 +19,8 @@ export function givePet(h, id, scope) {
   const def = mobDef(id); if (!def) return;
   const hw = Math.max(26, Math.min(46, def.hw * 0.62));
   h.pet = { def, x: h.x - 40, y: h.y, t: Math.random() * 9, face: 1, sp: mobSprite(def, scope), k: hw / def.h, hop: 0,
-    fly: !!def.fly || FLIERS.test(def.name), trail: [], last: null, mode: GROUND, ground: true, foot: true };
+    fly: !!def.fly || FLIERS.test(def.name), trail: [], last: null, mode: GROUND, ground: true, foot: true,
+    look3d: petLook(def) };          // dragons, ravens and the ember crow are live 3D models (gfx/beasts3d.js); null = the painted sprite
 }
 
 const stateOf = (b) => (b.rope ? ROPE : b.plat ? GROUND : AIR);
@@ -75,7 +78,9 @@ function tickFlier(h, p, dt) {
 function snap(h, p) { p.x = h.x - h.face * GAP; p.y = h.y; p.trail.length = 0; p.last = null; p.mode = stateOf(h.body); p.foot = p.ground = p.mode === GROUND; if (!p.ground) p.x = h.x; }
 
 export function drawPet(rd, h, light) {
-  const p = h.pet, sp = p.sp, r = sp.r; if (!r || r.layer < 0) return;
+  const p = h.pet, sp = p.sp, r = sp.r;
+  if (p.look3d && drawBeastPet(rd, h, light)) return;
+  if (!r || r.layer < 0) return;
   const k = p.k * (1 + Math.sin(p.t * 2.2) * 0.02), f = p.face;
   if (p.fly) rd.quad(SHAPES.shadow, p.x - 12, p.y - 3, 24, 7, [1, 1, 1, 0.4]);
   else if (p.foot) rd.quad(SHAPES.shadow, p.x - 16, p.y - 4, 32, 9, [1, 1, 1, 0.7]);

@@ -135,9 +135,263 @@ export const SCRIPTS = {
       { hp: 0.35, name: 'Doorwarden', say: 'SEVEN DOORS. SEVEN DEATHS. YOU HAVE ONE.', abilities: ['door', 'requiem', 'lance', 'stomp', 'brand', 'weight'], pace: 0.8, open: 'door' },
     ],
   },
+
+  // ---------------------------------------------------------------- the Hulking Castle Knights: the five houses' champions
+  // (Inner Thornwall's strongholds; each fight is built round what the champion carries)
+  // The Crimson Barbican: iron jaws on a polearm. He fetches the party to him and shuts the gate on it.
+  phx_hk_06_01_margrave_of_the_crimson_gate: {
+    title: 'The Margrave', el: 'phys', enrage: { dungeon: 330, raid: 330, field: 0 },
+    stacks: { name: 'Gate-Bitten', max: 4, per: 0.16, dur: 14 },
+    adds: ['ck_hookhand_jailor', 'ck_bone_gaoler', 'ck_cage_mimic', 'phx_hk_01_09_the_red_visor'],
+    abilities: {
+      snap: A('Gate Snap', 'frontal', 12, 3, 1.6, { len: 460, pct: 0.6, kb: 1.6, el: 'phys', warn: ['GATE SNAP', 'out of the jaws'] }),
+      jaws: A('The Iron Jaws', 'pull', 26, 8, 3.4, { speed: 125, r: 210, pct: 0.7, el: 'phys', warn: ['THE IRON JAWS', 'he is fetching you: walk away from him'] }),
+      levy: A('The Gate Levy', 'adds', 36, 14, 2, { n: 3, warn: ['THE GATE LEVY', 'kill the adds'] }),
+      grate: A('The Grate Falls', 'collapse', 24, 5, 3.2, { n: 2, w: 340, life: 12, dps: 0.2, style: 'spikes', warn: ['THE GRATE FALLS', 'keep clear of the spikes'] }),
+      toll: A('The Gate Toll', 'soak', 22, 9, 4.2, { need: 3, r: 130, pct: 0.5, miss: 0.45, el: 'phys', warn: ['THE GATE TOLL', 'pay it together: stand in the gold'] }),
+      shut: A('Shut the Gate', 'kick', 42, 16, 6, { brk: 0.06, fail: 0.65, el: 'fire', say: 'Shut it. Shut it on all of them.', warn: ['SHUT THE GATE', 'break his cast: all damage on the Margrave!'] }),
+    },
+    phases: [
+      { hp: 1, name: 'The Crimson Gate', abilities: ['snap', 'jaws', 'levy'] },
+      { hp: 0.65, name: 'The Grate Falls', say: 'Nobody passes the red gate. Nobody has. You are nobody.', abilities: ['grate', 'snap', 'jaws', 'toll'], open: 'grate' },
+      { hp: 0.3, name: 'The Gate Shuts', say: 'Then it shuts with you in it.', abilities: ['shut', 'grate', 'snap', 'jaws', 'toll'], pace: 0.8, open: 'shut' },
+    ],
+  },
+  // The Hammer Hall: two warhammers. The floor runs with every stroke (jump it) and the forge pours (climb).
+  phx_hk_07_04_veygor_of_the_hammer_hall: {
+    title: 'Veygor', el: 'fire', enrage: { dungeon: 330, raid: 330, field: 0 },
+    stacks: { name: 'Hammer-Drawn', max: 4, per: 0.16, dur: 14 },
+    adds: ['phx_dh_09_02_grout_lipped_mason', 'phx_dh_07_03_crucible_lung_apothecary', 'phx_dh_09_04_beam_back_vagrant'],
+    abilities: {
+      left: A('The Left Hammer', 'wave', 13, 3, 1.4, { speed: 430, h: 58, pct: 0.35, el: 'fire', count: 1, warn: ['THE LEFT HAMMER', 'jump the shock'] }),
+      both: A('Both Hammers', 'wave', 20, 6, 1.9, { speed: 400, h: 60, pct: 0.36, el: 'fire', count: 3, warn: ['BOTH HAMMERS', 'three shocks: jump each'] }),
+      anvil: A('Anvil Ring', 'nova', 17, 8, 2.2, { r: 320, pct: 0.5, kb: 1.6, el: 'fire', warn: ['ANVIL RING', 'get away from him'] }),
+      sparks: A('Forge Sparks', 'rain', 12, 5, 1.4, { n: 5, r: 90, pct: 0.35, el: 'fire', warn: ['FORGE SPARKS', 'step out of the rings'] }),
+      pour: A('The Pour', 'flood', 34, 5, 5.5, { dur: 9, dps: 0.13, el: 'fire', style: 'fire', warn: ['THE POUR', 'the floor is running metal: climb to a ledge!'] }),
+      slag: A('Slag Brand', 'drop', 25, 9, 5, { n: 2, rx: 130, life: 30, dps: 0.09, el: 'fire', col: 'ember', warn: ['SLAG BRAND', 'take your slag to the edge of the hall'] }),
+      temper: A('The Tempering', 'kick', 42, 12, 6, { brk: 0.06, fail: 0.65, el: 'fire', say: 'Heat. Hammer. Quench. Again.', warn: ['THE TEMPERING', 'break his stroke: all damage on Veygor!'] }),
+    },
+    phases: [
+      { hp: 1, name: 'The Hall of Two Hammers', abilities: ['left', 'anvil', 'sparks'] },
+      { hp: 0.65, name: 'The Pour', say: 'Poor metal. I will make you better.', abilities: ['pour', 'both', 'anvil', 'slag'], open: 'pour' },
+      { hp: 0.3, name: 'White Heat', say: 'One hammer was never enough for you.', abilities: ['temper', 'both', 'pour', 'anvil', 'slag'], pace: 0.8, open: 'temper' },
+    ],
+  },
+  // The Book Vault: the gate-key polearm. He is locked away behind wardens, and what he turns in the air must be broken.
+  phx_hk_08_09_the_seal_of_the_last_key: {
+    title: 'The Seal', el: 'arcane', enrage: { dungeon: 340, raid: 340, field: 0 },
+    stacks: { name: 'Under Seal', max: 4, per: 0.15, dur: 14 },
+    adds: ['phx_dh_08_01_reflected_neck_page', 'phx_dh_08_05_dull_foil_footman', 'phx_dh_10_06_ink_faced_hermit'],
+    abilities: {
+      bar: A('Bar the Door', 'frontal', 13, 3, 1.7, { len: 480, pct: 0.55, kb: 1.8, el: 'arcane', warn: ['BAR THE DOOR', 'out of the front'] }),
+      index: A('Indexed', 'spread', 19, 5, 5, { n: 3, r: 190, pct: 0.18, splash: 0.4, el: 'arcane', warn: ['INDEXED', 'marked: spread out!'] }),
+      lock: A('The Lock Turns', 'adds', 55, 12, 2.5, { n: 2, shield: true, warn: ['THE LOCK TURNS', 'kill the Warder: the Seal cannot be harmed'] }),
+      light: A('Keyhole Light', 'beam', 18, 10, 2.8, { chan: 2.2, pct: 0.16, el: 'arcane', warn: ['KEYHOLE LIGHT', 'get behind him, up on a ledge, or out of reach'] }),
+      turn: A('The Turning of the Key', 'kick', 38, 14, 6, { brk: 0.06, fail: 0.7, el: 'arcane', say: 'One turn. Then it is open, and you may all stop.', warn: ['THE KEY TURNS', 'break the cast: all damage on the Seal!'] }),
+      shelve: A('Shelved', 'rain', 12, 4, 1.4, { n: 5, r: 90, pct: 0.35, el: 'arcane', warn: ['SHELVED', 'step out of the rings'] }),
+      seal: A('The Seventh Seal', 'soak', 24, 10, 4.5, { need: 3, r: 130, pct: 0.5, miss: 0.45, el: 'arcane', warn: ['THE SEVENTH SEAL', 'hold it shut together: into the gold'] }),
+    },
+    phases: [
+      { hp: 1, name: 'The Last Lock', abilities: ['bar', 'index', 'lock'] },
+      { hp: 0.6, name: 'The Key Turns', say: 'Six were opened quietly. Nobody thanked us for the quiet.', abilities: ['turn', 'light', 'index', 'bar', 'shelve'], open: 'turn' },
+      { hp: 0.3, name: 'The Seventh Seal', say: 'It was always going to be opened. I only keep the hour.', abilities: ['lock', 'seal', 'turn', 'light', 'shelve'], pace: 0.8, open: 'lock' },
+    ],
+  },
+  // The Drowned Menagerie: a twelve-foot beast hook. He lets the pens go, the ponds rise, and he drags in whatever strays.
+  phx_hk_09_01_the_verdigris_menagerie_duke: {
+    title: 'The Duke', el: 'poison', enrage: { dungeon: 340, raid: 340, field: 0 },
+    stacks: { name: 'Hook-Torn', max: 4, per: 0.15, dur: 14 },
+    adds: ['ck_lockjaw_toad', 'ck_canopy_creeper', 'phx_dh_06_02_cap_veil_spinner', 'ck_crown_hound'],
+    abilities: {
+      rake: A('Raking Hook', 'frontal', 12, 3, 1.6, { len: 440, pct: 0.55, kb: 1.5, el: 'phys', warn: ['RAKING HOOK', 'out of the front'] }),
+      bile: A('Verdigris Bile', 'drop', 23, 6, 5, { n: 3, rx: 130, life: 40, dps: 0.09, el: 'poison', warn: ['VERDIGRIS BILE', 'take your pool to the edge of the cage'] }),
+      pens: A('Open the Pens', 'adds', 30, 10, 2, { n: 4, warn: ['THE PENS ARE OPEN', 'kill what comes out'] }),
+      ponds: A('The Ponds Rise', 'flood', 36, 5, 5.5, { dur: 9, dps: 0.13, el: 'poison', style: 'water', warn: ['THE PONDS RISE', 'climb to a ledge!'] }),
+      hook: A('The Beast Hook', 'pull', 27, 9, 3.4, { speed: 125, r: 220, pct: 0.7, el: 'poison', warn: ['THE BEAST HOOK', 'he is hauling you in: walk away from him'] }),
+      mark: A('Marked for the Pens', 'spread', 20, 8, 5, { n: 2, r: 190, pct: 0.18, splash: 0.4, el: 'poison', warn: ['MARKED FOR THE PENS', 'marked: spread out!'] }),
+      feed: A('Feeding Time', 'kick', 44, 16, 6, { brk: 0.055, fail: 0.65, el: 'poison', say: 'Hush now. Hush. They are hungry.', warn: ['FEEDING TIME', 'break his call: all damage on the Duke!'] }),
+    },
+    phases: [
+      { hp: 1, name: 'The Great Cage', abilities: ['rake', 'bile', 'pens'] },
+      { hp: 0.65, name: 'The Ponds Rise', say: 'You have upset them. They were settled. Look at them.', abilities: ['ponds', 'hook', 'mark', 'rake', 'pens'], open: 'ponds' },
+      { hp: 0.3, name: 'Feeding Time', say: 'Fourth pen. In you go.', abilities: ['feed', 'hook', 'bile', 'mark', 'pens', 'rake'], pace: 0.75, open: 'feed' },
+    ],
+  },
+  // The White Aisle (raid): the funeral axe and the brass coffin. Four phases; every mechanic the house has.
+  phx_hk_10_10_the_coffin_brass_tyrant: {
+    title: 'The Tyrant', el: 'shadow', enrage: { dungeon: 420, raid: 480, field: 0 },
+    stacks: { name: 'Coffin-Weight', max: 5, per: 0.14, dur: 16 },
+    adds: ['phx_dh_04_03_hymn_husk', 'ck_sacristy_shade', 'phx_dh_04_08_reliquary_cage_sexton', 'phx_hk_05_07_crypt_lace_guard'],
+    abilities: {
+      axe: A('Funeral Stroke', 'frontal', 13, 4, 1.7, { len: 520, pct: 0.6, kb: 1.8, el: 'shadow', warn: ['FUNERAL STROKE', 'out of the front'] }),
+      pall: A('Pallbearers', 'soak', 22, 9, 4.5, { need: 5, r: 160, pct: 0.55, miss: 0.5, el: 'shadow', warn: ['PALLBEARERS', 'five or more under the coffin: into the gold!'] }),
+      bones: A('Ossuary Rain', 'rain', 12, 6, 1.4, { n: 9, r: 95, pct: 0.35, el: 'shadow', warn: ['OSSUARY RAIN', 'step out of the rings'] }),
+      roll: A('The Roll of the House', 'spread', 19, 7, 5, { n: 4, r: 190, pct: 0.18, splash: 0.4, el: 'shadow', warn: ['YOUR NAME IS READ', 'marked: spread out!'] }),
+      toll: A('The Brass Tolls', 'nova', 18, 10, 2.2, { r: 330, pct: 0.5, kb: 1.6, el: 'shadow', warn: ['THE BRASS TOLLS', 'get away from him'] }),
+      lid: A('The Lid Lifts', 'collapse', 24, 5, 3.4, { n: 3, ledge: true, w: 400, life: 14, dps: 0.2, style: 'grave', warn: ['THE LID LIFTS', 'keep off the opening floor'] }),
+      guard: A('The Honour Guard', 'adds', 70, 6, 3, { n: 4, shield: true, warn: ['THE HONOUR GUARD', 'kill the Warder: the Tyrant is warded'] }),
+      dirge: A('Dirge', 'wave', 15, 5, 1.5, { speed: 430, h: 60, pct: 0.35, el: 'shadow', count: 2, warn: ['DIRGE', 'jump the waves'] }),
+      rites: A('The Last Rites', 'kick', 45, 20, 7, { brk: 0.05, fail: 0.6, el: 'shadow', say: 'Ashes. Ashes. Brass.', warn: ['THE LAST RITES', 'break it or they are yours!'] }),
+    },
+    phases: [
+      { hp: 1, name: 'The Brass Coffin', abilities: ['axe', 'pall', 'bones'] },
+      { hp: 0.75, name: 'The Roll of the House', say: 'I HAVE YOUR NAMES. I HAVE HAD THEM A LONG TIME.', abilities: ['roll', 'toll', 'axe', 'pall'], open: 'roll' },
+      { hp: 0.5, name: 'The Lid Lifts', say: 'MAKE ROOM. IT IS A LARGE HOUSE.', abilities: ['guard', 'lid', 'dirge', 'axe', 'roll'], open: 'guard' },
+      { hp: 0.25, name: 'The Last Rites', say: 'WE DID NOT FALL. WE WERE NEVER ASKED TO.', abilities: ['rites', 'lid', 'toll', 'bones', 'pall', 'dirge'], pace: 0.8, open: 'rites' },
+    ],
+  },
+
+  // ---------------------------------------------------------------- the captains: mid-bosses of the strongholds
+  // (two phases and a shorter life: `hp` cuts a dungeon or raid boss's life to a captain's)
+  phx_hk_06_03_verrask_the_red_drawbridge: {
+    title: 'Verrask', el: 'phys', enrage: { dungeon: 0, raid: 0, field: 0 }, hp: { dungeon: 0.45, raid: 0.3 },
+    adds: ['ck_blind_cell_crawler', 'ck_hookhand_jailor', 'ck_cage_mimic'],
+    abilities: {
+      charge: A('Pavise Charge', 'frontal', 12, 3, 1.7, { len: 520, pct: 0.55, kb: 2, el: 'phys', warn: ['PAVISE CHARGE', 'out of his path'] }),
+      bridge: A('The Bridge Drops', 'collapse', 20, 7, 3.2, { n: 2, w: 320, life: 10, dps: 0.2, style: 'spikes', warn: ['THE BRIDGE DROPS', 'do not be under it'] }),
+      mace: A('Floorward Mace', 'wave', 15, 10, 1.4, { speed: 400, h: 56, pct: 0.33, el: 'phys', count: 1, warn: ['FLOORWARD MACE', 'jump the shock'] }),
+      hold: A('Hold the Bridge', 'adds', 40, 2, 2, { n: 2, warn: ['HOLD THE BRIDGE', 'kill the adds'] }),
+    },
+    phases: [{ hp: 1, name: 'The Drawbridge Hall', abilities: ['charge', 'bridge'] }, { hp: 0.5, name: 'Bridge Up', say: 'Raise it. Raise it and let them swim.', abilities: ['hold', 'mace', 'charge', 'bridge'], pace: 0.9, open: 'hold' }],
+  },
+  phx_hk_06_08_the_red_helmed_ram: {
+    title: 'The Ram', el: 'phys', enrage: { dungeon: 0, raid: 0, field: 0 }, hp: { dungeon: 0.45, raid: 0.3 },
+    abilities: {
+      run: A('Battering Run', 'frontal', 12, 3, 1.9, { len: 640, pct: 0.6, kb: 2.2, el: 'phys', warn: ['BATTERING RUN', 'out of his path, all the way'] }),
+      head: A("The Ram's Head", 'wave', 14, 7, 1.4, { speed: 420, h: 56, pct: 0.33, el: 'phys', count: 2, warn: ["THE RAM'S HEAD", 'jump the shocks'] }),
+      breach: A('Breach', 'nova', 18, 4, 2.2, { r: 300, pct: 0.5, kb: 1.8, el: 'phys', warn: ['BREACH', 'get away from him'] }),
+    },
+    phases: [{ hp: 1, name: 'The Ram Gallery', abilities: ['run', 'head'] }, { hp: 0.5, name: 'Breach', say: null, abilities: ['breach', 'run', 'head'], pace: 0.85, open: 'breach' }],
+  },
+  phx_hk_06_06_sir_auvrant_of_the_first_breach: {
+    title: 'Sir Auvrant', el: 'phys', enrage: { dungeon: 0, raid: 0, field: 0 }, hp: { dungeon: 0.5, raid: 0.3 },
+    abilities: {
+      lance: A('The Boar Lance', 'frontal', 12, 3, 1.8, { len: 580, pct: 0.55, kb: 1.8, el: 'phys', warn: ['THE BOAR LANCE', 'out of the lane'] }),
+      fist: A('The Gauntlet', 'nova', 16, 8, 2.1, { r: 260, pct: 0.45, kb: 1.6, el: 'phys', warn: ['THE GAUNTLET', 'get away from him'] }),
+      first: A('First Through the Breach', 'spread', 20, 3, 4.5, { n: 2, r: 180, pct: 0.18, splash: 0.35, el: 'phys', warn: ['MARKED', 'spread out'] }),
+    },
+    phases: [{ hp: 1, name: 'The Muster Yard', abilities: ['lance', 'fist'] }, { hp: 0.5, name: 'The First Breach', say: 'I was first through. I have been first through ever since.', abilities: ['first', 'lance', 'fist'], pace: 0.9, open: 'first' }],
+  },
+  phx_hk_07_08_ser_thennar_the_coal_wall: {
+    title: 'Ser Thennar', el: 'fire', enrage: { dungeon: 0, raid: 0, field: 0 }, hp: { dungeon: 0.45, raid: 0.3 },
+    abilities: {
+      wall: A('The Coal Wall', 'frontal', 12, 3, 1.7, { len: 440, pct: 0.55, kb: 2.2, el: 'fire', warn: ['THE COAL WALL', 'go round him: out of the front'] }),
+      coals: A('Banked Coals', 'drop', 22, 7, 5, { n: 2, rx: 120, life: 26, dps: 0.09, el: 'fire', col: 'ember', warn: ['BANKED COALS', 'take your coals to the edge'] }),
+      coke: A('The Floor Cokes', 'collapse', 22, 4, 3.2, { n: 2, w: 320, life: 12, dps: 0.2, style: 'chasm', warn: ['THE FLOOR COKES', 'keep off the burning floor'] }),
+    },
+    phases: [{ hp: 1, name: 'The Coal Wall', abilities: ['wall', 'coals'] }, { hp: 0.5, name: 'Banked High', say: 'Round. Always round. Nobody comes at a wall honestly.', abilities: ['coke', 'wall', 'coals'], pace: 0.9, open: 'coke' }],
+  },
+  phx_hk_07_03_the_bellfoundry_baron: {
+    title: 'The Baron', el: 'fire', enrage: { dungeon: 0, raid: 0, field: 0 }, hp: { dungeon: 0.5, raid: 0.3 },
+    abilities: {
+      stroke: A('Bell Stroke', 'nova', 16, 4, 2.2, { r: 300, pct: 0.5, kb: 1.6, el: 'fire', warn: ['BELL STROKE', 'get away from him'] }),
+      mould: A('The Casting Pit', 'soak', 22, 9, 4.2, { need: 2, r: 120, pct: 0.45, miss: 0.4, el: 'fire', warn: ['THE CASTING PIT', 'stand in the mould together'] }),
+      peal: A('The Peal', 'wave', 14, 6, 1.4, { speed: 410, h: 56, pct: 0.33, el: 'fire', count: 2, warn: ['THE PEAL', 'jump the shocks'] }),
+      bell: A('The Great Bell', 'kick', 40, 3, 6, { brk: 0.06, fail: 0.6, el: 'fire', say: 'She is nearly cast. Listen. LISTEN.', warn: ['THE GREAT BELL', 'break his toll: all damage on the Baron!'] }),
+    },
+    phases: [{ hp: 1, name: 'The Bellfoundry', abilities: ['stroke', 'mould'] }, { hp: 0.5, name: 'The Great Bell', say: null, abilities: ['bell', 'peal', 'stroke', 'mould'], pace: 0.9, open: 'bell' }],
+  },
+  phx_hk_08_03_the_iron_folio_warden: {
+    title: 'The Folio Warden', el: 'arcane', enrage: { dungeon: 0, raid: 0, field: 0 }, hp: { dungeon: 0.45, raid: 0.3 },
+    abilities: {
+      close: A('Close the Book', 'frontal', 12, 3, 1.7, { len: 460, pct: 0.55, kb: 2, el: 'arcane', warn: ['CLOSE THE BOOK', 'out of the front'] }),
+      notes: A('Marginalia', 'spread', 19, 7, 4.5, { n: 2, r: 180, pct: 0.18, splash: 0.35, el: 'arcane', warn: ['MARGINALIA', 'marked: spread out!'] }),
+      verse: A('Chapter and Verse', 'rain', 12, 3, 1.4, { n: 5, r: 90, pct: 0.33, el: 'arcane', warn: ['CHAPTER AND VERSE', 'step out of the rings'] }),
+    },
+    phases: [{ hp: 1, name: 'The Chained Folios', abilities: ['close', 'notes'] }, { hp: 0.5, name: 'Chapter and Verse', say: 'You were not on the list of readers.', abilities: ['verse', 'close', 'notes'], pace: 0.9, open: 'verse' }],
+  },
+  phx_hk_08_07_the_royal_atlas_bearer: {
+    title: 'The Atlas Bearer', el: 'arcane', enrage: { dungeon: 0, raid: 0, field: 0 }, hp: { dungeon: 0.5, raid: 0.3 },
+    abilities: {
+      record: A('Hammer of Record', 'wave', 14, 3, 1.4, { speed: 410, h: 56, pct: 0.33, el: 'arcane', count: 1, warn: ['HAMMER OF RECORD', 'jump the shock'] }),
+      dragons: A('Here Be Dragons', 'rain', 13, 7, 1.4, { n: 6, r: 90, pct: 0.33, el: 'fire', warn: ['HERE BE DRAGONS', 'step out of the rings'] }),
+      borders: A('Redrawn Borders', 'collapse', 22, 4, 3.2, { n: 2, w: 340, life: 12, dps: 0.2, style: 'chasm', warn: ['REDRAWN BORDERS', 'keep off the missing floor'] }),
+      legend: A('The Legend', 'soak', 24, 12, 4.2, { need: 2, r: 120, pct: 0.45, miss: 0.4, el: 'arcane', warn: ['THE LEGEND', 'stand in the gold together'] }),
+    },
+    phases: [{ hp: 1, name: 'The Map Room', abilities: ['record', 'dragons'] }, { hp: 0.5, name: 'Redrawn Borders', say: 'This room is not where you think it is. I have the map.', abilities: ['borders', 'legend', 'record', 'dragons'], pace: 0.9, open: 'borders' }],
+  },
+  phx_hk_09_05_the_laureled_kennel_marshal: {
+    title: 'The Kennel Marshal', el: 'poison', enrage: { dungeon: 0, raid: 0, field: 0 }, hp: { dungeon: 0.6, raid: 0.3 },
+    adds: ['ck_crown_hound', 'ck_chain_hound', 'ck_canopy_creeper'],
+    abilities: {
+      prod: A('The Prod', 'frontal', 12, 3, 1.6, { len: 480, pct: 0.55, kb: 1.6, el: 'light', warn: ['THE PROD', 'out of the front'] }),
+      loose: A('Loose the Kennels', 'adds', 26, 8, 2, { n: 3, warn: ['THE KENNELS ARE LOOSED', 'kill the hounds'] }),
+      heel: A('Heel', 'pull', 26, 3, 3.2, { speed: 115, r: 200, pct: 0.6, el: 'poison', warn: ['HEEL', 'walk away from him'] }),
+    },
+    phases: [{ hp: 1, name: 'The Kennels', abilities: ['prod', 'loose'] }, { hp: 0.5, name: 'To Heel', say: 'Heel. HEEL. All of you.', abilities: ['heel', 'prod', 'loose'], pace: 0.9, open: 'heel' }],
+  },
+  phx_hk_09_02_the_fourth_hothouse_custodian: {
+    title: 'The Custodian', el: 'poison', enrage: { dungeon: 0, raid: 0, field: 0 }, hp: { dungeon: 0.5, raid: 0.3 },
+    abilities: {
+      burst: A('Pollen Burst', 'nova', 16, 4, 2.2, { r: 300, pct: 0.45, kb: 1.5, el: 'poison', warn: ['POLLEN BURST', 'get away from him'] }),
+      beds: A('Spore Beds', 'drop', 22, 8, 5, { n: 2, rx: 120, life: 30, dps: 0.09, el: 'poison', warn: ['SPORE BEDS', 'take your spores to the edge'] }),
+      water: A('The Sprinklers', 'flood', 32, 3, 5, { dur: 7, dps: 0.12, el: 'poison', style: 'water', warn: ['THE SPRINKLERS', 'climb to a ledge!'] }),
+      seed: A('Seedfall', 'rain', 12, 9, 1.4, { n: 5, r: 90, pct: 0.33, el: 'poison', warn: ['SEEDFALL', 'step out of the rings'] }),
+    },
+    phases: [{ hp: 1, name: 'The Fourth Hothouse', abilities: ['burst', 'beds'] }, { hp: 0.5, name: 'Watering', say: 'Everything in here grows. You will see.', abilities: ['water', 'seed', 'burst', 'beds'], pace: 0.9, open: 'water' }],
+  },
+  phx_hk_10_03_the_reliquary_door_marshal: {
+    title: 'The Door Marshal', el: 'shadow', enrage: { dungeon: 0, raid: 0, field: 0 }, hp: { dungeon: 0.45, raid: 0.3 },
+    abilities: {
+      shove: A('Slab Shove', 'frontal', 12, 3, 1.7, { len: 480, pct: 0.55, kb: 2, el: 'phys', warn: ['SLAB SHOVE', 'out of the front'] }),
+      slab: A('The Tomb Slab', 'collapse', 22, 7, 3.2, { n: 3, ledge: true, w: 340, life: 12, dps: 0.2, style: 'grave', warn: ['THE TOMB SLAB', 'the floor goes with it: keep off'] }),
+      bearers: A('Bearers', 'soak', 22, 10, 4.5, { need: 4, r: 150, pct: 0.5, miss: 0.45, el: 'shadow', warn: ['BEARERS', 'four or more in the gold'] }),
+      pick: A('Pick the Lock', 'spread', 20, 3, 5, { n: 3, r: 190, pct: 0.18, splash: 0.4, el: 'shadow', warn: ['PICKED OUT', 'marked: spread out!'] }),
+    },
+    phases: [{ hp: 1, name: 'The Reliquary Doors', abilities: ['shove', 'slab', 'bearers'] }, { hp: 0.5, name: 'The Doors Stand', say: 'These doors have been shut since before your grandfathers. Knock again.', abilities: ['pick', 'shove', 'slab', 'bearers'], pace: 0.9, open: 'pick' }],
+  },
+  phx_hk_10_07_the_chapel_underlord: {
+    title: 'The Underlord', el: 'shadow', enrage: { dungeon: 0, raid: 0, field: 0 }, hp: { dungeon: 0.5, raid: 0.35 },
+    abilities: {
+      sweep: A('Censer Sweep', 'nova', 16, 4, 2.2, { r: 320, pct: 0.5, kb: 1.6, el: 'shadow', warn: ['CENSER SWEEP', 'get away from him'] }),
+      thurible: A('Thurible Rain', 'rain', 12, 7, 1.4, { n: 8, r: 95, pct: 0.33, el: 'fire', warn: ['THURIBLE RAIN', 'step out of the rings'] }),
+      incense: A('The Incense Comes Down', 'flood', 34, 3, 5.5, { dur: 8, dps: 0.12, el: 'shadow', style: 'fire', warn: ['THE INCENSE COMES DOWN', 'climb above the smoke!'] }),
+      vespers: A('Vespers', 'kick', 42, 16, 6, { brk: 0.05, fail: 0.55, el: 'shadow', say: 'Now, and at the hour.', warn: ['VESPERS', 'break the office: all damage on the Underlord!'] }),
+    },
+    phases: [{ hp: 1, name: 'The Chapel Under the Chapel', abilities: ['sweep', 'thurible'] }, { hp: 0.5, name: 'Vespers', say: 'Kneel. The smoke will find you kneeling or not.', abilities: ['incense', 'vespers', 'sweep', 'thurible'], pace: 0.9, open: 'incense' }],
+  },
+  phx_hk_10_06_duke_noreth_the_chalk_mantle: {
+    title: 'Duke Noreth', el: 'shadow', enrage: { dungeon: 0, raid: 0, field: 0 }, hp: { dungeon: 0.45, raid: 0.3 },
+    abilities: {
+      mace: A('The Bronze Greatmace', 'wave', 14, 3, 1.5, { speed: 420, h: 58, pct: 0.33, el: 'phys', count: 2, warn: ['THE GREATMACE', 'jump the shocks'] }),
+      circle: A('The Chalk Circle', 'soak', 22, 9, 4.5, { need: 4, r: 150, pct: 0.5, miss: 0.45, el: 'shadow', warn: ['THE CHALK CIRCLE', 'four or more inside the circle'] }),
+      mantle: A('Mantle of Chalk', 'nova', 17, 3, 2.2, { r: 320, pct: 0.5, kb: 1.6, el: 'shadow', warn: ['MANTLE OF CHALK', 'get away from him'] }),
+      dust: A('Chalk Fall', 'rain', 12, 8, 1.4, { n: 8, r: 95, pct: 0.33, el: 'shadow', warn: ['CHALK FALL', 'step out of the rings'] }),
+    },
+    phases: [{ hp: 1, name: 'The Hall of Six Broken Seals', abilities: ['mace', 'circle'] }, { hp: 0.5, name: 'The Chalk Mantle', say: 'Six of seven. I counted them out myself.', abilities: ['mantle', 'dust', 'mace', 'circle'], pace: 0.9, open: 'mantle' }],
+  },
 };
+// A boss knight with no script of its own (a field boss on a wing's map, a lord stepping out of the Eternal Breach): a
+// light fight built from the two mechanics its weapon suggests (def.kit.mech, from tools/gen_bestiary.mjs), named for
+// the weapon, with its wing's servants at its side in the second half.
+const KNIGHT_NOUN = [[/jaws/, 'Iron Jaws'], [/censer/, 'Censer'], [/flail/, 'Flail'], [/pavise/, 'Pavise'], [/shield/, 'Shield'], [/cleavers/, 'Cleavers'], [/arbalest/, 'Arbalest'], [/crossbow/, 'Crossbow'], [/lance/, 'Lance'], [/trident/, 'Trident'],
+  [/ram/, 'Ram'], [/torch|warclub/, 'Warclub'], [/guillotine/, 'Guillotine'], [/poleaxe/, 'Poleaxe'], [/hammer/, 'Hammer'], [/glaive/, 'Glaive'], [/maul/, 'Maul'], [/chain/, 'Chain'], [/scythe/, 'Scythe'], [/halberd/, 'Halberd'], [/fauchard/, 'Fauchard'],
+  [/spear/, 'Spear'], [/key/, 'Key'], [/prod/, 'Prod'], [/hook/, 'Hook'], [/greatsword|sword/, 'Greatsword'], [/axe/, 'Axe'], [/mace/, 'Mace'], [/club/, 'Club']];
+const WING_SERVANTS = { ward: ['ck_hookhand_jailor', 'ck_bone_gaoler', 'ck_cage_mimic'], armoury: ['phx_dh_09_02_grout_lipped_mason', 'phx_dh_07_03_crucible_lung_apothecary', 'phx_dh_09_04_beam_back_vagrant'],
+  library: ['phx_dh_08_01_reflected_neck_page', 'phx_dh_10_06_ink_faced_hermit', 'phx_dh_08_05_dull_foil_footman'], conservatory: ['phx_dh_06_02_cap_veil_spinner', 'ck_lockjaw_toad', 'ck_canopy_creeper'],
+  sanctuary: ['phx_dh_04_03_hymn_husk', 'ck_sacristy_shade', 'phx_dh_04_08_reliquary_cage_sexton'] };
+function knightScript(m) {
+  const kit = m.def.kit, el = m.el || 'phys', brief = kit.weapon.toLowerCase(), N = (KNIGHT_NOUN.find(([re]) => re.test(brief)) || [0, 'Blade'])[1], bow = /Arbalest|Crossbow/.test(N);
+  const make = {
+    frontal: () => A(`Sweep of the ${N}`, 'frontal', 12, 3, 1.8, { len: /Lance|Trident|Spear|Key|Ram/.test(N) ? 560 : 420, pct: 0.55, kb: 1.6, el, warn: [`THE ${N.toUpperCase()}`, 'out of the front'] }),
+    wave: () => A(`Shock of the ${N}`, 'wave', 14, 7, 1.4, { speed: 400, h: 56, pct: 0.35, el, count: 1, warn: [`SHOCK OF THE ${N.toUpperCase()}`, 'jump it'] }),
+    nova: () => A(`Circle of the ${N}`, 'nova', 17, 7, 2.2, { r: 290, pct: 0.45, kb: 1.6, el, warn: [`CIRCLE OF THE ${N.toUpperCase()}`, 'get away from him'] }),
+    pull: () => A(`Reach of the ${N}`, 'pull', 26, 8, 3.2, { speed: 115, r: 200, pct: 0.6, el, warn: [`THE ${N.toUpperCase()} REACHES`, 'walk away from him'] }),
+    rain: () => A(bow ? 'Plunging Volley' : 'Ruin from Above', 'rain', 13, 7, 1.4, { n: 4, r: 90, pct: 0.35, el, warn: [bow ? 'PLUNGING VOLLEY' : 'RUIN FROM ABOVE', 'step out of the rings'] }),
+    spread: () => A(bow ? 'Marked Quarrels' : `Marked by the ${N}`, 'spread', 22, 6, 4.5, { n: 2, r: 170, pct: 0.18, splash: 0.35, el, warn: ['MARKED', 'spread out'] }),
+    collapse: () => A(`The ${N} Comes Down`, 'collapse', 22, 7, 3.2, { n: 2, w: 320, life: 10, dps: 0.18, style: 'spikes', warn: [`THE ${N.toUpperCase()} COMES DOWN`, 'keep clear of it'] }),
+    drop: () => A(`Embers of the ${N}`, 'drop', 24, 7, 5, { n: 2, rx: 120, life: 24, dps: 0.09, el: 'fire', col: 'ember', warn: ['EMBERS', 'take them to the edge'] }),
+  };
+  const [ka, kb] = kit.mech, a = (make[ka] || make.frontal)(), b = (make[kb] || make.rain)();
+  return {
+    title: m.name, el, enrage: { dungeon: 0, raid: 0, field: 0 }, field: true, hp: { field: 1.8, dungeon: 0.45, raid: 0.3 }, adds: WING_SERVANTS[kit.wing],
+    abilities: { a, b, adds: A('Rally the House', 'adds', 40, 12, 2, { n: 2, warn: ['THE HOUSE RALLIES', 'mind the adds'] }), soak: A('The Household Oath', 'soak', 24, 14, 4, { need: 1, r: 110, pct: 0.4, miss: 0.3, el, warn: ['THE HOUSEHOLD OATH', 'stand in the gold'] }) },
+    phases: [{ hp: 1, name: m.name, abilities: ['a', 'b'] }, { hp: 0.5, name: 'The House Stands', say: null, abilities: ['a', 'b', 'adds', 'soak'], pace: 0.85 }],
+  };
+}
 // field bosses and anything without a script of its own: a lighter fight built from its temperament
 function fieldScript(m) {
+  if (m.def && m.def.kit && m.def.kit.mech) return knightScript(m);
   const el = m.el || 'phys', h = (m.def && m.def.id || 'x').length;
   const big = [A('Crushing Blow', 'frontal', 12, 3, 1.8, { len: 380, pct: 0.55, kb: 1.4, el, warn: [m.name.split(',')[0].toUpperCase() + ' WINDS UP', 'out of the front'] }),
     A('Shockwave', 'wave', 14, 7, 1.4, { speed: 380, h: 54, pct: 0.35, el, count: 1, warn: ['SHOCKWAVE', 'jump it'] }),
@@ -442,11 +696,11 @@ const MECH = {
   },
   drop(E, ab, c) {
     const hs = pickHeroes(E, Math.min(ab.n, E.party().length)); if (!hs.length) return false;
-    for (const h of hs) E.marks.push({ kind: 'drop', h, t: 0, dur: ab.cast, r: ab.rx, col: COL.green, tip: 'TO THE EDGE', fire(k) {
+    for (const h of hs) E.marks.push({ kind: 'drop', h, t: 0, dur: ab.cast, r: ab.rx, col: COL[ab.col] || COL.green, tip: 'TO THE EDGE', fire(k) {
       const p = k.h.body.plat || dropTo(G.map.geo, k.h.x, k.h.y - 4); if (!p) return; const x1 = clamp(k.h.x - ab.rx, p.x1, p.x2), x2 = clamp(k.h.x + ab.rx, p.x1, p.x2);
       // the oldest pool fades when the floor fills up
       const pools = E.zones.filter(z => z.style === 'pool'); if (pools.length >= 6) pools[0].until = E.t;
-      E.zones.push({ kind: 'pool', shape: 'band', x1, x2, y1: p.y - 40, y2: p.y + 4, plat: p, t0: E.t, at: E.t, until: E.t + ab.life, dps: ab.dps, el: ab.el, col: COL.green, style: 'pool', slow: true });
+      E.zones.push({ kind: 'pool', shape: 'band', x1, x2, y1: p.y - 40, y2: p.y + 4, plat: p, t0: E.t, at: E.t, until: E.t + ab.life, dps: ab.dps, el: ab.el, col: COL[ab.col] || COL.green, style: 'pool', slow: true });
       sfxAt('poison', k.h, 0.6); } });
   },
   frontal(E, ab, c) {
@@ -547,7 +801,7 @@ const MECH = {
     // so a party that keeps hitting through it breaks it, and one that is dead, scattered or fleeing does not
     const m = E.boss; if (m.immune) return false;          // never a break bar the party cannot touch
     c.brk = 0; c.brkMax = Math.max(m.maxHp * 0.01, E.partyDps() * ab.cast * 0.6);
-    m.speak(pick(['Hear me...', 'Be still...', 'It is written...', 'The bell tolls...']), 'say', ab.cast);
+    m.speak(ab.say || pick(['Hear me...', 'Be still...', 'It is written...', 'The bell tolls...']), 'say', ab.cast);
     c.end = (done) => { if (!done) return; E.stats.kickFails++; E.say(ab.name.toUpperCase(), 'was not interrupted', 'warn'); for (const h of E.party()) E.dmg(h, ab.fail, ab.el, { knock: 0.8 });
       G.cam.shake = 18; G.rd.post.flash = 0.6; G.rd.post.flashCol = elemRgb(ab.el); for (let i = 0; i < 8; i++) { const a = i / 8 * Math.PI * 2; G.parts.add({ shape: 'glow', x: m.x, y: m.cy, vx: Math.cos(a) * 600, vy: Math.sin(a) * 300, life: 0.7, size: 60, size2: 140, col: elemRgb(ab.el), a: 0.7 }); } sfxAt('explode', m, 1); };
   },

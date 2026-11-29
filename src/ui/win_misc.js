@@ -72,6 +72,8 @@ defineWin('menu', {
         toggle('Character outlines (O): green you, blue players, red enemies', () => S.outlines !== false, (v) => { S.outlines = v; keep(); }),
         toggle('Notice bar: messages, quests and WARNINGs crawl across the top', () => S.ticker !== false, (v) => { S.ticker = v; keep(); if (!v) tickerClear(); }),
         h('label.slider', h('span', 'Notice bar size'), h('input', { type: 'range', min: 70, max: 160, step: 5, value: Math.round((S.tickerSize || 1) * 100), oninput: (e) => { S.tickerSize = e.target.value / 100; e.target.nextSibling.textContent = e.target.value + '%'; keep(); }, onchange: () => tickHeadline('Notice bar', 'This is how big the bar reads now.', 'info') }), h('output', Math.round((S.tickerSize || 1) * 100) + '%')),
+        toggle('Spell effects: the full looks of every skill and monster attack (off: the plain ones)', () => S.spellFx !== false, (v) => { S.spellFx = v; keep(); }),
+        toggle('Reduce flashing: no bright screen flashes or pulse rings', () => !!S.reduceFlashing, (v) => { S.reduceFlashing = v; keep(); }),
         toggle('Controller rumble', () => S.rumble !== false, (v) => { S.rumble = v; keep(); if (v) rumble(0.4, 0.6, 200); }),
         h('div.row', h('span', 'Quality'), h('div.seg', [['High', 1], ['Low', 0]].map(([l, v]) => h('button.tab' + ((S.quality >= 1) === (v >= 1) ? '.on' : ''), { type: 'button', onclick: () => { S.quality = v; keep(); sfx('ui_click'); dispatchEvent(new Event('resize')); this.refresh(); } }, l)))),
         h('div.sec-h', 'Game'),

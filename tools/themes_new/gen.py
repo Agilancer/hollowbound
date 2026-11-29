@@ -58,10 +58,14 @@ def props(txt, B):
         if not p: continue
         code, h, layer, on, weight = p[:5]
         assert layer in ('back', 'mid', 'front') and on in ('ground', 'floor', 'ledge', 'any', 'wall', 'hang'), line
-        i = sid(code)
+        i = sid(code); opt = p[5:]
+        light = next((spec.LIGHTS[o] for o in opt if o in spec.LIGHTS), None)
+        head = next((float(o[5:]) for o in opt if o.startswith('head=')), None)
+        assert all(o in spec.LIGHTS or o.startswith('head=') for o in opt), line
         a = hang_anchor(i) if on == 'hang' else wall_anchor(i) if on == 'wall' else ground_anchor(i)
-        e = {**spr(code), 'anchor': a, 'h': int(h), 'layer': layer, 'on': on, 'weight': int(weight),
-             'light': spec.LIGHTS[p[5]] if len(p) > 5 else None, '_ref': B.prop(i, int(h), a)}
+        tag = on if on in ('wall', 'hang') else spec.TAGS[code]
+        e = {**spr(code), 'tag': tag, 'anchor': a, 'h': int(h), 'layer': layer, 'on': on, 'weight': int(weight),
+             'light': light, '_ref': B.prop(i, int(h), a, head, light is not None)}
         out.append(e)
     return out
 
@@ -104,7 +108,8 @@ def main():
            '// Tiles, topper kits and materials are the ORIGINAL art, referenced in their own sheets (assets/env/new, assets/newgfx):\n',
            '// tools/themes_new/refs.py only measures them. Props and ladders are redrawn on the heroes\' pixel grid by filter A\n',
            '// (tools/themes_new/pixel.py: one pixel per world unit, 48 colours of their own, no regrade) in assets/env/px.\n',
-           '// props: anchor = ground-contact point (hang: top-centre; wall: centre) in px of the rect, box = opaque bounds, h = world height.\n',
+           '// props: tag = what the piece is (spec.py TAGS: the set dresser places by it), anchor = ground-contact point (hang: top-centre;\n',
+           '// wall: centre) in px of the rect, box = opaque bounds, h = world height, flame = [x, y, r] of a lit piece\'s light in px of the rect.\n',
            '// ledgeSprites/bridges: 3-slice (capL, a repeating seg, capR; x ranges in px) with top = walk line y. ladders: one seamless\n',
            '// rung period. ap = world units per pixel; up = drawn that many times larger with hard pixels; a tile\'s scale = world\n',
            '// units per texel (1 when absent).\n\n',

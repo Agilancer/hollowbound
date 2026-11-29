@@ -29,6 +29,7 @@ import { actions } from './actions.js';
 import { Director } from './director.js';
 import { givePet, tickPet, drawPet } from './pet.js';
 import { activeEncounters } from './raid.js';
+import { demo3d } from '../gfx/fx3d.js';
 export { givePet };
 
 const SAVE_KEY = 'velscour_hollowbound_v1', SLOT_PREFIX = SAVE_KEY + ':';
@@ -106,6 +107,8 @@ export const game = {
     if (!Object.keys(c.quests.done).length && !Object.keys(c.quests.active).length) this.later(1.2, () => emit('toast', { text: 'Welcome to Herrington Hollow. Speak with Old Tobin.', kind: 'quest' }));
   },
   later(t, fn) { timers.push({ t, fn }); },
+  /** A showcase of the 3D spell meshes round the player (gfx/fx3d.js): demo3d(), demo3d(true) to repeat, demo3d(false) to stop. */
+  demo3d: (repeat) => demo3d(repeat),
 
   // ---------------------------------------------------------------- travel
   // one journey at a time: a second request waits for the first to arrive
@@ -172,7 +175,8 @@ export const game = {
   // ---------------------------------------------------------------- hooks from combat
   onKill(m) {
     const c = G.char; c.kills++; G.map.kills++; Q.onKill(m);
-    if (G.map.def.special === 'breach' && G.map.kills % 40 === 0) { const d = pick(G.map.breachBosses), s = { mob: d.id, x: clamp(G.player.x + 400, 200, G.map.geo.w - 200), y: G.player.y, plat: G.player.body.plat || G.map.geo.plats[0], boss: true, respawn: Infinity }; G.map.spawns.push(s); import('../world/map.js').then(mm => mm.spawnAt(G.map, s)); emit('toast', { text: 'The Breach tears wider. Something vast steps through.', kind: 'boss' }); }
+    if (G.map.def.special === 'breach' && G.map.kills % 40 === 0) { const lords = G.map.kills % 120 === 0 ? G.map.breachBosses.filter(x => x.knight) : [], d = pick(lords.length ? lords : G.map.breachBosses), s = {      // (every third thing through the Breach is one of the fifty boss knights)
+       mob: d.id, x: clamp(G.player.x + 400, 200, G.map.geo.w - 200), y: G.player.y, plat: G.player.body.plat || G.map.geo.plats[0], boss: true, respawn: Infinity }; G.map.spawns.push(s); import('../world/map.js').then(mm => mm.spawnAt(G.map, s)); emit('toast', { text: 'The Breach tears wider. Something vast steps through.', kind: 'boss' }); }
     if (m.boss) { emit('bossDown', { name: m.name }); S.partyLine('win', {}); if (G.map.instance && G.map.def.id === G.map.instance.rooms.at(-1)) { const id = G.map.instance.id, lv = G.map.instance.level; this.later(1.5, () => { Q.onDungeon(id); emit('dungeonDone', { dungeon: DUNGEON_BY_ID.get(id) }); G.char.gold += 150 * lv; emit('bag'); }); } }
   },
   questDrops: (m) => Q.questDrops(m),
