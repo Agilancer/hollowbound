@@ -522,7 +522,7 @@ const MECH = {
       const at = E.t + ab.cast + 1.1 + i * 0.09; spots.push({ x, p, h, i, at });
       E.zones.push({ kind: 'rainmark', shape: 'circle', x, y: p.y + 4, r: ab.r, H: 90, t0: E.t, at, until: at + 0.05, col: COL.ember }); }
     c.end = (done) => { if (!done) return; for (const sp of spots) {
-      blast({ owner: E.boss, x: sp.x, y: sp.p.y - 40, r: ab.r, dmg: () => ({ amount: sp.h.maxHp * ab.pct * E.k2, crit: false }), el: ab.el, hopts: { raw: true, noHop: true, kb: 0 }, delay: 1.1 + sp.i * 0.09, pillar: true, big: sp.i % 3 === 0, quiet: sp.i % 2 === 1, noTele: true }); } };
+      blast({ owner: E.boss, x: sp.x, y: sp.p.y - 40, r: ab.r, dmg: () => ({ amount: sp.h.maxHp * ab.pct * E.k2, crit: false }), el: ab.el, hopts: { raw: true, noHop: true, kb: 0 }, delay: 1.1 + sp.i * 0.09, pillar: sp.i === 0, big: false, quiet: sp.i > 0 }); } };      // (one full impact; the rest land quietly so a clumped party is not a white sheet) } };
   },
   adds(E, ab, c) {
     const M = G.map, m = E.boss, g = E.ground(); const alive = G.actors.filter(a => a.kind === 'mob' && !a.dead && a.add).length; if (alive >= 8 && !ab.shield) return false;
