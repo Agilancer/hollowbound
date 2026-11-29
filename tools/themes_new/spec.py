@@ -159,13 +159,6 @@ FACADE_TILES = {
  'castle_roof_violet': 's_081', 'masonry_blackstone_05': 's_006', 'met_02_riveted_black_iron': 's_017',
 }
 
-# per-theme grade over bake.DEFAULT_GRADE (bright floors and walls pushed a step below the characters)
-GRADE = {
- 'catacombs': dict(value=0.84), 'ossuary': dict(value=0.86), 'hall': dict(value=0.7, sat=0.7), 'arena': dict(value=0.88),
- 'vault': dict(value=0.88), 'town': dict(value=0.88),
- 'caves': dict(value=0.78), 'castle': dict(value=0.84), 'sewers': dict(value=0.86, tint=[0.86, 1.0, 0.86]), 'cistern': dict(value=0.88, sat=0.62),
-}
-
 # The platform-topper kits (assets/newgfx/Hollowbound_Platform_Toppers_041-070: sheet number) build every ledge (end cap,
 # flats, end cap; the suspended piece or the landing for short ones) and the stepping blocks; gstrips (071-080 toppers,
 # 'sheet_piece') are the ground's walk surfaces, gmat (081-090) the ground's body, cmat what the columns are cut from.
