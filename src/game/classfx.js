@@ -8,6 +8,7 @@ import { hit, elemRgb, sfxAt } from './combat.js';
 import { nearestFoe, loud, spr, blast } from './effects.js';
 import { dropTo } from './body.js';
 import { light, flashLight } from '../gfx/light.js';
+import { drawMesh } from '../gfx/fx3d.js';
 
 const TAU = Math.PI * 2, TILE = 62;
 const add = (e) => { G.effects.push(e); return e; };
@@ -242,6 +243,8 @@ export function drop(o) {
     if (L === 1) { tr.draw(rd, x, y, w * 0.7, g, 0.5); light(x, y, w * 3, g, 0.5); }
     spr(rd, SHAPES.shadow, o.x, o.y - 2, w * (0.6 + k), 14, 0, [1, 1, 1, 0.5 * k], 0);
     spr(rd, SHAPES.glow, x, y, w * 2.2, w * 2.2, 0, [g[0], g[1], g[2], 0.45 * L], 1);
+    // a falling rock is a real 3D boulder, tumbling (gfx/fx3d.js); the painted shape is the fallback
+    if (o.shape === 'rock' && L === 1 && drawMesh(rd, 'meteor', x, y, { scale: w * 0.6, rot: [e.t * 5, e.t * 3.2, e.t * 1.7], ember: 1, glow: 0.6 })) return;
     spr(rd, SHAPES[o.shape], x, y, w, hh, o.spin ? e.t * o.spin : (o.point === false ? 0 : rot0), [col[0], col[1], col[2], 1], o.add || 0);
   };
   return add(e);

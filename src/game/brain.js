@@ -9,7 +9,7 @@ import { spawnProj, blast, zone, beam, nearestFoe, flashFx, spr } from './effect
 import { SHAPES } from '../gfx/fx.js';
 import { cast, ready, reach, costOf } from './skillrun.js';
 import { sigAllows, sigWants } from './sigs.js';
-import { dropTo } from './body.js';
+import { dropTo, STAIR } from './body.js';
 import { encounterFor, planFor, focusFor, stepOk } from './raid.js';
 
 // ------------------------------------------------------------------ monsters
@@ -33,17 +33,24 @@ export function tickMob(m, dt) {
     const samePlat = b.fly || !b.plat || (tg.body.plat === b.plat) || Math.abs(tg.y - m.y) < 40;
     if (adx > keep + 12) move = Math.sign(dx); else if (m.rangedAtk && adx < keep - 120 && samePlat) move = -Math.sign(dx); else b.face = dx >= 0 ? 1 : -1;
     if (b.fly) { want.up = dy < -24; want.down = dy > 24; }
-    // stay on the foothold unless the quarry is below and we have waited at the edge
-    if (!b.fly && b.plat && move) {
-      const nx = m.x + move * 26;
-      if (nx < b.plat.x1 + 8 || nx > b.plat.x2 - 8) {
-        const next = geo.plats.find(p => p.ground && b.plat.ground && Math.abs((move > 0 ? p.x1 - b.plat.x2 : b.plat.x1 - p.x2)) < 2);
-        if (next && next.y < b.plat.y) { want.jump = true; }                         // a ground step up: hop it
-        else if (next) { /* step down: walk off */ }
-        else if (tg.y > m.y + 60) { m.edgeT = (m.edgeT || 0) + dt; if (m.edgeT < 1.2) move = 0; }
-        else if (tg.body.rope) { m.pace = (m.pace || 0) + dt; move = Math.sin(m.pace * 1.3 + m.uid) > 0 ? -move : 0; }
-        else move = 0;
-      } else m.edgeT = 0;
+    // the way to the quarry: along its own foothold and the ones that join it (terraces, stairs); across to another
+    // foothold by the platform graph (hops, drops, stairs, never a rope); where there is no way it holds back from the
+    // edge (each at its own distance: no pile at the ledge's end) until the leap below takes it over
+    if (!b.fly && !b.plat && m.airTx != null) move = Math.abs(m.airTx - m.x) > 8 ? Math.sign(m.airTx - m.x) : 0;
+    if (!b.fly && b.plat) {
+      const p = b.plat, tp = tg.body.plat, nav = G.map.nav; m.airTx = null;
+      let l = null; if (tp && tp !== p && nav && !(st.fear > 0)) { const rt = m.rt; if (rt && rt.cur === p && rt.to === tp && rt.nav === nav) l = rt.l; else { l = nextLink(nav, nav.ix.get(p), nav.ix.get(tp), m.x, m.stats.speed >= 0.95 ? 1 : 2); m.rt = { cur: p, to: tp, nav, l }; } }
+      if (l && !(m.rangedAtk && adx < 520 && Math.abs(dy) < 140)) { move = steer(m.x, l, want); if (want.jump && !want.down) { m.airTx = l.tx + (l.type === 'gap' ? l.dir * 20 : 0); if (!move) b.vx = 0; } m.edgeT = 0; }
+      else if (move) {
+        const hold = tp && tp !== p ? 10 + (m.uid % 6) * 38 : 8, nx = m.x + move * 26;
+        if (nx < p.x1 + hold || nx > p.x2 - hold) {
+          const n = move < 0 ? p.nl : p.nr;
+          if (n && (n.ground || !tp || tp === n || Math.abs(tg.y - m.y) < 60)) m.edgeT = 0;                // a neighbour to walk onto
+          else if (tg.y > m.y + 60 && (nx < p.x1 + 8 || nx > p.x2 - 8) && nx > 40 && nx < geo.w - 40 && !p.ground) { m.edgeT = (m.edgeT || 0) + dt; if (m.edgeT < 1.2) move = 0; }
+          else if (tg.body.rope) { m.pace = (m.pace || 0) + dt; move = Math.sin(m.pace * 1.3 + m.uid) > 0 ? -move : 0; }
+          else move = 0;
+        } else m.edgeT = 0;
+      }
     }
     if (tg.body.rope && !m.rangedAtk && !b.fly && adx < 70) { m.pace = (m.pace || 0) + dt; move = Math.sin(m.pace * 1.6 + m.uid) > 0 ? 1 : -1; if (b.plat) { const nx = m.x + move * 30; if (nx < b.plat.x1 + 12 || nx > b.plat.x2 - 12) move = -move; } m.aggroT -= dt * 2; }
     if (casting) { b.face = dx >= 0 ? 1 : -1; } else
@@ -61,7 +68,10 @@ export function tickMob(m, dt) {
       if (!m.move) m.thinkT = rnd(0.6, 1.4);
     }
     move = m.move;
-    if (b.plat && move) { const nx = m.x + move * 30; if (nx < b.plat.x1 + 12 || nx > b.plat.x2 - 12) { m.move = move = -move; } }
+    // a beat: its own foothold and the ground that joins it (terraces, solid stairs), never far from where it lives
+    if (b.plat && move) { const p = b.plat, nx = m.x + move * 30, n = move < 0 ? p.nl : p.nr, home = m.spawn ? m.spawn.x : null;
+      if ((nx < p.x1 + 12 || nx > p.x2 - 12) && !(n && n.ground && p.ground)) m.move = move = -move;
+      else if (home != null && (m.x - home) * move > 620) m.move = move = -move; }
 
     if (b.fly) { const hy = (m.spawn ? m.spawn.y : geo.groundY) - 130; want.up = m.y > hy + 30; want.down = m.y < hy - 30; }
   }
@@ -195,32 +205,67 @@ function melee(m, tg, dmg, reachM) {
   m.pending = () => { m.lunge = 1; if (!tg.dead && Math.abs(tg.x - m.x) < reachM + 30 && Math.abs(tg.cy - m.cy) < 110) { const d = dmg(); hit(m, tg, d.amount, { el: 'phys', kb: 0.9 }); } flashFx({ shape: 'slash', follow: m, ox: m.face * m.w * 0.5, oy: 0, w: m.w + 60, h: m.h * 0.9, flip: m.face < 0, col: [1, 0.85, 0.7], dur: 0.15, a: 0.7 }); };
 }
 // ------------------------------------------------------------------ platform graph
+// Links between footholds: walk (off an end onto the neighbour: same level or one stair step), mount (onto the foot of
+// an open flight, holding up), rope, step (a low wall hopped), walkoff (off an open end), drop (through a one-way
+// ledge), jump (up onto a ledge within a hop), gap (a hop across). Each carries x (where to act), tx (where it lands)
+// and a cost, so routes are the shortest walk and not the fewest links.
 export function buildNav(geo) {
   const P = geo.plats, links = P.map(() => []);
   const ix = new Map(P.map((p, i) => [p, i]));
-  const add = (a, b, l) => { if (a !== b && a >= 0 && b >= 0) links[a].push({ to: b, ...l }); };
-  const grounds = P.filter(p => p.ground).sort((a, b) => a.x1 - b.x1);
-  for (let i = 0; i < grounds.length - 1; i++) { const a = ix.get(grounds[i]), b = ix.get(grounds[i + 1]), x = grounds[i].x2; add(a, b, { type: 'step', x: x - 30, dir: 1, up: grounds[i + 1].y < grounds[i].y }); add(b, a, { type: 'step', x: x + 30, dir: -1, up: grounds[i].y < grounds[i + 1].y }); }
+  const add = (a, b, l) => { if (a != null && b != null && a !== b && a >= 0 && b >= 0) links[a].push({ to: b, ...l }); };
+  const under = (x, y, not) => { let q = null; for (const o of P) if (o !== not && x >= o.x1 && x <= o.x2 && o.y > y + 10 && (!q || o.y < q.y)) q = o; return q; };
+  const next = (p, dir) => { const n = dir < 0 ? p.nl : p.nr; if (n !== undefined) return n; const x = dir < 0 ? p.x1 - 1 : p.x2 + 1; let best = null; for (const q of P) { if (q === p || x < q.x1 || x > q.x2) continue; const dy = Math.abs(q.y - p.y); if (dy <= STAIR && (!best || dy < Math.abs(best.y - p.y))) best = q; } return best; };
   for (const r of geo.ropes) {
-    const top = P.findIndex(p => Math.abs(p.y - r.y1) < 3 && r.x >= p.x1 && r.x <= p.x2), bp = dropTo(geo, r.x, r.y2), bot = bp ? ix.get(bp) : -1;
-    add(bot, top, { type: 'rope', x: r.x, up: true, rope: r }); add(top, bot, { type: 'rope', x: r.x, up: false, rope: r });
+    const tp = r.top || P.find(p => Math.abs(p.y - r.y1) < 3 && r.x >= p.x1 && r.x <= p.x2), bp = r.bot || dropTo(geo, r.x, r.y2), top = tp ? ix.get(tp) : -1, bot = bp ? ix.get(bp) : -1, len = (r.y2 - r.y1) * 1.15 + 40;
+    add(bot, top, { type: 'rope', x: r.x, tx: r.tx ?? r.x, up: true, rope: r, cost: len }); add(top, bot, { type: 'rope', x: r.tx ?? r.x, tx: r.x, up: false, rope: r, cost: len });
   }
+  for (const s of geo.stairs || []) { const fx = s.dir > 0 ? s.x1 : s.x2, fl = P.find(p => Math.abs(p.y - s.yBot) < 3 && fx - s.dir * 4 >= p.x1 && fx - s.dir * 4 <= p.x2), t0 = s.dir > 0 ? s.treads.reduce((a, b) => (b.x1 < a.x1 ? b : a)) : s.treads.reduce((a, b) => (b.x2 > a.x2 ? b : a));
+    if (fl && geo.mountLinks) add(ix.get(fl), ix.get(t0), { type: 'mount', x: fx - s.dir * 30, foot: fx, dir: s.dir, tx: fx + s.dir * 20, cost: 0 }); }
   P.forEach((p, i) => {
-    if (p.ground) return;
-    for (const x of [p.x1 - 45, p.x2 + 45]) { const q = dropTo(geo, clamp(x, 40, geo.w - 40), p.y + 6), q2 = dropTo(geo, clamp(x < p.x1 ? x + 30 : x - 30, 40, geo.w - 40), p.y + 6); if (q && q === q2) add(i, ix.get(q), { type: 'walkoff', x, dir: x < p.x1 ? -1 : 1, edge: x < p.x1 ? p.x1 : p.x2 }); }
-    for (const f of [0.25, 0.5, 0.75]) { const x = p.x1 + (p.x2 - p.x1) * f; let q = null; for (const o of P) if (o !== p && x >= o.x1 && x <= o.x2 && o.y > p.y + 10 && (!q || o.y < q.y)) q = o; if (q && x >= q.x1 + 40 && x <= q.x2 - 40) add(i, ix.get(q), { type: 'drop', x }); }
-    // hop up onto this ledge from something just below it
-    for (const o of P) { if (o === p || o.y <= p.y || o.y - p.y > 108) continue; const lo = Math.max(o.x1, p.x1 - 70), hi = Math.min(o.x2, p.x2 + 70); if (lo < hi) { const x = clamp((p.x1 + p.x2) / 2, lo, hi); add(ix.get(o), i, { type: 'jump', x, tx: clamp(x, p.x1 + 16, p.x2 - 16) }); } }
+    for (const dir of [-1, 1]) {
+      const ex = dir < 0 ? p.x1 : p.x2, n = next(p, dir);
+      if (n) { add(i, ix.get(n), { type: 'walk', x: ex, dir, tx: ex + dir * 4, cost: 0 }); continue; }
+      const wall = P.find(q => q.ground && q !== p && Math.abs(dir > 0 ? q.x1 - p.x2 : p.x1 - q.x2) < 2 && q.y < p.y);
+      if (wall) { if (p.y - wall.y <= 100) add(i, ix.get(wall), { type: 'step', x: ex - dir * 30, dir, up: true, tx: ex + dir * 20, cost: 40 }); continue; }
+      const x = clamp(ex + dir * 45, 32, geo.w - 32), q = dropTo(geo, x, p.y + 6), q2 = dropTo(geo, clamp(ex + dir * 15, 32, geo.w - 32), p.y + 6);
+      if (q && q === q2 && q !== p) add(i, ix.get(q), { type: 'walkoff', x: ex, dir, edge: ex, tx: x, cost: 20 });
+    }
+    if (!p.ground) for (const f of [0.2, 0.5, 0.8]) { const x = p.x1 + (p.x2 - p.x1) * f, q = under(x, p.y, p); if (q && x >= q.x1 + 30 && x <= q.x2 - 30) add(i, ix.get(q), { type: 'drop', x, tx: x, cost: 30 }); }
+    for (const o of P) {
+      if (o === p) continue;
+      // hop up onto p from o just below it
+      if (o.y > p.y && o.y - p.y <= 108) { const lo = Math.max(o.x1, p.x1 - 70), hi = Math.min(o.x2, p.x2 + 70); if (lo <= hi) { const x = clamp((p.x1 + p.x2) / 2, lo, hi); add(ix.get(o), i, { type: 'jump', x, tx: clamp(x, p.x1 + 16, p.x2 - 16), cost: 70 }); } }
+      // hop across from the end of o to the near end of p (level, a little up, or down)
+      const g = p.x1 - o.x2, g2 = o.x1 - p.x2, gap = g > 2 ? g : g2 > 2 ? g2 : 0, rise = o.y - p.y;
+      if (gap && rise <= 70 && rise >= -108 && gap <= (rise > 0 ? 104 - rise * 0.55 : 112) && !next(o, g > 2 ? 1 : -1) && !next(p, g > 2 ? -1 : 1)) { const dir = g > 2 ? 1 : -1; add(ix.get(o), i, { type: 'gap', x: dir > 0 ? o.x2 - 6 : o.x1 + 6, dir, tx: dir > 0 ? p.x1 + 14 : p.x2 - 14, cost: 50 }); }
+    }
   });
   return { links, ix, P, cache: new Map() };
 }
-function nextLink(nav, from, to) {
-  const key = from * 1000 + to; let l = nav.cache.get(key); if (l !== undefined) return l;
-  const prev = new Map([[from, null]]), q = [from];
-  while (q.length) { const c = q.shift(); if (c === to) break; for (const e of nav.links[c]) if (!prev.has(e.to)) { prev.set(e.to, [c, e]); q.push(e.to); } }
-  if (!prev.has(to)) { nav.cache.set(key, null); return null; }
-  let c = to, first = null; while (prev.get(c)) { first = prev.get(c)[1]; c = prev.get(c)[0]; }
-  nav.cache.set(key, first); return first;
+/** The first link of the cheapest route from foothold `from` (standing at x) to `to`. mode 1: no ropes (monsters); 2: no ropes, no hops across. */
+export function nextLink(nav, from, to, x, mode = 0) {
+  if (from == null || to == null || from === to) return null;
+  const n = nav.P.length, dist = new Float64Array(n).fill(Infinity), ax = new Float64Array(n), first = new Array(n).fill(null), done = new Uint8Array(n);
+  dist[from] = 0; ax[from] = x ?? (nav.P[from].x1 + nav.P[from].x2) / 2;
+  for (;;) {
+    let c = -1, bd = Infinity; for (let i = 0; i < n; i++) if (!done[i] && dist[i] < bd) { bd = dist[i]; c = i; }
+    if (c < 0 || c === to) break; done[c] = 1;
+    for (const e of nav.links[c]) { if (mode && (e.type === 'rope' || (mode === 2 && e.type === 'gap'))) continue; const d = bd + Math.abs(e.x - ax[c]) + e.cost; if (d < dist[e.to]) { dist[e.to] = d; ax[e.to] = e.tx; first[e.to] = c === from ? e : first[c]; } }
+  }
+  return dist[to] < Infinity ? first[to] : null;
+}
+/** Which way to move (and what to press, in `w`) to take link l from x. */
+function steer(x, l, w) {
+  const dx = l.x - x;
+  switch (l.type) {
+    case 'walk': case 'walkoff': return l.dir;
+    case 'step': if (Math.abs(dx) < 60) w.jump = true; return l.dir;
+    case 'mount': { const d = (l.foot - x) * l.dir; if (d > 3) { if (d < 46) w.up = true; return l.dir; } return -l.dir; }
+    case 'drop': if (Math.abs(dx) > 14) return Math.sign(dx); w.down = true; w.jump = true; return 0;
+    case 'jump': if (Math.abs(dx) > 16) return Math.sign(dx); w.jump = true; return Math.abs(l.tx - x) > 22 ? Math.sign(l.tx - x) : 0;
+    case 'gap': if (dx * l.dir > 8) return l.dir; w.jump = true; return l.dir;
+  }
+  return 0;
 }
 
 // ------------------------------------------------------------------ hero bot
@@ -235,17 +280,22 @@ export class Bot {
       return false;
     }
     // in the air: keep the heading the jump was made with (a hop up a step or onto a ledge must carry through)
-    const cur = b.plat; if (!cur) { this.move = this.airDir != null ? this.airDir : Math.sign(x - h.x) * (Math.abs(x - h.x) > 20 ? 1 : 0); return false; }
-    this.airDir = null;
+    const cur = b.plat; if (!cur) { this.move = this.airTx != null ? (Math.abs(this.airTx - h.x) > 8 ? Math.sign(this.airTx - h.x) : 0) : this.airDir != null ? this.airDir : Math.sign(x - h.x) * (Math.abs(x - h.x) > 20 ? 1 : 0); return false; }
+    this.airDir = null; this.airTx = null;
     if (!plat || plat === cur) { this.link = null; const dx = x - h.x; if (Math.abs(dx) <= tol) return true; this.move = Math.sign(dx); this.unstick(); return false; }
-    const l = this.link = nextLink(nav, nav.ix.get(cur), nav.ix.get(plat));
+    // the route is chosen when the Bot sets foot on a foothold (or its goal moves to another) and then kept: no dithering
+    const rt = this.rt; let l; if (rt && rt.cur === cur && rt.to === plat && rt.nav === nav) l = rt.l; else { l = nextLink(nav, nav.ix.get(cur), nav.ix.get(plat), h.x); this.rt = { cur, to: plat, nav, l }; }
+    this.link = l;
     if (!l) { const dx = x - h.x; this.move = Math.abs(dx) > tol ? Math.sign(dx) : 0; return Math.abs(dx) <= tol; }
     const dx = l.x - h.x;
     if (l.type === 'rope') { if (Math.abs(dx) > 9) this.move = Math.sign(dx); else { this.move = 0; b.vx = 0; if (l.up) w.up = true; else w.down = true; } }
     else if (l.type === 'drop') { if (Math.abs(dx) > 14) { this.move = Math.sign(dx); if (Math.abs(dx) < 60 && Math.abs(b.vx) > 90) b.vx = Math.sign(b.vx) * 90; } else { b.vx = 0; w.down = true; w.jump = true; this.airDir = 0; } }
     else if (l.type === 'walkoff') { this.move = l.dir; this.airDir = 0; if (Math.abs(l.edge - h.x) < 50 && Math.abs(b.vx) > 80) b.vx = Math.sign(b.vx) * 80; }      // step off the edge, do not sprint off it
     else if (l.type === 'step') { this.move = l.dir; this.airDir = l.dir; if (l.up && Math.abs(dx) < 60) w.jump = true; }
-    else if (l.type === 'jump') { if (Math.abs(dx) > 34) this.move = Math.sign(dx); else { w.jump = true; this.move = Math.sign(l.tx - h.x) || 0; this.airDir = this.move; } }
+    else if (l.type === 'walk') this.move = l.dir;
+    else if (l.type === 'mount') { const d = (l.foot - h.x) * l.dir; if (d > 3) { this.move = l.dir; if (d < 46) w.up = true; } else this.move = -l.dir; }
+    else if (l.type === 'gap') { if (dx * l.dir > 8) this.move = l.dir; else { w.jump = true; this.move = l.dir; this.airTx = l.tx + l.dir * 20; } }
+    else if (l.type === 'jump') { if (Math.abs(dx) > 16) { this.move = Math.sign(dx); if (Math.abs(dx) < 50 && Math.abs(b.vx) > 90) b.vx = Math.sign(b.vx) * 90; } else { w.jump = true; this.move = Math.abs(l.tx - h.x) > 22 ? Math.sign(l.tx - h.x) : 0; if (!this.move) b.vx = 0; this.airTx = l.tx; } }      // (a hop is aimed: straight up onto a narrow block, steered in the air)
     this.unstick();
     return false;
   }

@@ -36,7 +36,7 @@ export class Body {
     }
     if (!this.plat && this.ropeLock <= 0 && (want.up || want.down)) { const r = ropeAt(map, this.x, this.y, 16); if (r && this.y > r.y1 + 6) { this.rope = r; this.plat = null; this.x = r.x; this.vx = this.vy = 0; return null; } }
     if (this.plat && this.ropeLock <= 0) {
-      if (want.up) { const r = ropeAt(map, this.x, this.y - 30, 18); if (r && this.y > r.y1 + 6) { this.rope = r; this.plat = null; this.x = r.x; this.y -= 6; return null; } }
+      if (want.up) { const r = ropeAt(map, this.x, this.y - 30, 18); if (r && this.y > r.y1 + 6) { this.rope = r; this.plat = null; this.x = r.x; this.y = Math.min(this.y - 6, r.y2 + 6); return null; } }
       if (want.down && !want.jump) { const r = ropeTop(map, this.x, this.y, 20); if (r) { this.rope = r; this.plat = null; this.x = r.x; this.y = r.y1 + 12; return null; } }
     }
     // ---- horizontal

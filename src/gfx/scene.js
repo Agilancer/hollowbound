@@ -69,7 +69,7 @@ function supports(S, M, th, r, tex, tsc0) {
     for (const x0 of xs) {
       const x = Math.round(x0 / AP) * AP, b = below(x, p.y);
       if (b && b.y - p.y < 560) { if (clear(x, p.y, b.y)) S.sup.cols.push({ x, y0: p.y + LEDGE_BAND - 10, y1: b.y + 4 }); }
-      else if (inside) { const a = above(x, p.y), y0 = a ? a.y + 20 : p.y - 760; if (clear(x, y0, p.y)) S.chains.push({ x, y1: y0, y2: p.y + 12 }); }
+      else if (inside) { const a = above(x, p.y), y0 = a ? a.y + 20 : p.y - 760; if (a && p.y - a.y < 420 && clear(x, y0, p.y)) S.chains.push({ x, y1: y0, y2: p.y + 12 }); }
     }
   }
 }

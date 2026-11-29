@@ -12,12 +12,17 @@ node tools/check_content.mjs -v          # world / npc / quest data cross-checks
 node tools/check_nav.mjs                 # every foothold of every map reachable
 node tools/check_bot.mjs [mapId]         # the hero Bot walks/jumps/climbs to every foothold and back with the real physics
 node tools/check_raid.mjs [ids] [shots] [field]  # every scripted boss with a party on auto-play (needs the server): kill time, deaths and their causes, phases, abilities
+                                                 #   ids: dungeon ids (end boss), `id:N` = the captain (mid-boss) in room N, `knights` = all 17 scripted knight bosses; field: any value, or `map,map`
+node tools/check_knights.mjs OUT [sheet]         # the 100 Hulking Castle Knights lined up beside the hero, a sheet a shot: cell loads, size, feet on the floor, kit
 python3 tools/extract_newgfx.py          # cut assets/newgfx sheets into assets/env/new (sprites.json, tiles.json); needs numpy, scipy, Pillow
 python3 tools/themes_new/gen.py          # spec.py + base.json -> assets/env/px/*.webp + src/data/themes.js (~2 min; needs numpy, Pillow)
 python3 tools/themes_new/lineup.py OUT [themes]   # every prop/ledge/ladder of a theme at its in-game height beside a 100-unit hero bar
 node tools/shots/shoot.mjs OUT map1,map2 [0.2,0.7] [w] [h] ['&ui']   # headless map screenshots (hero placed at those fractions of the width)
-node tools/gen_bestiary.mjs /path/to/velscour   # rebuild assets/bestiary.json from Velscour's data modules
+node tools/gen_bestiary.mjs /path/to/velscour   # rebuild assets/bestiary.json from Velscour's data modules (and the knights' sizes, temperaments and kits: KNIGHT_* in the tool)
+node tools/shots/beasts.mjs OUT [looks=all] [zoom=2]   # contact sheets of the 3D beasts: every clip, both facings, beside a hero; lineup, wings, meshes
 ```
+3D: `HOLLOWBOUND.game.demo3d()` plays the spell-mesh showcase round the player (`demo3d(true)` repeats, `demo3d(false)` stops);
+`?no3d` forces the painted-sprite fallback, `?b3aa=1` turns the cells' multisampling off; `G.rd.mesh3d.stats` has last frame's cells / triangles / posing ms.
 Headless Chromium in the cloud container cannot present a WebGPU canvas. Add `?offscreen` and the renderer
 draws to a texture and reads it back onto a 2D canvas (`src/gpu/renderer.js`); launch Chromium with
 `--enable-unsafe-webgpu --enable-features=Vulkan --use-angle=swiftshader --use-vulkan=swiftshader`.
@@ -27,6 +32,17 @@ draws to a texture and reads it back onto a 2D canvas (`src/gpu/renderer.js`); l
 ## Layout
 - `src/gpu/` renderer (one instanced sprite pipeline + procedural sky + post pass) and the atlas (one rgba8
   texture array; `keep` pages for heroes/UI/FX, `map` pages wiped on map change; monsters upload as cells).
+- Real 3D (`src/gpu/mesh3d.js`, `src/gfx/glb.js`, `beasts3d.js`, `meshes3d.js`, `fx3d.js`; no dependencies): Velscour's GLBs in
+  `assets/models/beasts/` are loaded by `glb.js` (meshes, skins, clips, materials, WebP textures), posed on the CPU (`Poser`),
+  GPU-skinned with a depth buffer into a "cell" of one reserved atlas layer, and the cell is drawn as a sprite (`rd.quad`), so order,
+  light tint, alpha, flash and the post pass work as for painted art. Cells are 1 texel per world unit with crisp alpha, toon-banded
+  light from the upper left, a light posterise and a dark 1px outline (the resolve pass in `mesh3d.js`): keep that look.
+  `drawBeast(rd, id, x, y, o)` returns false while loading / unsupported / out of cells, so callers keep their sprite.
+  `LOOKS` + `SUMMON_LOOK` in `beasts3d.js` map summon keys to model, hide, size (`k` = world units per model unit) and the clip
+  state machine (idle, move, attack, hit, death); `petLook` does familiars; `drawHeroBack` the Dragon Knight's wings;
+  `drawDkWings` / `drawDoll` / `drawFirebird` are Velscour's signature models by name. Hooks: `gfx/draw.js` drawActor, `game/pet.js`.
+  Spell meshes: `spawnMesh({ mesh, x, y, vx, vy, spin, scale, life, tint, glow, layer, ... })` and `drawMesh(rd, mesh, x, y, o)` in
+  `fx3d.js` (meteor, boulder, shard, crystal, blade, boomerang, ring, bone, or any model id).
 - `src/gfx/herolook.js` the hero compositor ported from Velscour (armor recolour by palette, helmet fit,
   held weapons in the fists) — uses Velscour's `assets/sprites/gear` + `held` data unchanged.
   `sprites.js` sprite sources, `draw.js` the transform "animation" (bob, squash, lunge, cast, topple),
@@ -48,6 +64,23 @@ draws to a texture and reads it back onto a 2D canvas (`src/gpu/renderer.js`); l
   party's DPS), stacks on the boss's swings (tank swap + Font of Mercy), enrage timer, EXPOSED burn windows. Warnings go out as
   `emit('notice', { head, rest, kind })`. The Bot reads `planFor(h)` / `focusFor(h)` / `stepOk(h, x)`; floor telegraphs draw in the
   `mid` effect layer (after the terrain, before the actors). Damage is a share of the hero's life (`hit(..., { raw: true })`).
+- The Hulking Castle Knights (Velscour's `knightsroster.js`; bestiary group `hulking_knights`, ids `phx_hk_WW_NN_*`): 50 knights in
+  five liveried wings (WW 01-05) and 50 boss knights in five castles (06-10). `tools/gen_bestiary.mjs` gives each one its size (a knight
+  stands as tall as its art, 1 px = 1 unit, 122-144; a boss 0.87 of its art, 219-251), a temperament of its own (`man_at_arms`,
+  `halberdier`, `lancer`, `maulman`, `bulwark`, `arbalester`, `duelist`, `flailman`, `knight_lord` in the bestiary's `archs`) and a kit
+  read off its weapon brief (the row's 16th column, `def.kit`): `moves` (two `special` cases in brain.js; the knights' own are `hook`
+  pulls, `sweep` both sides, `bolt` one heavy shot down a marked line, `guard` 70% less harm until somebody stands behind it, `ram` a
+  charge down the foothold, `thrust` a lane), `reach`, and for bosses `mech` (the two raid mechanics of its light fight, `knightScript`
+  in raid.js, used on field maps and in the Eternal Breach where every third boss is a boss knight). `def.guard` makes them attack on sight.
+  Where they live (world.js): Inner Thornwall, through the Great Keep's Inner Gate: the Lower Ward (`ward_1` the hub yard, `ward_2`; 30-31),
+  the Armoury and Forge (`armoury_*`, 32-33), the Ancient Library (`library_*`, 34-35), the Conservatory and Menagerie (`conservatory_*`,
+  36-37), the Sanctuaries and Ossuary (`sanctuary_*`, 38-39): each map four of the wing's knights, one as elite, one servant creature and a
+  field boss. Strongholds: the Crimson Barbican (32), the Hammer Hall (34), the Book Vault (36), the Drowned Menagerie (38) and the raid
+  the White Aisle (40): rooms two and three (raid: one and two) hold a captain (a mid-boss: a script with `hp: { dungeon, raid }` below 1),
+  the last the house's champion (five full scripts in raid.js). A few stand in the old castle too (Siege Camp elite, Outer Bailey and
+  Forge Cellars field bosses, Gatehouse / Vault / Ossuary rooms, captains in `gate_2` and `vault_2`). The main quest runs on from
+  `q_ossuarch` through `q_inner_gate` ... `q_white_aisle` (30-40). After changing any of it: `check_content.mjs`, `check_knights.mjs`
+  (look at the sheets), `check_raid.mjs knights`.
 - `src/core/loop.js` the frame loop: fixed 1/120 steps on requestAnimationFrame; a Web Worker ticker keeps stepping
   (without drawing) when the tab is hidden or minimised, and time the page spent frozen (mobile background, sleep)
   is replayed fast with sfx hushed (`G.clock.away`, HUD "Catching up" with Skip, capped at 30 min).

@@ -233,7 +233,7 @@ const PIECES = {
     const lip = 190, xa = x1 + lip, xb = x2 - lip, d = 2 * RISE;
     b.ground(x1, xa, e); const xf = b.gstairs(xa, e, e - d); b.ground(xf, xb - RUN, e - d); b.gstairs(xb - RUN, e - d, e); b.ground(xb, x2, e);
     const a = x1 + GAP / 2, z = x2 - GAP / 2, cat = b.ledge(a, z, e + TIER, 1, 'catwalk'); b.rope(a + 90, cat, { ladder: true }); if (z - a > 1000) b.rope(z - 90, cat, { ladder: true }); let up = cat;
-    if (o.tiers >= 2) { const c = (a + z) / 2, hw = (z - a) * 0.24; up = b.ledge(c - hw, c + hw, e + 2 * TIER, 2, 'catwalk', { support: 'chains' }); b.rope(c + hw - 90, up, { ladder: true }); }
+    if (o.tiers >= 2) { const c = (a + z) / 2, hw = (z - a) * 0.24; up = b.ledge(c - hw, c + hw, e + 2 * TIER, 2, 'catwalk'); b.rope(c + hw - 90, up, { ladder: true }); }
     o.top(up); return e; } },
   // A great hall: galleries stacked over the floor, each reached by an open flight from the one below.
   hallStack: { sym: 1, f(b, x1, x2, e, o) {
@@ -379,8 +379,6 @@ function town(b, desc) {
   const mid = rows.length ? rows.reduce((a, q) => (Math.abs((q[0][0] + q[q.length - 1][1]) / 2 - w * 0.45) < Math.abs((a[0][0] + a[a.length - 1][1]) / 2 - w * 0.45) ? q : a)) : null;
   rows.forEach((row, ri) => {
     const base = 285, roofs = row.map(([a, z], i) => {
-      if (row === mid && i === (row.length > 1 ? 1 : 0)) {      // the landmark: a tower with a gallery at the roofline and a belfry over it
-        const cx = Math.round((a + z) / 2), gal = b.ledge(a, z, base, 1, 'balcony', { support: 'brackets', attach: 'back' }), bel = b.ledge(cx - 150, cx + 150, base + TIER, 2, 'roof'); b.rope(cx + 95, bel, { ladder: true }); b.top = bel; return gal; }
       return b.ledge(a, z, base + ((i + ri) % 2 ? RISE : 0), 1, 'roof'); });
     b.rope(row[0][0] + 45, roofs[0], { ladder: true }); if (row.length > 1) b.rope(row[row.length - 1][1] - 45, roofs[roofs.length - 1], { ladder: true });
   });

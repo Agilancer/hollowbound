@@ -324,10 +324,10 @@ export function petLook(def) {
   const name = def.name.toLowerCase(), first = name.split(' ')[0]; let L = null;
   if (/dragon|drake|whelp/.test(name) && def.grp === 'familiars') {
     if (first === 'bone') L = { ...LOOKS.frostwyrm, k: 62, dy: -4, top: 40, shadow: 34, speed: 1.6, sat: 0.2, val: 1.05 };      // the skeletal wyrm, bleached
-    else { const h = DRAGON_HUES[first]; if (h) L = { ...LOOKS.whelp, k: 64, dy: -4, top: 44, shadow: 34, hue: h[0], sat: h[1], val: h[2] }; }
-  } else if (def.id === 'cr0') L = { ...LOOKS.raven, k: 17, dy: -16, top: 20, shadow: 24 };
-  else if (def.id === 'cr1') L = { ...LOOKS.raven, k: 17, dy: -16, top: 20, shadow: 24, tint: [0.75, 0.95, 1.5], ember: 5, light: 2.2 };
-  else if (def.id === 'cr3') L = { ...LOOKS.phoenix, k: 15, dy: -18, top: 20, shadow: 26 };
+    else { const h = DRAGON_HUES[first]; if (h) L = { ...LOOKS.whelp, k: 64, dy: -4, top: 44, shadow: 34, back: 22, hue: h[0], sat: h[1] * (h[0] ? 0.82 : 1), val: h[2] }; }      // (a turned hue comes out louder than the ember hide: calmed)
+  } else if (def.id === 'cr0') L = { ...LOOKS.raven, k: 20, dy: -16, top: 22, shadow: 26, back: 14 };
+  else if (def.id === 'cr1') L = { ...LOOKS.raven, k: 20, dy: -16, top: 22, shadow: 26, back: 14, tint: [0.75, 0.95, 1.5], sat: 1, ember: 5, light: 1.6 };
+  else if (def.id === 'cr3') L = { ...LOOKS.phoenix, k: 16, dy: -18, top: 22, shadow: 26, back: 16 };
   petLooks.set(def.id, L);
   return L;
 }
@@ -335,7 +335,7 @@ export function petLook(def) {
 export function drawBeastPet(rd, h, light) {
   const p = h.pet, L = p.look3d; if (!L) return false;
   const S = p._b3 || (p._b3 = {}), I = IN;
-  I.x = p.x; I.y = p.y - (p.hop || 0); I.face = p.face; I.moving = Math.abs(p.x - (S.px ?? p.x)) > 0.2; S.px = p.x; I.atk = 0; I.hp = 1; I.maxHp = 1; I.dead = false; I.deadT = 0; I.born = 9; I.alpha = h.alpha; I.lit = light;
+  I.x = p.x - (h.face < 0 ? -1 : 1) * (L.back || 0); I.y = p.y - (p.hop || 0); I.face = p.face;      // (a model is wider than the sprite it replaces: a step further behind its owner) I.moving = Math.abs(p.x - (S.px ?? p.x)) > 0.2; S.px = p.x; I.atk = 0; I.hp = 1; I.maxHp = 1; I.dead = false; I.deadT = 0; I.born = 9; I.alpha = h.alpha; I.lit = light;
   I.flash = 0; I.flashCol = null; I.scale = 1; I.frozen = false; I.ring = null;
   if (L.shadow && S.ok) rd.quad(SHAPES.shadow, p.x - L.shadow / 2, p.y - 3, L.shadow, L.shadow * 0.26, [1, 1, 1, 0.45 * h.alpha]);
   return drawLook(rd, L, S, I);
