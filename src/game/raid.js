@@ -331,14 +331,17 @@ class Encounter {
           // a column of light in the warning colour, a bright floor strip, the fill closing from both edges inward
           // one even fill (strong enough to read over spells), the warning closing in from both edges as the cast runs out,
           // a bright floor strip and hard rims, and the seconds left above it
-          rd.rect(x1, y2 - H, w, H, [col[0], col[1], col[2], (hazard ? 0.1 : 0.12 + 0.1 * wind) * pulse], 1);
+          if (hazard) { spr(rd, SHAPES.glow, (x1 + x2) / 2, y2 - 30, w * 1.1, 90, 0, [col[0], col[1], col[2], 0.32 * pulse], 1); rd.rect(x1, y2 - 5, w, 7, [col[0], col[1], col[2], 0.7], 1); }      // a lingering hazard: a soft pool on the floor, not a box
+          else {
+          rd.rect(x1, y2 - H, w, H, [col[0], col[1], col[2], (0.12 + 0.1 * wind) * pulse], 1);
           if (!hazard && z.kind !== 'font') { const fw = w * 0.5 * wind; rd.rect(x1, y2 - H, fw, H, [col[0], col[1], col[2], 0.16 + 0.14 * wind], 1); rd.rect(x2 - fw, y2 - H, fw, H, [col[0], col[1], col[2], 0.16 + 0.14 * wind], 1); }
           rd.rect(x1, y2 - 5, w, 7, [col[0], col[1], col[2], 0.7 + 0.3 * wind], 1);
           rd.rect(x1, y2 - H, w, 3, [col[0], col[1], col[2], 0.6], 1);
           rd.rect(x1, y2 - H, 4, H, [col[0], col[1], col[2], 0.95], 1); rd.rect(x2 - 4, y2 - H, 4, H, [col[0], col[1], col[2], 0.95], 1);
           if (!z.fired && z.at > t && z.kind !== 'font') { const n = Math.max(1, Math.ceil(z.at - t)), fr = (z.at - t) % 1, pop = 1 + Math.max(0, fr - 0.8) * 2; G.text.draw(rd, G.text.word(String(n), '#ffffff', 30), (x1 + x2) / 2, y2 - Math.min(H, 120) * 0.5 - 20, 1, pop); }
-          spr(rd, SHAPES.pillar, x1 + 2, y2 - H * 0.5, 34, H, 0, [col[0], col[1], col[2], 0.45 * pulse], 1); spr(rd, SHAPES.pillar, x2 - 2, y2 - H * 0.5, 34, H, 0, [col[0], col[1], col[2], 0.45 * pulse], 1);
-          spr(rd, SHAPES.ring, (x1 + x2) / 2, y2 - 3, w * 1.02, 24, 0, [col[0], col[1], col[2], 0.5 + 0.4 * wind], 1);
+          }
+          if (!hazard) spr(rd, SHAPES.pillar, x1 + 2, y2 - H * 0.5, 34, H, 0, [col[0], col[1], col[2], 0.45 * pulse], 1); if (!hazard) spr(rd, SHAPES.pillar, x2 - 2, y2 - H * 0.5, 34, H, 0, [col[0], col[1], col[2], 0.45 * pulse], 1);
+          if (!hazard) spr(rd, SHAPES.ring, (x1 + x2) / 2, y2 - 3, w * 1.02, 24, 0, [col[0], col[1], col[2], 0.5 + 0.4 * wind], 1);
           if (z.kind === 'soak') { const n = this.party().filter(h => inZone(z, h)).length, need = z.need; G.text.draw(rd, G.text.word(n >= need ? `SOAKED · ${n} IN` : `${need} NEEDED · ${n} IN`, n >= need ? '#8cff7a' : '#ffb35a', 18), (x1 + x2) / 2, y2 - H - 40); }
           if (z.kind === 'font') { spr(rd, SHAPES.pillar, z.x, y2 - 160, 60, 320, 0, [1, 0.95, 0.7, 0.35 * pulse], 1); G.text.draw(rd, G.text.word('Font of Mercy', '#fff2b0', 14), z.x, y2 - 120); }
         }

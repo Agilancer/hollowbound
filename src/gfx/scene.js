@@ -200,6 +200,8 @@ function kitLedge(at, bm, K, p, r, block) {
   if (block) {    // body first: the material, banded dark toward the floor, lit left edge and shadowed right
     const mh = bodyH; tile(g, block.bm, 0, 16, W, mh, AP, p.x1); for (const [y0, a] of [[16, 0.16], [40, 0.14], [80, 0.14]]) { g.fillStyle = `rgba(0,0,0,${a})`; g.fillRect(0, y0, W, mh + 16 - y0); }
     for (let i = 0; i < 3; i++) { g.fillStyle = `rgba(0,0,0,${0.5 - i * 0.14})`; g.fillRect(W - (i + 1) * 3, 16, 3, mh); } g.fillStyle = 'rgba(255,240,210,0.1)'; g.fillRect(0, 16, 2, mh);
+    g.fillStyle = 'rgba(8,6,14,0.3)'; g.fillRect(0, 16, W, mh);
+    for (let k = 0; k < W * mh / 900; k++) { const cx = Math.floor(r() * W / AP) * AP, cy = 18 + Math.floor(r() * (mh - 4) / AP) * AP; g.fillStyle = r() < 0.75 ? 'rgba(0,0,0,0.45)' : 'rgba(255,240,210,0.12)'; g.fillRect(cx, cy, AP * (1 + (r() * 3 | 0)), AP); }      // chips and cracks
   }
   const cl = K.left_end_cap.rect[2], cr = K.right_end_cap.rect[2];
   if (!block && W <= K.suspended_ledge.rect[2] + 8 && W >= K.suspended_ledge.rect[2] - 30) { const q = K.suspended_ledge, sw = q.rect[2]; put(q, 0, sw, Math.round((W - sw) / 2)); }
@@ -429,7 +431,8 @@ async function facades(S, M, th, r) {
     const sh = g.createLinearGradient(0, roofH, 0, H); sh.addColorStop(0, 'rgba(8,6,14,0.5)'); sh.addColorStop(1, 'rgba(8,6,14,0.7)'); g.fillStyle = sh; g.fillRect(X, roofH, w, bodyH);
     // roof: a gable whose ridge is the walkable rooftop line
     g.save(); g.beginPath(); g.moveTo(0, roofH + 16); g.lineTo(X + 26, 6); g.lineTo(X + w - 26, 6); g.lineTo(w + 60, roofH + 16); g.closePath(); g.clip(); tile(g, roofT, 0, 0, w + 60, roofH + 16, 1, 0);
-    g.fillStyle = 'rgba(14,12,24,0.42)'; g.fillRect(0, 0, w + 60, roofH + 16);
+    g.globalCompositeOperation = 'saturation'; g.fillStyle = 'rgba(128,128,128,0.55)'; g.fillRect(0, 0, w + 60, roofH + 16); g.globalCompositeOperation = 'source-over';
+    g.fillStyle = 'rgba(14,12,24,0.5)'; g.fillRect(0, 0, w + 60, roofH + 16);
     const rs = g.createLinearGradient(0, 0, 0, roofH + 16); rs.addColorStop(0, 'rgba(255,255,255,0.1)'); rs.addColorStop(1, 'rgba(0,0,0,0.55)'); g.fillStyle = rs; g.fillRect(0, 0, w + 60, roofH + 16); g.restore();
     g.fillStyle = '#120c08'; g.fillRect(X + 20, 0, w - 40, 8); g.fillRect(0, roofH + 10, w + 60, 8);
     // windows (lit) and the door

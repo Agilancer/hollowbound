@@ -24,8 +24,7 @@ const shot = async (name) => {
   if (!shots) return;
   await page.evaluate(() => { window.HB_SPEED = 1e-6; const { G, game } = window.HOLLOWBOUND; G.mode = 'play';
     for (const b of document.querySelectorAll('button')) if (/stay a while/i.test(b.textContent)) b.click();
-    // look at the fight: between the boss and its newest telegraph
-    const b = G.actors.find(a => a.kind === 'mob' && a.boss && !a.dead), E = b && b.raid; if (b) { const z = E && E.zones.filter(z => z.kind !== 'font').at(-1), zx = z ? (z.x ?? ((z.x1 + z.x2) / 2 || b.x)) : b.x, fx = Math.abs(zx - b.x) < G.cam.viewW * 0.8 ? (zx + b.x) / 2 : b.x; G.cam.x = fx - G.cam.viewW / 2; G.cam.y = b.y - G.cam.viewH * 0.76; game.clampCam(); }
+    // (the shot is what the player sees: the game's own boss-fight camera, never moved for the picture)
     const c = window.HOLLOWBOUND.G.rd.ctx2d; if (c && !c._counted) { const f = c.putImageData.bind(c); c.putImageData = (...a) => { window._puts = (window._puts || 0) + 1; return f(...a); }; c._counted = true; } window._puts0 = window._puts || 0; });
   try { await page.waitForFunction(() => (window._puts || 0) - window._puts0 >= 3, null, { timeout: 60000 }); } catch { console.log('  (no fresh frame for', name + ')'); }
   await page.screenshot({ path: `${shots}/${name}.png` }); await page.evaluate(() => { window.HB_SPEED = 1; });
