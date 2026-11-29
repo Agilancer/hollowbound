@@ -461,7 +461,7 @@ const MECH = {
     z.fire = () => { sfxAt('cast_light', m, 1); G.cam.shake = Math.max(G.cam.shake, 6); };
     E.zones.push(z); c.dur = ab.cast + ab.chan;
     c.draw = (rd, c) => { if (c.t < ab.cast) return; const col = elemRgb(ab.el), core = elemCore(ab.el), len = x2 - x1, mx = (x1 + x2) / 2, fl = 0.85 + 0.15 * Math.sin(G.time * 40);
-      spr(rd, SHAPES.thrust, mx, y0, len, 150 * fl, f > 0 ? 0 : Math.PI, [col[0], col[1], col[2], 0.35], 1); spr(rd, SHAPES.thrust, mx, y0, len, 70 * fl, f > 0 ? 0 : Math.PI, [col[0], col[1], col[2], 0.9], 1); spr(rd, SHAPES.thrust, mx, y0, len, 24, f > 0 ? 0 : Math.PI, [core[0], core[1], core[2], 1], 1); spr(rd, SHAPES.glow, m.x + f * m.w * 0.4, y0, 160, 160, 0, [core[0], core[1], core[2], 0.9], 1); };
+      spr(rd, SHAPES.thrust, mx, y0, len, 130 * fl, f > 0 ? 0 : Math.PI, [col[0], col[1], col[2], 0.3], 1); spr(rd, SHAPES.thrust, mx, y0, len, 56 * fl, f > 0 ? 0 : Math.PI, [col[0], col[1], col[2], 0.7], 1); spr(rd, SHAPES.thrust, mx, y0, len, 14, f > 0 ? 0 : Math.PI, [core[0] * 0.6 + col[0] * 0.4, core[1] * 0.6 + col[1] * 0.4, core[2] * 0.6 + col[2] * 0.4, 0.85], 1); spr(rd, SHAPES.glow, m.x + f * m.w * 0.4, y0, 110, 110, 0, [core[0], core[1], core[2], 0.9], 1); };
   },
   nova(E, ab, c) {
     const m = E.boss, p = m.body.plat || E.ground();
