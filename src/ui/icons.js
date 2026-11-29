@@ -7,7 +7,7 @@ import { HELD_START, HELD_PER, heldSetOf } from '../data/held.js';
 import { rarityColor } from '../game/items.js';
 import { h, A, loadImg, loadJson } from './dom.js';
 
-const SHEET = new Set(['monk', 'necromancer', 'paladin', 'ranger', 'wizard']);
+const SHEET = new Set(['arcane_sorcerer', 'barbarian', 'bard', 'boomerang_knight', 'carrion_witch', 'death_knight', 'dragon_knight', 'dragoon', 'gunner', 'lancer', 'monk', 'necromancer', 'ninja', 'paladin', 'ranger', 'rogue', 'slime_lord', 'totem_master', 'wizard']);
 const procCache = new Map();
 
 const GLYPH = {
