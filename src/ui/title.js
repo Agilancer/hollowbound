@@ -17,13 +17,13 @@ let el = {}, fx = null, pick = CLASS_IDS[0], hsel = null, ready = false, busy = 
 export function initTitle(root) {
   const embers = h('div.embers'); for (let i = 0; i < 28; i++) embers.put(h('i', { style: { left: (Math.random() * 100).toFixed(1) + '%', animationDuration: (7 + Math.random() * 9).toFixed(1) + 's', animationDelay: (-Math.random() * 16).toFixed(1) + 's', '--dx': (Math.random() * 120 - 60).toFixed(0) + 'px', '--s': (0.5 + Math.random()).toFixed(2) } }));
   el.actions = h('div.title-actions', h('div.title-loading', h('span.spin'), 'Waking the Hollow…'));
-  // the logo: stone, the molten veins a wave of light runs through, the fissures that ignite, a light sweep and the skull's eyes
+  // the logo: rusted iron; the rust smoulders as a wave of light runs through it, its deepest seams ignite, a light sweep
   el.logo = h('div.title-logo-wrap.logo-wrap', { role: 'img', 'aria-label': 'Velscour: Hollowbound' },
     h('img.title-logo', { src: A('ui/title_hollowbound.webp'), alt: '', draggable: false }),
     h('i.logo-aura'),
     h('img.logo-veins', { src: A('ui/title/logo_veins.webp'), alt: '', draggable: false }),
     h('img.logo-cracks', { src: A('ui/title/logo_cracks.webp'), alt: '', draggable: false }),
-    h('i.logo-shine'), h('i.logo-eye.l'), h('i.logo-eye.r'), h('i.logo-ring'));
+    h('i.logo-shine'), h('i.logo-ring'));
   el.main = h('div.title-main', h('div.logo-par', el.logo), el.actions,
     h('p.title-foot', 'Keyboard, gamepad or touch  ·  your heroes are saved on this device'));
   el.grid = h('div.cs-grid.scroll'); el.det = h('div.cs-det');
@@ -31,7 +31,8 @@ export function initTitle(root) {
   el.hgrid = h('div.cs-grid.scroll'); el.hdet = h('div.cs-det');
   el.heroes = h('div.title-select.hide', h('h2', 'Your heroes'), h('div.cs-main', el.hgrid, el.hdet));
   el.bg = h('div.title-bg', h('div.fog.f1'), h('div.fog.f2'), h('div.moon'), embers, h('div.vignette'));
-  el.root = h('div#title.intro', el.bg, el.main, el.heroes, el.select);
+  el.copy = h('p.title-copy', 'Copyright Jamie Herrington (Blastorama Gaming) 2026');
+  el.root = h('div#title.intro', el.bg, el.main, el.heroes, el.select, el.copy);
   root.put(el.root);
   // the logo wakes: it rises out of the dark, then its fissures ignite; any key or tap skips ahead
   setTimeout(() => el.root.classList.add('awake'), 1500);
@@ -52,7 +53,7 @@ export function titleFatal(title, msg) {
 }
 export function titleReady() { ready = true; showMain(); }
 
-const screen = (s) => { for (const k of ['main', 'heroes', 'select']) el[k].classList.toggle('hide', k !== s); };
+const screen = (s) => { for (const k of ['main', 'heroes', 'select']) el[k].classList.toggle('hide', k !== s); el.copy.classList.toggle('hide', s !== 'main'); };
 const heroLine = (i) => `Level ${i.lvl} ${CLASSES[i.cls]?.name || ''}`;
 
 function showMain() {
