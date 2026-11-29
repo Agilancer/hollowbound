@@ -9,6 +9,7 @@ import { SHAPES } from './fx.js';
 
 const CH = 1016;                 // chunk width
 const AP = 2;                    // world units per art pixel of the baked environment (tools/themes_new/bake.py)
+const tsc = (t) => (t && t.scale) || 1;          // a baked tile's own scale (world units per texel)
 const GROUND_H = 210;
 const mk = (w, h) => { const c = new OffscreenCanvas(Math.max(1, Math.ceil(w)), Math.max(1, Math.ceil(h))); return [c, c.getContext('2d')]; };
 const rgb = (c, a = 1) => `rgba(${(c[0] * 255) | 0},${(c[1] * 255) | 0},${(c[2] * 255) | 0},${a})`;
@@ -31,6 +32,45 @@ function tile(g, bm, x, y, w, h, scale = 1, ox = 0) {
   g.restore();
 }
 
+// What holds a stone ledge up (after main's polish pass, on the art-pixel grid): a column of the theme's own stone from
+// the ledge's underside down to whatever lies beneath it, or in an interior a chain from the ceiling or the ledge
+// above where nothing does. Earth, roots and rock clods float as the genre allows; the stepping stones are solid
+// blocks already. Columns keep clear of ropes, ladders and portals, and the prop placer treats them as solid.
+const EARTHY = new Set(['wilds', 'forest', 'march', 'caves', 'barrow']);
+function supports(S, M, th, r, tex) {
+  const at = G.rd.atlas, geo = M.geo, inside = !!th.backwall;
+  // a column: 22 x 256 art pixels of the stone, banded light (lit left edge, flutes, a shadowed right side)
+  const [c, g] = mk(22, 256); tile(g, tex, 0, 0, 22, 256, tsc(th.ledge.tex) / AP, 0);
+  for (const [x0, w, col] of [[0, 2, 'rgba(0,0,0,.55)'], [2, 2, 'rgba(255,240,210,.12)'], [7, 1, 'rgba(0,0,0,.3)'], [11, 1, 'rgba(0,0,0,.3)'], [15, 1, 'rgba(0,0,0,.3)'], [16, 3, 'rgba(0,0,0,.25)'], [19, 3, 'rgba(0,0,0,.6)']]) { g.fillStyle = col; g.fillRect(x0, 0, w, 256); }
+  g.fillStyle = 'rgba(8,6,14,.3)'; g.fillRect(0, 0, 22, 256);
+  const shaft = at.addCanvas(c, 'map');
+  const [c2, g2] = mk(30, 8); tile(g2, tex, 0, 0, 30, 8, tsc(th.ledge.tex) / AP, 0); g2.fillStyle = 'rgba(255,240,210,.14)'; g2.fillRect(0, 0, 30, 1); g2.fillStyle = 'rgba(0,0,0,.5)'; g2.fillRect(0, 6, 30, 2); g2.fillStyle = 'rgba(8,6,14,.25)'; g2.fillRect(0, 0, 30, 8);
+  const cap = at.addCanvas(c2, 'map');
+  S.sup = { shaft, cap, cols: [] };
+  const below = (x, y) => { let b = null; for (const q of geo.plats) if (x > q.x1 + 14 && x < q.x2 - 14 && q.y > y + 40 && (!b || q.y < b.y)) b = q; return b; };
+  const above = (x, y) => { let b = null; for (const q of geo.plats) if (!q.ground && x > q.x1 + 14 && x < q.x2 - 14 && q.y < y - 60 && (!b || q.y > b.y)) b = q; return b; };
+  const clear = (x, y0, y1) => !geo.ropes.some(o => Math.abs(o.x - x) < 48 && o.y2 > y0 - 20 && o.y1 < y1 + 20) && !M.portals.some(po => Math.abs(po.x - x) < 150 && po.y > y0 && po.y - 250 < y1);
+  for (const p of geo.plats) {
+    if (p.ground || p.roof || p.block) continue;
+    const len = p.x2 - p.x1, n = Math.max(1, Math.round(len / 460)), xs = [];
+    if (len < 300) xs.push((p.x1 + p.x2) / 2); else for (let i = 0; i <= n; i++) xs.push(p.x1 + 48 + (len - 96) * i / n);
+    for (const x0 of xs) {
+      const x = Math.round(x0 / AP) * AP, b = below(x, p.y);
+      if (b && b.y - p.y < 560) { if (clear(x, p.y, b.y)) S.sup.cols.push({ x, y0: p.y + LEDGE_BAND - 10, y1: b.y + 4 }); }
+      else if (inside) { const a = above(x, p.y), y0 = a ? a.y + 20 : p.y - 760; if (clear(x, y0, p.y)) S.chains.push({ x, y1: y0, y2: p.y + 12 }); }
+    }
+  }
+}
+function drawSupports(rd, S, vx0, vx1, LT) {
+  const U = S.sup; if (!U || U.shaft.layer < 0) return;
+  const D = [LT[0] * 0.82, LT[1] * 0.82, LT[2] * 0.85, 1], r = U.shaft;
+  for (const c of U.cols) {
+    if (c.x < vx0 - 60 || c.x > vx1 + 60 || c.y1 - c.y0 < 8) continue;
+    for (let y = c.y0; y < c.y1; y += 512) { const hgt = Math.min(512, c.y1 - y); rd.quad({ layer: r.layer, u0: r.u0, u1: r.u1, v0: r.v0, v1: r.v0 + (r.v1 - r.v0) * hgt / 512 }, c.x - 22, y, 44, hgt, D); }
+    rd.quad(U.cap, c.x - 30, c.y1 - 16, 60, 16, D);
+  }
+}
+
 export async function buildScene(M) {
   const at = G.rd.atlas, geo = M.geo, th = THEMES[M.area.theme] || THEMES.wilds, r = rng(hashStr(M.def.id) ^ 0x9e3779b9);
   const S = { theme: th, platSprites: [], stairs: [], chunks: [], far: [], props: { far: [], back: [], mid: [], front: [] }, buildings: [], lights: [], ropes: [], chains: [], deep: null, wall: null, light: th.light || [1, 1, 1] };
@@ -41,7 +81,6 @@ export async function buildScene(M) {
   // ---- ground: fill body, a top band of the walk surface, a lip, and side cliffs where it steps. Baked at art-pixel
   // resolution (AP world units per pixel, like every baked prop) with banded, not smooth, shading.
   const grounds = geo.plats.filter(p => p.ground);
-  const tsc = (t) => (t && t.scale) || 1;
   for (let gi = 0; gi < grounds.length; gi++) {
     const p = grounds[gi], L = grounds[gi - 1], R = grounds[gi + 1];
     for (let x = p.x1; x < p.x2; x += CH) {
@@ -92,6 +131,9 @@ export async function buildScene(M) {
       S.chunks.push({ r: at.addCanvas(c, 'map'), x, y: p.y - 6, w, h: H, x2: x + w, ledge: true });
     }
   }
+  // ---- what holds a stone ledge up: columns down to whatever lies beneath, or chains from above where
+  // nothing does (earth, roots and rock clods float as the genre allows; pieces with legs carry their own)
+  if (!EARTHY.has(M.area.theme) && !town) supports(S, M, th, r, ledge || fill);
   // ---- backwall (interiors)
   if (wall) { const [c, g] = mk(512, 512); tile(g, wall, 0, 0, 512, 512, tsc(th.backwall.tex), 0); const t = th.backwall.tint; g.globalCompositeOperation = 'multiply'; g.fillStyle = rgb(t); g.fillRect(0, 0, 512, 512); g.globalCompositeOperation = 'source-over'; g.fillStyle = 'rgba(0,0,0,0.42)'; g.fillRect(0, 0, 512, 512);
     // big soft stains and damp patches (wrapping at the edges) so the wall repeats every 512 units, not every tile
@@ -239,6 +281,7 @@ const pickW = (list, r) => { let t = 0; for (const p of list) t += p.weight || 1
 const LEDGE_BAND = 40;                                  // how far a ledge's art reaches below its walk line
 function placeProps(S, M, th, r) {
   const geo = M.geo, props = th.props || [], cache = new Map(), placed = [], last = new Map();
+  if (S.sup) for (const c of S.sup.cols) placed.push({ x1: c.x - 30, x2: c.x + 30, y1: c.y0, y2: c.y1 });      // the columns are solid
   const sp = (d) => { let s = cache.get(d); if (!s) { s = propSprite(d); cache.set(d, s); } return s; };
   const k = (d) => d.h / (d.rect ? d.rect[3] : d.h);
   // world box of d placed with its anchor at (x, y)
@@ -378,9 +421,9 @@ export function drawTerrain(rd, M) {
   const S = M.scene, cam = G.cam; if (!S) return;
   const vx0 = cam.x, vx1 = cam.x + cam.viewW, vy1 = cam.y + cam.viewH;
   for (const p of S.deep.grounds) { if (p.x2 < vx0 || p.x1 > vx1) continue; const y0 = p.y - 5 + GROUND_H - 1; if (y0 > vy1) continue; for (let x = Math.max(p.x1, Math.floor(vx0 / 510) * 510); x < Math.min(p.x2, vx1); x += 510) { const x0 = Math.max(x, p.x1), w = Math.min(x + 510, p.x2) - x0; for (let y = y0; y < vy1; y += 510) rd.quad(S.deep.r, x0, y, w + 0.5, 510.5); } }
-  for (const c of S.chunks) if (c.x < vx1 && c.x2 > vx0 && c.y < vy1 && c.r.layer >= 0) rd.quad(c.r, c.x, c.y, c.w, c.h);
   const LT = [S.light[0], S.light[1], S.light[2], 1];
-  for (const q of S.platSprites) { const r = q.s.r; if (!r || r.layer < 0 || q.x < vx0 - 500 || q.x > vx1 + 500) continue; rd.affine(r, [q.k, 0, 0, q.k, q.x, q.y], -q.ax, -q.ay, q.s.w, q.s.h, LT); }
+  drawSupports(rd, S, vx0, vx1, LT);                     // (behind the ledges they carry)
+  for (const c of S.chunks) if (c.x < vx1 && c.x2 > vx0 && c.y < vy1 && c.r.layer >= 0) rd.quad(c.r, c.x, c.y, c.w, c.h);
   for (const q of S.stairs) { const r = q.s.r; if (!r || r.layer < 0 || q.x < vx0 - 300 || q.x > vx1 + 300) continue; const k = q.h / 80, hw = 128;       // half of the stepped piece, rising toward the higher ground
     const half = { layer: r.layer, u0: q.up ? r.u0 : (r.u0 + r.u1) / 2, u1: q.up ? (r.u0 + r.u1) / 2 : r.u1, v0: r.v0, v1: r.v1 };
     rd.quad(half, q.up ? q.x - hw * k : q.x, q.y - q.h, hw * k, 80 * k, LT); }

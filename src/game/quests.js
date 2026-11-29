@@ -1,4 +1,4 @@
-// Quests: offered by NPCs with a lamp over their heads, tracked step by step, turned in
+// Quests: offered by NPCs with a ! over their heads, tracked step by step, turned in
 // for experience, gold and gear. Steps: kill, collect, talk, visit, boss, dungeon, level, deliver.
 import { G, emit, chance } from '../state.js';
 import { QUESTS } from '../data/quests.js';

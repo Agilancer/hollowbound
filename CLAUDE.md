@@ -57,6 +57,8 @@ draws to a texture and reads it back onto a 2D canvas (`src/gpu/renderer.js`); l
   `padnav.js` the gamepad in menus (spatial focus ring, A/B/Y/LB/RB) and the `body.pad` glyph hints; the pad's
   gameplay mapping, deadzone and `rumble()` live in `src/core/input.js` (`pollPad`, `PAD_GLYPH`).
   `touch.js` floating stick, the right-hand button arc, iOS gesture guards (no pinch / double-tap zoom / rubber-band).
+  `titlefx.js` is the title's atmosphere: one WebGL2 shader (storm sky, moon rays, ruined keep, graveyard, rolling fog,
+  a wisp that follows the pointer, eyes, lightning that also lights the logo); `HB_TITLEFX.strike()` / `.eyes()` to test.
 
 ## Rules of thumb
 - World units: the hero is ~100 tall; Velscour tiles are 62 units (`TILE`); Velscour creature heights ×1.8.
@@ -70,6 +72,8 @@ draws to a texture and reads it back onto a 2D canvas (`src/gpu/renderer.js`); l
   nothing overlaps another piece, a ledge, a ladder, a portal or a townsperson; back-wall architecture may tuck its top
   behind a ledge; `wall` fixtures hang at one height on interior walls; `hang` lanterns drop on a chain from long ledges.
   Open-air themes repeat their tall pieces in a hazy parallax band behind the play space. Ledges are 3-slices of the theme's
-  ledge art; ladders are one baked rung period stacked from the floor up (no seams).
+  ledge art; ladders are one baked rung period stacked from the floor up (no seams). Stone ledges stand on columns of the
+  theme's stone down to what lies beneath (interiors hang them on chains where nothing does; earthy themes float); the
+  little stepping ledges are solid blocks rising from the floor. Props treat columns and blocks as solid.
 - Spells leave from the weapon tip (`muzzle()` in `skillrun.js`, from the held-gear data); dragon breath from the mouth.
 - Assets under `assets/` come from the velscour, bellmourn and bm repos (see `tools/`); keep additions lean.

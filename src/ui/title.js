@@ -3,24 +3,46 @@ import { G } from '../state.js';
 import { CLASSES, CLASS_IDS } from '../data/game.js';
 import { ATTRS } from '../data/velscour/classes.js';
 import { h, U, A, clear, sfx, btn, fmt } from './dom.js';
+import { titleFx } from './titlefx.js';
 
+// how each calling plays, for someone choosing their first: [role, range, difficulty 1-3]
+const ROLE = { paladin: ['Tank · Healer', 'Melee', 1], ranger: ['Damage', 'Ranged', 1], wizard: ['Damage', 'Ranged', 1], necromancer: ['Summoner', 'Ranged', 2], barbarian: ['Damage', 'Melee', 1],
+  dragoon: ['Damage', 'Melee', 2], totem_master: ['Support · Summoner', 'Ranged', 2], death_knight: ['Tank · Damage', 'Melee', 2], arcane_sorcerer: ['Damage', 'Ranged', 2], carrion_witch: ['Summoner · Curses', 'Ranged', 3],
+  bard: ['Support', 'Ranged', 3], slime_lord: ['Summoner', 'Melee', 3], boomerang_knight: ['Damage', 'Mid range', 2], lancer: ['Tank', 'Melee', 2], dragon_knight: ['Damage · Tank', 'Melee', 2],
+  gunner: ['Damage', 'Ranged', 2], monk: ['Damage · Healer', 'Melee', 3], rogue: ['Damage', 'Melee', 3], ninja: ['Damage', 'Melee', 3] };
+const FIRST = ['paladin', 'wizard', 'barbarian'];
 const NAMES = ['Aldric', 'Mirelle', 'Osric', 'Ysolde', 'Bram', 'Corvin', 'Elspeth', 'Maeve', 'Silas', 'Tamsin', 'Varric', 'Halvard', 'Brina', 'Ottilie', 'Anselm', 'Isolde', 'Lucan', 'Kestrel'];
-let el = {}, pick = CLASS_IDS[0], hsel = null, ready = false, busy = false, selBack = null;
+let el = {}, fx = null, pick = CLASS_IDS[0], hsel = null, ready = false, busy = false, selBack = null;
 
 export function initTitle(root) {
   const embers = h('div.embers'); for (let i = 0; i < 28; i++) embers.put(h('i', { style: { left: (Math.random() * 100).toFixed(1) + '%', animationDuration: (7 + Math.random() * 9).toFixed(1) + 's', animationDelay: (-Math.random() * 16).toFixed(1) + 's', '--dx': (Math.random() * 120 - 60).toFixed(0) + 'px', '--s': (0.5 + Math.random()).toFixed(2) } }));
   el.actions = h('div.title-actions', h('div.title-loading', h('span.spin'), 'Waking the Hollow…'));
-  el.main = h('div.title-main', h('img.title-logo', { src: A('ui/title_hollowbound.webp'), alt: 'Velscour: Hollowbound', draggable: false }), h('p.tagline', 'A world built upon something that should have stayed dead.'), el.actions,
+  // the logo: stone, the molten veins a wave of light runs through, the fissures that ignite, a light sweep and the skull's eyes
+  el.logo = h('div.title-logo-wrap.logo-wrap', { role: 'img', 'aria-label': 'Velscour: Hollowbound' },
+    h('img.title-logo', { src: A('ui/title_hollowbound.webp'), alt: '', draggable: false }),
+    h('i.logo-aura'),
+    h('img.logo-veins', { src: A('ui/title/logo_veins.webp'), alt: '', draggable: false }),
+    h('img.logo-cracks', { src: A('ui/title/logo_cracks.webp'), alt: '', draggable: false }),
+    h('i.logo-shine'), h('i.logo-eye.l'), h('i.logo-eye.r'), h('i.logo-ring'));
+  el.main = h('div.title-main', h('div.logo-par', el.logo), el.actions,
     h('p.title-foot', 'Keyboard, gamepad or touch  ·  your heroes are saved on this device'));
   el.grid = h('div.cs-grid.scroll'); el.det = h('div.cs-det');
   el.select = h('div.title-select.hide', h('h2', 'Choose who wakes'), h('div.cs-main', el.grid, el.det));
   el.hgrid = h('div.cs-grid.scroll'); el.hdet = h('div.cs-det');
   el.heroes = h('div.title-select.hide', h('h2', 'Your heroes'), h('div.cs-main', el.hgrid, el.hdet));
-  el.root = h('div#title', h('div.title-bg', h('div.fog.f1'), h('div.fog.f2'), h('div.moon'), embers, h('div.vignette')), el.main, el.heroes, el.select);
+  el.bg = h('div.title-bg', h('div.fog.f1'), h('div.fog.f2'), h('div.moon'), embers, h('div.vignette'));
+  el.root = h('div#title.intro', el.bg, el.main, el.heroes, el.select);
   root.put(el.root);
+  // the logo wakes: it rises out of the dark, then its fissures ignite; any key or tap skips ahead
+  setTimeout(() => el.root.classList.add('awake'), 1500);
+  setTimeout(() => el.root.classList.remove('intro'), 3200);
+  const skip = () => { if (!el.root.classList.contains('intro')) return; el.root.classList.add('awake'); el.root.classList.remove('intro'); };
+  addEventListener('keydown', skip, { once: true }); el.root.addEventListener('pointerdown', skip, { once: true });
+  addEventListener('pointermove', (e) => { if (G.mode !== 'title') return; el.root.style.setProperty('--px', (e.clientX / innerWidth - 0.5) * 2); el.root.style.setProperty('--py', (e.clientY / innerHeight - 0.5) * 2); }, { passive: true });
+  try { fx = titleFx(el.bg, el.logo); fx.run(true); } catch (e) { console.warn('title fx', e); }
   // toTitle(deleted, toHeroes): back from the game; toHeroes opens the hero select straight away
   U.toTitle = (deleted, toHeroes) => {
-    if (deleted) G.char = null; G.mode = 'title'; G.paused = false; U.hudShow(false); U.chatShow(false); el.root.classList.remove('hide', 'out');
+    if (deleted) G.char = null; G.mode = 'title'; G.paused = false; U.hudShow(false); U.chatShow(false); el.root.classList.remove('hide', 'out'); fx && fx.run(true);
     showMain(); if (toHeroes && G.game.hasSave()) showHeroes();
   };
 }
@@ -84,7 +106,7 @@ function ago(t) {
 function showSelect(back) {
   selBack = back || showMain; screen('select'); clear(el.grid);
   const best = {}; for (const i of G.game.heroes()) best[i.cls] = Math.max(best[i.cls] || 0, i.lvl);
-  for (const id of CLASS_IDS) { const C = CLASSES[id]; el.grid.put(h('button.cs-card' + (id === pick ? '.on' : ''), { type: 'button', data: { id }, style: { '--cc': C.color }, onclick: () => { pick = id; sfx('ui_click'); for (const c of el.grid.children) c.classList.toggle('on', c.dataset.id === id); detail(); } }, h('img', { src: A('sprites/select/' + id + '.webp'), alt: '', draggable: false, loading: 'lazy' }), best[id] ? h('em.hc-lv', { title: 'You already have a hero of this calling' }, 'Lv ' + best[id]) : null, h('span', C.name))); }
+  for (const id of CLASS_IDS) { const C = CLASSES[id]; el.grid.put(h('button.cs-card' + (id === pick ? '.on' : ''), { type: 'button', data: { id }, style: { '--cc': C.color }, onclick: () => { pick = id; sfx('ui_click'); for (const c of el.grid.children) c.classList.toggle('on', c.dataset.id === id); detail(); } }, h('img', { src: A('sprites/select/' + id + '.webp'), alt: '', draggable: false, loading: 'lazy' }), FIRST.includes(id) && !best[id] ? h('em.cs-first', { title: 'A good first hero' }, '★ Starter') : null, best[id] ? h('em.hc-lv', { title: 'You already have a hero of this calling' }, 'Lv ' + best[id]) : null, h('span', C.name))); }
   if (!el.name) el.name = h('input.inp.cs-name', { type: 'text', maxLength: 14, placeholder: 'Name your hero', spellcheck: false, autocomplete: 'off', value: NAMES[Math.floor(Math.random() * NAMES.length)] });
   detail();
 }
@@ -96,9 +118,10 @@ function detail() {
     h('img.cs-art', { src: A('sprites/select/' + pick + '.webp'), alt: C.name, draggable: false }),
     h('div.cs-info',
       h('h3', { style: { color: C.color } }, C.name), h('div.cs-prim', `Primary attribute: ${ATTRS[C.primary]?.name || C.primary}  ·  ${C.weapon ? C.weapon[0].toUpperCase() + C.weapon.slice(1) : ''}${C.offhand ? ' & ' + C.offhand : ''}`),
+      h('div.cs-role', ROLE[pick] ? [h('span', ROLE[pick][0]), h('span', ROLE[pick][1]), h('span.cs-diff', { title: 'How hard it is to play well' }, 'Difficulty ', h('b', '◆'.repeat(ROLE[pick][2]) + '◇'.repeat(3 - ROLE[pick][2])))] : null),
       h('p', C.desc),
       h('div.cs-trees', C.trees.map((t) => h('span', t))),
       h('div.cs-go', el.name, btn('Begin', begin, 'primary big')),
       h('div.row', btn('‹ Back', () => selBack(), 'sm'))));
 }
-export function titleEvent(e) { if (e.type === 'started') { el.root.classList.add('hide'); el.root.classList.remove('out'); busy = false; } }
+export function titleEvent(e) { if (e.type === 'started') { el.root.classList.add('hide'); fx && fx.run(false); el.root.classList.remove('out'); busy = false; } }

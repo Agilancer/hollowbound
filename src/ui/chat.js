@@ -33,12 +33,14 @@ function lineEl(l) {
 function push(l) {
   lines.push(l); if (lines.length > MAX) lines.shift();
   if (shows(l)) { el.log.put(lineEl(l)); while (el.log.children.length > MAX) el.log.firstChild.remove(); if (stick) el.log.scrollTop = el.log.scrollHeight; }
-  wake();
+  // strangers' small talk scrolls by quietly; the log wakes for what concerns you
+  const me = G.char && G.char.name;
+  if (/^(sys|party|guild|whisper|evil|loot)$/.test(l.chan) || (me && (l.from === me || (l.text && l.text.includes(me))))) wake();
 }
 function rebuild() { clear(el.log); for (const l of lines) if (shows(l)) el.log.put(lineEl(l)); el.log.scrollTop = el.log.scrollHeight; stick = true; }
 export function chatEvent(e) {
   switch (e.type) {
-    case 'started': lines = []; rebuild(); el.root.classList.remove('hide'); push({ chan: 'sys', text: 'You wake in Velscour.' + (matchMedia('(pointer: coarse)').matches ? ' Tap the chat to speak.' : ' Press Enter to speak.') }); break;
+    case 'started': lines = []; rebuild(); el.root.classList.remove('hide'); push({ chan: 'sys', text: document.body.classList.contains('touch') ? 'You wake in Velscour. Tap here to speak.' : 'You wake in Velscour. Press Enter to speak.' }); break;
     case 'chat': push({ chan: e.chan || 'say', from: e.from, text: e.text, guild: e.guild }); break;
     case 'gotItem': if (e.item) push({ chan: 'sys', text: 'You receive: ' + e.item.name + '.' }); break;
     case 'levelUp': push({ chan: 'sys', text: 'You have reached level ' + e.lvl + '.' }); break;
@@ -46,13 +48,15 @@ export function chatEvent(e) {
     case 'taunt': push({ chan: 'evil', from: 'Velscour', text: (e.lines || []).join(' ') }); break;
   }
 }
-let rect = null, rectT = 0, under = false;
-export function chatFrame(dt) {
-  // the log turns almost see-through while the hero (or a boss) stands behind it
-  rectT -= dt; if (rectT <= 0) { rectT = 0.5; const r = el.root.getBoundingClientRect(); rect = r.width ? r : null; }
-  const cam = G.cam, z = cam.cssZoom || 1, behind = (a) => a && rect && (a.x - cam.x) * z > rect.left - 30 && (a.x - cam.x) * z < rect.right + 30 && (a.y - cam.y) * z > rect.top && (a.y - a.h - cam.y) * z < rect.bottom;
-  let u = behind(G.player); if (!u && G.bossFight) for (const a of G.actors) if (a.boss && !a.dead && behind(a)) { u = true; break; }
-  if (u !== under) { under = u; el.root.classList.toggle('under', u); }
-  if (document.activeElement === el.input) { idle = 0; return; } idle += dt; if (idle > 9 && !el.root.classList.contains('idle')) el.root.classList.add('idle');
+// the log steps aside (fades) whenever your hero, or a boss you are fighting, is behind it
+let underT = 0;
+function underCheck(dt) {
+  if ((underT -= dt) > 0) return; underT = 0.15;
+  const P = G.player; if (!P || !G.game || G.mode !== 'play') return;
+  const r = el.root.getBoundingClientRect();
+  const behind = (a) => { const [x0, y0] = G.game.toScreen(a.x - 30, a.y - (a.h || 100)), [x1, y1] = G.game.toScreen(a.x + 30, a.y); return x1 > r.left && x0 < r.right && y1 > r.top && y0 < r.bottom; };
+  let over = behind(P); if (!over && G.bossFight) for (const a of G.actors) if (a.boss && !a.dead && behind(a)) { over = true; break; }
+  el.root.classList.toggle('under', document.activeElement !== el.input && over);
 }
+export function chatFrame(dt) { underCheck(dt); if (document.activeElement === el.input) { idle = 0; return; } idle += dt; if (idle > 6 && !el.root.classList.contains('idle')) el.root.classList.add('idle'); }
 export const chatShow = (on) => el.root.classList.toggle('hide', !on);
