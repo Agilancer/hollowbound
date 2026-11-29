@@ -165,8 +165,11 @@ let measT = 0;
 export function hudFrame(dt) {
   const P = G.player, c = G.char; if (!P || !c || G.mode !== 'play') return;
   document.body.classList.toggle('bossfight', !!G.bossFight);
-  { const b = G.bossFight && shownBoss, say = b && b.say; if (say && say !== el.bossSub._say) { el.bossSub._say = say; setText(el.bossSub, '\u201C' + say + '\u201D'); el.bossSub.classList.remove('hide'); el.bossSub._t = 3.2; }
-    if (el.bossSub._t > 0 && (el.bossSub._t -= dt) <= 0) { el.bossSub.classList.add('hide'); el.bossSub._say = null; } }
+  // the boss's lines as a subtitle: after the callout has had its say, never the same line twice in a minute
+  { const b = G.bossFight && shownBoss, say = b && b.say, seen = el.bossSub._seen || (el.bossSub._seen = new Map());
+    if (say && say !== el.bossSub._last) { el.bossSub._last = say; if (G.time - (seen.get(say) ?? -1e9) > 60) { seen.set(say, G.time); el.bossSub._q = say; } }
+    if (el.bossSub._q && !document.body.classList.contains('calling') && !(el.bossSub._t > 0)) { setText(el.bossSub, '\u201C' + el.bossSub._q + '\u201D'); el.bossSub._q = null; el.bossSub.classList.remove('hide', 'out'); el.bossSub._t = 3; }
+    if (el.bossSub._t > 0) { el.bossSub._t -= dt; if (el.bossSub._t < 0.5) el.bossSub.classList.add('out'); if (el.bossSub._t <= 0) el.bossSub.classList.add('hide'); } }
   // how much of the screen's foot the bar covers (the camera keeps the ground above it)
   if ((measT -= dt) <= 0) { measT = 1; const r = el.bar.getBoundingClientRect(); if (r.height) G.hudPx = Math.max(40, innerHeight - r.top); }
   { const C = G.combo, on = !!(C && C.n >= 5 && C.t > 0); setCls(el.combo, 'hide', !on);
@@ -266,6 +269,7 @@ function bossBar() {
   const P = G.player; let b = null, bd = 1400;
   for (const a of G.actors) if (a.kind === 'mob' && a.boss && !a.dead) { const d = Math.abs(a.x - P.x); if (d < bd) { bd = d; b = a; } }
   shownBoss = b; setCls(el.boss, 'hide', !b); if (!b) return;
+  setCls(el.boss, 'warded', !!b.immune);
   setText(el.bossName, b.name + '  ·  Lv ' + b.lvl); const f = Math.max(0, b.hp / b.maxHp);
   setVar(el.bossFill, '--w', Math.round(f * 1000) / 10 + '%'); setText(el.bossPct, Math.ceil(f * 100) + '%');
   // phase, enrage clock, ward / exposed

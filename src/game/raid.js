@@ -23,6 +23,7 @@
 // EXPOSED (+50% damage taken) for a burn window.
 import { G, emit, rnd, ri, pick, chance, clamp } from '../state.js';
 import { hit, heal, sfxAt, elemRgb, elemCore } from './combat.js';
+import { rumble } from '../core/input.js';
 import { spawnProj, blast, spr, flashFx, elemBurst } from './effects.js';
 import { SHAPES } from '../gfx/fx.js';
 import { dropTo } from './body.js';
@@ -283,6 +284,7 @@ class Encounter {
       others.sort((a, b) => (wall.includes(b.cls) ? 1 : 0) - (wall.includes(a.cls) ? 1 : 0) || (b.ranged ? 0 : 1) - (a.ranged ? 0 : 1) || Math.abs(a.x - m.x) - Math.abs(b.x - m.x));
       const n = others[0]; m.aggro = n; m.aggroT = 20; m.threat.set(n, (m.threat.get(h) || 0) * 1.5 + 1000);
       this.stats.swaps++; this.say('TANK SWAP', `${S.name} x${S.max} on ${h.name}: ${n.name} takes the boss`, 'warn');
+      if (n === G.player) { this.say('TAUNT NOW', 'you take the boss', 'warn'); try { rumble(0.6, 0.4, 240); } catch {} }
       if (n.kind === 'hero' && n !== G.player) n.speak(pick(['Taunting!', 'On me!', 'I have him, back off!', 'Swap! Mine!']), 'say', 2.5);
     } else this.say(S.name.toUpperCase() + ' x' + S.max, 'back away from the boss or stand in the font', 'warn');
     // the font of mercy: standing in it washes the wound away

@@ -103,7 +103,7 @@ export function hit(src, tgt, amount, opts = {}) {
   if (!tgt || tgt.dead || tgt.kind === 'npc') return 0;
   if (tgt.inv > 0 && !opts.dot) return 0;
   // a boss behind a warder's ward (game/raid.js) shrugs it off
-  if (tgt.immune && !opts.dot) { if (G.time - (tgt._immT || 0) > 0.8 && near(tgt)) { tgt._immT = G.time; G.floaters.push({ x: tgt.x, y: tgt.cy - tgt.h * 0.5, word: 'Immune', color: '#ffd86a', t: 0, scale: 1 }); } return 0; }
+  if (tgt.immune) { if (!opts.dot && (src === G.player || src?.owner === G.player) && G.time - (tgt._immT || 0) > 1.8 && near(tgt)) { tgt._immT = G.time; G.floaters.push({ x: tgt.x, y: tgt.cy - tgt.h * 0.5, word: 'Immune', color: '#ffd86a', t: 0, scale: 1 }); } return 0; }
   const el = opts.el || 'phys';
   let amt = amount;
   if (opts.raw) { /* raid mechanics: a share of the hero's life, past block and armour */ }
