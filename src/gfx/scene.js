@@ -6,9 +6,10 @@ import { THEMES } from '../data/themes.js';
 import { rng, hashStr } from '../world/layout.js';
 import { asset } from '../core/paths.js';
 import { SHAPES } from './fx.js';
-import { LEGS, LADDERS, pieceKey } from '../data/pieces.js';
 
 const CH = 1016;                 // chunk width
+const AP = 2;                    // world units per art pixel of the baked environment (tools/themes_new/bake.py)
+const tsc = (t) => (t && t.scale) || 1;          // a baked tile's own scale (world units per texel)
 const GROUND_H = 210;
 const mk = (w, h) => { const c = new OffscreenCanvas(Math.max(1, Math.ceil(w)), Math.max(1, Math.ceil(h))); return [c, c.getContext('2d')]; };
 const rgb = (c, a = 1) => `rgba(${(c[0] * 255) | 0},${(c[1] * 255) | 0},${(c[2] * 255) | 0},${a})`;
@@ -31,153 +32,111 @@ function tile(g, bm, x, y, w, h, scale = 1, ox = 0) {
   g.restore();
 }
 
-// How far a piece's legs must grow to stand on the ground under platform p (null: they cannot: the ground
-// under it is uneven or missing, or another ledge is in the way). `foot` is how far below p.y its feet end.
-function standOn(p, foot, grounds, plats) {
-  const x1 = p.x1 - 8, x2 = p.x2 + 8, under = grounds.filter(g => g.x2 > x1 && g.x1 < x2);
-  if (!under.length || under.some(g => g.y !== under[0].y)) return null;
-  if (Math.min(...under.map(g => g.x1)) > x1 || Math.max(...under.map(g => g.x2)) < x2) return null;
-  const gy = under[0].y; if (gy <= p.y + 20) return null;
-  if (plats.some(q => q !== p && !q.ground && q.x2 > x1 - 10 && q.x1 < x2 + 10 && q.y > p.y + 6 && q.y < gy - 4)) return null;
-  const ext = gy + 4 - (p.y + foot);
-  return ext < -14 ? null : Math.max(0, ext);
-}
+// What holds a stone ledge up (after main's polish pass, on the art-pixel grid): a column of the theme's own stone from
+// the ledge's underside down to whatever lies beneath it, or in an interior a chain from the ceiling or the ledge
+// above where nothing does. Earth, roots and rock clods float as the genre allows; the stepping stones are solid
+// blocks already. Columns keep clear of ropes, ladders and portals, and the prop placer treats them as solid.
 const EARTHY = new Set(['wilds', 'forest', 'march', 'caves', 'barrow']);
-function supports(S, geo, tex, th, r) {
-  const at = G.rd.atlas, tint = th.ledge.tint || null;
-  // a column: the theme's own stone, fluted and shaded, with a capital and a base
-  const [c, g] = mk(48, 512); tile(g, tex, 4, 0, 40, 512, 1, 0);
-  if (tint) { g.globalCompositeOperation = 'multiply'; g.fillStyle = rgb(tint); g.fillRect(4, 0, 40, 512); g.globalCompositeOperation = 'source-over'; }
-  const sh = g.createLinearGradient(4, 0, 44, 0); sh.addColorStop(0, 'rgba(0,0,0,.72)'); sh.addColorStop(0.3, 'rgba(0,0,0,.12)'); sh.addColorStop(0.55, 'rgba(255,240,210,.10)'); sh.addColorStop(1, 'rgba(0,0,0,.8)');
-  g.fillStyle = sh; g.fillRect(4, 0, 40, 512);
-  g.fillStyle = 'rgba(0,0,0,.35)'; for (const fx of [14, 24, 34]) g.fillRect(fx, 0, 2, 512);
-  g.fillStyle = 'rgba(0,0,0,.25)'; g.fillRect(4, 0, 40, 512);
+function supports(S, M, th, r, tex, tsc0) {
+  const at = G.rd.atlas, geo = M.geo, inside = !!th.backwall;
+  // a column: 22 x 256 art pixels of the stone, banded light (lit left edge, flutes, a shadowed right side)
+  const [c, g] = mk(22, 256); tile(g, tex, 0, 0, 22, 256, tsc0 / AP, 0);
+  for (const [x0, w, col] of [[0, 2, 'rgba(0,0,0,.55)'], [2, 2, 'rgba(255,240,210,.12)'], [7, 1, 'rgba(0,0,0,.3)'], [11, 1, 'rgba(0,0,0,.3)'], [15, 1, 'rgba(0,0,0,.3)'], [16, 3, 'rgba(0,0,0,.25)'], [19, 3, 'rgba(0,0,0,.6)']]) { g.fillStyle = col; g.fillRect(x0, 0, w, 256); }
+  g.fillStyle = 'rgba(8,6,14,.3)'; g.fillRect(0, 0, 22, 256);
   const shaft = at.addCanvas(c, 'map');
-  const [c2, g2] = mk(64, 24); tile(g2, tex, 0, 0, 64, 24, 1, 0); if (tint) { g2.globalCompositeOperation = 'multiply'; g2.fillStyle = rgb(tint); g2.fillRect(0, 0, 64, 24); g2.globalCompositeOperation = 'source-over'; }
-  const s2 = g2.createLinearGradient(0, 0, 0, 24); s2.addColorStop(0, 'rgba(255,240,210,.18)'); s2.addColorStop(1, 'rgba(0,0,0,.6)'); g2.fillStyle = s2; g2.fillRect(0, 0, 64, 24); g2.fillStyle = '#0a090c'; g2.fillRect(0, 22, 64, 2); g2.fillRect(0, 0, 64, 1);
-  const capital = at.addCanvas(c2, 'map');
-  // a chain: dark iron links
-  const [c3, g3] = mk(16, 64);
-  for (let y = 0; y < 64; y += 16) { g3.strokeStyle = '#141216'; g3.lineWidth = 4; g3.strokeRect(4, y + 1, 8, 13); g3.strokeStyle = '#5c5650'; g3.lineWidth = 2; g3.strokeRect(4, y + 1, 8, 13); g3.fillStyle = '#8a8478'; g3.fillRect(5, y + 2, 2, 4); }
-  const chain = at.addCanvas(c3, 'map');
-  S.sup = { shaft, capital, chain, cols: [], chains: [] };
+  const [c2, g2] = mk(30, 8); tile(g2, tex, 0, 0, 30, 8, tsc0 / AP, 0); g2.fillStyle = 'rgba(255,240,210,.14)'; g2.fillRect(0, 0, 30, 1); g2.fillStyle = 'rgba(0,0,0,.5)'; g2.fillRect(0, 6, 30, 2); g2.fillStyle = 'rgba(8,6,14,.25)'; g2.fillRect(0, 0, 30, 8);
+  const cap = at.addCanvas(c2, 'map');
+  S.sup = { shaft, cap, cols: [] };
   const below = (x, y) => { let b = null; for (const q of geo.plats) if (x > q.x1 + 14 && x < q.x2 - 14 && q.y > y + 40 && (!b || q.y < b.y)) b = q; return b; };
   const above = (x, y) => { let b = null; for (const q of geo.plats) if (!q.ground && x > q.x1 + 14 && x < q.x2 - 14 && q.y < y - 60 && (!b || q.y > b.y)) b = q; return b; };
+  const clear = (x, y0, y1) => !geo.ropes.some(o => Math.abs(o.x - x) < 48 && o.y2 > y0 - 20 && o.y1 < y1 + 20) && !M.portals.some(po => Math.abs(po.x - x) < 150 && po.y > y0 && po.y - 250 < y1);
   for (const p of geo.plats) {
-    if (p.ground || p.roof) continue;
-    const q = S.platSprites.find(o => Math.abs(o.x - (p.x1 + p.x2) / 2) < 2 && o.y === p.y);
-    if (q && q.legs && q.legs.row != null) continue;                           // stands on its own legs
-    const depth = q ? Math.max(20, (q.s.h - q.ay) * q.k - 14) : 50, len = p.x2 - p.x1;
-    const n = Math.max(1, Math.round(len / 460)), xs = [];
-    if (p.small || len < 260) xs.push((p.x1 + p.x2) / 2); else for (let i = 0; i <= n; i++) xs.push(p.x1 + 44 + (len - 88) * i / n);
-    for (const x of xs) {
-      if (geo.ropes.some(o => Math.abs(o.x - x) < 34 && o.y1 <= p.y + 4 && o.y2 > p.y)) continue;      // never through a rope
-      const b = below(x, p.y);
-      if (b && b.y - p.y < 560) S.sup.cols.push({ x, y0: p.y + depth, y1: b.y + 6 });
-      else { const a = above(x, p.y); S.sup.chains.push({ x, y0: a ? a.y + 10 : p.y - 760, y1: p.y + 4 }); }
+    if (p.ground || p.roof || p.block) continue;
+    const len = p.x2 - p.x1, n = Math.max(1, Math.round(len / 460)), xs = [];
+    if (len < 300) xs.push((p.x1 + p.x2) / 2); else for (let i = 0; i <= n; i++) xs.push(p.x1 + 48 + (len - 96) * i / n);
+    for (const x0 of xs) {
+      const x = Math.round(x0 / AP) * AP, b = below(x, p.y);
+      if (b && b.y - p.y < 560) { if (clear(x, p.y, b.y)) S.sup.cols.push({ x, y0: p.y + LEDGE_BAND - 10, y1: b.y + 4 }); }
+      else if (inside) { const a = above(x, p.y), y0 = a ? a.y + 20 : p.y - 760; if (clear(x, y0, p.y)) S.chains.push({ x, y1: y0, y2: p.y + 12 }); }
     }
   }
 }
 function drawSupports(rd, S, vx0, vx1, LT) {
-  const U = S.sup; if (!U) return;
-  const D = [LT[0] * 0.8, LT[1] * 0.8, LT[2] * 0.8, 1];
+  const U = S.sup; if (!U || U.shaft.layer < 0) return;
+  const D = [LT[0] * 0.82, LT[1] * 0.82, LT[2] * 0.85, 1], r = U.shaft;
   for (const c of U.cols) {
     if (c.x < vx0 - 60 || c.x > vx1 + 60 || c.y1 - c.y0 < 8) continue;
-    const r = U.shaft; for (let y = c.y0; y < c.y1; y += 510) { const hgt = Math.min(510, c.y1 - y); rd.quad({ layer: r.layer, u0: r.u0, u1: r.u1, v0: r.v0, v1: r.v0 + (r.v1 - r.v0) * hgt / 512 }, c.x - 22, y, 44, hgt, D); }
-    rd.quad(U.capital, c.x - 30, c.y0 - 4, 60, 20, D); rd.quad(U.capital, c.x - 32, c.y1 - 20, 64, 22, D);
+    for (let y = c.y0; y < c.y1; y += 512) { const hgt = Math.min(512, c.y1 - y); rd.quad({ layer: r.layer, u0: r.u0, u1: r.u1, v0: r.v0, v1: r.v0 + (r.v1 - r.v0) * hgt / 512 }, c.x - 22, y, 44, hgt, D); }
+    rd.quad(U.cap, c.x - 30, c.y1 - 16, 60, 16, D);
   }
-  for (const c of U.chains) {
-    if (c.x < vx0 - 30 || c.x > vx1 + 30) continue;
-    const r = U.chain; for (const dx of [-0, 0]) for (let y = c.y0; y < c.y1; y += 64) { const hgt = Math.min(64, c.y1 - y); rd.quad({ layer: r.layer, u0: r.u0, u1: r.u1, v0: r.v0, v1: r.v0 + (r.v1 - r.v0) * hgt / 64 }, c.x - 8 + dx, y, 16, hgt, D); }
-  }
-}
-// A platform piece: optionally put together from parts (kit) and with its legs grown down to the ground.
-function drawPiece(rd, q, LT) {
-  const r = q.s.r, W = q.s.w, H = q.s.h, k = q.k, L = q.legs, segs = L && L.kit ? L.kit : [[0, W]];
-  const du = (r.u1 - r.u0) / W, dv = (r.v1 - r.v0) / H, m = [k, 0, 0, k, q.x, q.y];
-  let ox = -q.ax;
-  for (const [c0, c1, flip] of segs) {
-    const cw = c1 - c0, a0 = r.u0 + du * c0, a1 = r.u0 + du * c1, u0 = flip ? a1 : a0, u1 = flip ? a0 : a1;
-    if (!L || q.ext <= 0.5) rd.affine({ layer: r.layer, u0, u1, v0: r.v0, v1: r.v1 }, m, ox, -q.ay, cw, H, LT);
-    else {
-      const row = L.row, e = q.ext / k, vr = r.v0 + dv * (row + 0.5);
-      rd.affine({ layer: r.layer, u0, u1, v0: r.v0, v1: r.v0 + dv * row }, m, ox, -q.ay, cw, row, LT);
-      rd.affine({ layer: r.layer, u0, u1, v0: vr, v1: vr }, m, ox, -q.ay + row, cw, e + 1, LT);
-      rd.affine({ layer: r.layer, u0, u1, v0: r.v0 + dv * (row + 1), v1: r.v1 }, m, ox, -q.ay + row + 1 + e, cw, H - row - 1, LT);
-    }
-    ox += cw;
-  }
-}
-// A ladder or rope from y1 down to y2: its header once, its rungs repeated, its foot once.
-function drawLadder(rd, L, x, y1, y2, LT) {
-  const rr = L.r, lw = 46, k = lw / L.w, H = L.h, dv = (rr.v1 - rr.v0) / H, [a, b] = L.body || [0, H];
-  const band = (s0, s1, y, hgt) => rd.quad({ layer: rr.layer, u0: rr.u0, u1: rr.u1, v0: rr.v0 + dv * s0, v1: rr.v0 + dv * s1 }, x - lw / 2, y, lw, hgt, LT);
-  const len = y2 - y1, head = a * k, foot = (H - b) * k;
-  if (len < head + foot + 8) { band(0, Math.min(H, len / k), y1, len); return; }
-  band(0, a, y1, head);
-  const body = (b - a) * k; let y = y1 + head; const end = y2 - foot;
-  while (y < end - 0.5) { const hgt = Math.min(body, end - y); band(a, a + hgt / k, y, hgt); y += hgt; }
-  band(b, H, end, foot);
 }
 
 export async function buildScene(M) {
   const at = G.rd.atlas, geo = M.geo, th = THEMES[M.area.theme] || THEMES.wilds, r = rng(hashStr(M.def.id) ^ 0x9e3779b9);
-  const S = { theme: th, platSprites: [], stairs: [], chunks: [], far: [], props: { back: [], mid: [], front: [] }, buildings: [], lights: [], ropes: [], deep: null, wall: null, light: th.light || [1, 1, 1] };
-  Object.assign(G.rd.sky, { top: th.sky.top, mid: th.sky.mid, bot: th.sky.bot, fog: th.sky.fog, orb: th.sky.orb, orbCol: th.sky.orbCol, stars: th.sky.stars, vignette: th.sky.vignette, dark: 0 });
+  const S = { theme: th, platSprites: [], stairs: [], chunks: [], far: [], props: { far: [], back: [], mid: [], front: [] }, buildings: [], lights: [], ropes: [], chains: [], deep: null, wall: null, light: th.light || [1, 1, 1] };
+  Object.assign(G.rd.sky, { top: th.sky.top, mid: th.sky.mid, bot: th.sky.bot, fog: th.sky.fog, orb: th.sky.orb.slice(), orbCol: th.sky.orbCol, stars: th.sky.stars, vignette: th.sky.vignette, dark: 0 });
   const [top, fill, ledge, wall] = await Promise.all([bitmap(th.ground.top), bitmap(th.ground.fill), bitmap(th.ledge.tex), th.backwall ? bitmap(th.backwall.tex) : null]);
+  const pages = new Map(); const page = (src) => { if (!pages.has(src)) pages.set(src, bitmapFile(src)); return pages.get(src); };
+  // the platform-topper kit and the pixel materials (tools/themes_new/bake.py: kit, strip, mat)
+  const K = th.kit, kbm = K ? await page(K.flat_turf_or_paving.src) : null;
+  const gmat = th.gmat ? await bitmap(th.gmat) : null, cmat = th.cmat ? await bitmap(th.cmat) : null;
+  const GS = th.gstrips || [], gstrip = GS.length ? GS[Math.floor(r() * GS.length)] : null, gsbm = gstrip ? await page(gstrip.src) : null;
   const town = M.def.kind === 'town';
+  // the moon (or dead sun) rides above the tallest far layer, never behind a silhouette
+  if (!th.backwall && th.far && th.far.length) { const o = G.rd.sky.orb, top = 0.94 - Math.max(...th.far.map(f => f.height)) * 1.25; if (o[1] + o[2] * 1.4 > top) o[1] = Math.max(0.07, top - o[2] * 1.6); }
 
-  // ---- ground: fill body, a top band of the walk surface, a lip, and side cliffs where it steps
+  // ---- ground: fill body, a top band of the walk surface, a lip, and side cliffs where it steps. Baked at art-pixel
+  // resolution (AP world units per pixel, like every baked prop) with banded, not smooth, shading.
   const grounds = geo.plats.filter(p => p.ground);
   for (let gi = 0; gi < grounds.length; gi++) {
     const p = grounds[gi], L = grounds[gi - 1], R = grounds[gi + 1];
+    if (gsbm) { S.chunks.push(...groundStrip(at, p, L, R, gsbm, gstrip, gmat || fill, th, r)); continue; }
     for (let x = p.x1; x < p.x2; x += CH) {
-      const w = Math.min(CH, p.x2 - x), [c, g] = mk(w, GROUND_H);
-      tile(g, fill, 0, 0, w, GROUND_H, 1, x);
-      tile(g, top, 0, 0, w, 34, 1, x);
-      const sh = g.createLinearGradient(0, 0, 0, GROUND_H); sh.addColorStop(0, 'rgba(0,0,0,0)'); sh.addColorStop(0.16, 'rgba(0,0,0,0.12)'); sh.addColorStop(0.2, 'rgba(0,0,0,0.42)'); sh.addColorStop(1, 'rgba(0,0,0,0.86)');
-      g.fillStyle = sh; g.fillRect(0, 0, w, GROUND_H);
-      g.fillStyle = 'rgba(0,0,0,0.5)'; g.fillRect(0, 33, w, 3);
-      g.fillStyle = 'rgba(255,255,255,0.13)'; g.fillRect(0, 0, w, 2);
-      lip(g, th.ground, w, r);
-      // cliff shading on a side that drops to lower ground, or at the map's edge
-      const edge = (left) => { const gr = g.createLinearGradient(left ? 0 : w, 0, left ? 26 : w - 26, 0); gr.addColorStop(0, 'rgba(0,0,0,0.75)'); gr.addColorStop(1, 'rgba(0,0,0,0)'); g.fillStyle = gr; g.fillRect(left ? 0 : w - 26, 0, 26, GROUND_H); };
-      if (x === p.x1 && L && L.y > p.y) edge(true);
-      if (x + w >= p.x2 && R && R.y > p.y) edge(false);
-      S.chunks.push({ r: at.addCanvas(c, 'map'), x, y: p.y - 5, w, h: GROUND_H, x2: x + w });
+      const w = Math.min(CH, p.x2 - x), cw = Math.ceil(w / AP), chh = Math.ceil(GROUND_H / AP), [c, g] = mk(cw, chh);
+      tile(g, fill, 0, 0, cw, chh, tsc(th.ground.fill) / AP, x / AP);
+      tile(g, top, 0, 0, cw, Math.round(34 / AP), tsc(th.ground.top) / AP, x / AP);
+      // banded falloff into the dark below the walk surface
+      for (const [y0, a] of [[17, 0.1], [20, 0.12], [34, 0.12], [52, 0.14], [74, 0.16]]) { g.fillStyle = `rgba(0,0,0,${a})`; g.fillRect(0, Math.round(y0), cw, chh); g.globalAlpha = 1; }
+      g.fillStyle = 'rgba(0,0,0,0.45)'; g.fillRect(0, 16, cw, 2);
+      g.fillStyle = 'rgba(255,240,210,0.16)'; g.fillRect(0, 0, cw, 1);
+      lip(g, th.ground, cw, r, 1 / AP);
+      // cliff faces where it drops to lower ground (or at the map's edge): a lit rim, then banded shade
+      const edge = (left) => { for (let i = 0; i < 4; i++) { g.fillStyle = `rgba(0,0,0,${0.62 - i * 0.14})`; g.fillRect(left ? i * 3 : cw - (i + 1) * 3, 1, 3, chh); } g.fillStyle = 'rgba(255,240,210,0.12)'; g.fillRect(left ? 0 : cw - 1, 0, 1, 18); };
+      if (x === p.x1 && (!L || L.y > p.y)) edge(true);
+      if (x + w >= p.x2 && (!R || R.y > p.y)) edge(false);
+      S.chunks.push({ r: at.addCanvas(c, 'map'), x, y: p.y - 5, w: cw * AP, h: chh * AP, x2: x + w });
     }
   }
   if (th.stairs && th.stairs.rect) { const st = propSprite({ src: th.stairs.src, rect: th.stairs.rect, h: 80 }); for (let gi = 0; gi < grounds.length - 1; gi++) { const a = grounds[gi], b = grounds[gi + 1]; if (a.y === b.y) continue; const up = b.y < a.y; S.stairs.push({ s: st, x: a.x2, y: Math.max(a.y, b.y), up, h: Math.abs(a.y - b.y) }); } }
-  { const [c, g] = mk(512, 512); tile(g, fill, 0, 0, 512, 512, 1, 0); g.fillStyle = 'rgba(0,0,0,0.86)'; g.fillRect(0, 0, 512, 512); S.deep = { r: at.sub(at.addCanvas(c, 'map'), 1, 1, 510, 510), grounds }; }
+  { const [c, g] = mk(512, 512); tile(g, fill, 0, 0, 512, 512, tsc(th.ground.fill), 0); g.fillStyle = 'rgba(0,0,0,0.6)'; g.fillRect(0, 0, 512, 512); S.deep = { r: at.sub(at.addCanvas(c, 'map'), 1, 1, 510, 510), grounds }; }
 
-  // ---- ledges
+  // ---- ledges: every ledge is built from the theme's own ledge art as a 3-slice (end cap, a repeating middle, end
+  // cap), so a ledge of any length reads as one solid piece of the set and never as a texture strip with teeth.
+  // One main style per map (a second for the little stepping stones), bridges now and then on long spans.
+  const LS = th.ledgeSprites || [], BR = th.bridges || [];
+  const mainL = LS.length ? LS[Math.floor(r() * LS.length)] : null, stepL = LS.length ? LS[Math.floor(r() * LS.length)] : null;
   for (const p of geo.plats) {
     if (p.ground) continue;
     if (town && !p.small) { p.roof = true; continue; }               // town ledges are rooftops (drawn with the building)
-    const len = p.x2 - p.x1, LS = th.ledgeSprites || [], BR = th.bridges || [];
-    // a piece is drawn at its own pixel size, give or take (never stretched into mush); a piece on legs
-    // only where its feet reach the ground straight below it (see data/pieces.js)
-    const fit = (q) => {
-      if (!q.rect) return null;
-      const L = LEGS[pieceKey(q)], W = L && L.kit ? L.kit.reduce((s, c) => s + c[1] - c[0], 0) : q.rect[2], k = (len + 16) / W;
-      if (k < 0.6 || k > 1.3) return null;
-      const ay = q.anchor ? q.anchor[1] : 8;
-      if (!L) return { q, k, W, ay };
-      const ext = standOn(p, (q.rect[3] - ay) * k, grounds, geo.plats);
-      return ext == null ? null : { q, k, W, ay, L, ext };
-    };
-    const fl = LS.map(fit).filter(Boolean), fb = BR.map(fit).filter(Boolean);
-    const pick = p.small && fl.length ? fl[Math.floor(r() * fl.length)] : !p.small && fb.length && r() < 0.6 ? fb[Math.floor(r() * fb.length)] : !p.small && fl.length && len <= 420 ? fl[Math.floor(r() * fl.length)] : null;
-    if (pick) { const q = pick.q, sp = propSprite({ ...q, h: 100 }); sp.k = pick.k; S.platSprites.push({ s: sp, x: (p.x1 + p.x2) / 2, y: p.y, k: pick.k, ax: pick.L && pick.L.kit ? pick.W / 2 : q.anchor ? q.anchor[0] : q.rect[2] / 2, ay: pick.ay, legs: pick.L || null, ext: pick.ext || 0 }); continue; }
-    // any other length: the theme's own ledge art, its two ends kept and its middle repeated (never a bare plank)
-    const free = LS.filter(q => q.rect && !LEGS[pieceKey(q)] && q.rect[3] - (q.anchor ? q.anchor[1] : 8) <= 112);      // a deep chunk of cliff repeated would read as a hanging wall
-    if (free.length) {
-      const q = free[Math.floor(r() * free.length)], W = q.rect[2], cap = Math.round(W * 0.28), mid = W - cap * 2, want = len + 16;
-      const n = Math.max(0, Math.round((want / 0.85 - cap * 2) / mid)), tw = cap * 2 + n * mid, k = want / tw;
-      const kit = [[0, cap]]; for (let i = 0; i < n; i++) kit.push([cap, W - cap, i % 2 === 1]); kit.push([W - cap, W]);      // every other middle mirrored: seamless joins, no stamped repeat
-      S.platSprites.push({ s: propSprite({ ...q, h: 100 }), x: (p.x1 + p.x2) / 2, y: p.y, k, ax: tw / 2, ay: q.anchor ? q.anchor[1] : 8, legs: { kit }, ext: 0 });
-      continue;
+    const len = p.x2 - p.x1;
+    // a stepping stone half-way up is built as a solid block rising from the floor under it (it reads as something
+    // you can stand on, never as a plank hanging in the air)
+    if (K && kbm) {
+      let below = null; if (p.small) for (const q of geo.plats) if (q !== p && q.x1 <= p.x1 + 10 && q.x2 >= p.x2 - 10 && q.y > p.y && (!below || q.y < below.y)) below = q;
+      if (below && below.y - p.y < 300) p.block = below.y;
+      S.chunks.push(kitLedge(at, kbm, K, p, r, p.block ? { bm: cmat || gmat || fill, h: p.block - p.y } : null)); continue;
     }
+    if (p.small) { let below = null; for (const q of geo.plats) if (q !== p && q.x1 <= p.x1 + 10 && q.x2 >= p.x2 - 10 && q.y > p.y && (!below || q.y < below.y)) below = q;
+      if (below && below.y - p.y < 300) { p.block = below.y; const bw = Math.ceil((len + 8) / AP), bh = Math.ceil((below.y - p.y + 14) / AP), [c, g] = mk(bw, bh);
+        tile(g, fill, 0, 0, bw, bh, tsc(th.ground.fill) / AP, p.x1 / AP); tile(g, top, 0, 0, bw, Math.round(30 / AP), tsc(th.ground.top) / AP, p.x1 / AP);
+        for (const [y0, a] of [[14, 0.12], [17, 0.14], [28, 0.16]]) { g.fillStyle = `rgba(0,0,0,${a})`; g.fillRect(0, y0, bw, bh); }
+        g.fillStyle = 'rgba(0,0,0,0.45)'; g.fillRect(0, 14, bw, 2); g.fillStyle = 'rgba(255,240,210,0.16)'; g.fillRect(0, 0, bw, 1);
+        lip(g, th.ground, bw, r, 1 / AP);
+        for (const left of [true, false]) for (let i = 0; i < 3; i++) { g.fillStyle = `rgba(0,0,0,${0.5 - i * 0.14})`; g.fillRect(left ? i * 2 : bw - (i + 1) * 2, 1, 2, bh); }
+        S.chunks.push({ r: at.addCanvas(c, 'map'), x: p.x1 - 4, y: p.y - 5, w: bw * AP, h: bh * AP, x2: p.x2 + 4 }); continue; } }
+    const L3 = !p.small && BR.length && len > 380 && r() < 0.3 ? BR[Math.floor(r() * BR.length)] : p.small ? stepL : mainL;
+    const bm = L3 ? await page(L3.src) : null;
+    if (bm) { S.chunks.push(...slice3(at, bm, L3, p)); continue; }
     for (let x = p.x1; x < p.x2; x += CH) {
       const w = Math.min(CH, p.x2 - x), H = 78, [c, g] = mk(w, H);
       ledgeArt(g, ledge, th.ledge.style, w, H, x === p.x1, x + w >= p.x2, r, x);
@@ -186,15 +145,26 @@ export async function buildScene(M) {
   }
   // ---- what holds a stone ledge up: columns down to whatever lies beneath, or chains from above where
   // nothing does (earth, roots and rock clods float as the genre allows; pieces with legs carry their own)
-  if (!EARTHY.has(M.area.theme) && !town) supports(S, geo, wall || fill, th, r);
+  if (!EARTHY.has(M.area.theme) && !town) supports(S, M, th, r, cmat || ledge || fill, cmat ? tsc(th.cmat) : tsc(th.ledge.tex));
   // ---- backwall (interiors)
-  if (wall) { const [c, g] = mk(512, 512); tile(g, wall, 0, 0, 512, 512, wall.width < 200 ? 2 : 1, 0); const t = th.backwall.tint; g.globalCompositeOperation = 'multiply'; g.fillStyle = rgb(t); g.fillRect(0, 0, 512, 512); g.globalCompositeOperation = 'source-over'; g.fillStyle = 'rgba(0,0,0,0.42)'; g.fillRect(0, 0, 512, 512); S.wall = { r: at.sub(at.addCanvas(c, 'map'), 1, 1, 510, 510), alpha: th.backwall.alpha ?? 1 }; }
+  if (wall) { const [c, g] = mk(512, 512); tile(g, wall, 0, 0, 512, 512, tsc(th.backwall.tex), 0); const t = th.backwall.tint; g.globalCompositeOperation = 'multiply'; g.fillStyle = rgb(t); g.fillRect(0, 0, 512, 512); g.globalCompositeOperation = 'source-over'; g.fillStyle = 'rgba(0,0,0,0.42)'; g.fillRect(0, 0, 512, 512);
+    // big soft stains and damp patches (wrapping at the edges) so the wall repeats every 512 units, not every tile
+    for (let i = 0; i < 9; i++) { const cx = r() * 512, cy = r() * 512, rr = 70 + r() * 150, dark = r() < 0.7, gr = g.createRadialGradient(0, 0, 0, 0, 0, rr);
+      gr.addColorStop(0, dark ? 'rgba(0,0,0,0.32)' : 'rgba(255,240,210,0.07)'); gr.addColorStop(1, 'rgba(0,0,0,0)'); g.fillStyle = gr;
+      for (const dx of [-512, 0, 512]) for (const dy of [-512, 0, 512]) { g.save(); g.translate(cx + dx, cy + dy); g.scale(1, 0.75 + r() * 0.0); g.fillRect(-rr, -rr, rr * 2, rr * 2); g.restore(); } }
+    S.wall = { r: at.sub(at.addCanvas(c, 'map'), 1, 1, 510, 510), alpha: th.backwall.alpha ?? 1 }; }
   // ---- far silhouettes
-  for (const f of th.far || []) { const [c, g] = mk(1016, 420); silhouette(g, f.kind, 1016, 420, r); S.far.push({ r: at.addCanvas(c, 'map'), color: f.color, parallax: f.parallax, height: f.height }); }
+  for (const f of th.far || []) { const [c0, g0] = mk(1016, 420); silhouette(g0, f.kind, 1016, 420, r);
+    const [c1, g1] = mk(254, 105); g1.imageSmoothingEnabled = true; g1.drawImage(c0, 0, 0, 254, 105); { const d = g1.getImageData(0, 0, 254, 105), a = d.data; for (let i = 3; i < a.length; i += 4) a[i] = a[i] > 110 ? 255 : 0; g1.putImageData(d, 0, 0); }
+    const [c, g] = mk(1016, 420); g.imageSmoothingEnabled = false; g.drawImage(c1, 0, 0, 1016, 420);
+    const sk = th.sky.top, col = f.color.map((v, k) => Math.max(v, sk[k] * 1.25 + 0.05));
+    S.far.push({ r: at.addCanvas(c, 'map'), color: col, parallax: f.parallax, height: f.height }); }
   // ---- ropes
-  S.ropeTex = at.addCanvas(ropeArt(th.rope), 'map'); S.ropeKind = th.rope;
-  S.ladder = th.ladders && th.ladders.length ? propSprite({ ...th.ladders[0], h: 100 }) : null;
-  if (S.ladder) S.ladder.body = LADDERS[pieceKey(th.ladders[0])] || null;
+  S.ropeTex = at.addCanvas(ropeArt(th.rope), 'map'); S.ropeKind = th.rope; S.chainTex = at.addCanvas(ropeArt('chain'), 'map');
+  // ---- ladders: every rope flagged as a ladder (and every climbable in a ladder-themed map) gets one seamless ladder
+  { const Ld = th.ladders && th.ladders.length ? th.ladders[Math.floor(r() * th.ladders.length)] : null, bm = Ld ? await page(Ld.src) : null;
+    S.ladders = new Map();
+    if (bm) for (const rp of geo.ropes) if (rp.ladder || String(th.rope).startsWith('ladder')) S.ladders.set(rp, ladderCanvas(at, bm, Ld, rp.y1 - 18, rp.y2 + 6)); }
   // ---- town facades under the rooftops
   if (town && th.facade) await facades(S, M, th, r);
   // ---- props
@@ -206,7 +176,10 @@ export async function buildScene(M) {
   return S;
 }
 
-function lip(g, gr, w, r) {
+function lip(g, gr, w, r, sc = 1) {
+  g.save(); g.scale(sc, sc); w /= sc; lipBody(g, gr, w, r); g.restore();
+}
+function lipBody(g, gr, w, r) {
   const c = gr.lipColor || [0.3, 0.4, 0.2];
   if (gr.lip === 'grass' || gr.lip === 'moss') {
     for (let x = 0; x < w; x += 3) { const h = gr.lip === 'moss' ? 3 + r() * 6 : 4 + r() * 11, k = 0.55 + r() * 0.6; g.fillStyle = rgb([c[0] * k, c[1] * k, c[2] * k]); g.fillRect(x, 1 - (gr.lip === 'grass' ? h * 0.55 : 0), 2 + r() * 2, h); }
@@ -216,6 +189,69 @@ function lip(g, gr, w, r) {
   else if (gr.lip === 'bone') { for (let x = 8; x < w; x += 26 + r() * 60) { g.fillStyle = rgb(c, 0.9); g.beginPath(); g.arc(x, 4, 4 + r() * 3, 0, 7); g.fill(); g.fillRect(x + 6, 3, 9 + r() * 10, 3); } }
   else if (gr.lip === 'ash') { for (let x = 0; x < w; x += 4) { g.fillStyle = rgb(c, 0.25 + r() * 0.4); g.fillRect(x, 0, 4, 2 + r() * 4); } }
   else if (gr.lip === 'stone') { g.fillStyle = rgb(c, 0.55); g.fillRect(0, 0, w, 3); for (let x = 30; x < w; x += 60 + r() * 120) { g.fillStyle = 'rgba(0,0,0,0.5)'; g.fillRect(x, 0, 2, 5); } }
+}
+/** A ledge from the biome's topper kit, at one world unit per pixel: its left end cap, flats (plain and weathered, at
+ * random, the last one cut to fit exactly), its right end cap. With `block`, the stepping stone's body of the theme's
+ * material runs down to the floor under it. */
+function kitLedge(at, bm, K, p, r, block) {
+  const over = 6, W = Math.ceil(p.x2 - p.x1 + over * 2), wk = K.walk, top = 0, bodyH = block ? Math.ceil(block.h + 14) : 0;
+  const H = Math.max(K.flat_turf_or_paving.rect[3], K.suspended_ledge.rect[3]) + bodyH, [c, g] = mk(W, H); g.imageSmoothingEnabled = false;
+  const put = (q, sx, sw, dx, dy = 0) => { const [rx, ry, , rh] = q.rect; if (sw > 0) g.drawImage(bm, rx + sx, ry, sw, rh, dx, dy, sw, rh); };
+  if (block) {    // body first: the material, banded dark toward the floor, lit left edge and shadowed right
+    const mh = bodyH; tile(g, block.bm, 0, 16, W, mh, AP, p.x1); for (const [y0, a] of [[16, 0.16], [40, 0.14], [80, 0.14]]) { g.fillStyle = `rgba(0,0,0,${a})`; g.fillRect(0, y0, W, mh + 16 - y0); }
+    for (let i = 0; i < 3; i++) { g.fillStyle = `rgba(0,0,0,${0.5 - i * 0.14})`; g.fillRect(W - (i + 1) * 3, 16, 3, mh); } g.fillStyle = 'rgba(255,240,210,0.1)'; g.fillRect(0, 16, 2, mh);
+    g.fillStyle = 'rgba(8,6,14,0.3)'; g.fillRect(0, 16, W, mh);
+    for (let k = 0; k < W * mh / 900; k++) { const cx = Math.floor(r() * W / AP) * AP, cy = 18 + Math.floor(r() * (mh - 4) / AP) * AP; g.fillStyle = r() < 0.75 ? 'rgba(0,0,0,0.45)' : 'rgba(255,240,210,0.12)'; g.fillRect(cx, cy, AP * (1 + (r() * 3 | 0)), AP); }      // chips and cracks
+  }
+  const cl = K.left_end_cap.rect[2], cr = K.right_end_cap.rect[2];
+  if (!block && W <= K.suspended_ledge.rect[2] + 8 && W >= K.suspended_ledge.rect[2] - 30) { const q = K.suspended_ledge, sw = q.rect[2]; put(q, 0, sw, Math.round((W - sw) / 2)); }
+  else if (W < cl + cr) { const hl = Math.floor(W / 2); put(K.left_end_cap, 0, hl, 0); put(K.right_end_cap, cr - (W - hl), W - hl, hl); }
+  else {
+    put(K.left_end_cap, 0, cl, 0); let x = cl; const end = W - cr;
+    while (x < end) { const q = end - x >= 124 || end - x < 62 ? (r() < 0.35 ? K.weathered_flat : K.flat_turf_or_paving) : K.single_tile_flat, sw = Math.min(q.rect[2], end - x); put(q, 0, sw, x); x += sw; }
+    put(K.right_end_cap, 0, cr, end);
+  }
+  return { r: at.addCanvas(c, 'map'), x: p.x1 - over, y: p.y - wk, w: W, h: H, x2: p.x2 + over, ledge: true };
+}
+/** A run of ground with a themed walk surface (an 071-080 topper repeated along it) over a body of the theme's
+ * material, at one world unit per pixel, in chunks; cliff faces shaded where it drops to lower ground. */
+function groundStrip(at, p, L, R, bm, st, body, th, r) {
+  const out = [], [rx, ry, rw, rh] = st.rect, wk = st.walk, H = GROUND_H + wk;
+  for (let x = p.x1; x < p.x2; x += CH) {
+    const w = Math.min(CH, p.x2 - x), [c, g] = mk(w, H); g.imageSmoothingEnabled = false;
+    tile(g, body, 0, wk + 10, w, H - wk - 10, tsc(th.gmat || th.ground.fill), x);
+    for (const [y0, a] of [[wk + 30, 0.1], [wk + 60, 0.14], [wk + 100, 0.16], [wk + 150, 0.18]]) { g.fillStyle = `rgba(0,0,0,${a})`; g.fillRect(0, y0, w, H - y0); }
+    for (let sx = -(((x % rw) + rw) % rw); sx < w; sx += rw) g.drawImage(bm, rx, ry, rw, rh, sx, 0, rw, rh);
+    { const lip = wk + 12; g.fillStyle = 'rgba(8,6,14,0.34)'; g.fillRect(0, lip, w, H - lip); g.fillStyle = 'rgba(0,0,0,0.35)'; g.fillRect(0, lip, w, 2); }      // the walk lip bright, everything under it a step down (the floor never competes with the play surface)
+    const edge = (left) => { for (let i = 0; i < 4; i++) { g.fillStyle = `rgba(0,0,0,${0.6 - i * 0.13})`; g.fillRect(left ? i * 5 : w - (i + 1) * 5, wk + 2, 5, H); } };
+    if (x === p.x1 && (!L || L.y > p.y)) edge(true);
+    if (x + w >= p.x2 && (!R || R.y > p.y)) edge(false);
+    out.push({ r: at.addCanvas(c, 'map'), x, y: p.y - wk, w, h: H, x2: x + w });
+  }
+  return out;
+}
+/** A ledge of any length from a baked 3-slice: the sprite's own left end + first repeat, the repeat as often as it
+ * takes, and the last repeat + right end, so both joins are the sprite's own pixels. One canvas per ledge. */
+function slice3(at, bm, L, p) {
+  const [rx, ry, , rh] = L.rect, over = 6;
+  const W = Math.ceil((p.x2 - p.x1 + over * 2) / AP);
+  const head = L.seg[1] - L.capL[0], tail = L.capR[1] - L.seg[0], sw = L.seg[1] - L.seg[0];
+  const [c, g] = mk(W, rh); g.imageSmoothingEnabled = false;
+  const put = (sx, sw2, dx) => { if (sw2 > 0) g.drawImage(bm, rx + sx, ry, sw2, rh, dx, 0, sw2, rh); };
+  if (W < head + tail) { const hl = Math.floor(W / 2); put(L.capL[0], hl, 0); put(L.capR[1] - (W - hl), W - hl, hl); }
+  else {
+    put(L.capL[0], head, 0); let x = head; const end = W - tail;
+    while (x < end) { const w = Math.min(sw, end - x); put(L.seg[0], w, x); x += w; }
+    put(L.seg[0], tail, end);
+  }
+  return [{ r: at.addCanvas(c, 'map'), x: p.x1 - over, y: p.y - L.top * AP, w: W * AP, h: rh * AP, x2: p.x1 - over + W * AP, ledge: true }];
+}
+/** A ladder of any height: the baked rung period stacked from the floor up (the bottom rung always sits the same
+ * height above the floor), rails standing a little proud of the ledge it leads onto. */
+function ladderCanvas(at, bm, Ld, top, bot) {
+  const [rx, ry, rw, rh] = Ld.rect, H = Math.ceil((bot - top) / AP), [c, g] = mk(rw, H); g.imageSmoothingEnabled = false;
+  for (let y = H; y > 0; y -= rh) { const h = Math.min(rh, y); g.drawImage(bm, rx, ry + rh - h, rw, h, 0, y - h, rw, h); }
+  return { r: at.addCanvas(c, 'map'), w: rw * AP, h: H * AP };
 }
 function ledgeArt(g, tex, style, w, H, capL, capR, r, ox) {
   const T = 30;
@@ -294,30 +330,86 @@ function propSprite(d) {
   return sp;
 }
 const pickW = (list, r) => { let t = 0; for (const p of list) t += p.weight || 1; let x = r() * t; for (const p of list) { x -= p.weight || 1; if (x <= 0) return p; } return list[0]; };
+// Set dressing. Every piece is placed where it could physically stand: on a foothold it fits on (base on the walk line),
+// clear of the ledges above it, never overlapping another piece, and out of the way of ladders, portals and the
+// townsfolk. Wall fixtures (sconces, plaques) hang at one mount height on interior walls; hanging pieces only drop
+// from a long ledge with walking room left beneath them. Spacing leaves the floor readable for the fight.
+const LEDGE_BAND = 40;                                  // how far a ledge's art reaches below its walk line
 function placeProps(S, M, th, r) {
-  const geo = M.geo, props = th.props || [], cache = new Map();
+  const geo = M.geo, props = th.props || [], cache = new Map(), placed = [], last = new Map();
+  if (S.sup) for (const c of S.sup.cols) placed.push({ x1: c.x - 30, x2: c.x + 30, y1: c.y0, y2: c.y1 });      // the columns are solid
   const sp = (d) => { let s = cache.get(d); if (!s) { s = propSprite(d); cache.set(d, s); } return s; };
-  const by = (layer, on) => props.filter(p => p.layer === layer && (on.includes(p.on) || p.on === 'any'));
-  const last = new Map();
-  const roomAbove = (x, y, h) => !geo.plats.some(q => !q.ground && x > q.x1 - 20 && x < q.x2 + 20 && q.y < y - 30 && q.y > y - h - 10);     // nothing may poke up through a ledge
-  const put = (layer, d, x, y, flip) => {
-    if (d.on !== 'hang' && d.on !== 'wall' && !roomAbove(x, y, d.h)) return;
-    if (last.has(d) && Math.abs(last.get(d) - x) < 1000) return; last.set(d, x);          // the same piece twice on one screen reads as a clone
-    if (layer === 'front' && d.h > 40) layer = 'mid';                                     // only low tufts may stand in front of the fighters
-    const s = sp(d); S.props[layer].push({ s, x, y, flip, d }); if (d.light) S.lights.push({ x, y: y - d.h * 0.72, col: d.light, r: Math.max(120, d.h * 1.5), seed: r() * 9 }); };
-  const busy = (x) => M.portals.some(p => Math.abs(p.x - x) < 150) || M.npcSpots.some(n => Math.abs(n - x) < 70);
+  const k = (d) => d.h / (d.rect ? d.rect[3] : d.h);
+  // world box of d placed with its anchor at (x, y)
+  const boxAt = (d, x, y, flip) => { const kk = k(d), b = d.box || [0, 0, d.rect[2], d.rect[3]], ax = d.anchor[0], ay = d.anchor[1];
+    const xa = (b[0] - ax) * kk, xb = (b[2] - ax) * kk; return { x1: flip ? x - xb : x + xa, x2: flip ? x - xa : x + xb, y1: y + (b[1] - ay) * kk, y2: y + (b[3] - ay) * kk }; };
+  const hitsLedge = (B, self) => geo.plats.some(q => q !== self && !q.roof && B.x2 > q.x1 - 6 && B.x1 < q.x2 + 6 && B.y2 > q.y - 6 && B.y1 < (q.block || q.y + LEDGE_BAND));
+  const hitsRope = (B) => geo.ropes.some(q => q.x > B.x1 - 34 && q.x < B.x2 + 34 && q.y2 > B.y1 && q.y1 - 30 < B.y2);
+  const hitsPortal = (B) => M.portals.some(po => po.x > B.x1 - 150 && po.x < B.x2 + 150 && po.y > B.y1 - 40 && po.y - 260 < B.y2);
+  const hitsNpc = (B) => M.npcSpots.some(n => n > B.x1 - 60 && n < B.x2 + 60);
+  const hitsProp = (B, gap) => placed.some(o => B.x2 + gap > o.x1 && B.x1 - gap < o.x2 && B.y2 > o.y1 && B.y1 < o.y2);
+  const hitsBuilding = (B) => S.buildings.some(b => B.x2 > b.x - 20 && B.x1 < b.x + b.w + 20);
+  const hitsStairs = (B) => S.stairs.some(st => B.x2 > st.x - 150 && B.x1 < st.x + 150);
+  const put = (layer, d, x, y, flip, B) => {
+    placed.push(B); last.set(d.src + d.rect, x);
+    S.props[layer].push({ s: sp(d), x, y, flip, d });
+    if (d.light) S.lights.push({ x: (B.x1 + B.x2) / 2, y: B.y1 + (B.y2 - B.y1) * 0.3, col: d.light, r: Math.max(120, d.h * 1.4), seed: r() * 9 });
+  };
+  const clone = (d, x) => last.has(d.src + d.rect) && Math.abs(last.get(d.src + d.rect) - x) < 1100;     // the same piece twice on one screen reads as a copy
+  // back-wall architecture may run up behind a ledge if the ledge hides its whole top (it reads as built under it)
+  const tucked = (B, self) => { const qs = geo.plats.filter(q => q !== self && !q.roof && B.x2 > q.x1 - 6 && B.x1 < q.x2 + 6 && B.y2 > q.y - 6 && B.y1 < q.y + LEDGE_BAND);
+    return qs.length === 1 && qs[0].x1 <= B.x1 + 6 && qs[0].x2 >= B.x2 - 6 && B.y1 >= qs[0].y + 2 && B.y1 <= qs[0].y + LEDGE_BAND - 10 && B.y2 - qs[0].y > 120; };
+  const tryStand = (d, x, p, layer) => {
+    const flip = r() < 0.5, y = p.y + 2, B = boxAt(d, x, y, flip);
+    if (B.x1 < p.x1 + 8 || B.x2 > p.x2 - 8) return false;                                    // fully on its own foothold
+    if (hitsLedge(B, p) && !(layer === 'back' && tucked(B, p))) return false;
+    if (clone(d, x) || hitsRope(B) || hitsPortal(B) || hitsNpc(B) || hitsProp(B, 26) || hitsBuilding(B) || (p.ground && hitsStairs(B))) return false;
+    put(layer, d, x, y, flip, B); return true;
+  };
+  const ok = (d, p) => d.on === 'any' || d.on === 'ground' || (p.ground ? d.on === 'floor' : d.on === 'ledge');
   for (const p of geo.plats) {
-    const on = p.ground ? ['ground'] : ['ledge'], len = p.x2 - p.x1;
     if (p.roof) continue;
-    const back = by('back', on), mid = by('mid', on), front = by('front', on);
-    if (back.length && !S.theme.backwall || back.length && p.ground) for (let x = p.x1 + 60 + r() * 200; x < p.x2 - 60; x += (p.ground ? 210 : 330) + r() * 330) { const d = pickW(back, r); if (!p.ground && d.h > 260) continue; if (M.def.kind === 'town' && S.buildings.some(b => x > b.x - 30 && x < b.x + b.w + 30)) continue; put('back', d, x, p.y + 2, r() < 0.5); }
-    if (mid.length) for (let x = p.x1 + 120 + r() * 300; x < p.x2 - 90; x += 420 + r() * 640) { if (busy(x)) continue; const d = pickW(mid, r); if (!p.ground && d.h > 200) continue; put('mid', d, x, p.y + 2, r() < 0.5); }
-    if (front.length) for (let x = p.x1 + 200 + r() * 500; x < p.x2 - 100; x += 700 + r() * 1100) { if (busy(x)) continue; put('front', pickW(front, r), x, p.y + 8, r() < 0.5); }
-    const hang = props.filter(q => q.on === 'hang');
-    if (!p.ground && hang.length && len > 300) for (let x = p.x1 + 80 + r() * 200; x < p.x2 - 60; x += 300 + r() * 500) put('back', pickW(hang, r), x, p.y + 30, false);
+    const len = p.x2 - p.x1;
+    const pool = props.filter(d => (d.layer === 'back' || d.layer === 'mid') && ok(d, p) && (p.ground || d.h <= 150));
+    if (!pool.length) continue;
+    // walk the foothold: a piece, then a breathing gap; ledges stay sparse (one or two pieces) so they read as ledges
+    let x = p.x1 + 40 + r() * (p.ground ? 260 : 180), n = 0;
+    const maxN = p.ground ? 99 : p.small ? 0 : len > 700 ? 3 : 2;
+    while (x < p.x2 - 30 && n < maxN) {
+      let done = false;
+      for (let t = 0; t < 6 && !done; t++) { const d = pickW(pool, r); done = tryStand(d, x + (d.rect[2] * k(d)) / 2, p, d.layer); }
+      if (done) { const B = placed[placed.length - 1]; x = B.x2 + (p.ground ? 70 + r() * 300 : 180 + r() * 320); n++; } else x += 70;
+    }
+    // a few low tufts in front of the fighters, on the ground only
+    const front = props.filter(d => d.layer === 'front' && d.h <= 60);
+    if (p.ground && front.length) for (let fx = p.x1 + 120 + r() * 300; fx < p.x2 - 100; fx += (th.backwall ? 700 : 380) + r() * 600) {
+      const d = pickW(front, r), B = boxAt(d, fx, p.y + 8, false);
+      if (!hitsPortal(B) && !hitsRope(B) && !hitsNpc(B)) S.props.front.push({ s: sp(d), x: fx, y: p.y + 8, flip: r() < 0.5, d });
+    }
   }
+  // open air: the tall set pieces (trees, towers, mausoleums) also stand in a hazy band behind the play space, moving
+  // slower than the world (parallax), so the skyline is full even where the ledges leave no room on the ground
+  if (!th.backwall) { const tall = props.filter(d => d.on === 'floor' && d.h >= 170);
+    if (tall.length) for (let x = 150 + r() * 300; x < geo.w + 400; x += 330 + r() * 420) { const d = pickW(tall, r); S.props.far.push({ s: sp(d), x, flip: r() < 0.5, d, sc: 0.9 + r() * 0.15, pf: 0.72 + r() * 0.1 }); } }
+  // wall fixtures: interiors only, at one mount height above the floor, in a steady rhythm
   const wallP = props.filter(q => q.on === 'wall');
-  if (wallP.length && S.theme.backwall) for (let x = 200 + r() * 300; x < geo.w - 150; x += 380 + r() * 420) { const g0 = geo.plats.find(p => p.ground && x >= p.x1 && x <= p.x2); if (!g0) continue; const d = pickW(wallP, r); put('back', d, x, g0.y - 190 - r() * 160 + d.h * 0.5, false); }
+  if (wallP.length && th.backwall) for (const p of geo.plats.filter(q => q.ground)) {
+    for (let x = p.x1 + 220 + r() * 200; x < p.x2 - 160; x += 520 + r() * 260) {
+      const d = pickW(wallP, r), y = p.y - 150, B = boxAt(d, x, y, false);
+      if (B.y2 > p.y - 70 || hitsLedge(B, p) || hitsRope(B) || hitsPortal(B) || hitsProp(B, 30) || clone(d, x)) continue;
+      put('back', d, x, y, false, B);
+    }
+  }
+  // hanging pieces: from long ledges, behind them, with walking room under
+  const hang = props.filter(q => q.on === 'hang');
+  if (hang.length) for (const p of geo.plats) {
+    if (p.ground || p.small || p.roof || p.x2 - p.x1 < 420 || r() > 0.45) continue;
+    const d = pickW(hang, r), x = p.x1 + 120 + r() * (p.x2 - p.x1 - 240), y = p.y + LEDGE_BAND + 18 + r() * 16, B = boxAt(d, x, y, false);
+    let below = null; for (const q of geo.plats) if (x >= q.x1 && x <= q.x2 && q.y > p.y + 20 && (!below || q.y < below.y)) below = q;
+    if (!below || below.y - B.y2 < 140 || hitsRope(B) || hitsProp(B, 20) || clone(d, x)) continue;
+    if (geo.plats.some(q => q !== p && B.x2 > q.x1 && B.x1 < q.x2 && B.y2 > q.y - 6 && B.y1 < q.y + LEDGE_BAND)) continue;
+    put('back', d, x, y, false, B); S.chains.push({ x, y1: p.y + 10, y2: B.y1 + 3 });
+  }
 }
 
 // ---- town facades
@@ -336,18 +428,24 @@ async function facades(S, M, th, r) {
     // timber frame
     g.fillStyle = '#1d140c'; for (const tx of [X, X + w - 10, X + w * 0.5 - 5]) g.fillRect(tx, roofH, 10, bodyH - 34); g.fillRect(X, roofH + bodyH * 0.42, w, 9); g.fillRect(X, roofH, w, 10);
     // shade: darker toward the ground and edges so it sits behind the street
-    const sh = g.createLinearGradient(0, roofH, 0, H); sh.addColorStop(0, 'rgba(0,0,0,0.28)'); sh.addColorStop(1, 'rgba(0,0,0,0.5)'); g.fillStyle = sh; g.fillRect(X, roofH, w, bodyH);
+    const sh = g.createLinearGradient(0, roofH, 0, H); sh.addColorStop(0, 'rgba(8,6,14,0.5)'); sh.addColorStop(1, 'rgba(8,6,14,0.7)'); g.fillStyle = sh; g.fillRect(X, roofH, w, bodyH);
     // roof: a gable whose ridge is the walkable rooftop line
     g.save(); g.beginPath(); g.moveTo(0, roofH + 16); g.lineTo(X + 26, 6); g.lineTo(X + w - 26, 6); g.lineTo(w + 60, roofH + 16); g.closePath(); g.clip(); tile(g, roofT, 0, 0, w + 60, roofH + 16, 1, 0);
+    g.globalCompositeOperation = 'saturation'; g.fillStyle = 'rgba(128,128,128,0.55)'; g.fillRect(0, 0, w + 60, roofH + 16); g.globalCompositeOperation = 'source-over';
+    g.fillStyle = 'rgba(14,12,24,0.5)'; g.fillRect(0, 0, w + 60, roofH + 16);
     const rs = g.createLinearGradient(0, 0, 0, roofH + 16); rs.addColorStop(0, 'rgba(255,255,255,0.1)'); rs.addColorStop(1, 'rgba(0,0,0,0.55)'); g.fillStyle = rs; g.fillRect(0, 0, w + 60, roofH + 16); g.restore();
     g.fillStyle = '#120c08'; g.fillRect(X + 20, 0, w - 40, 8); g.fillRect(0, roofH + 10, w + 60, 8);
     // windows (lit) and the door
+    const ropesHere = geo.ropes.filter(o => o.x > x && o.x < x + w).map(o => o.x - x + X);
+    const doorX = [0.28, 0.5, 0.72].map(f => X + w * f).sort((a, b) => Math.min(...ropesHere.map(q => Math.abs(q - b)), 1e9) - Math.min(...ropesHere.map(q => Math.abs(q - a)), 1e9))[0];
     const wins = F.windows || [], nW = Math.max(1, Math.floor(w / 190));
-    for (let k = 0; k < nW; k++) { const wx = X + (k + 0.5) * w / nW + (nW === 1 ? w * 0.22 : 0), wy = roofH + bodyH * 0.2, ww = 46, wh = 60; const lit = r() < 0.7; g.fillStyle = lit ? '#e8a84a' : '#141a26'; g.fillRect(wx - ww / 2, wy, ww, wh); if (lit) { const gl = g.createRadialGradient(wx, wy + wh / 2, 4, wx, wy + wh / 2, 70); gl.addColorStop(0, 'rgba(255,190,90,0.5)'); gl.addColorStop(1, 'rgba(255,190,90,0)'); g.fillStyle = gl; g.fillRect(wx - 80, wy - 50, 160, 160); } g.strokeStyle = '#1d140c'; g.lineWidth = 5; g.strokeRect(wx - ww / 2, wy, ww, wh); g.beginPath(); g.moveTo(wx, wy); g.lineTo(wx, wy + wh); g.moveTo(wx - ww / 2, wy + wh / 2); g.lineTo(wx + ww / 2, wy + wh / 2); g.lineWidth = 3; g.stroke(); if (lit) S.lights.push({ x: x + wx - X, y: p.y + (wy - roofH) + wh / 2, col: [1, 0.72, 0.35], r: 150, seed: r() * 9, soft: true }); }
+    for (let k = 0; k < nW; k++) { const wx = X + (k + 0.5) * w / nW + (nW === 1 ? w * 0.22 : 0), wy = roofH + bodyH * 0.12, ww = 46, wh = 60; if (Math.abs(wx - doorX) < 80) continue; const lit = r() < 0.7; g.fillStyle = lit ? '#b86f24' : '#141a26'; g.fillRect(wx - ww / 2, wy, ww, wh); if (lit) { const gl = g.createRadialGradient(wx, wy + wh / 2, 4, wx, wy + wh / 2, 70); gl.addColorStop(0, 'rgba(255,170,70,0.28)'); gl.addColorStop(1, 'rgba(255,190,90,0)'); g.fillStyle = gl; g.fillRect(wx - 80, wy - 50, 160, 160); } g.strokeStyle = '#1d140c'; g.lineWidth = 5; g.strokeRect(wx - ww / 2, wy, ww, wh); g.beginPath(); g.moveTo(wx, wy); g.lineTo(wx, wy + wh); g.moveTo(wx - ww / 2, wy + wh / 2); g.lineTo(wx + ww / 2, wy + wh / 2); g.lineWidth = 3; g.stroke(); if (lit) S.lights.push({ x: x + wx - X, y: p.y + (wy - roofH) + wh / 2, col: [1, 0.72, 0.35], r: 150, seed: r() * 9, soft: true }); }
     const dk = rec?.door ? F.doors.find(d => d._key && d._key.includes(rec.door)) : null, dd = dk || F.doors[i % F.doors.length], dbm = await bitmap(dd.src);
-    if (dbm) { const dh = 150, dw = dbm.width * dh / dbm.height; g.imageSmoothingEnabled = false; g.drawImage(dbm, X + w * 0.28 - dw / 2, H - dh - 2, dw, dh); }
+    if (dbm) { const dh = 160, dw = dbm.width * dh / dbm.height; g.imageSmoothingEnabled = false; g.drawImage(dbm, doorX - dw / 2, H - dh - 2, dw, dh); }
     const signPath = rec?.sign ? (F.signs.find(s => s.includes(rec.sign)) || rec.sign) : F.signs[i % F.signs.length], sbm = signPath && await bitmap(signPath.startsWith('env/') ? signPath : 'env/textures/biome/signs/' + signPath + '.png');
-    if (sbm) { const sh2 = 62, sw = sbm.width * sh2 / sbm.height; g.fillStyle = '#120c08'; g.fillRect(X + w * 0.28 + 44, H - 186, 46, 5); g.drawImage(sbm, X + w * 0.28 + 52, H - 182, sw, sh2); }
+    if (sbm) { const sh2 = 62, sw = sbm.width * sh2 / sbm.height; g.fillStyle = '#120c08'; g.fillRect(doorX + 44, H - 186, 46, 5); g.drawImage(sbm, doorX + 52, H - 182, sw, sh2); }
+    { const [c2, g2] = mk(c.width / AP, c.height / AP); g2.imageSmoothingEnabled = true; g2.imageSmoothingQuality = 'high'; g2.drawImage(c, 0, 0, c2.width, c2.height);   // onto the art-pixel grid
+      g.clearRect(0, 0, c.width, c.height); g.imageSmoothingEnabled = false; g.drawImage(c2, 0, 0, c.width, c.height); }
     S.buildings.push({ r: at.addCanvas(c, 'map'), x: x - 30, y: p.y - 8 - 0, w: w + 60, h: H, top: p.y });
     // the building's canvas top is the ridge (roof line) = walkable; align so the ridge sits on the platform
     S.buildings[S.buildings.length - 1].y = p.y - 7; S.buildings[S.buildings.length - 1].h = H; S.buildings[S.buildings.length - 1].gy = g0.y;
@@ -368,8 +466,13 @@ export function drawBack(rd, M) {
     for (let x = cam.x + off - w; x < vx1; x += w - 1) rd.quad(f.r, x, y, w, h, T4);
     rd.rect(cam.x, y + h - 1, cam.viewW, cam.viewH, T4);
   }
+  if (S.props.far.length) { const f = S.theme.sky.fog, L = S.light, gy = geo.groundY, hz = cam.y + cam.viewH * 0.82;
+    const T = [Math.min(1, f[0] * 0.9 + L[0] * 0.16), Math.min(1, f[1] * 0.9 + L[1] * 0.16), Math.min(1, f[2] * 0.95 + L[2] * 0.18), 1];
+    for (const q of S.props.far) { const x = q.x + cam.x * (1 - q.pf), y = gy + 36 + (hz - gy) * (1 - q.pf); if (x < vx0 - 500 || x > vx1 + 500) continue;
+      const sp = q.s, r = sp.r; if (!r || r.layer < 0) continue; const k = sp.k * q.sc; rd.affine(r, [k * (q.flip ? -1 : 1), 0, 0, k, x, y], -sp.ax, -sp.ay, sp.w, sp.h, T); } }
   if (S.wall) { const s = 510, a = [1, 1, 1, S.wall.alpha]; for (let x = Math.floor(vx0 / s) * s; x < vx1; x += s) for (let y = Math.floor(cam.y / s) * s; y < vy1; y += s) rd.quad(S.wall.r, x, y, s + 0.5, s + 0.5, a); }
   for (const b of S.buildings) if (b.x < vx1 && b.x + b.w > vx0) rd.quad(b.r, b.x, b.y, b.w, b.h);
+  { const ct = S.chainTex, L = S.light, T = [L[0] * 0.6, L[1] * 0.6, L[2] * 0.62, 1]; if (ct && ct.layer >= 0) for (const c of S.chains) { if (c.x < vx0 - 40 || c.x > vx1 + 40) continue; for (let y = c.y1; y < c.y2; y += 32) { const h = Math.min(32, c.y2 - y); rd.quad({ layer: ct.layer, u0: ct.u0, v0: ct.v0, u1: ct.u1, v1: ct.v0 + (ct.v1 - ct.v0) * h / 64 }, c.x - 6, y, 13, h, T); } } }
   drawProps(rd, S.props.back, S, S.theme.backDim ?? 0.56, vx0, vx1, [0.92, 0.97, 1.08]);
   // light pools behind everything solid
   for (const l of S.lights) { if (l.x < vx0 - l.r || l.x > vx1 + l.r) continue; const fl = l.soft ? 1 : 0.85 + 0.15 * Math.sin(G.time * 9 + l.seed) * Math.sin(G.time * 5.3 + l.seed * 2); rd.quad(SHAPES.glow, l.x - l.r, l.y - l.r, l.r * 2, l.r * 2, [l.col[0], l.col[1], l.col[2], 0.36 * fl], null, 1); }
@@ -378,17 +481,16 @@ export function drawTerrain(rd, M) {
   const S = M.scene, cam = G.cam; if (!S) return;
   const vx0 = cam.x, vx1 = cam.x + cam.viewW, vy1 = cam.y + cam.viewH;
   for (const p of S.deep.grounds) { if (p.x2 < vx0 || p.x1 > vx1) continue; const y0 = p.y - 5 + GROUND_H - 1; if (y0 > vy1) continue; for (let x = Math.max(p.x1, Math.floor(vx0 / 510) * 510); x < Math.min(p.x2, vx1); x += 510) { const x0 = Math.max(x, p.x1), w = Math.min(x + 510, p.x2) - x0; for (let y = y0; y < vy1; y += 510) rd.quad(S.deep.r, x0, y, w + 0.5, 510.5); } }
-  for (const c of S.chunks) if (c.x < vx1 && c.x2 > vx0 && c.y < vy1 && c.r.layer >= 0) rd.quad(c.r, c.x, c.y, c.w, c.h);
   const LT = [S.light[0], S.light[1], S.light[2], 1];
-  drawSupports(rd, S, vx0, vx1, LT);
-  for (const q of S.platSprites) { const r = q.s.r; if (!r || r.layer < 0 || q.x < vx0 - 700 || q.x > vx1 + 700) continue; drawPiece(rd, q, LT); }
+  drawSupports(rd, S, vx0, vx1, LT);                     // (behind the ledges they carry)
+  for (const c of S.chunks) if (c.x < vx1 && c.x2 > vx0 && c.y < vy1 && c.r.layer >= 0) rd.quad(c.r, c.x, c.y, c.w, c.h);
   for (const q of S.stairs) { const r = q.s.r; if (!r || r.layer < 0 || q.x < vx0 - 300 || q.x > vx1 + 300) continue; const k = q.h / 80, hw = 128;       // half of the stepped piece, rising toward the higher ground
     const half = { layer: r.layer, u0: q.up ? r.u0 : (r.u0 + r.u1) / 2, u1: q.up ? (r.u0 + r.u1) / 2 : r.u1, v0: r.v0, v1: r.v1 };
     rd.quad(half, q.up ? q.x - hw * k : q.x, q.y - q.h, hw * k, 80 * k, LT); }
   // ropes
   const rt = S.ropeTex, lad = S.ropeKind.startsWith('ladder');
   for (const r of M.geo.ropes) { if (r.x < vx0 - 30 || r.x > vx1 + 30) continue; const w = lad ? 34 : 22;
-    if (r.ladder && S.ladder && S.ladder.r.layer >= 0) { drawLadder(rd, S.ladder, r.x, r.y1 - 6, r.y2 + 12, LT); continue; } for (let y = r.y1 - 4; y < r.y2; y += 64) { const h = Math.min(64, r.y2 - y); rd.quad({ layer: rt.layer, u0: rt.u0, v0: rt.v0, u1: rt.u1, v1: rt.v0 + (rt.v1 - rt.v0) * h / 64 }, r.x - w / 2, y, w, h, [S.light[0], S.light[1], S.light[2], 1]); } }
+    const Lc = S.ladders && S.ladders.get(r); if (Lc) { if (Lc.r.layer >= 0) rd.quad(Lc.r, r.x - Lc.w / 2, r.y1 - 18, Lc.w, Lc.h, LT); continue; } for (let y = r.y1 - 4; y < r.y2; y += 64) { const h = Math.min(64, r.y2 - y); rd.quad({ layer: rt.layer, u0: rt.u0, v0: rt.v0, u1: rt.u1, v1: rt.v0 + (rt.v1 - rt.v0) * h / 64 }, r.x - w / 2, y, w, h, [S.light[0], S.light[1], S.light[2], 1]); } }
   drawProps(rd, S.props.mid, S, 1, vx0, vx1);
   // portals: Velscour's free-standing vortex — rune rings on the ground, nested arcs of light sweeping
   // round a tall ellipse, a bright heart, motes rising

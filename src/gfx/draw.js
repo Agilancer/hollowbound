@@ -3,6 +3,7 @@
 // attacks, a lift and lean-back for casts, recoil when hurt, a topple on death.
 import { G, clamp } from '../state.js';
 import { SHAPES } from './fx.js';
+import { light } from './light.js';
 import { heroSprite, slimeFrame, peopleFrame, sheetPose } from './sprites.js';
 import { dropTo } from '../game/body.js';
 import { rarityColor } from '../game/items.js';
@@ -11,6 +12,17 @@ const M = [1, 0, 0, 1, 0, 0], TINT = [1, 1, 1, 1], FL = [1, 1, 1, 0];
 const sstep = (t) => t * t * (3 - 2 * t);
 const OUT_GREEN = [0.25, 1, 0.35], OUT_BLUE = [0.3, 0.6, 1], OUT_RED = [1, 0.18, 0.15], OUT_GREY = [0.62, 0.6, 0.58], OUT_GOLD = [1, 0.78, 0.25], OT = [1, 1, 1, 1], OF = [0, 0, 0, 1];
 const OX = [1, 0.7, 0, -0.7, -1, -0.7, 0, 0.7], OY = [0, 0.7, 1, 0.7, 0, -0.7, -1, -0.7];
+const GH_N = 6, GH_EVERY = 0.03, GH_LIFE = 0.2, GT = [1, 1, 1, 1], GF = [1, 1, 1, 0.85];
+/** Afterimages while a.ghostUntil is ahead of the clock (dashes, leaps): copies of this frame's transform,
+ *  replayed as fading silhouettes in a.ghostCol behind the actor. */
+function ghosts(rd, a, r, sp) {
+  const now = G.time, live = (a.ghostUntil || 0) > now;
+  if (!a._gh) { if (!live) return; a._gh = []; for (let i = 0; i < GH_N; i++) a._gh.push({ m: [0, 0, 0, 0, 0, 0], t: -9, r: null }); a._ghI = 0; a._ghT = -9; }
+  if (live && now - a._ghT >= GH_EVERY) { const g = a._gh[a._ghI]; a._ghI = (a._ghI + 1) % GH_N; a._ghT = now; for (let k = 0; k < 6; k++) g.m[k] = M[k]; g.t = now; g.r = r; }
+  const c = a.ghostCol || [0.6, 0.8, 1];
+  GF[0] = c[0]; GF[1] = c[1]; GF[2] = c[2];
+  for (const g of a._gh) { const age = now - g.t; if (age > GH_LIFE || !g.r || age < 0.012) continue; GT[3] = (1 - age / GH_LIFE) * 0.6; rd.affine(g.r, g.m, -sp.ax, -sp.ay, sp.w, sp.h, GT, GF, 0.55); }
+}
 
 export function drawShadow(rd, a) {
   const b = a.body; let gy = b.y;
@@ -53,7 +65,7 @@ export function drawActor(rd, a, light) {
     else if (!sp.slime) { rot = -dir * sstep(u) * 1.3; sy *= 1 - u * 0.25; alpha *= Math.max(0, 1 - Math.max(0, a.deadT - 0.5) * 1.8); }
     else alpha *= Math.max(0, 1 - Math.max(0, a.deadT - 0.4) * 2.5);
   }
-  if (a.inv > 0 && a.kind === 'hero' && !a.dead && a.hurtInv) alpha *= 0.55 + 0.35 * Math.sin(t * 30);
+  const blink = a.inv > 0 && a.kind === 'hero' && !a.dead && a.hurtInv && Math.floor(t * 10) % 2 === 0;      // hurt: a white blink at 10 Hz, never see-through
   const c = Math.cos(rot), s = Math.sin(rot), kx = dir * sx * k, ky = sy * k;
   M[0] = c * kx; M[1] = s * kx; M[2] = -s * ky; M[3] = c * ky; M[4] = b.x + ox; M[5] = b.y - lift;
   const fz = a.status.freeze > 0, dk = a.dead && a.kind === 'mob' ? 0.55 : 1;
@@ -63,16 +75,19 @@ export function drawActor(rd, a, light) {
     rd.quad(SHAPES.glow, b.x - gs / 2, b.y - a.h * 0.5 - gs / 2 - lift, gs, gs, [g[0], g[1], g[2], 0.42 * alpha], null, 1);
   }
   let flash = null;
-  if (a.flash > 0) { FL[0] = a.flashCol ? a.flashCol[0] : 1; FL[1] = a.flashCol ? a.flashCol[1] : 1; FL[2] = a.flashCol ? a.flashCol[2] : 1; FL[3] = Math.min(a.flashCol ? 0.5 : 0.8, a.flash * (a.flashCol ? 1.1 : 1.9)); flash = FL; }
+  if (a.flash > 0) { const hero = a.kind === 'hero', fc = hero ? null : a.flashCol;          // heroes flash a brief white, never a colour wash
+    FL[0] = fc ? fc[0] : 1; FL[1] = fc ? fc[1] : 1; FL[2] = fc ? fc[2] : 1; FL[3] = hero ? Math.min(0.22, a.flash * 1.1) : a.boss ? Math.min(0.14, a.flash) : Math.min(fc ? 0.5 : 0.8, a.flash * (fc ? 1.1 : 1.9)); flash = FL; }
+  if (blink && (!flash || FL[3] < 0.25)) { FL[0] = FL[1] = FL[2] = 1; FL[3] = 0.25; flash = FL; }
   // outline: the same sprite as a flat silhouette, nudged eight ways behind the real one
   // monsters are outlined only once they matter: hunting you, or close by (grey: far beneath you; gold: elites and bosses)
   const P = G.player, mobOn = a.kind !== 'mob' || a.aggro || a.boss || (P && Math.abs(a.x - P.x) < 560 && Math.abs(a.y - P.y) < 400);
   if (G.settings.outlines && !a.dead && a.kind !== 'npc' && mobOn) {
     const oc = a.kind === 'mob' ? (a.boss || a.elite ? OUT_GOLD : P && a.lvl < P.lvl - 6 ? OUT_GREY : OUT_RED) : a.team === 2 ? OUT_RED : a.isPlayer || (a.owner && a.owner.isPlayer) ? OUT_GREEN : OUT_BLUE, d = 1.6, x0 = M[4], y0 = M[5];
-    OT[3] = alpha * 0.95; OF[0] = oc[0]; OF[1] = oc[1]; OF[2] = oc[2];
+    OT[3] = alpha >= 0.99 ? 0.95 : alpha * alpha * alpha * 0.45; OF[0] = oc[0]; OF[1] = oc[1]; OF[2] = oc[2];          // (8 stacked copies: a blinking body must not leave a solid silhouette)
     for (let i = 0; i < 8; i++) { M[4] = x0 + OX[i] * d; M[5] = y0 + OY[i] * d; rd.affine(r, M, -sp.ax, -sp.ay, sp.w, sp.h, OT, OF, 0); }
     M[4] = x0; M[5] = y0;
   }
+  if (a._gh || a.ghostUntil > G.time) ghosts(rd, a, r, sp);
   rd.affine(r, M, -sp.ax, -sp.ay, sp.w, sp.h, TINT, flash, 0);
   a._top = b.y - lift - a.h * (a.scale > 1 ? 1 : 1) - 6;     // where bars and bubbles sit
 }
@@ -86,13 +101,14 @@ export function drawOverlay(rd, a) {
     if (a.barT > 0 || a.boss || a.elite) {
       const w = clamp(a.w * 1.1, 44, 150), f = clamp(a.hp / a.maxHp, 0, 1), x = b.x - w / 2, y = top - 8;
       rd.rect(x - 1.5, y - 1.5, w + 3, 8, [0, 0, 0, 0.75]); rd.rect(x, y, w * f, 5, a.elite ? [1, 0.72, 0.15, 1] : [0.86, 0.14, 0.12, 1]);
-      if (G.settings.names || a.elite) T.draw(rd, T.tag('Lv.' + a.lvl + ' ' + a.name, a.elite ? '#ffc04a' : a.lvl > G.player.lvl + 4 ? '#ff7a6a' : '#e8e0d0'), b.x, y - 26, Math.min(1, a.barT + (a.elite ? 1 : 0)));
+      if ((G.settings.names || a.elite) && !(a.boss && G.bossFight)) T.draw(rd, T.tag('Lv.' + a.lvl + ' ' + a.name, a.elite ? '#ffc04a' : a.lvl > G.player.lvl + 4 ? '#ff7a6a' : '#e8e0d0'), b.x, y - 26, Math.min(1, a.barT + (a.elite ? 1 : 0)));
     }
   } else if (a.kind === 'hero') {
     const col = a.isPlayer ? '#ffe9a0' : a.inParty ? '#9fd0ff' : a.team === 2 ? '#ff8a7a' : a.fake && a.fake.bad ? '#e8d0d0' : '#ffffff';
-    // strangers' names only close by, guild lines only for you and your party: the street stays readable
+    // strangers' names only close by, guild lines only for you and your party: the street stays readable;
+    // in a boss fight only you keep a tag (the party frames name the rest), so tags never tower over the fight
     const P = G.player, dx = P ? Math.abs(b.x - P.x) : 0, mine = a.isPlayer || a.inParty || a.team === 2;
-    if (!mine && dx > 420) return overlaySay(rd, a, top);
+    if (!mine && dx > 420 || G.bossFight && !a.isPlayer) return overlaySay(rd, a, top);
     const e = T.tag(a.name, col, mine && a.guild ? '<' + a.guild + '>' : '', a.guildColor || '#c9b27a'), na = mine ? 1 : Math.min(1, (420 - dx) / 120);
     let ty = b.y + 5; if (e) { const tags = G._tags || (G._tags = []); for (let k = 0; k < 3; k++) { if (tags.some(q => Math.abs(q[0] - b.x) < (q[2] + e.w) / 2 && Math.abs(q[1] - ty) < 20)) ty += 22; else break; } tags.push([b.x, ty, e.w]); }
     T.draw(rd, e, b.x, ty, a.alpha * na);
@@ -111,7 +127,7 @@ export function drawOverlay(rd, a) {
 }
 // speech bubbles: NPCs, you and your party always; at most two strangers at once, and none crowding you mid-fight
 function overlaySay(rd, a, top) {
-  if (!a.say) return;
+  if (!a.say || a.boss && G.bossFight) return;            // (a boss's lines are the HUD's subtitle in a fight)
   const T = G.text, b = a.body;
   if (a.kind === 'hero' && a.fake && !a.inParty) { const P = G.player; if ((G._bub || 0) >= 2 || (G._fight && P && Math.abs(b.x - P.x) < 150)) return; G._bub = (G._bub || 0) + 1; }
   const e = T.bubble(a.say, a.sayKind);
@@ -121,9 +137,25 @@ function overlaySay(rd, a, top) {
 /** A dropped item or coin pile. */
 export function drawDrop(rd, d) {
   const bob = d.landed ? Math.sin(G.time * 3 + d.seed) * 3 : 0, al = d.t < 2 ? d.t / 2 : 1;
-  if (d.kind === 'gold') { const n = d.amount > 200 ? 3 : d.amount > 40 ? 2 : 1; for (let i = 0; i < n; i++) rd.quad(SHAPES.coin, d.x - 8 + (i - (n - 1) / 2) * 9, d.y - 17 - bob - (i % 2) * 4, 16, 16, [1, 1, 1, al]); return; }
+  if (d.kind === 'gold') {
+    const n = d.amount > 200 ? 3 : d.amount > 40 ? 2 : 1; for (let i = 0; i < n; i++) rd.quad(SHAPES.coin, d.x - 8 + (i - (n - 1) / 2) * 9, d.y - 17 - bob - (i % 2) * 4, 16, 16, [1, 1, 1, al]);
+    const tw = Math.sin(G.time * 2.3 + d.seed * 7); if (tw > 0.93) { const k = (tw - 0.93) / 0.07, sz = 18 * k; rd.quad(SHAPES.mote, d.x - 4 - sz / 2, d.y - 24 - bob - sz / 2, sz, sz, [1, 0.95, 0.7, al * k], null, 1); }
+    return;
+  }
   const c = d.color;
-  if (d.rarity >= 2) { const gs = 46 + d.rarity * 8; rd.quad(SHAPES.glow, d.x - gs / 2, d.y - 14 - gs / 2 - bob, gs, gs, [c[0], c[1], c[2], 0.5 * al], null, 1); { const ph = 90 + d.rarity * 30, pa = (0.32 + d.rarity * 0.07) * (0.8 + 0.2 * Math.sin(G.time * 4 + d.seed)); rd.quad(SHAPES.pillar, d.x - 9, d.y - ph, 18, ph, [c[0], c[1], c[2], pa * al], null, 1); } }
+  if (d.rarity >= 2) {
+    // the better the find, the louder it calls: a pulsing ring on the ground, a beam of its colour, sparks climbing it
+    const t = G.time + d.seed, pu = 0.75 + 0.25 * Math.sin(t * 4), gs = 46 + d.rarity * 8;
+    rd.quad(SHAPES.glow, d.x - gs / 2, d.y - 14 - gs / 2 - bob, gs, gs, [c[0], c[1], c[2], 0.5 * al], null, 1);
+    if (d.landed) { const rw = (60 + d.rarity * 14) * (0.9 + 0.1 * Math.sin(t * 3)); rd.quad(SHAPES.wave, d.x - rw / 2, d.y - 8, rw, 16, [c[0], c[1], c[2], 0.7 * al * pu], null, 1); }
+    if (d.rarity >= 3 && d.landed) {
+      const H = d.rarity >= 4 ? 320 : 220, k = Math.min(1, (75 - d.t) * 2);
+      rd.quad(SHAPES.pillar, d.x - 22, d.y - H * k, 44, H * k, [c[0], c[1], c[2], 0.28 * al * pu], null, 1);
+      rd.quad(SHAPES.pillar, d.x - 6, d.y - H * k, 12, H * k, [Math.min(1, c[0] * 0.5 + 0.5), Math.min(1, c[1] * 0.5 + 0.5), Math.min(1, c[2] * 0.5 + 0.5), 0.6 * al], null, 1);
+      for (let i = 0; i < 3; i++) { const u = ((t * 0.45 + i / 3) % 1), sz = 12 * (1 - u); rd.quad(SHAPES.mote, d.x - sz / 2 + Math.sin(t * 3 + i * 2) * 8, d.y - 10 - u * H * 0.8 - sz / 2, sz, sz, [c[0], c[1], c[2], al * (1 - u)], null, 1); }
+    }
+    light(d.x, d.y - 30, 90 + d.rarity * 30, c, 0.3 * al * pu);
+  }
   const m = [Math.cos(d.rot), Math.sin(d.rot), -Math.sin(d.rot), Math.cos(d.rot), d.x, d.y - 14 - bob];
   if (d.icon && d.icon.layer >= 0) rd.affine(d.icon, m, -13, -13, 26, 26, [1, 1, 1, al]);
   else rd.affine(SHAPES.shard, m, -6, -12, 12, 24, [c[0], c[1], c[2], al]);

@@ -5,6 +5,8 @@ import { ELEM } from '../data/velscour/elem.js';
 import { BEST } from '../game/bestiary.js';
 import { h, U, clear, sfx, btn, toggle, titleCase, loadImg } from './dom.js';
 import { defineWin } from './windows.js';
+import { tickerClear, tickHeadline } from './ticker.js';
+import { rumble } from '../core/input.js';
 
 // ------------------------------------------------------------------ bestiary
 const GROUP = { set1: 'Old Foes', set2: 'The Restless', set3: 'Horrors Abroad', va: 'Named & Notable', slimes: 'Slimes', castle: 'Thornwall', depths_edge: "Depth's Edge", dungeon_horrors: 'Dungeon Horrors', breach: 'The Breach', phobos: 'Phobos', sand: 'The Sands', sand2: 'Deep Sands', sea_of_sand: 'Sea of Sand', heavenly: 'The Heavens', air: 'Things of the Air', familiars: 'Familiars', minions: 'Minions' };
@@ -51,6 +53,9 @@ defineWin('bestiary', {
 // ------------------------------------------------------------------ settings
 const KEYS = [['Move', '← → / A D'], ['Climb, enter portals', '↑ / W'], ['Drop down', '↓ + Jump'], ['Jump', 'Space / Alt / K'], ['Attack', 'X / Ctrl / J'], ['Skills', '1 – 8'], ['Potions', 'Q life · E mana'], ['Talk, use', 'F'], ['Pick up loot', 'Z'], ['Auto-play', 'T'], ['Chat', 'Enter'],
   ['Bag · Hero · Skills', 'I · C · V'], ['Quests · Map · Party', 'L · M · P'], ['Guild · Bestiary', 'G · B'], ['Close / Menu', 'Esc']];
+const PADKEYS = [['Move, climb', 'Left stick / D-pad'], ['Enter portals', 'Up'], ['Jump · Drop down', 'A · Down + A'], ['Attack', 'X'], ['Talk, use, loot', 'Y'], ['Skills 1 – 4', 'B · RB · RT · LT'], ['Skills 5 – 8', 'hold LB + the same'],
+  ['Potions', 'Right stick ↑ life · ↓ mana'], ['Pick up loot', 'R3 (or Y)'], ['Auto-play', 'Back / Select'], ['Menu', 'Start']];
+const WINS = [['inv', 'Bag'], ['char', 'Hero'], ['skills', 'Skills'], ['quests', 'Quests'], ['map', 'Map'], ['party', 'Party'], ['guild', 'Guild'], ['bestiary', 'Bestiary']];
 let se = {};
 defineWin('menu', {
   title: 'Menu', icon: 'settings', pos: [0.5, 0.42], pause: true,
@@ -65,13 +70,18 @@ defineWin('menu', {
         toggle('Show names over heads', () => S.names, (v) => { S.names = v; keep(); }),
         toggle('Damage numbers', () => S.dmgNumbers, (v) => { S.dmgNumbers = v; keep(); }),
         toggle('Character outlines (O): green you, blue players, red enemies', () => S.outlines !== false, (v) => { S.outlines = v; keep(); }),
+        toggle('Notice bar: messages, quests and WARNINGs crawl across the top', () => S.ticker !== false, (v) => { S.ticker = v; keep(); if (!v) tickerClear(); }),
+        h('label.slider', h('span', 'Notice bar size'), h('input', { type: 'range', min: 70, max: 160, step: 5, value: Math.round((S.tickerSize || 1) * 100), oninput: (e) => { S.tickerSize = e.target.value / 100; e.target.nextSibling.textContent = e.target.value + '%'; keep(); }, onchange: () => tickHeadline('Notice bar', 'This is how big the bar reads now.', 'info') }), h('output', Math.round((S.tickerSize || 1) * 100) + '%')),
+        toggle('Controller rumble', () => S.rumble !== false, (v) => { S.rumble = v; keep(); if (v) rumble(0.4, 0.6, 200); }),
         h('div.row', h('span', 'Quality'), h('div.seg', [['High', 1], ['Low', 0]].map(([l, v]) => h('button.tab' + ((S.quality >= 1) === (v >= 1) ? '.on' : ''), { type: 'button', onclick: () => { S.quality = v; keep(); sfx('ui_click'); dispatchEvent(new Event('resize')); this.refresh(); } }, l)))),
         h('div.sec-h', 'Game'),
         h('div.col', btn('Resume', () => U.closeWin('menu'), 'primary wide'), btn('Save now', () => { g.save(); U.toast('Game saved.'); }, 'wide'),
           btn('Change hero', () => { g.save(); U.closeAll(); U.toTitle(false, true); }, 'wide'),
           btn('Return to title', () => { g.save(); U.closeAll(); U.toTitle(); }, 'wide'),
           btn('Delete this hero…', () => U.confirm({ title: 'Delete this hero?', text: `${G.char.name}, level ${G.char.lvl}, will be erased from this device for good. Your other heroes are kept.`, yes: 'Delete forever', danger: true }, () => { g.deleteSave(); U.closeAll(); U.toTitle(true); }), 'wide danger'))),
-      h('div.set-col', h('div.sec-h', 'Controls'), h('table.keys', KEYS.map(([a, k]) => h('tr', h('td', a), h('td', k)))),
-        h('p.note', 'Gamepad: stick or d-pad to move, A jump, X attack, B/Y/LB/RB skills, LT potion. On a phone: the left stick moves (push up to climb or enter), the right-hand ring holds your skills.'))));
+      h('div.set-col', h('div.sec-h', 'Windows'), h('div.win-jump', WINS.map(([id, label]) => btn(label, () => { U.closeWin('menu'); U.openWin(id); }, 'sm'))),
+        h('div.sec-h', 'Controls'), h('table.keys', KEYS.map(([a, k]) => h('tr', h('td', a), h('td', k)))),
+        h('div.sec-h', 'Controller'), h('table.keys.padkeys', PADKEYS.map(([a, k]) => h('tr', h('td', a), h('td', k)))),
+        h('p.note', 'In menus: the d-pad or stick moves between buttons, A presses, B goes back, Y shows an item\'s options, LB / RB switch tabs, the right stick scrolls. On a phone: put your thumb down anywhere on the left to move (push up to climb or enter); the right-hand ring holds attack, jump and your skills.'))));
   },
 });

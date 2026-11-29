@@ -51,3 +51,20 @@ def hang_anchor(sid):
 
 def wall_anchor(sid):
     s = BY_ID[sid]; return [s['rect'][2] // 2, s['rect'][3] // 2]
+
+# ---- the platform-topper kits (sheets 041-070) and the pixel materials (071-090): assets/newgfx/Hollowbound_*
+_TK = os.path.join(ASSETS, 'newgfx', 'Hollowbound_Platform_Toppers_041-070')
+_MT = os.path.join(ASSETS, 'newgfx', 'Hollowbound_400_Unique_Pixel_Materials_071-090')
+TOPPER_KITS, MATERIALS = {}, {}
+if os.path.isdir(_TK):
+    for s in json.load(open(os.path.join(_TK, 'atlas.json')))['sheets']:
+        num = os.path.basename(s['texture'])[:3]
+        TOPPER_KITS[num] = {a['name']: {**a, 'src': os.path.relpath(os.path.join(_TK, s['texture']), ASSETS)} for a in s['assets']}
+if os.path.isdir(_MT):
+    for s in json.load(open(os.path.join(_MT, 'atlas.json')))['sheets']:
+        for p in s['pieces']:
+            MATERIALS[p['id'].split('_')[0] + '_' + p['id'][-2:]] = {**p, 'kind': s['kind'], 'src': os.path.relpath(os.path.join(_MT, s['file']), ASSETS)}
+
+def frame_crop(src, frame):
+    x, y, w, h = frame
+    return image(src).crop((x, y, x + w, y + h))

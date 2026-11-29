@@ -21,18 +21,25 @@ and furnish its hall, and settle things in the Pit.
 
 ## Controls
 
-| | Keyboard | Touch |
-|---|---|---|
-| Move / climb | Arrows or WASD | left stick |
-| Jump (Down+Jump drops through) | Space / Alt | Jump |
-| Attack | X / Ctrl | Attack |
-| Skills | 1-8 | skill arc |
-| Potions | Q / E | potion buttons |
-| Enter portal | Up | stick up |
-| Talk / interact | F | Talk |
-| Loot | Z (or walk over it) | walk over it |
-| Auto-play | T | AUTO |
-| Bag / Hero / Skills / Quests / Map / Party / Guild / Bestiary | I C V L M P G B | menu row |
+| | Keyboard | Controller | Touch |
+|---|---|---|---|
+| Move / climb | Arrows or WASD | left stick / d-pad | floating stick (thumb down anywhere on the left) |
+| Jump (Down+Jump drops through) | Space / Alt | A | Jump |
+| Attack | X / Ctrl | X | Attack |
+| Skills | 1-8 | B · RB · RT · LT (hold LB for 5-8) | skill arc (page toggle for 5-8) |
+| Potions | Q / E | right stick up / down | potion buttons |
+| Enter portal | Up | up | stick up |
+| Talk / interact | F | Y | Talk |
+| Loot | Z (or walk over it) | Y or R3 (or walk over it) | walk over it |
+| Auto-play | T | Back / Select | AUTO |
+| Menu (and every window from it) | Esc | Start | ⚙ |
+| Bag / Hero / Skills / Quests / Map / Party / Guild / Bestiary | I C V L M P G B | Start → Windows | menu row |
+
+With a controller, menus are driven by the pad too: the d-pad moves a focus ring between buttons, A presses,
+B goes back, Y opens an item's options, LB / RB switch tabs and the right stick scrolls. The HUD shows the pad's
+button glyphs while it is in hand, and it rumbles on heavy hits.
+
+Messages, quest news and boss WARNINGs crawl along the notice bar across the top of the screen (Settings: on/off, size).
 
 ## Run it locally
 

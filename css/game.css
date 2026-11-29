@@ -172,6 +172,21 @@ h3,h4{font-family:var(--head);font-weight:700;margin:0;letter-spacing:.04em}
 .boss-bar{position:relative;height:20px;background:#09080c;border:1px solid #000;box-shadow:0 0 0 1px #a8793a,0 0 0 2px #000,0 0 18px rgba(180,20,10,.5);border-radius:3px;overflow:hidden}
 .boss-bar i{position:absolute;left:0;top:0;bottom:0;width:var(--w,100%);background:#8f1410 url(../assets/ui/kit/bar_foe.webp) center/100% 100%;transition:width .25s}
 .boss-bar span{position:absolute;inset:0;display:grid;place-items:center;font:700 12px var(--body);text-shadow:0 0 3px #000,0 1px 1px #000}
+/* boss cast bar (game/raid.js): orange for a telegraphed ability, violet with a break meter for a great cast to interrupt */
+.boss-cast{position:relative;margin:4px auto 0;width:78%;height:15px;background:#0b0a0e;border:1px solid #000;box-shadow:0 0 0 1px #8a6a3a;border-radius:2px;overflow:hidden}
+.boss-cast i{position:absolute;left:0;top:0;bottom:0;width:var(--w,0%);background:linear-gradient(#ffcf6a,#e0801a 55%,#9a4a08)}
+.boss-cast em{position:absolute;left:0;bottom:0;height:4px;width:var(--w,0%);background:#fff;box-shadow:0 0 6px #fff}
+.boss-cast b{position:absolute;left:8px;top:0;bottom:0;display:flex;align-items:center;font:700 11px var(--head);letter-spacing:.06em;color:#fff;text-shadow:0 0 3px #000,0 1px 1px #000}
+.boss-cast span{position:absolute;right:7px;top:0;bottom:0;display:flex;align-items:center;font:700 11px var(--body);color:#fff;text-shadow:0 1px 2px #000}
+.boss-cast.kick{box-shadow:0 0 0 1px #b07aff,0 0 14px rgba(160,90,255,.7);animation:bcKick .5s ease-in-out infinite alternate}
+.boss-cast.kick i{background:linear-gradient(#d9b6ff,#8a4ae0 55%,#4a1a8a)}
+@keyframes bcKick{to{box-shadow:0 0 0 1px #d8b8ff,0 0 22px rgba(190,120,255,.95)}}
+.boss-info{margin-top:3px;font:600 11.5px var(--body);color:#e8d6c0;text-shadow:0 1px 2px #000,0 0 6px #000;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.boss-info:empty{display:none}.boss-info i{font-style:normal;margin:0 6px;color:#8a7a68}
+.boss-info b.enr{color:#ff5a3a}.boss-info b.ward{color:#ffd86a}.boss-info b.exp{color:#ffe9a0;text-shadow:0 0 8px #ff9a2a,0 1px 2px #000}
+#boss.warded .boss-bar{box-shadow:0 0 0 1px #ffd86a,0 0 0 2px #000,0 0 22px rgba(255,210,90,.7)}
+.raid-mark{margin:6px auto 0;display:inline-block;padding:3px 10px;border:1px solid #b07aff;border-radius:3px;background:rgba(60,20,90,.78);font:700 12.5px var(--body);color:#f0dcff;text-shadow:0 1px 2px #000;animation:bcKick .45s ease-in-out infinite alternate}
+body.touch .boss-cast{height:12px}body.touch .boss-cast b,body.touch .boss-cast span{font-size:9.5px}body.touch .boss-info{font-size:10px}body.touch .raid-mark{font-size:10.5px}
 
 #toasts{left:50%;top:calc(96px + var(--st));transform:translateX(-50%);display:flex;flex-direction:column;align-items:center;gap:5px;z-index:9;pointer-events:none;width:min(560px,92vw)}
 .toast{padding:5px 16px;max-width:100%;text-align:center;font-size:14.5px;font-weight:500;color:var(--bone);background:linear-gradient(90deg,transparent,rgba(10,8,14,.86) 14%,rgba(10,8,14,.86) 86%,transparent);text-shadow:0 1px 2px #000;animation:toastin .25s ease-out;transition:opacity .45s,transform .45s}
@@ -659,6 +674,84 @@ body.touch #dialog{bottom:calc(var(--xph) + 44px + var(--sb))}
 }
 @media (prefers-reduced-motion:reduce){ .embers,.fog{animation:none} .embers{display:none} #auto.on .auto-rune,.badge,.wm-node.here{animation:none} #flourish.show{animation-duration:2.3s} }
 
+/* ============================================================== notice bar, gamepad glyphs, touch (ui/ticker.js, ui/padnav.js, ui/touch.js) */
+/* the notice bar pushes the HUD's top row down while it is showing (--tkh is set by ticker.js) */
+#mm,#buffs,#tracker,#party,#boss,#away,#toasts{translate:0 var(--tkh,0px);transition:translate .22s cubic-bezier(.2,.9,.3,1.15)}
+body.touch #menu{translate:0 var(--tkh,0px);transition:translate .22s cubic-bezier(.2,.9,.3,1.15)}
+.win-jump{display:flex;flex-wrap:wrap;gap:5px}.win-jump .btn{flex:1 0 22%}
+/* gamepad button glyphs replace the key letters while a controller is in hand (body.pad) */
+.pk{display:none;position:absolute;left:1px;top:1px;min-width:16px;height:16px;padding:0 3px;border-radius:8px;font:800 9.5px/16px var(--body);text-align:center;color:#111;background:#9c958a;box-shadow:0 0 0 1px rgba(0,0,0,.85);pointer-events:none;z-index:2;white-space:nowrap}
+.pk small{font-size:7.5px;margin-right:1px;opacity:.75}
+.pk[data-g=A]{background:#62c050;color:#071a03}.pk[data-g=B]{background:#e0503f;color:#2a0300}.pk[data-g=X]{background:#4d93e0;color:#020f22}.pk[data-g=Y]{background:#ecc63e;color:#2a1f00}
+.pk[data-g=LB],.pk[data-g=RB],.pk[data-g=LT],.pk[data-g=RT],.pk[data-g=Back],.pk[data-g=Start]{border-radius:4px;background:linear-gradient(#d9d2c4,#8c8578)}
+.pk[data-g="R↑"],.pk[data-g="R↓"],.pk[data-g="↑"]{border-radius:50%;background:radial-gradient(circle at 40% 35%,#e6dfd2,#7c766b);min-width:18px}
+body.pad .pk{display:block}body.pad #hint .pk{display:inline-block;position:static;margin-right:5px;vertical-align:1px}
+body.pad .key,body.pad .mbtn .mk,body.pad #hint kbd.kb{display:none}
+#auto .pk{left:auto;right:2px;top:2px}.pot .pk{left:auto;right:-3px;top:-5px}
+/* holding LB brings skills 5-8 forward on the bar */
+body.pad-lb #bar .slot.pg1{opacity:.45;filter:saturate(.4)}
+body.pad-lb #bar .slot.pg2{box-shadow:0 0 0 2px var(--gold),0 0 12px rgba(246,207,106,.6)}
+body.pad-lb #bar .slot.pg2 .pk small{display:none}
+/* iOS: no long-press callouts or magnifier on the game */
+html,body,#ui{-webkit-touch-callout:none}
+#ui img,#ui canvas{-webkit-touch-callout:none;-webkit-user-select:none;user-select:none}
+/* touch: a bigger zone for the floating stick (it sits under the HUD's own buttons, z 4), bigger buttons, a press ring */
+body.touch #stick{width:calc(200px + var(--sl));height:min(62%,330px);z-index:4}
+#stick .stick-base{transition:opacity .2s;opacity:.55}
+#stick.held .stick-base{opacity:1;transition:none}
+body.touch #chat{left:calc(206px + var(--sl))}
+body.touch #pad{width:270px;height:262px}
+.t-atk{width:92px!important;height:92px!important;right:66px;bottom:62px}
+/* (centres: attack at (66,62); the four skills on a 112 arc around it, 28 degrees apart; the small ones on a 170 arc) */
+.t-jump{width:70px;height:70px;right:196px;bottom:44px}
+.t-sk{width:50px!important;height:50px!important}
+.t-sk.k0{right:168px;bottom:108px}.t-sk.k1{right:135px;bottom:150px}.t-sk.k2{right:85px;bottom:172px}.t-sk.k3{right:31px;bottom:169px}
+.t-o{width:44px;height:44px}
+.t-o.o0{right:236px;bottom:88px}.t-o.o1{right:212px;bottom:150px}.t-o.o2{right:166px;bottom:200px}.t-o.o3{right:104px;bottom:228px}.t-o.o5{right:37px;bottom:229px;width:52px;height:52px}
+.tb.held{outline:2px solid rgba(246,207,106,.95);outline-offset:1px;animation:tbping .34s ease-out}
+@keyframes tbping{from{outline-offset:0;outline-color:rgba(255,236,170,1)}to{outline-offset:9px;outline-color:rgba(246,207,106,0)}}
+@media (max-height:440px){
+  body.touch #pad{transform:scale(.9);transform-origin:100% 100%}
+}
+@media (orientation:portrait) and (max-width:420px){ body.touch #stick{width:160px}body.touch #pad{transform:scale(.86);transform-origin:100% 100%} }
+@media (prefers-reduced-motion:reduce){ .tb.held{animation:none} #mm,#buffs,#tracker,#party,#boss,#away,#toasts,body.touch #menu{transition:none} }
+
+/* ---- hit combo (hud.js): right of centre, under the boss bar; pops on every hit, a draining timer underneath */
+#combo { position: fixed; right: calc(12px + env(safe-area-inset-right, 0px)); top: 34%; z-index: 12; pointer-events: none; text-align: right;
+  font-family: Cinzel, Georgia, serif; color: #f4e3a6; text-shadow: 0 2px 0 #000, 0 0 12px rgba(0,0,0,.8); transform-origin: 100% 50%; }
+#combo.hide { display: none; }
+#combo b { display: block; font-size: 54px; font-weight: 900; line-height: .9; letter-spacing: -.02em; }
+#combo small { display: block; font-size: 12px; letter-spacing: .32em; font-weight: 700; color: #dcbf6a; }
+#combo i { display: block; height: 3px; margin-top: 4px; margin-left: auto; width: var(--w, 100%); max-width: 120px; background: linear-gradient(90deg, transparent, #dcbf6a); }
+#combo[data-tier="2"] b { color: #ffc458; } #combo[data-tier="3"] b { color: #ff8a3a; text-shadow: 0 2px 0 #000, 0 0 18px rgba(255,110,30,.7); }
+#combo[data-tier="4"] b { color: #ff4a2e; text-shadow: 0 2px 0 #000, 0 0 24px rgba(255,60,20,.9); }
+#combo.pop b { animation: comboPop .18s cubic-bezier(.2,1.6,.4,1); }
+@keyframes comboPop { from { transform: scale(1.35); } to { transform: scale(1); } }
+body.touch #combo b { font-size: 38px; } body.touch #combo { top: 26%; }
+@media (prefers-reduced-motion: reduce) { #combo.pop b { animation: none; } }
+
+/* ---- critic pass: bigger cast bar, a loud INTERRUPT call, the centre warning */
+.boss-cast{height:21px}
+.boss-cast b{font-size:15px;left:10px}
+.boss-cast span{font-size:14px}
+.boss-cast.kick{border-color:#e6d2ff;box-shadow:0 0 0 2px #b07aff,0 0 20px rgba(170,100,255,.9)}
+.boss-cast.kick b{left:118px}
+.boss-cast.kick::before{content:'\26E8  INTERRUPT';position:absolute;z-index:2;left:0;top:0;bottom:0;width:108px;display:flex;align-items:center;justify-content:center;
+  font:900 12px var(--head);letter-spacing:.14em;color:#1a0630;background:linear-gradient(#f2e2ff,#c29aff);clip-path:polygon(0 0,92% 0,100% 50%,92% 100%,0 100%);animation:tkBlink2 .6s steps(1,end) infinite}
+@keyframes tkBlink2{50%{background:linear-gradient(#ffffff,#e8d4ff)}}
+body.touch .boss-cast{height:16px}body.touch .boss-cast b,body.touch .boss-cast span{font-size:12px}body.touch .boss-cast.kick b{left:92px}body.touch .boss-cast.kick::before{width:84px;font-size:9.5px}
+#callout{position:fixed;left:50%;top:calc(118px + var(--st, 0px));transform:translateX(-50%);z-index:13;pointer-events:none;text-align:center;white-space:nowrap}
+#callout.hide{display:none}
+#callout b{display:block;font:900 32px var(--head);letter-spacing:.08em;color:#ffd23a;text-shadow:0 2px 0 #000,0 0 14px rgba(255,40,10,.85),0 0 2px #000}
+#callout span{display:block;margin-top:2px;font:700 17px var(--body);color:#fff;text-shadow:0 1px 2px #000,0 0 8px #000}
+#callout.go b{animation:callIn .35s cubic-bezier(.2,1.5,.4,1)}
+@keyframes callIn{from{transform:scale(1.6);opacity:0}to{transform:scale(1);opacity:1}}
+body.touch #callout b{font-size:22px}body.touch #callout span{font-size:13px}body.touch #callout{top:calc(96px + var(--st, 0px))}
+#chat.under:not(.open){opacity:.2}
+#chat .chat-log{background:linear-gradient(180deg,rgba(8,6,12,.62),rgba(8,6,12,.8))}
+/* the stick lives only in the lower 45% of a touch screen (never under the minimap); a smaller minimap on touch */
+body.touch #stick{height:min(45%,330px)}
+body.touch #mm{width:118px}body.touch #mm canvas{height:auto}
 /* unspent skill points: the Skills button breathes, and empty bar slots invite a new skill */
 .mbtn.pulse{animation:sppulse 1.4s ease-in-out infinite}
 @keyframes sppulse{0%,100%{box-shadow:0 0 0 1px #000}50%{box-shadow:0 0 0 1px #000,0 0 14px 3px rgba(246,207,106,.8)}}
@@ -671,3 +764,29 @@ body.has-sp #bar .slot.empty:after{content:"+";position:absolute;inset:0;display
 body.touch .t-sk.empty{opacity:.28;box-shadow:0 0 0 1px rgba(176,140,68,.4)!important}
 body.has-sp.touch .t-sk.empty{opacity:.9}body.has-sp.touch .t-sk.empty:after{content:"+";position:absolute;inset:0;display:grid;place-items:center;font:700 22px var(--head);color:rgba(246,207,106,.8)}
 @media (max-height:520px){ body.touch .pf{width:92px;padding:1px 4px 2px 1px!important} body.touch .pf-name{font-size:9.5px!important} body.touch #party{gap:2px} }
+
+/* ---- critic round 2: the callout sits under the phase line and hides the debuff banner; INTERRUPT is its own pill;
+   the boss's lines as a subtitle; chat and greet prompts step back in a boss fight; the streak under the buffs */
+#callout{top:calc(162px + var(--st, 0px) + var(--tkh, 0px))}
+body.calling .raid-mark{visibility:hidden}
+.boss-cast.kick{overflow:visible}
+.boss-cast.kick b{left:10px}
+.boss-cast.kick::before{left:-118px;width:112px;top:-2px;bottom:-2px;border-radius:3px;clip-path:none;box-shadow:0 0 0 1px #000,0 0 12px rgba(180,120,255,.8)}
+body.touch .boss-cast.kick b{left:8px}body.touch .boss-cast.kick::before{left:-90px;width:86px}
+#bosssub{position:fixed;left:50%;transform:translateX(-50%);top:calc(232px + var(--st, 0px) + var(--tkh, 0px));z-index:12;pointer-events:none;max-width:min(720px,80vw);text-align:center;
+  font:italic 500 18px var(--body);color:#f2ecda;text-shadow:0 1px 2px #000,0 0 10px #000,0 0 3px #000}
+#bosssub.hide{display:none}
+body.touch #bosssub{font-size:13px;top:calc(150px + var(--st, 0px))}
+body.bossfight #chat:not(.open){opacity:.22}
+body.bossfight #hint{display:none}
+#combo{top:calc(64px + var(--st, 0px) + var(--tkh, 0px));right:calc(12px + var(--sr))}
+#combo b{font-size:36px}
+body.touch #combo{top:calc(96px + var(--st, 0px))}body.touch #combo b{font-size:26px}
+
+#bosssub{top:calc(162px + var(--st, 0px) + var(--tkh, 0px));transition:opacity .5s}#bosssub.out{opacity:0}
+#boss.warded .boss-bar i{filter:grayscale(1) brightness(.75)}
+#boss.warded .boss-bar::after{content:'\26E8  WARDED';position:absolute;right:6px;top:50%;transform:translateY(-50%);font:900 11px var(--head);letter-spacing:.14em;color:#ffe9a0;text-shadow:0 1px 2px #000}
+.boss-bar{position:relative}
+
+/* a boss fight keeps the floor clear: the gold and menu row steps back (hover brings it back; the keys still work) */
+body.bossfight:not(.touch) #menu{opacity:0;transition:opacity .25s}body.bossfight:not(.touch) #menu:hover{opacity:1}

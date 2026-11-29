@@ -9,7 +9,7 @@ let el = {}, lines = [], tab = 'all', idle = 0, stick = true;
 
 export function initChat(root) {
   el.log = h('div.chat-log.scroll'); el.tabs = h('div.chat-tabs');
-  el.input = h('input.chat-in', { type: 'text', maxLength: 120, placeholder: 'Press Enter to speak…', autocomplete: 'off', spellcheck: false, enterKeyHint: 'send' });
+  el.input = h('input.chat-in', { type: 'text', maxLength: 120, placeholder: (document.body.classList.contains('touch') || matchMedia('(pointer: coarse)').matches) ? 'Tap to chat…' : 'Press Enter to speak…', autocomplete: 'off', spellcheck: false, enterKeyHint: 'send' });
   for (const [k, l] of TABS) el.tabs.put(h('button' + (k === tab ? '.on' : ''), { type: 'button', data: { k }, onclick: () => { tab = k; for (const b of el.tabs.children) b.classList.toggle('on', b.dataset.k === k); rebuild(); wake(); sfx('ui_click'); } }, l));
   el.root = h('div#chat.hide', el.tabs, el.log, h('div.chat-row', el.input, h('button.chat-send', { type: 'button', 'aria-label': 'Send', onclick: send }, '➤')));
   root.put(el.root);
@@ -48,14 +48,15 @@ export function chatEvent(e) {
     case 'taunt': push({ chan: 'evil', from: 'Velscour', text: (e.lines || []).join(' ') }); break;
   }
 }
-// the log steps aside (fades) whenever your hero is behind it
+// the log steps aside (fades) whenever your hero, or a boss you are fighting, is behind it
 let underT = 0;
 function underCheck(dt) {
   if ((underT -= dt) > 0) return; underT = 0.15;
   const P = G.player; if (!P || !G.game || G.mode !== 'play') return;
-  const r = el.root.getBoundingClientRect(), [x0, y0] = G.game.toScreen(P.x - 30, P.y - (P.h || 100)), [x1, y1] = G.game.toScreen(P.x + 30, P.y);
-  const over = document.activeElement !== el.input && x1 > r.left && x0 < r.right && y1 > r.top && y0 < r.bottom;
-  el.root.classList.toggle('under', over);
+  const r = el.root.getBoundingClientRect();
+  const behind = (a) => { const [x0, y0] = G.game.toScreen(a.x - 30, a.y - (a.h || 100)), [x1, y1] = G.game.toScreen(a.x + 30, a.y); return x1 > r.left && x0 < r.right && y1 > r.top && y0 < r.bottom; };
+  let over = behind(P); if (!over && G.bossFight) for (const a of G.actors) if (a.boss && !a.dead && behind(a)) { over = true; break; }
+  el.root.classList.toggle('under', document.activeElement !== el.input && over);
 }
 export function chatFrame(dt) { underCheck(dt); if (document.activeElement === el.input) { idle = 0; return; } idle += dt; if (idle > 6 && !el.root.classList.contains('idle')) el.root.classList.add('idle'); }
 export const chatShow = (on) => el.root.classList.toggle('hide', !on);

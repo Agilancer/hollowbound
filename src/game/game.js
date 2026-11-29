@@ -8,7 +8,8 @@ import { Hero, autoSpend, grantSkills } from './actor.js';
 import { Bot, tickMob } from './brain.js';
 import { PHYS } from './body.js';
 import { cast, ready, tickSummon } from './skillrun.js';
-import { tickDots, tickDrops, heal, floater, levelFx, sfxAt } from './combat.js';
+import { tickDots, tickDrops, heal, floater, levelFx, sfxAt, tickFloaters, drawFloaters, tickCombo } from './combat.js';
+import { tickLights, drawLights, clearLights } from '../gfx/light.js';
 import { SKILLS, xpToNext, CLASSES, classWeapon } from '../data/game.js';
 import { loadMap, tickMap, bossAdds, MAP_BY_ID, DUNGEON_BY_ID } from '../world/map.js';
 import { MAPS, DUNGEONS } from '../data/world.js';
@@ -27,6 +28,7 @@ import { TAUNTS, MILESTONES } from '../data/velscour/taunts.js';
 import { actions } from './actions.js';
 import { Director } from './director.js';
 import { givePet, tickPet, drawPet } from './pet.js';
+import { activeEncounters } from './raid.js';
 export { givePet };
 
 const SAVE_KEY = 'velscour_hollowbound_v1', SLOT_PREFIX = SAVE_KEY + ':';
@@ -111,7 +113,7 @@ export const game = {
   async _travel(id, from, inst) {
     G.loading = true; emit('loading', { on: true, name: MAP_BY_ID.get(id)?.name });
     G.rd.post.dark = 1;
-    const M = await loadMap(id, from, inst || null);
+    const M = await loadMap(id, from, inst || null); clearLights();
     S.populate(M); Q.onMap(); Q.refreshMarks();
     if (M.def.kind === 'town') G.actors = G.actors.filter(a => a.kind !== 'mob');      // the Hollow's streets are safe
     G.heroes = G.actors.filter(a => a.kind === 'hero');
@@ -231,11 +233,12 @@ export const game = {
     }
     for (const h of G.heroes) if (h.pet) tickPet(h, dt);
     for (let i = G.effects.length - 1; i >= 0; i--) { let alive = false; try { alive = G.effects[i].upd(dt); } catch (e) { console.error(e); } if (!alive) G.effects.splice(i, 1); }
-    tickDrops(dt); G.parts.update(dt); ambient(M, dt);
-    for (let i = G.floaters.length - 1; i >= 0; i--) { const f = G.floaters[i]; f.t += dt; f.y -= (f.slow ? 26 : 44) * dt; if (f.t > (f.slow ? 2 : f.word ? 1.2 : 0.95)) G.floaters.splice(i, 1); }
+    tickDrops(dt); tickCombo(dt); G.parts.update(dt); ambient(M, dt); tickLights(dt);
+    tickFloaters(dt);
     tickMap(M, dt); S.tickSocial(dt); S.driftRoster(dt);
     this.camera(dt);
-    const post = G.rd.post; post.flash = Math.max(0, post.flash - dt * 1.6); post.dark = Math.max(0, post.dark - dt * 2.2); post.lowHp = !P.dead && P.hp < P.maxHp * 0.25 ? 1 - P.hp / (P.maxHp * 0.25) : 0;
+    { const P = G.player; let bf = false; for (const E of activeEncounters()) if (E.engaged && !E.boss.dead && Math.abs(E.boss.x - P.x) < 2400 && Math.abs(E.boss.y - P.y) < 900) bf = true; G.bossFight = bf; }
+    const post = G.rd.post; if (!G.player.dead) post.flash = Math.min(post.flash, 0.25); post.flash = Math.max(0, post.flash - dt * 1.6); post.dark = Math.max(0, post.dark - dt * 2.2); post.lowHp = !P.dead && P.hp < P.maxHp * 0.25 ? 1 - P.hp / (P.maxHp * 0.25) : 0;
     this.saveT = (this.saveT || 0) + dt; if (this.saveT > 30) { this.saveT = 0; this.save(); }
     if (G.frame % 300 === 0) sweepLooks();
     G.text.tick();
@@ -274,8 +277,12 @@ export const game = {
   footsteps(dt) { const P = G.player; if (P.body.plat && Math.abs(P.body.vx) > 80) { this.stepT = (this.stepT || 0) - dt; if (this.stepT <= 0) { this.stepT = 0.3; audio.sfx('step', { vol: 0.25 }); } } },
   toggleAuto(v) { G.auto = v ?? !G.auto; G.char.auto = G.auto; emit('auto', { on: G.auto }); audio.sfx('ui_click'); if (G.auto) emit('toast', { text: 'Auto-play on: questing, hunting, looting.' }); },
   camera(dt) {
-    const cam = G.cam, P = G.player, touch = document.body.classList.contains('touch'), tx = P.x - cam.viewW * (touch ? 0.42 : 0.5) + P.face * (touch ? 20 : 40),      // on a phone the hero stands left of centre, clear of the button ring
-      ty = P.y - cam.viewH * 0.64;
+    const cam = G.cam, P = G.player, touch = document.body.classList.contains('touch'), portrait = cam.viewH > cam.viewW * 1.15;
+    let tx = P.x - cam.viewW * (touch ? 0.42 : 0.5) + P.face * (touch ? 20 : 40);      // on a phone the hero stands left of centre, clear of the button ring
+    const ty = P.y - cam.viewH * (portrait ? 0.5 : 0.64);                               // a portrait phone keeps the hero in the upper half, clear of the thumbs
+    // in a boss fight the camera leans toward the boss so both stay in frame (the hero never leaves the middle 70%)
+    if (G.bossFight) { let b = null; for (const E of activeEncounters()) if (E.engaged && !E.boss.dead && (!b || Math.abs(E.boss.x - P.x) < Math.abs(b.x - P.x))) b = E.boss;
+      if (b && Math.abs(b.x - P.x) < cam.viewW * 1.1) { const mid = (P.x + b.x) / 2; let lo = P.x - cam.viewW * 0.72, hi = P.x - cam.viewW * 0.28; const blo = b.x - cam.viewW * 0.82, bhi = b.x - cam.viewW * 0.18; if (Math.max(lo, blo) <= Math.min(hi, bhi)) { lo = Math.max(lo, blo); hi = Math.min(hi, bhi); } tx = clamp(mid - cam.viewW / 2, lo, hi); } }      // (the hero between 28% and 72% across, the boss 18% clear of the edges when both fit)
     const k = 1 - Math.exp(-dt * 5.5);
     if (Math.abs(tx - cam.x) > 4) cam.x += (tx - cam.x) * k; if (Math.abs(ty - cam.y) > 4) cam.y += (ty - cam.y) * (1 - Math.exp(-dt * 4));
     this.clampCam();
@@ -287,20 +294,24 @@ export const game = {
     const cam = G.cam, geo = G.map.geo; cam.x = geo.w <= cam.viewW ? (geo.w - cam.viewW) / 2 : clamp(cam.x, 0, geo.w - cam.viewW);
     if (geo.lowGround == null) geo.lowGround = Math.max(...geo.plats.filter(p => p.ground).map(p => p.y));
     const bottom = Math.min(geo.h - 60, geo.lowGround + 46 + (G.hudPx || 100) / (cam.cssZoom || 1));
-    cam.y = clamp(cam.y, Math.min(0, bottom - cam.viewH), bottom - cam.viewH); cam.cx = cam.x + cam.viewW / 2;
+    cam.y = clamp(cam.y, Math.min(0, bottom - cam.viewH), bottom - cam.viewH);
+    if (G.bossFight) cam.y = Math.min(bottom - cam.viewH, Math.max(cam.y, geo.lowGround - cam.viewH + ((G.hudPx || 100) + 60) / (cam.cssZoom || 1)));      // (the arena floor and its warnings stay clear of the hotbar) cam.cx = cam.x + cam.viewW / 2;
   },
 
   render() {
     const rd = G.rd, cam = G.cam, M = G.map;
     rd.begin();
     if (G.mode !== 'play' || !M || !M.scene) { rd.camera(0, 0, 1); rd.end(G.time, G.time * 30, 0); return; }
-    const sx = cam.shake ? (Math.random() - 0.5) * cam.shake : 0, sy = cam.shake ? (Math.random() - 0.5) * cam.shake : 0;
+    // shake as a quick rolling wobble rather than white noise (it reads as an impact, not a glitch)
+    const st = G.time * 61, sk = G.settings.shake === false ? 0 : cam.shake, sx = sk ? (Math.sin(st) * 0.6 + Math.sin(st * 1.73 + 1.3) * 0.4) * sk * 0.6 : 0, sy = sk ? (Math.sin(st * 1.31 + 2.1) * 0.6 + Math.sin(st * 2.17) * 0.4) * sk * 0.6 : 0;
     rd.camera(cam.x + sx, cam.y + sy, cam.zoom);
     const light = M.scene.light, vx0 = cam.x - 300, vx1 = cam.x + cam.viewW + 300;
+    rd.addK = G.bossFight ? 0.45 : 1;                                   // a boss fight's effects stay out of the way of the boss
     drawBack(rd, M);
     for (const e of G.effects) if (e.back) e.draw(rd);
     G.parts.draw(rd, false, vx0, vx1);
     drawTerrain(rd, M);
+    for (const e of G.effects) if (e.mid) e.draw(rd);                 // boss telegraphs on the floor, in front of the terrain, behind the fighters
     const vis = G.actors.filter(a => a.x > vx0 && a.x < vx1);
     { const P = G.player, L = light, dark = M.scene.theme.backwall ? 0.2 : 0.1; rd.quad(SHAPES.glow, P.x - 240, P.cy - 220, 480, 440, [L[0], L[1] * 0.95, L[2] * 0.85, dark], null, 1); }        // the hero carries a little light
     for (const a of vis) if (!a.body.fly) drawShadow(rd, a);
@@ -309,12 +320,17 @@ export const game = {
     vis.sort((p, q) => (p.isPlayer ? 9 : order[p.kind]) - (q.isPlayer ? 9 : order[q.kind]) || p.y - q.y);
     for (const a of vis) if (a.pet && a.kind === 'hero' && !a.dead) drawPet(rd, a, light);
     for (const a of vis) { if (a.kind === 'npc' && !a.sprite) { a.cls = a.heroSpec; a.equip = a.equip || kitFor(a.cls, 12); a.kind = 'hero'; heroSprite(a); a.kind = 'npc'; } drawActor(rd, a, light); }
-    for (const e of G.effects) if (!e.back) e.draw(rd);
+    for (const e of G.effects) if (!e.back && !e.mid && !e.over) e.draw(rd);
     G.parts.draw(rd, true, vx0, vx1);
     drawFront(rd, M);
+    // the light pass (gfx/light.js): what spells, blasts and lamps light up, then back to plain drawing for labels
+    rd.camera(cam.x + sx, cam.y + sy, cam.zoom).lit = true; drawLights(rd, M);
+    rd.camera(cam.x + sx, cam.y + sy, cam.zoom);
+    if (G.bossFight) { for (const a of vis) if (a.boss && !a.dead) drawActor(rd, a, light); if (!G.player.dead) drawActor(rd, G.player, light); }     // the boss, true-coloured, over the party's spells, and you over the boss
+    rd.addK = 1;
+    for (const e of G.effects) if (e.over) e.draw(rd);              // boss warnings: over everything, untouched by the light pass
     G._tags = []; G._bub = 0; { const P = G.player; G._fight = G.actors.some(m => m.kind === 'mob' && !m.dead && m.aggro === P); } for (const a of vis) if (a.kind === 'npc') drawOverlay(rd, a); for (const a of vis) if (a.isPlayer) drawOverlay(rd, a); for (const a of vis) if (a.kind !== 'npc' && !a.isPlayer) drawOverlay(rd, a);
-    const T = G.text;
-    for (const f of G.floaters) { const al = Math.min(1, (f.slow ? 2 : f.word ? 1.2 : 0.95) - f.t) * 2.2, pop = f.t < 0.12 ? 0.6 + f.t / 0.12 * 0.6 : 1.2 - Math.min(0.2, (f.t - 0.12) * 1.2); if (f.word) T.draw(rd, T.word(f.word, f.color || '#fff', 15), f.x, f.y, Math.min(1, al), f.scale || 1); else if (f.str) T.glyphs(rd, f.str, f.style, f.x, f.y, (f.scale || 1) * pop, Math.min(1, al)); }
+    drawFloaters(rd);
     // screen finish
     rd.camera(0, 0, 1); rd.batches[rd.batches.length - 1].post = true; rd.rect(-10, -10, 1, 1, [0, 0, 0, 0]);
     rd.end(G.time, cam.x, cam.y);

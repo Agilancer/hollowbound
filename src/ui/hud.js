@@ -1,12 +1,13 @@
 // The heads-up display: status bar, quick slots, minimap, buffs, quest tracker, party
 // frames, boss bar, toasts, banners, the loading fade and the talk / enter prompts.
 import { G } from '../state.js';
-import { press, release } from '../core/input.js';
+import { press, release, PAD_GLYPH } from '../core/input.js';
 import { SKILLS, CLASSES, xpToNext, manaCost, cooldown } from '../data/game.js';
 import { rageCost } from '../data/velscour/skills.js';
 import { rarityColor } from '../game/items.js';
 import { h, U, A, ICON, clear, esc, fmt, sfx, setText, setCls, setVar } from './dom.js';
 import { paintSkill } from './icons.js';
+import { initTicker, tickLine, tickHeadline, tickerOn, tickerClear } from './ticker.js';
 
 let el = {}, slotViews = [], mm = null, tAcc = { mm: 0, slow: 0, mid: 0 };
 const MENU = [['inv', 'Bag', 'I', 'pack'], ['char', 'Hero', 'C', 'view3'], ['skills', 'Skills', 'V', 'book'], ['quests', 'Quests', 'L', 'journal'], ['map', 'Map', 'M', 'map'],
@@ -21,6 +22,8 @@ export function makeSlot(idx, key, cls = '') {
   root.addEventListener('drop', (e) => { e.preventDefault(); const id = e.dataTransfer.getData('text/plain'); if (!SKILLS[id]) return; const i = v.idx(); if (i < 0) G.game.setBasic(id); else G.game.setBar(i, id); sfx('equip'); });
   slotViews.push(v); return v;
 }
+/** A gamepad button glyph, shown instead of the key letter while the pad is in hand (body.pad). */
+export function padTag(action) { const g = PAD_GLYPH[action]; if (!g) return null; const m = g.match(/^LB\+(.+)$/); return h('span.pk', { data: { g: m ? m[1] : g } }, m ? h('small', 'LB') : null, m ? m[1] : g); }
 export function skillCost(sk) { const P = G.player; return P.cls === 'barbarian' ? rageCost(sk) : manaCost(sk, Math.max(1, G.char.ranks[sk.id] || 1)); }
 function updateSlots() {
   const c = G.char, P = G.player;
@@ -46,11 +49,11 @@ export function initHud(root) {
   const bar = (cls, lab) => { const fill = h('i'), txt = h('span.bt'), l = h('span.bl', lab); return { root: h('div.gbar.' + cls, fill, l, txt), fill, txt, l }; };
   el.hp = bar('hp', 'HP'); el.mp = bar('mp', 'MP');
   el.lv = h('div.lv', h('small', 'Lv'), h('b', '1')); el.name = h('div.who-name'); el.cls = h('div.who-cls');
-  const atk = makeSlot(-1, 'X', 'atk'); hold(atk.el, 'attack');
+  const atk = makeSlot(-1, 'X', 'atk'); hold(atk.el, 'attack'); atk.el.put(padTag('attack'));
   const slots = h('div.slots', atk.el);
-  for (let i = 0; i < 8; i++) { const s = makeSlot(i, String(i + 1)); hold(s.el, 's' + (i + 1)); slots.put(s.el); }
-  const pot = (kind, key, img) => { const n = h('span.cnt', '0'); const b = h('button.pot.' + kind, { type: 'button', title: kind === 'hp' ? 'Blood Draught' : 'Wit Tincture', onclick: () => G.game.usePotion(kind) }, h('img', { src: A('ui/' + img), draggable: false }), n, h('span.key', key)); el['pot_' + kind] = n; el['potb_' + kind] = b; return b; };
-  el.auto = h('button#auto', { type: 'button', title: 'Auto-play (T): quests, hunts and loots for you', onclick: () => G.game.toggleAuto() }, h('span.auto-rune'), h('b', 'AUTO'), h('span.key', 'T'));
+  for (let i = 0; i < 8; i++) { const s = makeSlot(i, String(i + 1), i >= 4 ? 'pg2' : 'pg1'); hold(s.el, 's' + (i + 1)); s.el.put(padTag('s' + (i + 1))); slots.put(s.el); }
+  const pot = (kind, key, img) => { const n = h('span.cnt', '0'); const b = h('button.pot.' + kind, { type: 'button', title: kind === 'hp' ? 'Blood Draught' : 'Wit Tincture', onclick: () => G.game.usePotion(kind) }, h('img', { src: A('ui/' + img), draggable: false }), n, h('span.key', key), padTag(kind === 'hp' ? 'potion' : 'mpotion')); el['pot_' + kind] = n; el['potb_' + kind] = b; return b; };
+  el.auto = h('button#auto', { type: 'button', title: 'Auto-play (T): quests, hunts and loots for you', onclick: () => G.game.toggleAuto() }, h('span.auto-rune'), h('b', 'AUTO'), h('span.key', 'T'), padTag('auto'));
   el.gold = h('span.gold-n', '0');
   el.xpFill = h('i'); el.xpTxt = h('span');
   el.bar = h('div#bar',
@@ -71,7 +74,15 @@ export function initHud(root) {
   el.mm = h('div#mm', { onclick: () => U.toggleWin('map'), title: 'World map (M)' }, h('div.mm-title', el.mmName, el.mmStreet), el.mmCanvas);
   el.buffs = h('div#buffs'); el.tracker = h('div#tracker', { onclick: () => U.openWin('quests') }); el.party = h('div#party');
   el.bossName = h('div.boss-name'); el.bossFill = h('i'); el.bossPct = h('span');
-  el.boss = h('div#boss.hide', el.bossName, h('div.boss-bar', el.bossFill, el.bossPct));
+  // the cast bar under the boss bar (raid.js): the ability, its countdown, and for great casts the break meter
+  el.castFill = h('i'); el.castBrk = h('em'); el.castName = h('b'); el.castTime = h('span');
+  el.bossCast = h('div.boss-cast.hide', el.castFill, el.castBrk, el.castName, el.castTime);
+  el.bossInfo = h('div.boss-info'); el.raidMark = h('div.raid-mark.hide');
+  el.boss = h('div#boss.hide', el.bossName, h('div.boss-bar', el.bossFill, el.bossPct), el.bossCast, el.bossInfo, el.raidMark);
+  el.callHead = h('b'); el.callRest = h('span'); el.callout = h('div#callout.hide', el.callHead, el.callRest);
+  el.bossSub = h('div#bosssub.hide');
+  el.comboN = h('b'); el.comboL = h('small', 'FLAWLESS'); el.comboT = h('i');
+  el.combo = h('div#combo.hide', el.comboN, el.comboL, el.comboT);
   el.toasts = h('div#toasts'); el.flourish = h('div#flourish.hide'); el.taunt = h('div#taunt.hide');
   el.guide = h('div#guide.hide', h('i')); root.put(el.guide);
   el.hint = h('button#hint.hide', { type: 'button', onclick: () => { const po = G.game.portalNear(); if (el.hint._portal && po) G.game.usePortal(po); else G.game.interact(); } });
@@ -79,8 +90,8 @@ export function initHud(root) {
   el.awayTxt = h('span.away-t');
   el.away = h('div#away.hide', h('span.away-rune'), el.awayTxt, h('button.away-skip', { type: 'button', title: 'Stop catching up and carry on from here', onclick: () => G.clock && G.clock.skip() }, 'Skip'));
   el.fade = h('div#fade', h('div.fade-in', h('div.fade-rune'), el.fadeName = h('div.fade-name'), h('div.fade-sub', 'travelling')));
-  el.root = h('div#hud.hide', el.mm, el.buffs, el.tracker, el.party, el.boss, el.toasts, el.flourish, el.taunt, el.hint, el.away, el.menu, el.bar, el.xp);
-  root.put(el.root, el.fade);
+  el.root = h('div#hud.hide', el.mm, el.buffs, el.tracker, el.party, el.boss, el.callout, el.bossSub, el.combo, el.toasts, el.flourish, el.taunt, el.hint, el.away, el.menu, el.bar, el.xp);
+  root.put(el.root, el.fade); initTicker(root);
   U.toast = toast; U.flourish = flourish; U.hudShow = (on) => el.root.classList.toggle('hide', !on);
   U.refreshHud = () => { last.sig = last.party = last.buffs = null; };
 }
@@ -91,6 +102,13 @@ function toast(text, kind, rarity) {
   if (kind === 'item' && rarity != null) t.style.color = rarityColor(rarity);
   el.toasts.put(t); while (el.toasts.children.length > 4) el.toasts.firstChild.remove();
   setTimeout(() => t.classList.add('out'), 3200); setTimeout(() => t.remove(), 3700);
+}
+// toasts ride the notice bar when it is on (ui/ticker.js); the big centre banners keep level-ups, quest completions and bosses
+const TOAST_KIND = { quest: 'quest', boss: 'warn', item: 'loot', loot: 'loot', warn: 'warn', auto: 'auto', info: 'info' };
+function tickToast(e) {
+  const text = String(e.text || '');
+  if (/^Quest complete:/i.test(text)) return tickerOn();          // (the Quest Complete banner says it)
+  return tickLine(text, TOAST_KIND[e.kind] || null, e.kind === 'item' && e.rarity != null ? rarityColor(e.rarity) : null);
 }
 const fq = []; let fBusy = false;
 function flourish(title, sub, cls = '', ms = 2300) { fq.push({ title, sub, cls, ms }); if (fq.length > 4) fq.splice(0, fq.length - 4); if (!fBusy) nextFlourish(); }
@@ -110,15 +128,20 @@ export function hudEvent(e) {
   switch (e.type) {
     case 'started': el.root.classList.remove('hide'); last.sig = last.party = last.buffs = null; mm = null; identity(); break;
     case 'loading': if (e.on) { setText(el.fadeName, e.name || ''); el.fade.classList.add('on'); } else el.fade.classList.remove('on'); break;
-    case 'mapChanged': mm = null; break;
-    case 'toast': toast(e.text, e.kind, e.rarity); break;
+    case 'mapChanged': mm = null; tickerClear(); break;
+    case 'comboEnd': emit_notice(`${e.n} flawless hits`, `+${e.gold} gold`); break;
+    case 'toast': if (G.bossFight && e.kind !== 'boss' && e.kind !== 'item') { G.events.push({ type: 'chat', chan: 'sys', text: String(e.text).replace(/<[^>]*>/g, '') }); break; }      // (a boss fight's ticker carries the fight only)
+      if (!tickToast(e)) toast(e.text, e.kind, e.rarity); break;
+    case 'notice': if (e.kind === 'warn' && G.bossFight) callout(e.head || e.text, e.rest || '');
+      if (!tickHeadline(e.head || e.text, e.rest || '', e.kind)) toast((e.head || e.text) + (e.rest ? ' — ' + e.rest : ''), e.kind === 'warn' ? 'boss' : e.kind === 'quest' ? 'quest' : null); break;
+    case 'auto': if (!e.on && !G.bossFight) tickLine('Auto-play off: the hero is yours again.', 'auto'); break;
     case 'levelUp': flourish('Level ' + e.lvl, 'You grow stronger. A skill point is yours to spend.', 'gold'); identity(); break;
     case 'taunt': setTimeout(() => taunt(e.lines || [], e.lvl), 1500); break;
     case 'quest': last.sig = null; if (e.what === 'done') flourish('Quest Complete', e.q ? e.q.name : '', 'gold'); break;
-    case 'roomCleared': flourish('Room Cleared', 'The way onward is open.', 'pale', 1900); break;
-    case 'bossSpawn': flourish(e.name, 'A great foe stirs', 'blood', 2600); break;
+    case 'roomCleared': if (!tickHeadline('Room Cleared', 'The way onward is open.', 'quest')) flourish('Room Cleared', 'The way onward is open.', 'pale', 1900); break;
+    case 'bossSpawn': tickerClear(); flourish(e.name, 'A great foe stirs', 'blood', 2600); break;
     case 'bossDown': flourish(e.name, 'has fallen', 'gold', 2600); break;
-    case 'rareDrop': if (e.item) toast('Rare find: ' + e.item.name, 'item', e.item.rarity); break;
+    case 'rareDrop': if (e.item && !tickHeadline('Rare find', e.item.name, 'loot', rarityColor(e.item.rarity))) toast('Rare find: ' + e.item.name, 'item', e.item.rarity); break;
     case 'party': last.party = null; break;
     case 'skills': identity(); break;
   }
@@ -131,11 +154,28 @@ function identity() {
 
 // ------------------------------------------------------------------ frame
 const last = {};
+// a mechanic's warning, big and still, under the boss bar: the ticker keeps the history, this is the call to act now
+let callT = 0;
+function callout(head, rest) {
+  setText(el.callHead, String(head).toUpperCase()); setText(el.callRest, rest || '');
+  el.callout.classList.remove('hide', 'go'); void el.callout.offsetWidth; el.callout.classList.add('go');
+  document.body.classList.add('calling'); clearTimeout(callT); callT = setTimeout(() => { el.callout.classList.add('hide'); document.body.classList.remove('calling'); }, 1700); sfx('warn');
+}
+const emit_notice = (head, rest) => { if (!tickHeadline(head, rest, 'loot')) toast(head + ' · ' + rest, 'item'); };
 let measT = 0;
 export function hudFrame(dt) {
   const P = G.player, c = G.char; if (!P || !c || G.mode !== 'play') return;
+  document.body.classList.toggle('bossfight', !!G.bossFight);
+  // the boss's lines as a subtitle: after the callout has had its say, never the same line twice in a minute
+  { const b = G.bossFight && shownBoss, say = b && b.say, seen = el.bossSub._seen || (el.bossSub._seen = new Map());
+    if (say && say !== el.bossSub._last) { el.bossSub._last = say; if (G.time - (seen.get(say) ?? -1e9) > 60) { seen.set(say, G.time); el.bossSub._q = say; } }
+    if (el.bossSub._q && !document.body.classList.contains('calling') && !(el.bossSub._t > 0)) { setText(el.bossSub, '\u201C' + el.bossSub._q + '\u201D'); el.bossSub._q = null; el.bossSub.classList.remove('hide', 'out'); el.bossSub._t = 3; }
+    if (el.bossSub._t > 0) { el.bossSub._t -= dt; if (el.bossSub._t < 0.5) el.bossSub.classList.add('out'); if (el.bossSub._t <= 0) el.bossSub.classList.add('hide'); } }
   // how much of the screen's foot the bar covers (the camera keeps the ground above it)
   if ((measT -= dt) <= 0) { measT = 1; const r = el.bar.getBoundingClientRect(); if (r.height) G.hudPx = Math.max(40, innerHeight - r.top); }
+  { const C = G.combo, on = !!(C && C.n >= 5 && C.t > 0); setCls(el.combo, 'hide', !on);
+    if (on) { if (el.combo._n !== C.n) { el.combo._n = C.n; setText(el.comboN, String(C.n)); el.combo.dataset.tier = C.n >= 100 ? 4 : C.n >= 50 ? 3 : C.n >= 25 ? 2 : 1; el.combo.classList.remove('pop'); void el.combo.offsetWidth; el.combo.classList.add('pop'); }
+      setVar(el.comboT, '--w', Math.round(C.t / 2.6 * 100) + '%'); } }
   // status
   const hp = Math.max(0, Math.ceil(P.hp)), mp = Math.floor(P.mp);
   setVar(el.hp.fill, '--w', Math.round(P.hp / P.maxHp * 200) / 2 + '%'); setText(el.hp.txt, hp + ' / ' + P.maxHp);
@@ -153,6 +193,7 @@ export function hudFrame(dt) {
   updateSlots();
   pinHint(); pinGuide();
   tAcc.mm += dt; if (tAcc.mm >= 0.1) { tAcc.mm = 0; drawMinimap(); party(false); bossBar(); buffs(); }
+  castBar();
   tAcc.slow += dt; if (tAcc.slow >= 0.5 || last.sig === null || last.party === null) { tAcc.slow = 0; tracker(); party(true); identityCheck(); findHint(); guide = G.game.questGuide ? G.game.questGuide() : null; trackerUnder(); }
 }
 let idSig = '';
@@ -161,7 +202,7 @@ function identityCheck() { const c = G.char, s = c.name + c.cls + (c.guild ? c.g
 // talk / enter prompt, pinned over the thing it is about
 let hintTarget = null;
 function findHint() {
-  const P = G.player, M = G.map; hintTarget = null; if (!M || P.dead || G.loading) return;
+  const P = G.player, M = G.map; hintTarget = null; if (!M || P.dead || G.loading || G.bossFight) return;      // (no greet prompts over a boss fight)
   let best = null, bd = 150;
   for (const a of G.actors) { if (a === P || a.dead) continue; if (a.kind !== 'npc' && !(a.kind === 'hero' && a.fake)) continue; const d = Math.abs(a.x - P.x) + Math.abs(a.y - P.y) * 1.5 + (a.kind === 'hero' ? 40 : 0) - (a.kind === 'npc' && (a.mark === 'bulb' || a.mark === 'done') ? 110 : 0); if (d < bd) { bd = d; best = a; } }      // someone with a quest for you wins over a passer-by
   const po = G.game.portalNear();
@@ -185,7 +226,7 @@ function pinGuide() {
 }
 function pinHint() {
   const t = hintTarget, on = !!t && !U.blocking(); setCls(el.hint, 'hide', !on); if (!on) return;
-  const sig = t.key + t.text + t.sub; if (el.hint._s !== sig) { el.hint._s = sig; el.hint._portal = !!t.portal; el.hint.innerHTML = `<kbd>${t.key}</kbd><span class="tapk">Tap</span> <b>${t.text}</b> <em>${esc(t.sub || '')}</em>`; }
+  const sig = t.key + t.text + t.sub; if (el.hint._s !== sig) { el.hint._s = sig; el.hint._portal = !!t.portal; const pk = t.portal ? '↑' : 'Y'; el.hint.innerHTML = `<kbd class="kb">${t.key}</kbd><span class="pk" data-g="${pk}">${pk}</span><span class="tapk">Tap</span> <b>${t.text}</b> <em>${esc(t.sub || '')}</em>`; }
   const [x, y] = t.a ? G.game.toScreen(t.a.x, t.a.y - (t.a.h || 100) - 26) : G.game.toScreen(t.po.x, t.po.y - 132);
   let X = Math.round(Math.max(70, Math.min(innerWidth - 70, x))), Y = Math.round(Math.max(60, Math.min(innerHeight - 120, y)));
   // on a phone, never under the button ring
@@ -224,12 +265,39 @@ function party(rebuild) {
   for (const v of partyViews) { setVar(v.fill, '--w', Math.max(0, Math.round(v.p.hp / v.p.maxHp * 50) * 2) + '%'); setCls(v.root, 'dead', v.p.dead); setText(v.lv, String(v.p.lvl)); }
 }
 
+let shownBoss = null;
 function bossBar() {
   const P = G.player; let b = null, bd = 1400;
   for (const a of G.actors) if (a.kind === 'mob' && a.boss && !a.dead) { const d = Math.abs(a.x - P.x); if (d < bd) { bd = d; b = a; } }
-  setCls(el.boss, 'hide', !b); if (!b) return;
+  shownBoss = b; setCls(el.boss, 'hide', !b); if (!b) return;
+  setCls(el.boss, 'warded', !!b.immune);
   setText(el.bossName, b.name + '  ·  Lv ' + b.lvl); const f = Math.max(0, b.hp / b.maxHp);
   setVar(el.bossFill, '--w', Math.round(f * 1000) / 10 + '%'); setText(el.bossPct, Math.ceil(f * 100) + '%');
+  // phase, enrage clock, ward / exposed
+  const E = b.raid, bits = [];
+  if (E && E.engaged && E.phase >= 0) {
+    const ph = E.S.phases.length > 1 ? `Phase ${E.phase + 1}/${E.S.phases.length}: ${E.S.phases[E.phase].name}` : ''; if (ph) bits.push(ph);
+    if (E.enraged) bits.push('<b class="enr">ENRAGED</b>'); else if (E.enrageAt) { const s = Math.max(0, Math.ceil(E.enrageAt - E.t)); bits.push(`Enrage ${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`); }
+    if (b.immune) bits.push('<b class="ward">WARDED · kill the Warder</b>'); else if (E.exposed > 0) bits.push(`<b class="exp">EXPOSED ${Math.ceil(E.exposed)}s</b>`);
+  }
+  const html = bits.join('<i>·</i>'); if (el.bossInfo._h !== html) { el.bossInfo._h = html; el.bossInfo.innerHTML = html; }
+  setCls(el.boss, 'warded', !!b.immune);
+}
+function castBar() {
+  const b = shownBoss, E = b && !b.dead && b.raid, c = E && E.cast; setCls(el.bossCast, 'hide', !c);
+  if (c) {
+    setCls(el.bossCast, 'kick', !!c.kick); setText(el.castName, c.name); setText(el.castTime, Math.max(0, c.dur - c.t).toFixed(1));
+    setVar(el.castFill, '--w', Math.min(100, c.t / c.dur * 100).toFixed(1) + '%');
+    setVar(el.castBrk, '--w', c.kick ? Math.min(100, c.brk / c.brkMax * 100).toFixed(1) + '%' : '0%');
+  }
+  // what the mechanics ask of you: marked, a wound at its cap
+  let note = '';
+  if (E && E.engaged) {
+    const P = G.player, mk = E.marks.find((k) => k.h === P), st = E.stacks.get(P);
+    if (mk) note = `${mk.kind === 'drop' ? 'Marked: take the pool to the edge of the room' : 'Marked: spread out from the others'} · ${Math.ceil(mk.dur - mk.t)}`;
+    else if (st && E.S.stacks && st.n >= E.S.stacks.max - 1) note = `${E.S.stacks.name} x${st.n}: let another take the boss, or stand in the Font of Mercy`;
+  }
+  setCls(el.raidMark, 'hide', !note); setText(el.raidMark, note);
 }
 
 let buffViews = [];

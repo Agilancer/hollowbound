@@ -1,6 +1,7 @@
-// Touch controls: a virtual stick on the left, and on the right a big Attack, Jump, an arc
-// of skill buttons (four at a time, with a page toggle), potions, interact and AUTO. Each
-// control captures its own pointer, so moving, attacking and jumping at once just works.
+// Touch controls: a floating stick on the left (it comes to wherever the thumb lands in the left-hand zone and
+// goes home when let go), and on the right a big Attack, Jump, an arc of skill buttons (four at a time, with a
+// page toggle), potions, interact and AUTO. Each control captures its own pointer, so moving, attacking and
+// jumping at once just works. iOS Safari: no pinch or double-tap zoom, no rubber-band page, no callouts.
 import { G } from '../state.js';
 import { press, release } from '../core/input.js';
 import { h, A, ICON, sfx, setText, setCls } from './dom.js';
@@ -12,16 +13,24 @@ const DIRS = ['left', 'right', 'up', 'down'];
 export function initTouch(root) {
   // ---- stick
   el.nub = h('div.stick-nub'); el.base = h('div.stick-base', el.nub); el.stick = h('div#stick', el.base);
-  let pid = null, held = {};
+  let pid = null, held = {}, org = null;
   const set = (want) => { for (const d of DIRS) { if (want[d] && !held[d]) press(d); else if (!want[d] && held[d]) release(d); held[d] = !!want[d]; } };
   const move = (e) => {
-    const r = el.base.getBoundingClientRect(), R = r.width / 2; let dx = e.clientX - (r.left + R), dy = e.clientY - (r.top + R); const d = Math.hypot(dx, dy), m = R * 0.62;
+    const r = el.base.getBoundingClientRect(), R = r.width / 2; let dx = e.clientX - (org ? org[0] : r.left + R), dy = e.clientY - (org ? org[1] : r.top + R); const d = Math.hypot(dx, dy), m = R * 0.62;
     if (d > m) { dx *= m / d; dy *= m / d; }
     el.nub.style.transform = `translate(${dx.toFixed(0)}px,${dy.toFixed(0)}px)`;
     const nx = dx / m, ny = dy / m; set({ left: nx < -0.34, right: nx > 0.34, up: ny < -0.6, down: ny > 0.6 });
   };
-  const end = (e) => { if (e.pointerId !== pid) return; pid = null; set({}); el.nub.style.transform = ''; el.stick.classList.remove('held'); };
-  el.stick.addEventListener('pointerdown', (e) => { if (pid !== null) return; e.preventDefault(); pid = e.pointerId; try { el.stick.setPointerCapture(pid); } catch {} el.stick.classList.add('held'); move(e); });
+  const end = (e) => { if (e.pointerId !== pid) return; pid = null; set({}); el.nub.style.transform = ''; el.stick.classList.remove('held'); el.base.style.left = el.base.style.bottom = ''; org = null; };
+  // (the base jumps to the thumb, kept whole on screen; a touch near home just uses home)
+  const land = (e) => {
+    const z = el.stick.getBoundingClientRect(), R = el.base.offsetWidth / 2, home = el.base.getBoundingClientRect();
+    org = null; if (Math.hypot(e.clientX - (home.left + R), e.clientY - (home.top + R)) < R * 0.9) return;
+    org = [e.clientX, e.clientY];        // (where the thumb landed is the stick's centre, even when the base is kept inside the zone)
+    const x = Math.max(R + 4, Math.min(innerWidth - R - 4, e.clientX)), y = Math.max(z.top + R, Math.min(innerHeight - R - 4, e.clientY));
+    el.base.style.left = Math.round(x - z.left - R) + 'px'; el.base.style.bottom = Math.round(z.bottom - y - R) + 'px';
+  };
+  el.stick.addEventListener('pointerdown', (e) => { if (pid !== null) return; e.preventDefault(); pid = e.pointerId; try { el.stick.setPointerCapture(pid); } catch {} el.stick.classList.add('held'); land(e); move(e); buzz(); });
   el.stick.addEventListener('pointermove', (e) => { if (e.pointerId === pid) move(e); });
   el.stick.addEventListener('pointerup', end); el.stick.addEventListener('pointercancel', end); el.stick.addEventListener('lostpointercapture', end);
   el.stick.addEventListener('contextmenu', (e) => e.preventDefault());
@@ -47,6 +56,7 @@ export function initTouch(root) {
     el.auto);
   el.pad = pad;
   root.put(el.stick, pad);
+  pad.addEventListener('pointerdown', (e) => { if (e.target.closest('.tb')) buzz(); }, { passive: true });
 
   // ---- when to show
   const show = (v) => { if (on === v) return; on = v; document.body.classList.toggle('touch', v); if (!v) set({}); dispatchEvent(new Event('resize')); };
@@ -55,7 +65,15 @@ export function initTouch(root) {
   addEventListener('pointerdown', (e) => { if (e.pointerType === 'touch') show(true); }, { passive: true, capture: true });
   addEventListener('keydown', (e) => { if (!on || /INPUT|TEXTAREA/.test(e.target.tagName) || e.key === 'Unidentified' || e.isComposing) return; show(false); });
   if (new URLSearchParams(location.search).has('touch')) show(true);
+
+  // ---- iOS Safari: it ignores user-scalable=no, so pinch gestures are refused here; the page never rubber-bands
+  // (touchmove is only let through inside scrolling lists and sliders); no double-tap zoom (touch-action, css)
+  for (const t of ['gesturestart', 'gesturechange', 'gestureend']) document.addEventListener(t, (e) => e.preventDefault(), { passive: false });
+  document.addEventListener('touchmove', (e) => { if (e.touches.length > 1 || !(e.target.closest && e.target.closest('.scroll, input[type=range], textarea'))) e.preventDefault(); }, { passive: false });
+  document.addEventListener('dblclick', (e) => e.preventDefault(), { passive: false });
 }
+// a tiny tick under the thumb where the browser can (Android; iOS Safari has no vibration API, the buttons flash instead)
+const buzz = () => { try { if (navigator.vibrate) navigator.vibrate(8); } catch {} };
 export function touchFrame() {
   if (!on || G.mode !== 'play' || !G.char) return; const c = G.char;
   setText(el.hpN, String(c.potions.hp || 0)); setText(el.mpN, String(c.potions.mp || 0)); setCls(el.auto, 'on', G.auto);

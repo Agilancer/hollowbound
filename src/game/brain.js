@@ -9,6 +9,7 @@ import { spawnProj, blast, zone, beam, nearestFoe, flashFx, spr } from './effect
 import { SHAPES } from '../gfx/fx.js';
 import { cast, ready, reach, costOf } from './skillrun.js';
 import { dropTo } from './body.js';
+import { encounterFor, planFor, focusFor, stepOk } from './raid.js';
 
 // ------------------------------------------------------------------ monsters
 const AGGRESSIVE = new Set(['brute', 'charger', 'exploder', 'swarm', 'boss', 'nova']);
@@ -24,6 +25,7 @@ export function tickMob(m, dt) {
   }
   let move = 0; const want = {};
   const tg = m.aggro;
+  const casting = m.boss ? encounterFor(m).tick(dt, tg) : false;          // a boss runs its encounter script (game/raid.js)
   if (st.fear > 0 && tg) move = tg.x > m.x ? -1 : 1;
   else if (tg) {
     const dx = tg.x - m.x, adx = Math.abs(dx), dy = tg.cy - m.cy, keep = m.rangedAtk ? 330 : m.w * 0.5 + 34;
@@ -43,10 +45,11 @@ export function tickMob(m, dt) {
       } else m.edgeT = 0;
     }
     if (tg.body.rope && !m.rangedAtk && !b.fly && adx < 70) { m.pace = (m.pace || 0) + dt; move = Math.sin(m.pace * 1.6 + m.uid) > 0 ? 1 : -1; if (b.plat) { const nx = m.x + move * 30; if (nx < b.plat.x1 + 12 || nx > b.plat.x2 - 12) move = -move; } m.aggroT -= dt * 2; }
+    if (casting) { b.face = dx >= 0 ? 1 : -1; } else
     if (special(m, tg, dt, adx, dy)) { /* a signature move is under way */ } else
     attack(m, tg, dt, adx, dy);
     // out of reach on another foothold for a while: it leaps to where its quarry stands
-    if (!b.fly && tg.body.plat && b.plat && tg.body.plat !== b.plat && Math.abs(tg.y - m.y) > 60 && !m.rangedAtk || (G.map.instance && adx > 1200)) { m.unreach = (m.unreach || 0) + dt; if (m.unreach > (G.map.instance ? 5 : 9) && tg.body.plat) { m.unreach = 0; const p = tg.body.plat, nx = clamp(tg.x + (m.x > tg.x ? 1 : -1) * rnd(110, 200), p.x1 + 20, p.x2 - 20); G.parts.burst(m.x, m.cy, 10, { shape: 'smoke', speed: 80, life: 0.6, size: 40, size2: 80, col: [0.2, 0.15, 0.2], add: 0, a: 0.6 }); b.x = nx; b.y = p.y; b.plat = p; b.vx = b.vy = 0; m.spawnT = 0.3; m.atkT = Math.max(m.atkT, 0.8); } } else m.unreach = 0;
+    if (!m.raid && (!b.fly && tg.body.plat && b.plat && tg.body.plat !== b.plat && Math.abs(tg.y - m.y) > 60 && !m.rangedAtk || (G.map.instance && adx > 1200))) { m.unreach = (m.unreach || 0) + dt; if (m.unreach > (G.map.instance ? 5 : 9) && tg.body.plat) { m.unreach = 0; const p = tg.body.plat, nx = clamp(tg.x + (m.x > tg.x ? 1 : -1) * rnd(110, 200), p.x1 + 20, p.x2 - 20); G.parts.burst(m.x, m.cy, 10, { shape: 'smoke', speed: 80, life: 0.6, size: 40, size2: 80, col: [0.2, 0.15, 0.2], add: 0, a: 0.6 }); b.x = nx; b.y = p.y; b.plat = p; b.vx = b.vy = 0; m.spawnT = 0.3; m.atkT = Math.max(m.atkT, 0.8); } } else m.unreach = 0;
   } else {
     // idle wander: every ~1.6s pick stand / left / right; turn at the edge of the foothold
     m.thinkT -= dt;
@@ -61,7 +64,7 @@ export function tickMob(m, dt) {
 
     if (b.fly) { const hy = (m.spawn ? m.spawn.y : geo.groundY) - 130; want.up = m.y > hy + 30; want.down = m.y < hy - 30; }
   }
-  if (st.stun > 0 || st.freeze > 0 || m.windup > 0) move = 0;
+  if (st.stun > 0 || st.freeze > 0 || m.windup > 0 || casting) move = 0;
   const walk = tg ? 1 : 0.45;
   b.speed = m.stats.speed * walk * (st.slow > 0 ? 0.55 : 1) * (st.fear > 0 ? 1.3 : 1);
   b.step(geo, dt, move, want);
@@ -75,10 +78,10 @@ export function tickMob(m, dt) {
 }
 function attack(m, tg, dt, adx, dy) {
   if (m.windup > 0) { m.windup -= dt; if (m.windup <= 0 && m.pending) { const f = m.pending; m.pending = null; if (!m.dead && m.status.stun <= 0 && m.status.freeze <= 0) { try { f(); } catch (e) { console.error('mob move failed', m.def && m.def.id, e); } } } return; }
+  if (m.boss) return;                                              // the encounter (raid.js) swings for bosses
   m.atkT -= dt; if (m.atkT > 0 || m.status.stun > 0 || m.status.freeze > 0) return;
   const el = m.el, dmg = () => ({ amount: m.dmg * rnd(0.85, 1.15) * (m.status.weaken > 0 ? 0.7 : 1), crit: false });
   const tele = (t, f) => { m.windup = t; m.pending = f; m.flash = 0.6; m.flashCol = [1, 0.92, 0.6]; m.squash = -0.1; m.castT = 1; if (m.boss || m.elite) { const d = { t: 0, danger: { x: m.x, y: m.cy, r: m.w * 0.5 + 190 }, upd(dt) { this.t += dt; if (this.t >= t || m.dead) { this.danger = null; return false; } return true; }, draw() {} }; G.effects.push(d); } };
-  if (m.boss) return bossAttack(m, tg, adx, dy, dmg, tele);
   const reachM = m.w * 0.5 + 58;
   if (m.ai === 'ranged' || m.ai === 'beamer') {
     if (adx < 560 && Math.abs(dy) < 150) { m.atkT = rnd(1.8, 3); tele(0.35, () => { m.lunge = 0.8; const a = Math.atan2(tg.cy - m.cy, tg.x - m.x), sp = 430; spawnProj({ owner: m, x: m.x + m.face * 20, y: m.cy, vx: Math.cos(a) * sp, vy: Math.sin(a) * sp, dmg, el, fx: el === 'phys' ? 'arrow' : 'orb', hopts: { kb: 0.6 }, range: 640 }); sfxAt('shoot', m, 0.4); }); }
@@ -148,24 +151,6 @@ function melee(m, tg, dmg, reachM) {
   m.atkT = rnd(1.1, 1.9) / (m.ai === 'swarm' ? 1.5 : 1); m.windup = m.ai === 'swarm' ? 0.32 : 0.42; m.lunge = 0.5; m.squash = -0.12; m.flash = 0.45; m.flashCol = [1, 0.96, 0.82];     // a crouch and a pale glint before the blow
   m.pending = () => { m.lunge = 1; if (!tg.dead && Math.abs(tg.x - m.x) < reachM + 30 && Math.abs(tg.cy - m.cy) < 110) { const d = dmg(); hit(m, tg, d.amount, { el: 'phys', kb: 0.9 }); } flashFx({ shape: 'slash', follow: m, ox: m.face * m.w * 0.5, oy: 0, w: m.w + 60, h: m.h * 0.9, flip: m.face < 0, col: [1, 0.85, 0.7], dur: 0.15, a: 0.7 }); };
 }
-function bossAttack(m, tg, adx, dy, dmg, tele) {
-  const raid = G.map.instance && G.map.instance.raid, k = (m.pat = (m.pat || 0) + 1) % 5, el = m.el;
-  m.atkT = rnd(2.2, 3.2) * (m.hp < m.maxHp * 0.35 ? 0.7 : 1);
-  if (k === 0 || (adx < m.w * 0.5 + 90 && k !== 3)) {            // slam around itself
-    tele(0.75, () => { blast({ owner: m, x: m.x, y: m.y - 50, r: m.w * 0.5 + 170, ry: 130, dmg: () => ({ amount: m.dmg * 1.5, crit: false }), el, hopts: { kb: 1.5 }, big: true }); G.cam.shake = 12; m.squash = -0.2; });
-    flashFx({ shape: 'ring', x: m.x, y: m.y - 30, w: (m.w * 0.5 + 170) * 2, h: 90, col: [1, 0.2, 0.15], dur: 0.75, grow: 0.05, a: 0.7 });
-  } else if (k === 1) {                                          // a fan of bolts
-    tele(0.5, () => { const base = Math.atan2(tg.cy - m.cy, tg.x - m.x); for (let i = -2; i <= 2; i++) spawnProj({ owner: m, x: m.x + m.face * 30, y: m.cy, vx: Math.cos(base + i * 0.2) * 460, vy: Math.sin(base + i * 0.2) * 460, dmg, el, fx: 'orb', hopts: { kb: 0.8 }, range: 900, size: 1.4 }); sfxAt('cast_shadow', m, 0.7); });
-  } else if (k === 2) {                                          // the ground erupts under several heroes
-    const list = G.heroes.filter(h => !h.dead && h.team !== m.team && Math.abs(h.x - m.x) < 1100); const n = raid ? 7 : 3;
-    tele(0.3, () => { for (let i = 0; i < n; i++) { const h = list.length ? list[(i * 3 + ri(0, 9)) % list.length] : tg; blast({ owner: m, x: h.x + rnd(-40, 40), y: h.y - 40, r: 105, dmg: () => ({ amount: m.dmg * 1.25, crit: false }), el, hopts: { kb: 1 }, delay: 0.95 + i * 0.12, pillar: true, big: true }); } });
-  } else if (k === 3) {                                          // call its brood
-    tele(0.6, () => { G.game.bossAdds(m, raid ? 4 : 2); sfxAt('boss_roar', m, 0.8); });
-  } else {                                                       // a hazard that lingers
-    tele(0.5, () => { const x = tg.x; zone({ owner: m, x, y: tg.y, rx: 150, ry: 90, dur: 5, tick: 0.6, dmg: () => ({ amount: m.dmg * 0.5, crit: false }), el, hopts: {}, style: 'field' }); });
-  }
-}
-
 // ------------------------------------------------------------------ platform graph
 export function buildNav(geo) {
   const P = geo.plats, links = P.map(() => []);
@@ -240,6 +225,7 @@ export class Bot {
       } if (o.body.plat === h.body.plat) s -= 260; if (o.aggro === h) s -= 300; if (o.boss && !G.map.instance) s += 400;
       if (dx > 700) s += 1500 + dx;                                  // far quarry only when nothing is near
       if (o === h.target) s -= 220;                                  // stick with what we are fighting
+      if (o.priority) s -= 700 * o.priority; if (o.immune) s += 4000;  // boss fights: the warder first, never the warded
       if (h.fake && !h.inParty && o.tagged && o.tagged !== h && (o.tagged === G.player || o.tagged.inParty)) { if (!h.fake.bad) continue; s += 600; }   // only the rude ones steal your kills
       else if (h.fake && o.tagged && o.tagged !== h && o.tagged.kind === 'hero' && !h.fake.bad && !h.inParty) s += 500;
       if (s < bs) { bs = s; best = o; }
@@ -309,6 +295,7 @@ export class Bot {
     if (this.wait > 0 && g.type !== 'grind') { }
     else if (g.type === 'grind' || g.type === 'duel') {
       let tg = h.target; this.scan = (this.scan || 0) - dt;
+      const foc = focusFor(h); if (foc && foc !== tg && h.enemyOf(foc)) { tg = h.target = foc; this.lockT = 1.5; }
       const gone = !tg || tg.dead || tg.remove || !h.enemyOf(tg); this.lockT = (this.lockT || 0) - dt;
       if (gone && tg && tg.dead && h.fake && !h.inParty && chance(0.45)) { this.wait = rnd(0.5, 3.2) * (g.pace || 1); h.target = null; tg = null; }   // a breath between pulls, like a person
       if (this.wait > 0) { /* resting */ }
@@ -318,7 +305,7 @@ export class Bot {
       else if (this.wait > 0) { /* resting */ }
       else { this.roamT = (this.roamT || 0) - dt; if (!this.roamTo || this.roamT <= 0) { this.roamTo = this.roam(false, g.zone); this.roamT = rnd(5, 11); } if (this.go(this.roamTo.x, this.roamTo.plat, 50)) this.roamTo = null; }
     } else if (g.type === 'follow') {
-      const L = g.leader; let tg = L.target && !L.target.dead && h.enemyOf(L.target) ? L.target : null;
+      const L = g.leader; let tg = focusFor(h) || (L.target && !L.target.dead && h.enemyOf(L.target) && !L.target.immune ? L.target : null);
       if (!tg) { const n = this.pickTarget(520); if (n && (n.aggro || G.map.instance || n.kind === 'hero')) tg = n; }
       const far = Math.abs(L.x - h.x) > (tg ? 900 : 190 + (g.slot || 0) * 46) || Math.abs(L.y - h.y) > 150;
       if (tg && Math.abs(L.x - h.x) < 1100) this.fight(tg);
@@ -333,10 +320,15 @@ export class Bot {
       if (!g.to) { g.to = this.roam(true); g.stay = rnd(4, 22); }
       if (this.go(g.to.x, g.to.plat, 30)) { g.stay -= dt; if (chance(0.004)) this.want.jump = true; if (g.stay <= 0) g.to = null; h.body.face = g.faceTo ? Math.sign(g.faceTo.x - h.x) || 1 : h.body.face; }
     }
+    // boss mechanics (raid.js): soak, spread, drop pools at the edge, climb out of a flood, jump waves, step out of telegraphs
+    const plan = planFor(h);
+    if (plan && plan.plat) { this.move = 0; this.want = {}; this.go(plan.x, plan.plat, plan.tol || 24); this.dodge = 0.12; }
+    if (plan && plan.jump && h.body.plat) { this.want.jump = true; this.want.down = false; }
     if (h.body.rope && !this.want.up && !this.want.down) { const r = h.body.rope; if (h.y - r.y1 < 140) this.want.up = true; else this.want.down = true; this.move = 0; }   // never jump off a rope: climb to the nearer end
     if (!h.body.rope) this.ropeTo = null;
+    if (!plan && this.move && h.body.plat && !stepOk(h, h.x + this.move * 40)) this.move = 0;          // never walk into a telegraph
     // a marked patch of ground about to erupt under us: get out of it (unless mid-climb)
-    if (!h.body.rope && h.body.plat) for (const e of G.effects) { const d = e.danger; if (!d || Math.abs(d.y - h.cy) > 160) continue; const dx = h.x - d.x; if (Math.abs(dx) < d.r) { this.move = dx >= 0 ? 1 : -1; this.dodge = 0.2; const p = h.body.plat; if ((this.move > 0 && h.x > p.x2 - 30) || (this.move < 0 && h.x < p.x1 + 30)) this.move = -this.move; this.dodging = 0.25; break; } }
+    if (!plan && !h.body.rope && h.body.plat) for (const e of G.effects) { const d = e.danger; if (!d || Math.abs(d.y - h.cy) > 160) continue; const dx = h.x - d.x; if (Math.abs(dx) < d.r) { this.move = dx >= 0 ? 1 : -1; this.dodge = 0.2; const p = h.body.plat; if ((this.move > 0 && h.x > p.x2 - 30) || (this.move < 0 && h.x < p.x1 + 30)) this.move = -this.move; this.dodging = 0.25; break; } }
     if (this.move) this.lastMove = this.move;
     if (h.status.stun > 0 || h.status.freeze > 0) { this.move = 0; this.want = {}; }
     if (this.dodge > 0) { this.dodge -= dt; h.useT = Math.min(h.useT, 0); } else if (h.useT > 0 && !h.whirl) this.move *= h.ranged ? 0.25 : 0.4;

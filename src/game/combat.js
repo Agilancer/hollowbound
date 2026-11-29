@@ -6,8 +6,10 @@ import { makeGear } from './items.js';
 import { grantSkills, autoSpend } from './actor.js';
 import { hexRgb, rarityRgb } from '../gfx/draw.js';
 import { audio } from '../core/audio.js';
-import { pillarFx } from './effects.js';
+import { pillarFx, impactFx, blockFx, loud } from './effects.js';
 import { SHAPES } from '../gfx/fx.js';
+import { flashLight, pulse } from '../gfx/light.js';
+const HEAL_COL = [0.35, 1, 0.5];
 
 export const elemRgb = (el) => { const e = ELEM[el] || ELEM.phys; return e._g || (e._g = hexRgb(e.glow)); };
 export const elemCore = (el) => { const e = ELEM[el] || ELEM.phys; return e._c || (e._c = hexRgb(e.core)); };
@@ -23,16 +25,90 @@ export function skillHit(hero, sk, mul = 1) {
   return { amount: Math.max(1, amt), crit };
 }
 
-export function floater(x, y, str, style = 'n', scale = 1) { if (G.settings.dmgNumbers || style === 'x' || style === 'h') G.floaters.push({ x: x + rnd(-10, 10), y, str, style, scale, t: 0 }); }
+// ------------------------------------------------------------------ floating text
+// Numbers only for fights that are yours: what you, your party and your summons deal, and what is dealt to you.
+// A flurry of small hits on one target ticks up one number instead of stacking a column; at most three numbers
+// ride over a target at once, in three lanes; DoT ticks gather into one quiet number; crits pop.
+const LIFE = { n: 0.78, c: 1.05, p: 0.9, h: 0.95, x: 1.05, s: 0.7 };
+const MERGE = 0.3, LANES = [0, -46, 46];        // (far enough apart that two numbers never read as one)
+const ease = (u) => 1 - (1 - u) * (1 - u);
+export function floater(x, y, str, style = 'n', scale = 1) {
+  if (!(G.settings.dmgNumbers || style === 'x' || style === 'h')) return null;
+  const f = { x: x + rnd(-6, 6), y0: y, y, str, style, scale, t: 0, life: LIFE[style] || 0.9 }; G.floaters.push(f); return f;
+}
+const sideOf = (a) => { const r = a && (a.owner || a); return !!r && (r.isPlayer || !!r.inParty); };
+const ofTarget = (tgt) => { let n = 0, old = null; for (const f of G.floaters) if (f.tgt === tgt) { n++; if (!old || f.t > old.t) old = f; } return [n, old]; };
+/** A number over a target: merged with the last one if it is still fresh, capped, staggered. */
+function numberOn(tgt, amt, style, scale, kind) {
+  if (!G.settings.dmgNumbers || !near(tgt)) return;
+  const now = G.time, key = kind === 'dot' ? '_fDot' : '_fNum', last = tgt[key];
+  if (last && last.tgt === tgt && now - last.born < (kind === 'dot' ? 0.9 : MERGE) && last.style === style && last.t < last.life * 0.6 && G.floaters.includes(last)) {
+    last.val += amt; last.str = String(last.val); last.born = now; last.t = Math.min(last.t, 0.05); last.hits++; last.scale = Math.min(scale * 1.25, last.scale + 0.03); return;
+  }
+  const [n, oldest] = ofTarget(tgt); if (n >= 3 && oldest) G.floaters.splice(G.floaters.indexOf(oldest), 1);
+  const lane = tgt._fLane = ((tgt._fLane ?? -1) + 1) % 3;
+  const top = Math.min(tgt._top ?? tgt.y - tgt.h, tgt.y - tgt.h) - (tgt.kind === 'mob' || tgt.barT > 0 ? 34 : 14);
+  const dx = LANES[lane] + rnd(-4, 4), f = { tgt, dx, x: tgt.x + dx, y0: top - lane * 14, y: 0, val: amt, str: String(amt), style, scale, t: 0, life: LIFE[style] || 0.8, born: now, hits: 1, crit: style === 'c' };
+  f.y = f.y0; G.floaters.push(f); tgt[key] = f;
+}
+/** A word over a target (BLOCK, MISS, IMMUNE): refreshed rather than repeated. */
+function wordOn(tgt, str, style, scale) {
+  if (!G.settings.dmgNumbers || !near(tgt)) return;
+  const last = tgt._fWord; if (last && last.str === str && G.floaters.includes(last) && last.t < 0.5) { last.t = Math.min(last.t, 0.08); return; }
+  const f = floater(tgt.x, tgt.cy - tgt.h * 0.5 - 30, str, style, scale); if (f) { f.tgt = tgt; tgt._fWord = f; }
+}
+/** +XP / +gold over the hero gather into one running total. */
+export function gainFloater(a, amount, suffix, dy) {
+  const k = '_f' + suffix, last = a[k];
+  if (last && G.floaters.includes(last) && last.t < 0.7) { last.val += amount; last.str = '+' + last.val + suffix; last.t = Math.min(last.t, 0.1); return; }
+  const f = floater(a.x, a.cy - dy, '+' + amount + suffix, 'x', 0.7); if (f) { f.val = amount; a[k] = f; }
+}
+export function tickFloaters(dt) {
+  const F = G.floaters;
+  for (let i = F.length - 1; i >= 0; i--) {
+    const f = F[i]; f.t += dt; const life = f.life || (f.slow ? 2 : f.word ? 1.2 : 0.95);
+    if (f.t > life) { F.splice(i, 1); continue; }
+    if (f.y0 !== undefined) { if (f.tgt && !f.tgt.dead) f.x += (f.tgt.x + (f.dx || 0) - f.x) * Math.min(1, dt * 2); f.y = f.y0 - (f.slow ? 60 : f.style === 'x' ? 46 : 54) * ease(Math.min(1, f.t / life)); }
+    else f.y -= (f.slow ? 26 : 44) * dt;
+  }
+  if (F.length > 60) F.splice(0, F.length - 60);
+}
+const STAR = [1, 0.5, 0.9, 1];
+export function drawFloaters(rd) {
+  const T = G.text;
+  for (const f of G.floaters) {
+    const life = f.life || (f.slow ? 2 : f.word ? 1.2 : 0.95), al = Math.min(1, (life - f.t) / (life * 0.35));
+    if (f.word) { T.draw(rd, T.word(f.word, f.color || '#fff', 15), f.x, f.y, Math.min(1, (life - f.t) * 2.2), f.scale || 1); continue; }
+    if (!f.str) continue;
+    let pop = f.t < 0.09 ? 0.7 + f.t / 0.09 * 0.55 : 1.25 - Math.min(0.25, (f.t - 0.09) * 1.6);
+    if (f.crit) { pop = f.t < 0.07 ? 0.6 + f.t / 0.07 * 1.0 : 1.6 - Math.min(0.35, (f.t - 0.07) * 2.2); if (f.t < 0.3) { const k = 1 - f.t / 0.3, sz = 70 * (f.scale || 1) * (0.6 + k * 0.5); STAR[3] = k * 0.8; rd.quad(SHAPES.star, f.x - sz / 2, f.y - sz / 2, sz, sz, STAR, null, 1); } }
+    T.glyphs(rd, f.str, f.style, f.x, f.y, (f.scale || 1) * pop, al);
+  }
+}
 
 /** Apply damage. opts: { el, crit, kb (0..), dir, sk, stun, freeze, slow, burn, poison, bleed, leech, silent } */
+/** The flawless streak: every blow you (or your summons) land within 2.6 s of the last keeps it going (kills count
+ * triple) and any hit you take breaks it. A streak of 40+ that runs out on its own pays gold (G.combo, hud.js). */
+export function combo(n) {
+  const C = G.combo || (G.combo = { n: 0, t: 0, best: 0 });
+  C.n += n; C.t = 2.6; C.best = Math.max(C.best, C.n); C.bump = G.time;
+}
+export function tickCombo(dt) {
+  const C = G.combo; if (!C || C.t <= 0) return;
+  C.t -= dt; if (C.t > 0) return;
+  if (C.n >= 40 && G.char) { const g = Math.round(C.n * (1 + G.char.lvl * 0.4)); G.char.gold += g; emit('comboEnd', { n: C.n, gold: g }); emit('bag'); }
+  C.n = 0;
+}
 export function hit(src, tgt, amount, opts = {}) {
   if (!tgt || tgt.dead || tgt.kind === 'npc') return 0;
   if (tgt.inv > 0 && !opts.dot) return 0;
+  // a boss behind a warder's ward (game/raid.js) shrugs it off
+  if (tgt.immune) { if (!opts.dot && (src === G.player || src?.owner === G.player) && G.time - (tgt._immT || 0) > 1.8 && near(tgt)) { tgt._immT = G.time; G.floaters.push({ x: tgt.x, y: tgt.cy - tgt.h * 0.5, word: 'Immune', color: '#ffd86a', t: 0, scale: 1 }); } return 0; }
   const el = opts.el || 'phys';
   let amt = amount;
-  if (tgt.kind === 'hero' || tgt.kind === 'summon') {
-    if (!opts.dot && tgt.stats.block && chance(tgt.stats.block / 100)) { floater(tgt.x, tgt.cy - 30, 'BLOCK', 's', 0.8); sfxAt('block', tgt); tgt.flash = 0.3; return 0; }
+  if (opts.raw) { /* raid mechanics: a share of the hero's life, past block and armour */ }
+  else if (tgt.kind === 'hero' || tgt.kind === 'summon') {
+    if (!opts.dot && tgt.stats.block && chance(tgt.stats.block / 100)) { if (sideOf(tgt) || sideOf(src)) wordOn(tgt, 'BLOCK', 's', 0.8); sfxAt('block', tgt); tgt.flash = 0.3; if (near(tgt) && loud(tgt) === 1) blockFx(tgt, src); return 0; }
     if (el === 'phys') amt *= 1 - tgt.stats.armor / (tgt.stats.armor + armorDiv(tgt.lvl));
     else amt *= 1 - clamp(tgt.stats.res, 0, 75) / 100;
   } else {
@@ -41,20 +117,22 @@ export function hit(src, tgt, amount, opts = {}) {
     if (src && src.lvl < tgt.lvl - 5) amt *= Math.max(0.35, 1 - (tgt.lvl - 5 - src.lvl) * 0.08);   // punching far above your level
   }
   if (tgt.status.amp > 0) amt *= 1.3;
+  if (tgt.takeMul) amt *= tgt.takeMul;                                                    // exposed (raid.js burn windows)
   if (src && tgt.kind === 'hero' && (src.kind === 'hero' || (src.owner && src.owner.kind === 'hero'))) amt *= 0.4;      // duels last longer than a blink
   amt = Math.max(1, Math.round(amt));
-  tgt.hp -= amt; tgt.barT = 3; tgt.flash = 0.42; tgt.flashCol = null; tgt.hurtT = Math.max(tgt.hurtT, opts.dot ? 0.2 : 0.7);
-  // numbers stack upward while hits keep landing on the same target
-  const now = G.time; if (now - (tgt._fT || 0) > 0.35) tgt._fRow = 0; tgt._fT = now; const n = tgt._fRow = (tgt._fRow || 0) + 1, row = ((n - 1) % 4) + 1;      // four rows, then round again over the faded ones
-  const mine = src && (src.isPlayer || src.owner === G.player);
-  if (near(tgt) && (mine || tgt.isPlayer || opts.crit) && !(tgt.kind === 'mob' && !mine && !opts.crit)) floater(tgt.x, tgt.cy - tgt.h * 0.5 - row * 19, String(amt), tgt.isPlayer ? 'p' : opts.crit ? 'c' : mine ? 'n' : 's', (opts.crit ? 1.15 : 1) * (mine || tgt.isPlayer ? 1 : 0.6));      // allies' numbers: their crits only, small
+  tgt.hp -= amt; tgt.barT = 3; tgt.flash = opts.dot ? 0.2 : opts.crit ? 0.6 : 0.42;
+  if (tgt.boss) { if (G.time - (tgt._flT || 0) < 0.25) tgt.flash = Math.min(tgt.flash, 0.05); else { tgt._flT = G.time; tgt.flash = 0.12; } }      // twenty attackers must not bleach the boss
+  if (tgt.isPlayer && !opts.dot && amt > 0 && G.combo && G.combo.n > 0) { if (G.combo.n >= 10) emit('comboBreak', { n: G.combo.n }); G.combo.n = 0; G.combo.t = 0; }      // the streak is hits landed without being hit tgt.flashCol = el === 'phys' || opts.dot ? null : elemCore(el); tgt.hurtT = Math.max(tgt.hurtT, opts.dot ? 0.2 : 0.7);
+  const mine = src && (src.isPlayer || src.owner === G.player), ours = mine || sideOf(src), hurtOurs = sideOf(tgt);
+  if (mine || tgt.isPlayer || !G.bossFight && (ours || hurtOurs) || G.settings.allNumbers) {      // (in a boss fight: only what you dealt and what you took)
+    const style = tgt.isPlayer ? 'p' : opts.crit && !opts.dot ? 'c' : mine && !opts.dot ? 'n' : hurtOurs ? 'p' : 's';
+    numberOn(tgt, amt, style, (opts.crit && !opts.dot ? 1.3 : 1) * (mine || tgt.isPlayer ? 1 : opts.dot ? 0.55 : 0.62), opts.dot ? 'dot' : 'hit');
+  }
   if (!opts.dot && !opts.silent) {
     sfxAt(opts.crit ? 'crit' : 'hit', tgt, mine || tgt.isPlayer ? 1 : 0.5);
-    const c = elemRgb(el);
-    G.parts.burst(tgt.x, tgt.cy, opts.crit ? 9 : 5, { shape: 'spark', speed: 260, life: 0.28, size: 22, col: c, orient: true, drag: 3 });
-    if (tgt.kind === 'mob' && el === 'phys') G.parts.burst(tgt.x, tgt.cy, 4, { shape: 'dot', speed: 190, life: 0.5, size: 5, col: tgt.def && tgt.def.undead ? [0.85, 0.8, 0.7] : [0.6, 0.04, 0.04], g: 900, add: 0, floor: tgt.y });
+    if (near(tgt)) impactFx(el, tgt, src, opts.crit, ours || hurtOurs || tgt.boss ? 1 : 0.4);
   }
-  if (tgt.isPlayer) { G.rd.post.flash = Math.min(0.35, 0.12 + amt / tgt.maxHp); G.rd.post.flashCol = [0.5, 0, 0]; G.cam.shake = Math.max(G.cam.shake, 5); sfxAt('hurt', tgt); }
+  if (tgt.isPlayer) { const big = amt > tgt.maxHp * 0.2; G.rd.post.flash = Math.min(0.35, 0.12 + amt / tgt.maxHp); G.rd.post.flashCol = [0.5, 0, 0]; G.cam.shake = Math.max(G.cam.shake, big ? 9 : 5); if (big && !opts.dot) G.hitStop = Math.max(G.hitStop || 0, 0.05); sfxAt('hurt', tgt); }
   // statuses
   if (!tgt.boss || opts.dot) {
     if (opts.stun) tgt.status.stun = Math.max(tgt.status.stun, tgt.boss ? 0 : opts.stun);
@@ -85,13 +163,15 @@ export function hit(src, tgt, amount, opts = {}) {
     if (big || G.time - (G._stopT || 0) > 0.14) { G._stopT = G.time; G.hitStop = Math.max(G.hitStop || 0, stop); }
     if (big) G.cam.shake = Math.max(G.cam.shake, opts.crit ? 4 : 3);       // the screen only jolts for crits and kills; a plain hit is the flash and the shove
   }
+  if (mine && tgt.kind === 'mob' && amt > 0 && !opts.dot) combo(tgt.hp <= 0 ? 3 : 1);              // the hit counter (HUD)
+  if (tgt.raid) tgt.raid.onHit(src, amt, opts);                                          // break bars of great casts
   if (tgt.hp <= 0) die(tgt, src, opts);
   return amt;
 }
 export function heal(a, amount, quiet) {
   if (a.dead || amount <= 0) return;
   const v = Math.min(a.maxHp - a.hp, Math.round(amount)); if (v <= 0) return;
-  a.hp += v; if (!quiet && near(a)) { floater(a.x, a.cy - 40, '+' + v, 'h', 0.9); G.parts.burst(a.x, a.cy, 6, { shape: 'glow', speed: 60, life: 0.7, size: 16, col: [0.4, 1, 0.5], g: -120 }); }
+  a.hp += v; if (!quiet && near(a)) { if (a.isPlayer || sideOf(a) && !G.bossFight) floater(a.x, a.cy - 40, '+' + v, 'h', 0.9); G.parts.burst(a.x, a.cy, 6, { shape: 'glow', speed: 60, life: 0.7, size: 16, col: [0.4, 1, 0.5], g: -120 }); G.parts.burst(a.x, a.cy + 20, 5, { shape: 'mote', speed: 40, life: 0.9, size: 12, col: [0.7, 1, 0.75], g: -160, spread: 40 }); flashLight(a.x, a.cy, 150, HEAL_COL, 0.5, 0.45, a); }
 }
 export function tickDots(a, dt) {
   for (let i = a.dots.length - 1; i >= 0; i--) {
@@ -110,9 +190,16 @@ export function die(a, src, opts = {}) {
     sfxAt(a.boss ? 'boss_roar' : 'mob_die', a, 0.9);
     a.body.vx = (opts.dir || (src ? Math.sign(a.x - src.x) : 1)) * 120; if (!a.body.fly) { a.body.vy = -260; a.body.plat = null; }
     const c = a.def && a.def.undead ? [0.85, 0.8, 0.68] : [0.55, 0.03, 0.05];
-    G.parts.burst(a.x, a.cy, a.boss ? 60 : 14, { shape: 'dot', speed: a.boss ? 420 : 250, life: 0.8, size: 7, col: c, g: 1000, add: 0, floor: a.y });
-    G.parts.burst(a.x, a.cy, 6, { shape: 'smoke', speed: 50, life: 0.8, size: 46, size2: 90, col: [0.15, 0.1, 0.12], add: 0, a: 0.6 });
-    if (a.boss) { G.cam.shake = 22; G.rd.post.flash = 0.5; G.rd.post.flashCol = [1, 0.9, 0.7]; }
+    if (near(a)) {
+      G.parts.burst(a.x, a.cy, a.boss ? 60 : 14, { shape: 'dot', speed: a.boss ? 420 : 250, life: 0.8, size: 7, col: c, g: 1000, add: 0, floor: a.y });
+      G.parts.burst(a.x, a.cy, 6, { shape: 'smoke', speed: 50, life: 0.8, size: 46, size2: 90, col: [0.15, 0.1, 0.12], add: 0, a: 0.6 });
+      // the soul goes out of it: a pale flare and motes climbing away
+      const el = opts.el || 'phys', sc = el === 'phys' ? [0.9, 0.86, 0.75] : elemRgb(el);
+      G.parts.burst(a.x, a.cy, a.boss ? 30 : 8, { shape: 'mote', speed: 70, life: 1.1, size: 11, col: sc, g: -140, drag: 1.2, spread: a.w * 0.6 });
+      G.parts.add({ shape: 'wave', x: a.x, y: a.cy, life: 0.35, size: a.h * 0.6, size2: a.h * 2, asp: 0.7, col: sc, a: 0.7 });
+      flashLight(a.x, a.cy, a.boss ? 600 : 220, sc, a.boss ? 1 : 0.55, a.boss ? 1.2 : 0.35);
+    }
+    if (a.boss) { G.cam.shake = 22; G.rd.post.flash = 0.5; G.rd.post.flashCol = [1, 0.9, 0.7]; pulse(a.x, a.cy, [1, 0.85, 0.55], 1.1); for (let i = 0; i < 3; i++) G.parts.add({ shape: 'wave', x: a.x, y: a.cy, life: 0.6 + i * 0.25, size: 40, size2: 900 + i * 300, asp: 0.55, col: [1, 0.85, 0.6], a: 0.8 - i * 0.2 }); }
     const side = root && (root === G.player || root.inParty || G.map.instance);     // the player's side made the kill
     const tagMine = a.tagged === G.player || (a.tagged && a.tagged.inParty) || G.map.instance;
     if (side || tagMine) {
@@ -139,7 +226,7 @@ export function gainXp(p, amount) {
   const d = p.data; if (d.lvl >= MAX_LEVEL) return;
   amount = Math.round(amount * (1 + (p.stats.xp || 0) / 100) * (G.char.kindled ? 1.1 : 1)); if (amount <= 0) return;
   d.xp = (d.xp || 0) + amount;
-  floater(p.x, p.cy - 70, '+' + amount + 'XP', 'x', 0.7);
+  if (p.isPlayer) gainFloater(p, amount, 'XP', 70);
   let up = false;
   while (d.lvl < MAX_LEVEL && d.xp >= xpToNext(d.lvl)) { d.xp -= xpToNext(d.lvl); d.lvl++; d.sp = (d.sp || 0) + 1; up = true; }
   if (up) levelUp(p);
@@ -155,7 +242,15 @@ export function levelFx(a) {
   const col = [1, 0.86, 0.4];
   pillarFx({ follow: a, col, dur: 1.4, w: 110 });
   for (let i = 0; i < 26; i++) G.parts.add({ shape: 'star', x: a.x + rnd(-40, 40), y: a.y - rnd(0, 30), vy: -rnd(120, 420), vx: rnd(-40, 40), life: rnd(0.6, 1.3), size: rnd(8, 20), col, spin: rnd(-4, 4) });
-  G.floaters.push({ x: a.x, y: a.y - a.h - 40, str: 'LEVEL UP!', style: 'x', scale: 1.5, t: 0, slow: true });
+  if (near(a) && loud(a) === 1) {
+    // a ring of light rolls out along the ground, golden motes spiral up around the hero
+    G.parts.add({ shape: 'wave', x: a.x, y: a.y - 4, life: 0.7, size: 40, size2: 520, asp: 0.22, col, a: 0.9 });
+    G.parts.add({ shape: 'wave', x: a.x, y: a.cy, life: 0.5, size: 30, size2: 300, asp: 1, col: [1, 0.95, 0.75], a: 0.7 });
+    for (let i = 0; i < 18; i++) { const ang = i / 18 * Math.PI * 2, r = 46; G.parts.add({ shape: 'mote', x: a.x + Math.cos(ang) * r, y: a.y - 10 - i * 4, vx: -Math.sin(ang) * 90, vy: -rnd(140, 260), drag: 0.8, life: rnd(1, 1.6), size: rnd(10, 18), col: i % 3 ? col : [1, 1, 0.85], spin: 3 }); }
+    flashLight(a.x, a.cy, 420, col, 1, 1.3, a);
+    if (a.isPlayer) pulse(a.x, a.cy, col, 0.8);
+  }
+  const f = floater(a.x, a.y - a.h - 40, 'LEVEL UP!', 'x', 1.5); if (f) { f.slow = true; f.life = 2; f.crit = true; }
 }
 
 // ------------------------------------------------------------------ drops
@@ -201,7 +296,7 @@ export function tickDrops(dt) {
 }
 function collect(d) {
   const c = G.char;
-  if (d.kind === 'gold') { c.gold += d.amount; floater(G.player.x, G.player.cy - 50, '+' + d.amount + 'G', 'x', 0.7); }
+  if (d.kind === 'gold') { c.gold += d.amount; gainFloater(G.player, d.amount, 'G', 50); }
   else if (d.kind === 'potion') { c.potions[d.pot] = (c.potions[d.pot] || 0) + d.n; }
   else if (d.kind === 'etc') { c.etc[d.name] = (c.etc[d.name] || 0) + 1; G.game.onCollect(d.name); }
   else if (d.kind === 'item') { c.bag.push(d.item); emit('gotItem', { item: d.item }); G.game.autoEquip(d.item); }
