@@ -9,6 +9,7 @@ import { audio } from '../core/audio.js';
 import { pillarFx, impactFx, blockFx, loud } from './effects.js';
 import { SHAPES } from '../gfx/fx.js';
 import { flashLight, pulse } from '../gfx/light.js';
+import { sigHit, sigKill, sigHurt, sigDmgMul } from './sigs.js';
 const HEAL_COL = [0.35, 1, 0.5];
 
 export const elemRgb = (el) => { const e = ELEM[el] || ELEM.phys; return e._g || (e._g = hexRgb(e.glow)); };
@@ -20,7 +21,7 @@ export function sfxAt(name, a, vol = 1) { if (!a || near(a)) audio.sfx(name, { v
 export function skillHit(hero, sk, mul = 1) {
   const rank = hero.rank ? Math.max(1, hero.rank(sk.id)) : 1;
   const base = skillBaseDamage(sk, rank) * rnd(0.85, 1.15) + (hero.weaponDmg || 0) * rnd(0.8, 1.2) * weaponCoef(sk);
-  let amt = base * hero.stats.dmgMul * mul * (sk.m.pow || 1) * (hero.status.weaken > 0 ? 0.7 : 1);
+  let amt = base * hero.stats.dmgMul * mul * (sk.m.pow || 1) * (hero.status.weaken > 0 ? 0.7 : 1) * sigDmgMul(hero);
   const crit = chance(hero.stats.crit / 100); if (crit) amt *= 1 + hero.stats.critDmg / 100;
   return { amount: Math.max(1, amt), crit };
 }
@@ -100,7 +101,7 @@ export function tickCombo(dt) {
   C.n = 0;
 }
 export function hit(src, tgt, amount, opts = {}) {
-  if (!tgt || tgt.dead || tgt.kind === 'npc') return 0;
+  if (!tgt || tgt.dead || tgt.kind === 'npc' || !(amount > 0.001)) return 0;      // (a blast of no damage is only a picture)
   if (tgt.inv > 0 && !opts.dot) return 0;
   // a boss behind a warder's ward (game/raid.js) shrugs it off
   if (tgt.immune) { if (!opts.dot && (src === G.player || src?.owner === G.player) && G.time - (tgt._immT || 0) > 1.8 && near(tgt)) { tgt._immT = G.time; G.floaters.push({ x: tgt.x, y: tgt.cy - tgt.h * 0.5, word: 'Immune', color: '#ffd86a', t: 0, scale: 1 }); } return 0; }
@@ -157,6 +158,8 @@ export function hit(src, tgt, amount, opts = {}) {
     tgt.aggroT = 12; tgt.tagged = tgt.tagged || root;
     if (root.cls === 'barbarian') root.mp = Math.min(100, root.mp + 6);
   }
+  if (src && !opts.dot && !opts.sig) sigHit(src, tgt, amt, opts);                         // the classes' signatures build on blows landed
+  if (tgt.kind === 'hero' && !opts.dot) sigHurt(tgt, amt);
   // weight: every blow you land freezes the world for a breath (rate-limited so a storm of AoE ticks never stutters)
   if (mine && tgt.kind === 'mob' && !opts.dot) {
     const big = opts.crit || tgt.hp <= 0, stop = big ? (tgt.boss ? 0.07 : 0.045) : 0.018 + Math.min(0.022, amt / tgt.maxHp * 0.08);
@@ -186,6 +189,7 @@ export function die(a, src, opts = {}) {
   a.dead = true; a.deadT = 0; a.hp = 0; a.buffs.length = 0; a.dots.length = 0; a.say = null;
   const root = src ? src.owner || src : null;
   if (a.kind === 'mob') {
+    if (root) sigKill(root, a);
     if (a.def && G.char) { const root = src && (src.owner || src); if (root && (root.isPlayer || root.inParty)) { const sn = G.char.seen || (G.char.seen = {}); sn[a.def.id] = (sn[a.def.id] || 0) + 1; } }      // the bestiary fills as you slay
     sfxAt(a.boss ? 'boss_roar' : 'mob_die', a, 0.9);
     a.body.vx = (opts.dir || (src ? Math.sign(a.x - src.x) : 1)) * 120; if (!a.body.fly) { a.body.vy = -260; a.body.plat = null; }

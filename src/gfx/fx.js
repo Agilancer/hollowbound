@@ -3,8 +3,11 @@
 // that tints, spins and scales them. Everything is additive or alpha through the one
 // sprite pipeline.
 import { G } from '../state.js';
+import { bakeFxShapes } from './spellfx/shapes.js';
 const TAU = Math.PI * 2;
 export const SHAPES = {};
+/** Called once a frame with dt from Particles.update (the spell effects' per-frame work: statuses, deaths). */
+export const FRAME = [];
 
 export function bakeShapes(atlas) {
   const mk = (w, h, fn) => { const c = new OffscreenCanvas(w, h), g = c.getContext('2d'); fn(g, w, h); return atlas.addCanvas(c, 'keep'); };
@@ -63,6 +66,59 @@ export function bakeShapes(atlas) {
   SHAPES.ribbon = mk(64, 16, (g) => { const r = g.createLinearGradient(0, 0, 0, 16); r.addColorStop(0, 'rgba(255,255,255,0)'); r.addColorStop(0.5, 'rgba(255,255,255,1)'); r.addColorStop(1, 'rgba(255,255,255,0)'); g.fillStyle = r; g.fillRect(0, 0, 64, 16); g.globalCompositeOperation = 'destination-in'; const h = g.createLinearGradient(0, 0, 64, 0); h.addColorStop(0, 'rgba(0,0,0,0.55)'); h.addColorStop(0.15, '#000'); h.addColorStop(0.85, '#000'); h.addColorStop(1, 'rgba(0,0,0,0.55)'); g.fillStyle = h; g.fillRect(0, 0, 64, 16); });
   // a wisp of shadow (curls of dark magic)
   SHAPES.wisp = mk(48, 64, (g) => { g.lineCap = 'round'; for (let i = 0; i < 12; i++) { const t = i / 11; g.strokeStyle = `rgba(255,255,255,${0.15 + 0.6 * (1 - t)})`; g.lineWidth = 9 * (1 - t) + 1; g.beginPath(); const y = 58 - t * 52, x = 24 + Math.sin(t * 5.2) * 12; g.arc(x, y, 2, 0, TAU); g.stroke(); } });
+  // ---- the classes' own things (skills and signatures): white bodies with a dark edge, so a tint gives the colour
+  const inked = (g, lw = 3) => { g.lineJoin = 'round'; g.lineCap = 'round'; g.strokeStyle = 'rgba(12,10,16,0.92)'; g.lineWidth = lw; g.stroke(); g.fillStyle = '#fff'; g.fill(); };
+  // a boomerang: two swept arms round an elbow (the elbow points right); rangS = the stripes near its wing tips
+  const rangPath = (g) => { g.beginPath(); g.moveTo(8, 8); g.quadraticCurveTo(40, 14, 58, 32); g.quadraticCurveTo(40, 50, 8, 56); g.quadraticCurveTo(4, 52, 9, 47); g.quadraticCurveTo(34, 42, 40, 32); g.quadraticCurveTo(34, 22, 9, 17); g.quadraticCurveTo(4, 12, 8, 8); g.closePath(); };
+  SHAPES.rang = mk(64, 64, (g) => { rangPath(g); inked(g, 4); g.save(); rangPath(g); g.clip(); const sh = g.createLinearGradient(0, 0, 64, 0); sh.addColorStop(0, 'rgba(0,0,0,0.28)'); sh.addColorStop(0.6, 'rgba(0,0,0,0)'); g.fillStyle = sh; g.fillRect(0, 0, 64, 64); g.fillStyle = 'rgba(255,255,255,0.9)'; g.restore(); });
+  SHAPES.rangS = mk(64, 64, (g) => { rangPath(g); g.clip(); g.fillStyle = '#fff'; g.save(); g.translate(18, 13); g.rotate(0.25); g.fillRect(-3, -9, 6, 18); g.fillRect(6, -9, 3, 18); g.restore(); g.save(); g.translate(18, 51); g.rotate(-0.25); g.fillRect(-3, -9, 6, 18); g.fillRect(6, -9, 3, 18); g.restore(); });
+  // a chakram (toothed ring) and a saw blade (toothed disc with a hub)
+  const teeth = (g, n, r0, r1) => { g.beginPath(); for (let i = 0; i < n * 2; i++) { const a = i / (n * 2) * TAU, r = i % 2 ? r0 : r1; g[i ? 'lineTo' : 'moveTo'](32 + Math.cos(a + (i % 2 ? 0.12 : 0)) * r, 32 + Math.sin(a + (i % 2 ? 0.12 : 0)) * r); } g.closePath(); };
+  SHAPES.chakram = mk(64, 64, (g) => { teeth(g, 8, 22, 30); inked(g, 3); g.globalCompositeOperation = 'destination-out'; g.beginPath(); g.arc(32, 32, 14, 0, TAU); g.fill(); g.globalCompositeOperation = 'source-over'; g.strokeStyle = 'rgba(12,10,16,0.9)'; g.lineWidth = 2.5; g.beginPath(); g.arc(32, 32, 14, 0, TAU); g.stroke(); g.strokeStyle = 'rgba(0,0,0,0.25)'; g.lineWidth = 3; g.beginPath(); g.arc(32, 32, 19, 0.4, 3.4); g.stroke(); });
+  SHAPES.saw = mk(64, 64, (g) => { teeth(g, 14, 24, 31); inked(g, 2.5); g.fillStyle = 'rgba(0,0,0,0.22)'; g.beginPath(); g.arc(32, 32, 20, 0, TAU); g.fill(); g.fillStyle = '#fff'; g.beginPath(); g.arc(32, 32, 7, 0, TAU); g.fill(); g.fillStyle = 'rgba(12,10,16,0.9)'; g.beginPath(); g.arc(32, 32, 3, 0, TAU); g.fill(); });
+  SHAPES.shuriken = mk(64, 64, (g) => { g.translate(32, 32); g.beginPath(); for (let i = 0; i < 8; i++) { const a = i / 8 * TAU, r = i % 2 ? 9 : 30; g[i ? 'lineTo' : 'moveTo'](Math.cos(a) * r, Math.sin(a) * r); } g.closePath(); inked(g, 3); g.fillStyle = 'rgba(12,10,16,0.9)'; g.beginPath(); g.arc(0, 0, 4, 0, TAU); g.fill(); });
+  // musical notation: noteheads lean, stems rise on the right, flags and beams
+  const head = (g, x, y, hollow) => { g.save(); g.translate(x, y); g.rotate(-0.38); g.beginPath(); g.ellipse(0, 0, 9, 6.4, 0, 0, TAU); g.restore(); inked(g, 3); if (hollow) { g.save(); g.translate(x, y); g.rotate(-0.38); g.globalCompositeOperation = 'destination-out'; g.beginPath(); g.ellipse(0, 0, 5.2, 2.6, 0, 0, TAU); g.fill(); g.restore(); } };
+  const stem = (g, x, y0, y1) => { g.strokeStyle = 'rgba(12,10,16,0.92)'; g.lineWidth = 5.5; g.lineCap = 'round'; g.beginPath(); g.moveTo(x, y0); g.lineTo(x, y1); g.stroke(); g.strokeStyle = '#fff'; g.lineWidth = 2.6; g.stroke(); };
+  const flag = (g, x, y) => { g.beginPath(); g.moveTo(x, y); g.bezierCurveTo(x + 4, y + 12, x + 17, y + 12, x + 11, y + 27); g.bezierCurveTo(x + 13, y + 18, x + 4, y + 17, x, y + 13); g.closePath(); inked(g, 2.5); };
+  const beam = (g, x0, x1, y) => { g.beginPath(); g.rect(x0 - 1.3, y, x1 - x0 + 2.6, 6); inked(g, 2.5); };
+  const dot = (g, x, y) => { g.beginPath(); g.arc(x, y, 3.2, 0, TAU); inked(g, 2.5); };
+  const NOTE = (fn) => mk(64, 64, (g) => fn(g));
+  SHAPES.n_q = NOTE((g) => { stem(g, 38, 50, 8); head(g, 30, 51); });
+  SHAPES.n_h = NOTE((g) => { stem(g, 38, 50, 8); head(g, 30, 51, true); });
+  SHAPES.n_e = NOTE((g) => { stem(g, 34, 50, 8); flag(g, 34, 8); head(g, 26, 51); });
+  SHAPES.n_s = NOTE((g) => { stem(g, 34, 50, 8); flag(g, 34, 8); flag(g, 34, 18); head(g, 26, 51); });
+  SHAPES.n_qd = NOTE((g) => { stem(g, 34, 50, 8); head(g, 26, 51); dot(g, 44, 51); });
+  SHAPES.n_hd = NOTE((g) => { stem(g, 34, 50, 8); head(g, 26, 51, true); dot(g, 44, 51); });
+  SHAPES.n_e2 = NOTE((g) => { stem(g, 24, 50, 10); stem(g, 54, 46, 10); beam(g, 24, 54, 8); head(g, 16, 51); head(g, 46, 47); });
+  SHAPES.n_s2 = NOTE((g) => { stem(g, 24, 50, 10); stem(g, 54, 46, 10); beam(g, 24, 54, 8); beam(g, 24, 54, 17); head(g, 16, 51); head(g, 46, 47); });
+  SHAPES.n_t8 = NOTE((g) => { stem(g, 16, 52, 12); stem(g, 36, 50, 12); stem(g, 56, 48, 12); beam(g, 16, 56, 10); head(g, 9, 53); head(g, 29, 51); head(g, 49, 49); });
+  SHAPES.n_rq = NOTE((g) => { g.beginPath(); g.moveTo(26, 8); g.lineTo(38, 24); g.lineTo(28, 34); g.lineTo(40, 48); g.quadraticCurveTo(26, 44, 32, 58); g.quadraticCurveTo(18, 48, 30, 40); g.lineTo(20, 28); g.lineTo(31, 19); g.closePath(); inked(g, 3); });
+  SHAPES.n_rh = NOTE((g) => { g.beginPath(); g.rect(14, 30, 36, 3); inked(g, 2.5); g.beginPath(); g.rect(20, 20, 24, 10); inked(g, 3); });
+  SHAPES.n_re = NOTE((g) => { g.beginPath(); g.moveTo(40, 16); g.lineTo(28, 54); g.lineTo(33, 54); g.lineTo(45, 16); g.closePath(); inked(g, 2.5); dot(g, 27, 20); g.strokeStyle = '#fff'; });
+  SHAPES.n_treble = NOTE((g) => { g.lineCap = 'round'; for (const [c, w] of [['rgba(12,10,16,0.92)', 7], ['#fff', 3.4]]) { g.strokeStyle = c; g.lineWidth = w; g.beginPath(); g.moveTo(30, 60); g.quadraticCurveTo(22, 58, 26, 52); g.moveTo(30, 60); g.lineTo(34, 8); g.quadraticCurveTo(44, 2, 42, 16); g.quadraticCurveTo(38, 26, 24, 34); g.quadraticCurveTo(12, 46, 30, 50); g.quadraticCurveTo(46, 46, 40, 36); g.quadraticCurveTo(32, 30, 27, 40); g.stroke(); } });
+  SHAPES.n_bass = NOTE((g) => { g.lineCap = 'round'; for (const [c, w] of [['rgba(12,10,16,0.92)', 8], ['#fff', 4.2]]) { g.strokeStyle = c; g.lineWidth = w; g.beginPath(); g.arc(24, 24, 4, 0, TAU); g.moveTo(20, 24); g.quadraticCurveTo(20, 10, 32, 10); g.quadraticCurveTo(46, 12, 42, 30); g.quadraticCurveTo(38, 46, 16, 56); g.stroke(); } dot(g, 54, 16); dot(g, 54, 30); });
+  SHAPES.n_bar = mk(8, 32, (g) => { g.fillStyle = 'rgba(12,10,16,0.9)'; g.fillRect(1, 0, 6, 32); g.fillStyle = '#fff'; g.fillRect(3, 1, 2, 30); });
+  // five ruled lines: a staff (stretched along a trail, a beam, or the measure over the Bard's head)
+  SHAPES.staff = mk(32, 32, (g) => { for (let i = 0; i < 5; i++) { g.fillStyle = 'rgba(255,255,255,0.3)'; g.fillRect(0, 3 + i * 6, 32, 3); g.fillStyle = '#fff'; g.fillRect(0, 4 + i * 6, 32, 1.2); } });
+  // weapons that fall, fly or hang in the air: point up (blade, hammer, lance, feather) or right (wave, axe, bullet)
+  SHAPES.blade = mk(32, 128, (g) => { g.beginPath(); g.moveTo(16, 2); g.lineTo(24, 22); g.lineTo(22, 88); g.lineTo(10, 88); g.lineTo(8, 22); g.closePath(); inked(g, 3); g.fillStyle = 'rgba(0,0,0,0.22)'; g.beginPath(); g.moveTo(16, 4); g.lineTo(16, 88); g.lineTo(10, 88); g.lineTo(8, 22); g.closePath(); g.fill(); g.beginPath(); g.rect(3, 88, 26, 6); inked(g, 2.5); g.beginPath(); g.rect(13, 94, 6, 24); inked(g, 2.5); g.beginPath(); g.arc(16, 121, 5, 0, TAU); inked(g, 2.5); });
+  SHAPES.hammer = mk(96, 128, (g) => { g.beginPath(); g.rect(43, 40, 10, 84); inked(g, 3); g.beginPath(); g.roundRect(8, 6, 80, 44, 8); inked(g, 4); g.fillStyle = 'rgba(0,0,0,0.2)'; g.fillRect(10, 30, 76, 18); g.fillStyle = 'rgba(0,0,0,0.3)'; g.fillRect(40, 8, 4, 40); g.fillRect(52, 8, 4, 40); g.strokeStyle = 'rgba(0,0,0,0.35)'; g.lineWidth = 3; g.beginPath(); g.moveTo(48, 14); g.lineTo(48, 42); g.moveTo(36, 24); g.lineTo(60, 24); g.stroke(); });
+  SHAPES.lance = mk(192, 24, (g) => { g.beginPath(); g.rect(4, 10, 150, 4); inked(g, 2.5); g.beginPath(); g.moveTo(190, 12); g.lineTo(150, 3); g.lineTo(142, 12); g.lineTo(150, 21); g.closePath(); inked(g, 2.5); g.fillStyle = 'rgba(0,0,0,0.25)'; g.beginPath(); g.moveTo(190, 12); g.lineTo(150, 21); g.lineTo(142, 12); g.closePath(); g.fill(); });
+  SHAPES.axe = mk(64, 64, (g) => { g.save(); g.translate(32, 32); g.rotate(0.6); g.beginPath(); g.rect(-3, -26, 6, 54); inked(g, 2.5); g.beginPath(); g.moveTo(2, -24); g.quadraticCurveTo(30, -30, 26, -2); g.quadraticCurveTo(16, -10, 2, -8); g.closePath(); inked(g, 3); g.restore(); });
+  SHAPES.shield = mk(64, 72, (g) => { g.beginPath(); g.moveTo(8, 6); g.lineTo(56, 6); g.lineTo(56, 36); g.quadraticCurveTo(52, 58, 32, 68); g.quadraticCurveTo(12, 58, 8, 36); g.closePath(); inked(g, 4); g.strokeStyle = 'rgba(0,0,0,0.3)'; g.lineWidth = 4; g.beginPath(); g.moveTo(32, 12); g.lineTo(32, 60); g.moveTo(14, 28); g.lineTo(50, 28); g.stroke(); });
+  SHAPES.feather = mk(24, 64, (g) => { g.beginPath(); g.moveTo(12, 2); g.quadraticCurveTo(24, 26, 14, 50); g.lineTo(12, 62); g.lineTo(10, 50); g.quadraticCurveTo(0, 26, 12, 2); g.closePath(); inked(g, 2.5); g.strokeStyle = 'rgba(0,0,0,0.35)'; g.lineWidth = 1.5; g.beginPath(); g.moveTo(12, 6); g.lineTo(12, 56); g.stroke(); });
+  SHAPES.rock = mk(64, 64, (g) => { g.beginPath(); const R = [27, 30, 24, 29, 26, 31, 25, 28, 30, 24]; R.forEach((r, i) => { const a = i / R.length * TAU; g[i ? 'lineTo' : 'moveTo'](32 + Math.cos(a) * r, 32 + Math.sin(a) * r); }); g.closePath(); g.fillStyle = '#b8b0a8'; g.strokeStyle = 'rgba(12,10,16,0.92)'; g.lineWidth = 3; g.stroke(); g.fill(); g.save(); g.clip(); const sh = g.createRadialGradient(22, 20, 4, 32, 32, 36); sh.addColorStop(0, 'rgba(255,255,255,0.75)'); sh.addColorStop(0.5, 'rgba(0,0,0,0)'); sh.addColorStop(1, 'rgba(0,0,0,0.6)'); g.fillStyle = sh; g.fillRect(0, 0, 64, 64); g.strokeStyle = 'rgba(0,0,0,0.4)'; g.lineWidth = 2; g.beginPath(); g.moveTo(14, 30); g.lineTo(30, 38); g.lineTo(36, 54); g.moveTo(30, 38); g.lineTo(48, 28); g.stroke(); g.restore(); });
+  SHAPES.bomb = mk(48, 56, (g) => { g.beginPath(); g.arc(24, 34, 18, 0, TAU); g.fillStyle = '#2a2830'; g.fill(); g.strokeStyle = 'rgba(0,0,0,0.9)'; g.lineWidth = 2.5; g.stroke(); g.fillStyle = 'rgba(255,255,255,0.35)'; g.beginPath(); g.arc(17, 27, 6, 0, TAU); g.fill(); g.fillStyle = '#55505a'; g.fillRect(19, 10, 10, 8); g.strokeStyle = '#c8a060'; g.lineWidth = 2.5; g.beginPath(); g.moveTo(24, 10); g.quadraticCurveTo(30, 2, 38, 6); g.stroke(); });
+  // a gust: three curling streaks of wind (tinted pale); a muzzle cone; a reticle; a claw rake
+  SHAPES.gust = mk(128, 64, (g) => { g.lineCap = 'round'; for (let k = 0; k < 3; k++) { const y = 14 + k * 18; for (let i = 0; i < 20; i++) { const t = i / 19; g.strokeStyle = `rgba(255,255,255,${0.9 * Math.sin(t * Math.PI)})`; g.lineWidth = 1 + 4 * Math.sin(t * Math.PI); g.beginPath(); const x0 = 6 + t * 104 + k * 6, x1 = x0 + 7; g.moveTo(x0, y + Math.sin(t * 5 + k) * 6); g.lineTo(x1, y + Math.sin((t + 0.06) * 5 + k) * 6); g.stroke(); } g.strokeStyle = 'rgba(255,255,255,0.8)'; g.lineWidth = 3; g.beginPath(); g.arc(112 + k * 3, y - 5 + Math.sin(5 + k) * 6, 6, -1.2, 2.6); g.stroke(); } });
+  SHAPES.cone = mk(96, 64, (g) => { const r = g.createRadialGradient(4, 32, 2, 4, 32, 92); r.addColorStop(0, '#fff'); r.addColorStop(0.35, 'rgba(255,255,255,0.75)'); r.addColorStop(1, 'rgba(255,255,255,0)'); g.fillStyle = r; g.beginPath(); g.moveTo(0, 32); for (let i = 0; i <= 10; i++) { const a = -0.42 + i * 0.084, rr = i % 2 ? 94 : 64; g.lineTo(Math.cos(a) * rr, 32 + Math.sin(a) * rr); } g.closePath(); g.fill(); });
+  SHAPES.reticle = mk(64, 64, (g) => { g.strokeStyle = '#fff'; g.lineWidth = 3; g.shadowColor = '#fff'; g.shadowBlur = 4; for (let k = 0; k < 4; k++) { g.beginPath(); g.arc(32, 32, 24, k * TAU / 4 + 0.35, (k + 1) * TAU / 4 - 0.35); g.stroke(); g.save(); g.translate(32, 32); g.rotate(k * TAU / 4); g.beginPath(); g.moveTo(20, 0); g.lineTo(30, 0); g.stroke(); g.restore(); } g.beginPath(); g.arc(32, 32, 2.5, 0, TAU); g.stroke(); });
+  SHAPES.claw = mk(96, 96, (g) => { g.lineCap = 'round'; for (let k = 0; k < 3; k++) for (let i = 0; i < 18; i++) { const t = i / 17; g.strokeStyle = `rgba(255,255,255,${0.1 + 0.9 * Math.sin(t * Math.PI)})`; g.lineWidth = 1 + 7 * Math.sin(t * Math.PI); g.beginPath(); const a0 = -0.9 + t * 1.8, cx = 20 + k * 4, cy = 48 + (k - 1) * 24; g.arc(cx - 30, cy, 70, a0 * 0.5, a0 * 0.5 + 0.07); g.stroke(); } });
+  // a biplane seen from the side (the Gunner's bombing run), a carved totem face, a small bird
+  SHAPES.plane = mk(128, 64, (g) => { g.fillStyle = '#4a5560'; g.strokeStyle = 'rgba(8,8,12,0.95)'; g.lineWidth = 3; g.beginPath(); g.moveTo(8, 30); g.quadraticCurveTo(60, 20, 112, 30); g.quadraticCurveTo(122, 36, 110, 42); g.quadraticCurveTo(60, 46, 8, 36); g.closePath(); g.stroke(); g.fill(); g.fillStyle = '#7a8894'; g.beginPath(); g.rect(52, 10, 40, 6); g.stroke(); g.fill(); g.beginPath(); g.rect(50, 44, 44, 6); g.stroke(); g.fill(); g.beginPath(); g.moveTo(8, 30); g.lineTo(2, 12); g.lineTo(18, 28); g.closePath(); g.stroke(); g.fill(); g.fillStyle = '#c03028'; g.beginPath(); g.arc(72, 34, 5, 0, TAU); g.fill(); g.fillStyle = 'rgba(255,255,255,0.5)'; g.fillRect(118, 14, 3, 40); });
+  SHAPES.face = mk(48, 40, (g) => { g.beginPath(); g.roundRect(3, 3, 42, 34, 5); inked(g, 3); g.fillStyle = 'rgba(0,0,0,0.25)'; g.fillRect(5, 26, 38, 9); g.fillStyle = 'rgba(12,10,16,0.92)'; g.beginPath(); g.moveTo(9, 12); g.lineTo(20, 16); g.lineTo(10, 20); g.closePath(); g.fill(); g.beginPath(); g.moveTo(39, 12); g.lineTo(28, 16); g.lineTo(38, 20); g.closePath(); g.fill(); g.fillRect(14, 27, 20, 5); g.fillStyle = '#fff'; for (let i = 0; i < 4; i++) g.fillRect(16 + i * 5, 27, 2, 3); });
+  SHAPES.bird = mk(64, 40, (g) => { g.beginPath(); g.moveTo(2, 8); g.quadraticCurveTo(18, 6, 30, 20); g.quadraticCurveTo(44, 6, 62, 8); g.quadraticCurveTo(46, 14, 38, 30); g.lineTo(32, 38); g.lineTo(26, 30); g.quadraticCurveTo(18, 14, 2, 8); g.closePath(); inked(g, 2.5); });
   // quest marks over NPC heads: "!" a quest to take, "?" one to hand in (grey while still in progress)
   const mark = (ch, top, mid, edge) => mk(48, 72, (g) => {
     g.font = '900 68px Georgia, "Times New Roman", serif'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.lineJoin = 'round';
@@ -73,6 +129,7 @@ export function bakeShapes(atlas) {
   SHAPES.bulb = mark('!', '#ffe36a', '#d98a08', '#4a2a00');
   SHAPES.done = mark('?', '#ffe36a', '#d98a08', '#4a2a00');
   SHAPES.book = mark('?', '#d9d9d9', '#7c7c7c', '#262626');
+  bakeFxShapes(atlas, SHAPES);      // the spell effects' textures (gfx/spellfx/shapes.js)
 }
 
 // Particles live in one dense array (swap-removed when they die), so a quiet screen costs nothing and a busy one
@@ -90,13 +147,16 @@ export class Particles {
     if (A.length < this.cap && this.pool.length) { const p = this.pool.pop(); A.push(p); return p; }
     this.rr = (this.rr + 1) % A.length; return A[this.rr];
   }
-  /** o: {shape,x,y,vx,vy,g,life,size,size2,rot,spin,col:[r,g,b],a,add,drag,orient,floor,front,flick} */
+  /** o: {shape,x,y,vx,vy,g,life,size,size2,rot,spin,col:[r,g,b],a,add,drag,orient,floor,front,flick,
+   *      ramp:[c0,c1,..] colour over life, fin: fade-in share of life, curl: drift on a noise flow (px/s),
+   *      str: stretch along the velocity (per px/s), bounce: restitution on `floor` (0 = it sticks)} */
   add(o) {
     const p = this._take();
     p.shape = SHAPES[o.shape || 'glow']; p.x = o.x; p.y = o.y; p.vx = o.vx || 0; p.vy = o.vy || 0; p.g = o.g || 0;
     p.life = p.max = o.life || 0.5; p.s0 = o.size || 10; p.s1 = o.size2 ?? p.s0; p.rot = o.rot || 0; p.spin = o.spin || 0;
     p.r = o.col ? o.col[0] : 1; p.gc = o.col ? o.col[1] : 1; p.b = o.col ? o.col[2] : 1; p.a = o.a ?? 1; p.add = o.add ?? 1; p.drag = o.drag || 0;
     p.orient = !!o.orient; p.asp = o.asp || (p.shape ? p.shape.h / p.shape.w : 1); p.front = o.front !== false; p.floor = o.floor ?? null; p.flick = o.flick || 0;
+    p.rp = o.ramp || null; p.fin = o.fin || 0; p.curl = o.curl || 0; p.str = o.str || 0; p.bn = o.bounce ?? 0.35; p.seed = o.curl ? Math.random() * 40 : 0;
     return p;
   }
   burst(x, y, n, o) {
@@ -115,10 +175,12 @@ export class Particles {
       if (p.life <= 0) { const last = A.pop(); if (last !== p) A[i] = last; this.pool.push(p); continue; }
       p.vy += p.g * dt;
       if (p.drag) { const k = Math.max(0, 1 - p.drag * dt); p.vx *= k; p.vy *= k; }
+      if (p.curl) { const q = p.life * 2.3 + p.seed; p.vx += Math.sin(q * 1.7 + p.y * 0.021) * p.curl * dt * 2; p.vy += Math.cos(q * 1.3 + p.x * 0.017) * p.curl * dt; }
       p.x += p.vx * dt; p.y += p.vy * dt; p.rot += p.spin * dt;
-      if (p.floor != null && p.y > p.floor) { p.y = p.floor; p.vy *= -0.35; p.vx *= 0.6; p.spin *= 0.5; }
+      if (p.floor != null && p.y > p.floor) { p.y = p.floor; p.vy *= -p.bn; p.vx *= 0.6; p.spin *= 0.5; if (!p.bn) { p.vx = 0; p.g = 0; p.curl = 0; } }
       if (p.orient && (p.vx || p.vy)) p.rot = Math.atan2(p.vy, p.vx);
     }
+    for (let i = 0; i < FRAME.length; i++) { try { FRAME[i](dt); } catch (e) { if (!FRAME[i]._err) { FRAME[i]._err = true; console.error(e); } } }
   }
   clear() { for (const p of this.act) { p.life = 0; this.pool.push(p); } this.act.length = 0; }
   draw(rd, front, x0, x1) {
@@ -126,10 +188,11 @@ export class Particles {
     for (let i = 0; i < A.length; i++) {
       const p = A[i]; if (p.front !== front || !p.shape || p.x < x0 || p.x > x1) continue;
       const t = 1 - p.life / p.max, s = p.s0 + (p.s1 - p.s0) * t;
-      let fade = p.a * Math.min(1, (1 - t) * 2.5); if (p.flick) fade *= 1 - p.flick * Math.random();
-      const w = s, h = s * p.asp, c = Math.cos(p.rot), sn = Math.sin(p.rot);
+      let fade = p.a * Math.min(1, (1 - t) * 2.5); if (p.flick) fade *= 1 - p.flick * Math.random(); if (p.fin && t < p.fin) fade *= t / p.fin;
+      const w = p.str ? s * (1 + Math.hypot(p.vx, p.vy) * p.str) : s, h = s * p.asp, c = Math.cos(p.rot), sn = Math.sin(p.rot);
       m[0] = c; m[1] = sn; m[2] = -sn; m[3] = c; m[4] = p.x; m[5] = p.y;
-      tint[0] = p.r; tint[1] = p.gc; tint[2] = p.b; tint[3] = fade;
+      if (p.rp) { const R = p.rp, n = R.length - 1, f = t * n, k = f >= n ? n - 1 : f | 0, u = f - k, A = R[k], B = R[k + 1]; tint[0] = A[0] + (B[0] - A[0]) * u; tint[1] = A[1] + (B[1] - A[1]) * u; tint[2] = A[2] + (B[2] - A[2]) * u; tint[3] = fade; }
+      else { tint[0] = p.r; tint[1] = p.gc; tint[2] = p.b; tint[3] = fade; }
       rd.affine(p.shape, m, -w / 2, -h / 2, w, h, tint, null, p.add);
     }
   }

@@ -211,6 +211,9 @@ const SYN = {
   acid: (t, p) => { noise(t, 0.25, { type: 'bandpass', f0: 500 * p, f1: 200, q: 8, vol: 0.4 }); SYN.poison(t, p * 0.7); },
   arcane: (t, p) => { tone(t, 0.3, { f0: 500 * p, f1: 1400 * p, vol: 0.12 }); tone(t, 0.3, { f0: 750 * p, f1: 2100 * p, vol: 0.06, wave: 'triangle' }); },
   arcane_full: (t, p) => { SYN.arcane(t, p); noise(t, 0.12, { type: 'bandpass', f0: 2600, f1: 1200, q: 4, vol: 0.12 }); },
+  // the Bard's lute: one plucked string at 392 Hz x rate (rate carries the pitch), and a rolled chord
+  note: (t, p) => { tone(t, 0.5, { wave: 'triangle', f0: 392 * p, vol: 0.2, a: 0.004 }); tone(t, 0.22, { wave: 'sawtooth', f0: 392 * p, vol: 0.05, a: 0.002 }); tone(t, 0.3, { f0: 784 * p, vol: 0.05, a: 0.004 }); noise(t, 0.03, { type: 'bandpass', f0: 2600, q: 2, vol: 0.07, a: 0.001 }); },
+  chord: (t, p) => { [1, 1.26, 1.498, 2].forEach((k, i) => SYN.note(t + i * 0.045, p * k)); },
   heal: (t, p) => { [660, 880, 1100].forEach((f, i) => tone(t + i * 0.07, 0.4, { f0: f * p, vol: 0.07 })); },
   buff: (t, p) => { tone(t, 0.5, { f0: 300 * p, f1: 900 * p, vol: 0.1, a: 0.05 }); noise(t, 0.4, { type: 'highpass', f0: 4000, vol: 0.08, a: 0.1 }); },
   summon: (t, p) => { noise(t, 0.5, { type: 'bandpass', f0: 300 * p, f1: 1500 * p, q: 4, vol: 0.3, a: 0.1 }); tone(t, 0.4, { f0: 200 * p, f1: 600 * p, vol: 0.06 }); tone(t + 0.3, 0.5, { wave: 'sawtooth', f0: 82 * p, f1: 62 * p, vol: 0.07, a: 0.1 }); },
@@ -284,6 +287,7 @@ const DEFS = {
   cast_shadow: { syn: 'shadow' },
   cast_poison: { s: n3('waterspray', 2), v: 0.3, r: 1.25, smax: 2, layer: 'poison', lv: 1, syn: 'acid' },
   cast_arcane: { s: n3('spell_impact', 3), v: 0.5, layer: 'arcane', lv: 0.6, syn: 'arcane_full' },
+  note: { max: 8, fixed: true }, chord: { max: 2, fixed: true },
   heal: { max: 3 },
   buff: { s: n3('firebuff', 2), v: 0.35, smax: 1, layer: 'buff', lv: 0.8, max: 3 },
   summon: { s: n3('rock_wall', 2), v: 0.25, smax: 1, layer: 'summon', lv: 1, max: 3 },

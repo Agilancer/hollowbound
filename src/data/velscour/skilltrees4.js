@@ -33,7 +33,7 @@ export const TREE4 = {
   ],
   wizard: [
     'Prism Bolt|proj|arcane|orb|free wc=0.7',
-    'Chromatic Orb|proj|arcane|orb|bounce=3 exp r=1',
+    'Prismatic Refractor|proj|arcane|prism|refract pierce', // a crystal that splits white light into seven rays on its first foe
     'Spectral Blades|melee|arcane|slash|cleave n=3 dmg=0.7',
     'Prismatic Ward|buff|arcane|shield|buff=res,armor amt=40 dur=22 cd=25',
     'Disintegrate Beam|beam|arcane|laser|dur=2 range=1.15',
@@ -91,7 +91,7 @@ export const TREE4 = {
     'Moon Moths|proj|poison|locust|n=4 spread=48 home poison',
     'Witchlight Zone|zone|poison|poison|r=1.3 dur=6 heal',
     'Blood Moon Hex|curse|blood|sigil|curse=amp,leech r=1.5',
-    'Gravecall|summon|shadow|ghoul|sum=ghoul n=2 dur=18 cd=16',
+    'Carrion Grubs|summon|poison|grub|sum=grub n=3 max=7 cd=1.5',
     'Lantern Procession|summon|fire|lantern|sum=lantern n=2 dur=16 cd=20',
     'Grave Moon Rising|aoe|shadow|eruption|r=1.9 dmg=2 cd=4',
     'Eclipse of Wings|nova|shadow|crow|n=3 r=2.1 cd=6',

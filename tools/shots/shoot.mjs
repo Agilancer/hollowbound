@@ -3,10 +3,10 @@
 // Each map: the hero is placed at each fraction of the map's width (on the ground), UI hidden, one shot.
 import { createRequire } from 'module';
 const require = createRequire(import.meta.url);
-let pw; try { pw = require('playwright'); } catch { pw = require('/opt/node-tools/node_modules/playwright'); }
+const { launch } = await import('../pw.mjs');
 const [out = 'shots', maps = 'sewers_1', xsArg = '0.1,0.5,0.9', W = '1600', H = '900', extra = ''] = process.argv.slice(2);
 const fs = require('fs'); fs.mkdirSync(out, { recursive: true });
-const browser = await pw.chromium.launch({ args: ['--enable-unsafe-webgpu', '--enable-features=Vulkan', '--use-angle=swiftshader', '--use-vulkan=swiftshader', '--ignore-gpu-blocklist'] });
+const browser = await launch();
 const page = await browser.newPage({ viewport: { width: +W, height: +H }, deviceScaleFactor: 1 });
 page.on('pageerror', e => console.log('PAGEERR', e.message));
 page.on('console', m => { if (m.type() === 'error') console.log('CONSOLE', m.text().slice(0, 300)); });

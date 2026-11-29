@@ -11,7 +11,7 @@ Used by gen.py; `python3 tools/themes_new/gen.py` rewrites the sheets and src/da
 import os
 import numpy as np
 from PIL import Image, ImageFilter
-from lib import ASSETS, crop as crop_sprite
+from lib import ASSETS, crop as crop_sprite, flame_of, shrink_lantern
 
 COLORS = 48                 # palette size per sprite
 UP = 2                      # the game draws these doubled, pixels kept hard
@@ -61,13 +61,21 @@ class Baker:
     def __init__(self, theme):
         self.theme = theme; self.items = []; self.cache = {}
 
-    def prop(self, sid, h, anchor):
-        """a prop drawn h world units tall = h pixels tall; anchor in source px -> grid px."""
-        key = (sid, h)
+    def prop(self, sid, h, anchor, head=None, lit=False):
+        """a prop drawn h world units tall = h pixels tall; anchor in source px -> grid px. head = a lamp post's
+        lantern resized (lib.shrink_lantern) before the redraw; lit = also note where its flame is ([x, y, r])."""
+        key = (sid, h, head)
         if key in self.cache: return self.cache[key]
         src = crop_sprite(sid); tw, th = max(1, round(src.width * h / src.height)), max(1, round(h))
+        if head:
+            cut = shrink_lantern(src, head)
+            if cut is None: print('  (no lantern found on', sid, '- left as it is)')
+            else: src = cut
         a8 = filter_a(src, tw, th)
         ref = {'anchor': [round(anchor[0] * tw / src.width), round(anchor[1] * th / src.height)], 'box': opaque_box(a8), 'up': UP}
+        if lit:
+            f = flame_of(a8)
+            if f: ref['flame'] = [round(f[0]), round(f[1]), round(f[2])]
         self.items.append((a8, ref)); self.cache[key] = ref; return ref
 
     def ladder(self, sid, width=44):

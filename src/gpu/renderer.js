@@ -3,7 +3,10 @@
 // texture array (the atlas, see atlas.js), so there are no texture switches and no
 // per-sprite state. A frame is: sky pass (procedural, full screen) + N sprite batches
 // (each batch = one camera + one contiguous range of instances).
+// Real 3D (pets, summons, spell meshes) is drawn by mesh3d.js into cells of one atlas layer just before the main
+// pass, and those cells are sprites like any other.
 import { Atlas } from './atlas.js';
+import { Mesh3D } from './mesh3d.js';
 
 const FLOATS = 20;                      // floats per sprite instance (5 x vec4)
 const MAX_SPRITES = 24000;
@@ -176,6 +179,7 @@ export class Renderer {
   _init() {
     const d = this.device;
     this.atlas = new Atlas(d);
+    this.mesh3d = new Mesh3D(this);      // skinned 3D models drawn into cells of one atlas layer (see mesh3d.js); .ok false = unsupported
     this.data = new Float32Array(MAX_SPRITES * FLOATS);
     this.count = 0;
     this.batches = [];               // { cam, start, count }
@@ -259,7 +263,7 @@ export class Renderer {
   }
 
   addK = 1;
-  begin() { this.count = 0; this.batches.length = 0; this._batch = null; }
+  begin() { this.count = 0; this.batches.length = 0; this._batch = null; this.mesh3d.begin(); }
 
   // Start a batch. cam: { x, y, zoom } = world point at the screen's top-left and px scale.
   camera(x, y, zoom) {
@@ -341,6 +345,7 @@ export class Renderer {
     d.queue.writeBuffer(this.postBuf, 0, pd);
 
     const enc = d.createCommandEncoder();
+    this.mesh3d.encode(enc);                            // this frame's 3D cells, ahead of the pass that draws them as sprites
     const target = this.offscreen ? this._offTarget() : this.ctx.getCurrentTexture();
     const pass = enc.beginRenderPass({ colorAttachments: [{ view: target.createView(),
       loadOp: 'clear', storeOp: 'store', clearValue: { r: 0, g: 0, b: 0, a: 1 } }] });

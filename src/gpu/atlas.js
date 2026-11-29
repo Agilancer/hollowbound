@@ -76,6 +76,18 @@ export class Atlas {
     return at ? [p, at[0] + GUT, at[1] + GUT] : null;
   }
 
+  // Claim a whole page for a renderer that draws into it itself (gpu/mesh3d.js: the 3D cells). Nothing else is
+  // ever packed there and a map change does not wipe it. Returns the layer, or -1 when the array cannot grow.
+  reserve(scope) {
+    let p = this.pages.find(q => q.scope === null);
+    if (!p) {
+      if (this.pages.length >= this.layers && !this._grow()) return -1;
+      p = new Page(this.pages.length, null); this.pages.push(p);
+    }
+    p.scope = scope; p.y = PAGE; p.shelves = []; p.dirty = false;
+    return p.layer;
+  }
+
   _region(r, p, x, y, w, h) {
     r.layer = p.layer; r.x = x; r.y = y; r.w = w; r.h = h;
     r.u0 = x / PAGE; r.v0 = y / PAGE; r.u1 = (x + w) / PAGE; r.v1 = (y + h) / PAGE;

@@ -1,18 +1,18 @@
 // Drives the hero Bot over every map with the real physics: from the ground to every
 // foothold and back again. Any route it cannot finish is printed.
 //   node tools/check_bot.mjs [mapId]
-import { build } from '../src/world/layout.js';
+import { buildFor } from '../src/world/layout.js';
 import { MAPS } from '../src/data/world.js';
-globalThis.window = globalThis;
+await import('./node_stubs.mjs');
 const { G } = await import('../src/state.js');
 const { Body } = await import('../src/game/body.js');
 const { buildNav, Bot } = await import('../src/game/brain.js');
 const only = process.argv[2]; let fails = 0, routes = 0, worst = 0;
 for (const m of MAPS) {
   if (only && m.id !== only) continue;
-  const geo = build({ id: m.id, w: m.w, shape: m.shape, tiers: m.tiers, seed: m.seed }), nav = buildNav(geo);
+  const geo = buildFor(m), nav = buildNav(geo);
   G.map = { geo, nav, def: m }; G.actors = []; G.dt = 1 / 120;
-  const ground = geo.plats.filter(p => p.ground).sort((a, b) => (b.x2 - b.x1) - (a.x2 - a.x1))[0];
+  const ground = geo.plats.filter(p => p.ground && p.role === 'ground').sort((a, b) => (b.x2 - b.x1) - (a.x2 - a.x1))[0];
   const run = (from, fx, to, tx) => {
     const body = new Body(fx, from.y); body.plat = from;
     const h = { body, get x() { return body.x; }, get y() { return body.y; }, get face() { return body.face; }, status: {}, useT: 0 };

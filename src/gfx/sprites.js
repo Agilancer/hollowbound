@@ -6,15 +6,80 @@ import { loadLook, composeHero, designsFor, FEET } from './herolook.js';
 import { lookOf, lookKey } from '../game/items.js';
 import { asset } from '../core/paths.js';
 
+// ------------------------------------------------------------------ feet on the ground
+// The art was drawn for an isometric game: a figure's near foot sits lower in its image than its far foot. Stood with
+// its lowest pixel on the walk line it looks perched on a wire. So every sprite's anchor is measured from its own
+// silhouette: the soles of its feet are found along the bottom of the image (wide, separate low points; a staff's
+// or a sword's tip is too narrow to count), and the anchor is raised from the near sole until the walk line runs
+// midway between the near and the far sole (never less than FOOT_MIN nor more than FOOT_MAX world units), so both feet
+// stand in the terrain's top face (scene.js draws that face FACE_UP above and FACE_DOWN below the line).
+export const FOOT_MIN = 3, FOOT_MAX = 8;
+/** Soles of a figure in an alpha image drawn at ONE PIXEL PER WORLD UNIT (data = RGBA of a w x h region).
+ *  Returns { bot, d, ay }: the near sole's row, how far the far sole sits above it, and the anchor row. */
+export function footAnchor(data, w, h) {
+  const A = (x, y) => data[(y * w + x) * 4 + 3] > 48;
+  const BAND = 16, TOL = 1, MINW = 4, PROM = 2;          // world units: soles lie within BAND of each other; a sole is MINW wide and stands PROM clear
+  let last = -1;
+  for (let y = h - 1; y >= 0 && last < 0; y--) { let n = 0; for (let x = 0; x < w; x++) if (A(x, y)) n++; if (n >= 2) last = y; }
+  if (last < 0) return null;
+  const top = Math.max(0, last - BAND * 2), low = new Int16Array(w).fill(-1);
+  for (let x = 0; x < w; x++) for (let y = last; y >= top; y--) if (A(x, y)) { low[x] = y; break; }
+  const tips = [];
+  for (let x = 0; x < w; x++) {
+    const p = low[x]; if (p < 0) continue;
+    let a = x, b = x;
+    while (a > 0 && low[a - 1] >= p - TOL && low[a - 1] <= p) a--;
+    while (b < w - 1 && low[b + 1] >= p - TOL && low[b + 1] <= p) b++;
+    const slope = (a > 0 && low[a - 1] > p) || (b < w - 1 && low[b + 1] > p);          // a slope, not a low point
+    if (!slope && b - a + 1 >= MINW) {
+      let pl = a === 0, pr = b === w - 1;
+      for (let i = a - 1; i >= 0 && !pl; i--) { if (low[i] < 0 || low[i] <= p - PROM) pl = true; else if (low[i] > p) break; }
+      for (let i = b + 1; i < w && !pr; i++) { if (low[i] < 0 || low[i] <= p - PROM) pr = true; else if (low[i] > p) break; }
+      if (pl && pr) tips.push({ a, b, y: p });
+    }
+    x = Math.max(x, b);
+  }
+  let bot = last, d = 0;
+  if (tips.length) {
+    bot = Math.max(...tips.map(t => t.y));
+    for (const t of tips) if (bot - t.y <= BAND && bot - t.y > d) d = bot - t.y;
+  }
+  // (thin legs, claws and blade tips are no soles, but nothing may reach more than FOOT_MAX below the walk line)
+  return { bot, d, ay: Math.max(bot + 1 - Math.max(FOOT_MIN, Math.min(FOOT_MAX, d / 2 + 1)), last + 1 - FOOT_MAX) };
+}
+const feetCanvas = new OffscreenCanvas(8, 8), feetCtx = feetCanvas.getContext('2d', { willReadFrequently: true });
+/** Measure a cell of an image (its lower 45%, redrawn at one pixel per world unit: `unit` = world units per source
+ *  pixel) and return its anchor row inside the cell, in source pixels. */
+export function feetOfCell(src, x, y, w, h, unit) {
+  const cut = Math.floor(h * 0.55), hh = h - cut, dw = Math.max(2, Math.round(w * unit)), dh = Math.max(2, Math.round(hh * unit));
+  if (w < 2 || hh < 2) return null;
+  if (feetCanvas.width < dw) feetCanvas.width = dw; if (feetCanvas.height < dh) feetCanvas.height = dh;
+  feetCtx.clearRect(0, 0, feetCanvas.width, feetCanvas.height); feetCtx.imageSmoothingEnabled = true; feetCtx.imageSmoothingQuality = 'high';
+  feetCtx.drawImage(src, x, y + cut, w, hh, 0, 0, dw, dh);
+  const f = footAnchor(feetCtx.getImageData(0, 0, dw, dh).data, dw, dh), sy = hh / dh;
+  return f ? { bot: f.bot * sy + cut, d: f.d * sy, ay: f.ay * sy + cut } : null;
+}
+/** Stand a sprite on its soles once its sheet has loaded (until then it keeps the anchor it was given). The measure is
+ *  kept in a holder shared by every sprite of the same creature (sp.g): a copy of the sprite made before the sheet
+ *  arrived (summons, creature NPCs) is brought in line by drawActor. */
+function ground(sp, url, x, y, w, h, cache) {
+  const g = (cache && cache._g) || { ay: sp.ay, k: sp.k, done: false, p: null };
+  sp.g = g; if (cache) cache._g = g;
+  if (g.done) { sp.ay = g.ay; return sp; }
+  if (!g.p) g.p = G.rd.atlas.bitmap(url).then(bm => { const f = feetOfCell(bm, x, y, w, h, g.k); if (f) g.ay = f.ay; g.done = true; }).catch(() => { g.done = true; });
+  g.p.then(() => { sp.ay = g.ay; });
+  return sp;
+}
+
 // ------------------------------------------------------------------ monsters
 export function mobSprite(def, scope = 'map') {
   const at = G.rd.atlas;
   if (def.slime) {
-    const s = def.slime, base = at.get(def.url, scope), sp = { slime: true, base, def, k: def.k, frames: null, w: s.cw, h: s.ch, ax: s.ax, ay: s.ay, faceL: s.face === 'L' };
+    const s = def.slime, base = at.get(def.url, scope), sp = { slime: true, base, def, k: def.k, frames: null, w: s.cw, h: s.ch, ax: s.ax, ay: s.ay - FOOT_MIN / def.k, faceL: s.face === 'L' };
     return sp;
   }
   const r = at.cell(def.url, def.x, def.y, def.w, def.h, scope);
-  return { r, w: def.w, h: def.h, ax: def.fx, ay: def.h, k: def.hw / def.h };
+  return ground({ r, w: def.w, h: def.h, ax: def.fx, ay: def.h, k: def.hw / def.h }, def.url, def.x, def.y, def.w, def.h, def);
 }
 const SLIME_FPS = { idle: 5, walk: 8, run: 10, jump: 8, attack: 10, hurt: 10, die: 8, squish: 8 };
 /** Region of a slime's current frame. anim: idle|walk|attack|hurt|die */
@@ -50,6 +115,7 @@ export function heroSprite(hero) {
       pool = pool || new SlotPool(G.rd.atlas, 128 * HD, 192 * HD, 21); bigPool = bigPool || new SlotPool(G.rd.atlas, 512, 768, 3);
       const slot = (big ? bigPool : pool).take(); if (!slot) return;
       G.rd.atlas.update(slot, c.canvas);
+      { const f = feetOfCell(c.canvas, 0, 0, c.canvas.width, c.canvas.height, 1 / e.hd); if (f) e.ay = f.ay / e.hd; }      // (soles measured on the composed image)
       e.r = slot; e.pool = big ? bigPool : pool; e.tip = c.tip; e.hand = c.hand; e.ready = true; e.key2 = lookKey(cls, l2); e.final = (big ? 'B' : '') + e.key2;
     }).catch((err) => console.warn('hero look', err.message));
   }
@@ -79,15 +145,15 @@ export function npcSprite(spec, scope = 'map') {
     const idle = spec.idle || [Object.keys(m.poses)[0]];
     const sp = { sheet: true, url, poses: m.poses, idle, emo: spec.emo || {}, w, h, ax: w / 2, ay: h, k: (spec.ht || 124) / m.stand, cells: {}, scope };
     sp.r = sheetPose(sp, idle[0]);
-    return sp;
+    return ground(sp, url, (m.poses[idle[0]] || 0) * w, 0, w, h);
   }
-  if (spec.va && vaMeta && vaMeta[spec.va]) { const c = vaMeta[spec.va]; return { r: at.cell(asset('sprites/replacements/atlas.webp'), c.x, c.y, c.w, c.h, scope), w: c.w, h: c.h, ax: c.w / 2, ay: c.h, k: 118 / c.h }; }
+  if (spec.va && vaMeta && vaMeta[spec.va]) { const c = vaMeta[spec.va]; return ground({ r: at.cell(asset('sprites/replacements/atlas.webp'), c.x, c.y, c.w, c.h, scope), w: c.w, h: c.h, ax: c.w / 2, ay: c.h, k: 118 / c.h }, asset('sprites/replacements/atlas.webp'), c.x, c.y, c.w, c.h, c); }
   if (spec.people && peopleMeta) {
     const sh = peopleMeta.sheets.find(s => s.id === spec.people) || peopleMeta.sheets[0];
     const url = asset('sprites/people/' + sh.id + '.webp'), frames = sh.frames || peopleMeta.standardFrames, idleH = sh.idleH || 170;
     const sp = { people: true, url, frames, w: 256, h: 200, ax: 128, ay: 194, k: (sh.kind === 'animal' ? 60 : 112) / idleH, cells: {}, scope };
     sp.r = at.cell(url, 0, 0, 256, 200, scope); sp.cells.idle = sp.r;
-    return sp;
+    return ground(sp, url, 0, 0, 256, 200);
   }
   return null;
 }

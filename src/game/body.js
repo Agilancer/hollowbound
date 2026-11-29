@@ -2,6 +2,8 @@
 // drop down from, ground steps that act as walls, ropes you snap onto and climb.
 // Tuned from the classic foothold constants (walk 125, jump 555, gravity 2000, fall 670
 // at a 65px character) scaled to a ~100 unit hero.
+// A rise no higher than STAIR is walked, not jumped: stair treads (solid or open) and terraces carry anything on foot.
+export const STAIR = 46;
 export const PHYS = { walk: 215, accel: 2300, drag: 1500, air: 620, jump: 850, gravity: 2900, fall: 980, climb: 190, kbx: 260, kby: 520 };
 
 export class Body {
@@ -24,15 +26,18 @@ export class Body {
       const r = this.rope; this.vx = 0; this.vy = 0; this.x = r.x;
       const c = PHYS.climb * this.speed;
       if (want.up) this.y -= c * dt; else if (want.down) this.y += c * dt;
-      if (this.y <= r.y1 + 2 && want.up) { this.y = r.y1; this.rope = null; this.plat = platAt(map, this.x, r.y1); this.ropeLock = 0.25; return 'land'; }
+      if (this.y <= r.y1 + 2 && want.up) {      // off the top: onto the ledge it hangs from, or (a ladder against a cliff or a wall) a step sideways onto it
+        const p = platAt(map, this.x, r.y1) || (r.top && Math.abs(r.top.y - r.y1) < 3 ? r.top : null);
+        if (p) this.x = Math.max(p.x1 + 2, Math.min(p.x2 - 2, this.x));
+        this.y = r.y1; this.rope = null; this.plat = p; this.ropeLock = 0.25; return 'land'; }
       if (this.y >= r.y2 + 12) { this.rope = null; this.ropeLock = 0.3; }
       if (want.jump && move) { this.rope = null; this.ropeLock = 0.45; this.vx = move * PHYS.walk * 1.15; this.vy = -PHYS.jump * 0.55; this.face = move; return 'jump'; }
       return null;
     }
     if (!this.plat && this.ropeLock <= 0 && (want.up || want.down)) { const r = ropeAt(map, this.x, this.y, 16); if (r && this.y > r.y1 + 6) { this.rope = r; this.plat = null; this.x = r.x; this.vx = this.vy = 0; return null; } }
     if (this.plat && this.ropeLock <= 0) {
-      if (want.up) { const r = ropeAt(map, this.x, this.y - 30, 18); if (r && this.y > r.y1 + 6) { this.rope = r; this.plat = null; this.x = r.x; this.y -= 6; return null; } }
-      if (want.down && !want.jump) { const r = ropeTop(map, this.x, this.y, 18); if (r) { this.rope = r; this.plat = null; this.x = r.x; this.y = r.y1 + 12; return null; } }
+      if (want.up) { const r = ropeAt(map, this.x, this.y - 30, 18); if (r && this.y > r.y1 + 6) { this.rope = r; this.plat = null; this.x = r.x; this.y = Math.min(this.y - 6, r.y2 + 6); return null; } }
+      if (want.down && !want.jump) { const r = ropeTop(map, this.x, this.y, 20); if (r) { this.rope = r; this.plat = null; this.x = r.x; this.y = r.y1 + 12; return null; } }
     }
     // ---- horizontal
     const top = PHYS.walk * this.speed;
@@ -56,14 +61,16 @@ export class Body {
     }
     // ---- integrate
     let nx = this.x + this.vx * dt;
-    nx = wallClamp(map, this.x, nx, this.y);
+    nx = wallClamp(map, this.x, nx, this.y, this.plat ? STAIR : 6);
     if (nx < 30) { nx = 30; this.vx = 0; } else if (nx > map.w - 30) { nx = map.w - 30; this.vx = 0; }
     if (this.plat) {
       this.x = nx; this.airT = 0;
       if (nx < this.plat.x1 || nx > this.plat.x2) {
-        const n = platAt(map, nx, this.plat.y);      // a neighbour at the same height
-        if (n) this.plat = n; else this.plat = null;
+        const n = walkNext(map, this.plat, nx);      // a neighbour at the same height, or one stair step up or down
+        if (n) { this.plat = n; this.y = n.y; } else this.plat = null;
       }
+      // an open flight of stairs is mounted by walking into its foot while holding up (or by hopping onto any tread)
+      else if (want.up && move && map.stairs) { const f = stairFoot(map, this.plat, this.x - this.vx * dt, nx, move > 0 ? 1 : -1); if (f) { this.plat = f; this.y = f.y; } }
     } else {
       this.airT += dt;
       this.vy = Math.min(PHYS.fall, this.vy + PHYS.gravity * dt);
@@ -87,7 +94,7 @@ export class Body {
     const vyT = want.up ? -top * 0.7 : want.down ? top * 0.7 : 0;
     this.vy += (vyT - this.vy) * Math.min(1, dt * 4);
     this.x = Math.max(30, Math.min(map.w - 30, this.x + this.vx * dt));
-    this.y = Math.max(120, Math.min(map.groundY - 20, this.y + this.vy * dt));
+    this.y = Math.max(120, Math.min((map.lowY ?? map.groundY) - 20, this.y + this.vy * dt));
     if (move) this.face = move > 0 ? 1 : -1;
     return null;
   }
@@ -100,11 +107,23 @@ export function dropTo(map, x, y) { let b = null; for (const p of map.plats) if 
 export function lowest(map, x) { let b = null; for (const p of map.plats) if (x >= p.x1 && x <= p.x2 && (!b || p.y > b.y)) b = p; return b || map.plats[0]; }
 function canDrop(map, b) { if (b.plat.ground) return false; for (const p of map.plats) if (p !== b.plat && b.x >= p.x1 && b.x <= p.x2 && p.y > b.plat.y + 10) return true; return false; }
 export function ropeAt(map, x, y, tol) { for (const r of map.ropes) if (Math.abs(r.x - x) <= tol && y >= r.y1 - 4 && y <= r.y2 + 60) return r; return null; }
-function ropeTop(map, x, y, tol) { for (const r of map.ropes) if (Math.abs(r.x - x) <= tol && Math.abs(r.y1 - y) < 4) return r; return null; }
+function ropeTop(map, x, y, tol) { for (const r of map.ropes) if (Math.abs((r.tx ?? r.x) - x) <= tol && Math.abs(r.y1 - y) < 4) return r; return null; }
+/** The foothold a body on p steps onto as it walks past p's end to nx: one at the same height, or a stair step away. */
+export function walkNext(map, p, nx) {
+  const n = nx < p.x1 ? p.nl : p.nr;
+  if (n !== undefined) return n && nx >= n.x1 - 1 && nx <= n.x2 + 1 ? n : platAt(map, nx, p.y);
+  let best = null; for (const q of map.plats) { if (q === p || nx < q.x1 || nx > q.x2) continue; const dy = Math.abs(q.y - p.y); if (dy <= STAIR && (!best || dy < Math.abs(best.y - p.y))) best = q; }
+  return best;
+}
+/** The first tread of an open flight whose foot lies between x0 and x1 on foothold p, walking in direction dir. */
+function stairFoot(map, p, x0, x1, dir) {
+  for (const s of map.stairs) { if (s.dir !== dir || Math.abs(s.yBot - p.y) > 3) continue; const fx = dir > 0 ? s.x1 : s.x2; if ((x0 - fx) * dir <= 0 && (x1 - fx) * dir >= 0) return dir > 0 ? s.treads.reduce((a, b) => (b.x1 < a.x1 ? b : a)) : s.treads.reduce((a, b) => (b.x2 > a.x2 ? b : a)); }
+  return null;
+}
 // ground segments are solid earth: you can't walk into the side of a higher one
-function wallClamp(map, x, nx, y) {
+function wallClamp(map, x, nx, y, step = 6) {
   for (const p of map.plats) {
-    if (!p.ground || p.y >= y - 6) continue;
+    if (!p.ground || p.y >= y - step) continue;
     if (x <= p.x1 && nx > p.x1 - 14) return p.x1 - 14;
     if (x >= p.x2 && nx < p.x2 + 14) return p.x2 + 14;
   }

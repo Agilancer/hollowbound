@@ -3,10 +3,11 @@
 // attacks, a lift and lean-back for casts, recoil when hurt, a topple on death.
 import { G, clamp } from '../state.js';
 import { SHAPES } from './fx.js';
-import { light } from './light.js';
+import { light, pixelShapes } from './light.js';
 import { heroSprite, slimeFrame, peopleFrame, sheetPose } from './sprites.js';
 import { dropTo } from '../game/body.js';
 import { rarityColor } from '../game/items.js';
+import { drawBeastActor, drawHeroBack } from './beasts3d.js';
 
 const M = [1, 0, 0, 1, 0, 0], TINT = [1, 1, 1, 1], FL = [1, 1, 1, 0];
 const sstep = (t) => t * t * (3 - 2 * t);
@@ -27,14 +28,17 @@ function ghosts(rd, a, r, sp) {
 export function drawShadow(rd, a) {
   const b = a.body; let gy = b.y;
   if (!b.plat) { const p = dropTo(G.map.geo, b.x, b.y); if (!p) return; gy = p.y; }
-  const d = Math.min(1, (gy - b.y) / 260), w = Math.max(30, a.w * 1.35) * (1 - d * 0.5);
-  rd.quad(SHAPES.shadow, b.x - w / 2, gy - w * 0.11, w, w * 0.26, [1, 1, 1, (a.alpha) * (0.9 - d * 0.6)]);
+  // a hard two-tone ellipse centred on the walk line, where it runs between the near and the far foot (gfx/light.js pixelShapes)
+  const d = Math.min(1, (gy - b.y) / 260), w = Math.max(30, a.w * 1.3) * (1 - d * 0.5), h = Math.max(8, w * 0.24);
+  rd.quad(pixelShapes().shadow, b.x - w / 2, gy + 1 - h / 2, w, h, [1, 1, 1, (a.alpha) * (1 - d * 0.6)]);
 }
 
 export function drawActor(rd, a, light) {
+  if (a.kind === 'summon' && drawBeastActor(rd, a, light)) return;      // a live 3D model (gfx/beasts3d.js); false = its painted sprite, below
   let sp = a.sprite;
   if (a.kind === 'hero') sp = heroSprite(a);
   if (!sp) return;
+  if (sp.g && sp.g.done && sp.ay !== sp.g.ay) sp.ay = sp.g.ay;      // (feet on the ground: the anchor measured from the sprite's own soles, sprites.js)
   let r = sp.r;
   const b = a.body, t = a.animT, moving = Math.abs(b.vx) > 20 && b.plat;
   if (sp.slime) { r = slimeFrame(sp, a.dead ? 'die' : a.hurtT > 0.3 ? 'hurt' : a.lunge > 0.2 ? 'attack' : moving ? 'walk' : 'idle', a.dead ? Math.min(0.55, a.deadT) : t); }
@@ -87,6 +91,7 @@ export function drawActor(rd, a, light) {
     for (let i = 0; i < 8; i++) { M[4] = x0 + OX[i] * d; M[5] = y0 + OY[i] * d; rd.affine(r, M, -sp.ax, -sp.ay, sp.w, sp.h, OT, OF, 0); }
     M[4] = x0; M[5] = y0;
   }
+  if (a.cls === 'dragon_knight' && a.kind === 'hero') drawHeroBack(rd, a, light, lift);      // her wings, in 3D, behind her
   if (a._gh || a.ghostUntil > G.time) ghosts(rd, a, r, sp);
   rd.affine(r, M, -sp.ax, -sp.ay, sp.w, sp.h, TINT, flash, 0);
   a._top = b.y - lift - a.h * (a.scale > 1 ? 1 : 1) - 6;     // where bars and bubbles sit
@@ -110,7 +115,7 @@ export function drawOverlay(rd, a) {
     const P = G.player, dx = P ? Math.abs(b.x - P.x) : 0, mine = a.isPlayer || a.inParty || a.team === 2;
     if (!mine && dx > 420 || G.bossFight && !a.isPlayer) return overlaySay(rd, a, top);
     const e = T.tag(a.name, col, mine && a.guild ? '<' + a.guild + '>' : '', a.guildColor || '#c9b27a'), na = mine ? 1 : Math.min(1, (420 - dx) / 120);
-    let ty = b.y + 5; if (e) { const tags = G._tags || (G._tags = []); for (let k = 0; k < 3; k++) { if (tags.some(q => Math.abs(q[0] - b.x) < (q[2] + e.w) / 2 && Math.abs(q[1] - ty) < 20)) ty += 22; else break; } tags.push([b.x, ty, e.w]); }
+    let ty = b.y + 11; if (e) { const tags = G._tags || (G._tags = []); for (let k = 0; k < 3; k++) { if (tags.some(q => Math.abs(q[0] - b.x) < (q[2] + e.w) / 2 && Math.abs(q[1] - ty) < 20)) ty += 22; else break; } tags.push([b.x, ty, e.w]); }
     T.draw(rd, e, b.x, ty, a.alpha * na);
     if (a.isPlayer) rd.quad(SHAPES.shard, b.x - 5, (a._top ?? b.y - a.h) - 20 + Math.sin(G.time * 4) * 2, 10, 14, [1, 0.85, 0.3, 0.9]);
     if (!a.isPlayer && (a.inParty || a.barT > 0 || a.team === 2) && !a.dead) {
@@ -118,7 +123,7 @@ export function drawOverlay(rd, a) {
       rd.rect(x - 1.5, y - 1.5, w + 3, 7, [0, 0, 0, 0.7]); rd.rect(x, y, w * f, 4, a.team === 2 ? [0.9, 0.2, 0.15, 1] : [0.25, 0.85, 0.35, 1]);
     }
   } else if (a.kind === 'npc') {
-    { const e = T.tag(a.name, '#ffd98a', a.title || '', '#b8a888'); let ty = b.y + 5; if (e) { const tags = G._tags || (G._tags = []); for (let k = 0; k < 3; k++) { if (tags.some(q => Math.abs(q[0] - b.x) < (q[2] + e.w) / 2 && Math.abs(q[1] - ty) < 30)) ty += 34; else break; } tags.push([b.x, ty, e.w]); } T.draw(rd, e, b.x, ty); }
+    { const e = T.tag(a.name, '#ffd98a', a.title || '', '#b8a888'); let ty = b.y + 11; if (e) { const tags = G._tags || (G._tags = []); for (let k = 0; k < 3; k++) { if (tags.some(q => Math.abs(q[0] - b.x) < (q[2] + e.w) / 2 && Math.abs(q[1] - ty) < 30)) ty += 34; else break; } tags.push([b.x, ty, e.w]); } T.draw(rd, e, b.x, ty); }
     if (a.mark) { const m = SHAPES[a.mark], bob = Math.sin(G.time * 3.2) * 4; rd.quad(SHAPES.glow, b.x - 30, top - 66 + bob, 60, 60, a.mark === 'book' ? [0.6, 0.6, 0.6, 0.25] : [1, 0.8, 0.2, 0.4], null, 1); rd.quad(m, b.x - 17, top - 62 + bob, 34, 34 * m.h / m.w); }
   } else if (a.kind === 'summon' && a.barT > 0) {
     const w = 40, f = clamp(a.hp / a.maxHp, 0, 1); rd.rect(b.x - w / 2, top - 4, w * f, 3, [0.3, 0.8, 0.9, 0.9]);
