@@ -61,9 +61,9 @@ def props(txt, B):
         i = sid(code); opt = p[5:]
         light = next((spec.LIGHTS[o] for o in opt if o in spec.LIGHTS), None)
         head = next((float(o[5:]) for o in opt if o.startswith('head=')), None)
-        assert all(o in spec.LIGHTS or o.startswith('head=') for o in opt), line
+        assert all(o in spec.LIGHTS or o.startswith(('head=', 'tag=')) for o in opt), line
         a = hang_anchor(i) if on == 'hang' else wall_anchor(i) if on == 'wall' else ground_anchor(i)
-        tag = on if on in ('wall', 'hang') else spec.TAGS[code]
+        tag = next((o[4:] for o in opt if o.startswith('tag=')), None) or (on if on in ('wall', 'hang') else spec.TAGS[code])
         e = {**spr(code), 'tag': tag, 'anchor': a, 'h': int(h), 'layer': layer, 'on': on, 'weight': int(weight),
              'light': light, '_ref': B.prop(i, int(h), a, head, light is not None)}
         out.append(e)
