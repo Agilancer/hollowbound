@@ -3,10 +3,10 @@
 // Casts one bar skill at foes set out in front of the hero, freezes the world, captures with lights on and off.
 import { createRequire } from 'module';
 const require = createRequire(import.meta.url);
-let pw; try { pw = require('playwright'); } catch { pw = require('/opt/node-tools/node_modules/playwright'); }
+const { launch } = await import('../pw.mjs');
 const [out = 'fxab', cls = 'wizard', map = 'grave_2', idx = '0', delay = '250'] = process.argv.slice(2);
 const fs = require('fs'); fs.mkdirSync(out, { recursive: true });
-const browser = await pw.chromium.launch({ args: ['--enable-unsafe-webgpu', '--enable-features=Vulkan', '--use-angle=swiftshader', '--use-vulkan=swiftshader', '--ignore-gpu-blocklist'] });
+const browser = await launch();
 const page = await browser.newPage({ viewport: { width: 1280, height: 720 }, deviceScaleFactor: 1 });
 page.on('pageerror', e => console.log('PAGEERR', e.message));
 await page.goto(`http://localhost:${process.env.PORT || 8200}/?cls=${cls}&lvl=24&map=${map}&offscreen`);

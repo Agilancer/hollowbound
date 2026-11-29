@@ -5,10 +5,10 @@
 // PORT=... for another server port. Prints per boss: kill time, deaths, phases reached and abilities seen.
 import { createRequire } from 'module';
 const require = createRequire(import.meta.url);
-let pw; try { pw = require('playwright'); } catch { pw = require('/opt/node-tools/node_modules/playwright'); }
+const { launch } = await import('./pw.mjs');
 const [list = 'barrow,cistern,ossuary,gatehouse,vault', shots = '', field = ''] = process.argv.slice(2);
 const fs = require('fs'); if (shots) fs.mkdirSync(shots, { recursive: true });
-const browser = await pw.chromium.launch({ args: ['--enable-unsafe-webgpu', '--enable-features=Vulkan', '--use-angle=swiftshader', '--use-vulkan=swiftshader', '--ignore-gpu-blocklist'] });
+const browser = await launch();
 const page = await browser.newPage({ viewport: { width: 1600, height: 900 }, deviceScaleFactor: 1 });
 const errors = [];
 page.on('pageerror', e => { errors.push(e.message); console.log('PAGEERR', e.message); });

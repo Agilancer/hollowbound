@@ -3,9 +3,9 @@
 // Prints JS ms per second spent in game.update / game.render, rendered frames, sprites per frame and particles.
 import { createRequire } from 'module';
 const require = createRequire(import.meta.url);
-let pw; try { pw = require('playwright'); } catch { pw = require('/opt/node-tools/node_modules/playwright'); }
+const { launch } = await import('../pw.mjs');
 const [cls = 'wizard', map = 'grave_2', secs = '10', shot = ''] = process.argv.slice(2);
-const browser = await pw.chromium.launch({ args: ['--enable-unsafe-webgpu', '--enable-features=Vulkan', '--use-angle=swiftshader', '--use-vulkan=swiftshader', '--ignore-gpu-blocklist'] });
+const browser = await launch();
 const page = await browser.newPage({ viewport: { width: 1600, height: 900 }, deviceScaleFactor: 1 });
 page.on('pageerror', e => console.log('PAGEERR', e.message));
 page.on('console', m => { if (m.type() === 'error') console.log('CONSOLE', m.text().slice(0, 300)); });
