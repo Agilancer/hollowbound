@@ -355,6 +355,6 @@ export function flashFx(o) {
 export function pillarFx(o) {       // level-ups, strikes from the sky
   const e = { t: 0, kind: 'pillar' }, dur = o.dur || 0.5;
   e.upd = (dt) => { e.t += dt; return e.t < dur; };
-  e.draw = (rd) => { const u = e.t / dur, x = o.follow ? o.follow.x : o.x, y = o.follow ? o.follow.y : o.y, w = (o.w || 90) * (1 - u * 0.4); light(x, y - 90, w * 2.6, o.col, 0.6 * (1 - u)); rd.quad(SHAPES.pillar, x - w / 2, y - 640, w, 640, [o.col[0], o.col[1], o.col[2], (1 - u)], null, 1); spr(rd, SHAPES.ring, x, y - 4, w * 2.4 * (0.5 + u), 26, 0, [o.col[0], o.col[1], o.col[2], 1 - u], 1); };
+  e.draw = (rd) => { const u = e.t / dur, x = o.follow ? o.follow.x : o.x, y = o.follow ? o.follow.y : o.y, w = (o.w || 90) * (1 - u * 0.4); light(x, y - 90, w * 2.6, o.col, 0.6 * (1 - u)); const bk = G.bossFight ? 0.55 : 1; rd.quad(SHAPES.pillar, x - w / 2, y - 640, w, 640, [o.col[0], o.col[1], o.col[2], (1 - u) * bk], null, 1); spr(rd, SHAPES.ring, x, y - 4, w * 2.4 * (0.5 + u), 26, 0, [o.col[0], o.col[1], o.col[2], 1 - u], 1); };
   return add(e);
 }
