@@ -77,7 +77,7 @@ export function cast(a, sk, target) {
   }
   sfxAt(sk.kind === 'melee' ? (m.cleave || m.n > 2 ? 'swing_heavy' : 'swing') : sk.kind === 'proj' && sk.attack ? 'shoot' : sk.kind === 'buff' ? 'buff' : sk.kind === 'heal' ? 'heal' : sk.kind === 'summon' ? 'summon' : sk.kind === 'dash' || sk.kind === 'blink' ? 'dash' : castSfx(sk.el), a, a.isPlayer ? 0.9 : 0.35);
   if (a.isPlayer && sk.row >= 1 && sk.id !== a.data.basic) { for (let i = G.floaters.length - 1; i >= 0; i--) if (G.floaters[i].banner) G.floaters.splice(i, 1); }
-  if (a.isPlayer && sk.row >= 1 && sk.id !== a.data.basic) G.floaters.push({ banner: true, x: a.x, y: a.y - a.h - 26, str: null, word: sk.name, color: ELEM[sk.el]?.glow || '#fff', t: 0.45, scale: 1 });
+  if (a.isPlayer && sk.row >= 1 && sk.id !== a.data.basic && !G.bossFight) G.floaters.push({ banner: true, x: a.x, y: a.y - a.h - 26, str: null, word: sk.name, color: ELEM[sk.el]?.glow || '#fff', t: 0.45, scale: 1 });
   (KIND[sk.kind] || KIND.proj)(a, sk, rank, m, target);
   return true;
 }

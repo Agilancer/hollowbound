@@ -130,7 +130,6 @@ export function hudEvent(e) {
     case 'loading': if (e.on) { setText(el.fadeName, e.name || ''); el.fade.classList.add('on'); } else el.fade.classList.remove('on'); break;
     case 'mapChanged': mm = null; tickerClear(); break;
     case 'comboEnd': emit_notice(`${e.n} flawless hits`, `+${e.gold} gold`); break;
-    case 'comboBreak': if (e.n >= 25) toast(`Streak broken at ${e.n}`, null); break;
     case 'toast': if (!tickToast(e)) toast(e.text, e.kind, e.rarity); break;
     case 'notice': if (e.kind === 'warn' && G.bossFight) callout(e.head || e.text, e.rest || '');
       if (!tickHeadline(e.head || e.text, e.rest || '', e.kind)) toast((e.head || e.text) + (e.rest ? ' — ' + e.rest : ''), e.kind === 'warn' ? 'boss' : e.kind === 'quest' ? 'quest' : null); break;

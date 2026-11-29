@@ -305,7 +305,7 @@ export const game = {
     const st = G.time * 61, sk = G.settings.shake === false ? 0 : cam.shake, sx = sk ? (Math.sin(st) * 0.6 + Math.sin(st * 1.73 + 1.3) * 0.4) * sk * 0.6 : 0, sy = sk ? (Math.sin(st * 1.31 + 2.1) * 0.6 + Math.sin(st * 2.17) * 0.4) * sk * 0.6 : 0;
     rd.camera(cam.x + sx, cam.y + sy, cam.zoom);
     const light = M.scene.light, vx0 = cam.x - 300, vx1 = cam.x + cam.viewW + 300;
-    rd.addK = G.bossFight ? 0.55 : 1;                                   // a boss fight's effects stay out of the way of the boss
+    rd.addK = G.bossFight ? 0.45 : 1;                                   // a boss fight's effects stay out of the way of the boss
     drawBack(rd, M);
     for (const e of G.effects) if (e.back) e.draw(rd);
     G.parts.draw(rd, false, vx0, vx1);
