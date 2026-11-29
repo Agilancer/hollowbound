@@ -16,4 +16,4 @@ Start with one world unit per pixel. A standard span is 124 units (two Hollowbou
 
 These are standalone assets for level assembly. Gameplay collision and rendering depend on the consuming map and importer.
 
-(Sheets stored here as lossless WebP; atlas paths updated. Baked into the game by tools/themes_new/bake.py.)
+(Sheets stored here as lossless WebP; atlas paths updated. Drawn by the game as they are; tools/themes_new/refs.py only indexes them.)

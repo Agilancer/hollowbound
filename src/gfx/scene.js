@@ -8,10 +8,17 @@ import { asset } from '../core/paths.js';
 import { SHAPES } from './fx.js';
 
 const CH = 1016;                 // chunk width
-const AP = 2;                    // world units per art pixel of the baked environment (tools/themes_new/bake.py)
-const tsc = (t) => (t && t.scale) || 1;          // a baked tile's own scale (world units per texel)
+const AP = 2;                    // the grid the composed terrain (ground, blocks, columns) is laid out on, in world units
+const tsc = (t) => (t && t.scale) || 1;          // a tile's own scale (world units per texel)
 const GROUND_H = 210;
 const mk = (w, h) => { const c = new OffscreenCanvas(Math.max(1, Math.ceil(w)), Math.max(1, Math.ceil(h))); return [c, c.getContext('2d')]; };
+// A canvas measured in grid units (AP world units each) but holding one pixel per world unit, so the original tiles
+// land on it texel for texel: the art is never resampled, only the shading drawn over it sits on the grid.
+const mkGrid = (w, h) => { const [c, g] = mk(Math.ceil(w) * AP, Math.ceil(h) * AP); g.scale(AP, AP); return [c, g]; };
+// Source art is drawn at its own resolution. A canvas longer than an atlas page allows is the one exception: it is
+// drawn `div` times smaller (smoothed) so a very long ledge or ladder still appears.
+const MAXPX = 2040;
+const fit = (px) => Math.max(1, Math.ceil(px / MAXPX));
 const rgb = (c, a = 1) => `rgba(${(c[0] * 255) | 0},${(c[1] * 255) | 0},${(c[2] * 255) | 0},${a})`;
 const bmCache = new Map();
 const texKey = (t) => (typeof t === 'string' ? t : t.src + '#' + (t.rect || []).join(','));
@@ -39,12 +46,12 @@ function tile(g, bm, x, y, w, h, scale = 1, ox = 0) {
 const EARTHY = new Set(['wilds', 'forest', 'march', 'caves', 'barrow']);
 function supports(S, M, th, r, tex, tsc0) {
   const at = G.rd.atlas, geo = M.geo, inside = !!th.backwall;
-  // a column: 22 x 256 art pixels of the stone, banded light (lit left edge, flutes, a shadowed right side)
-  const [c, g] = mk(22, 256); tile(g, tex, 0, 0, 22, 256, tsc0 / AP, 0);
+  // a column: 22 x 256 grid units of the stone, banded light (lit left edge, flutes, a shadowed right side)
+  const [c, g] = mkGrid(22, 256); tile(g, tex, 0, 0, 22, 256, tsc0 / AP, 0);
   for (const [x0, w, col] of [[0, 2, 'rgba(0,0,0,.55)'], [2, 2, 'rgba(255,240,210,.12)'], [7, 1, 'rgba(0,0,0,.3)'], [11, 1, 'rgba(0,0,0,.3)'], [15, 1, 'rgba(0,0,0,.3)'], [16, 3, 'rgba(0,0,0,.25)'], [19, 3, 'rgba(0,0,0,.6)']]) { g.fillStyle = col; g.fillRect(x0, 0, w, 256); }
   g.fillStyle = 'rgba(8,6,14,.3)'; g.fillRect(0, 0, 22, 256);
   const shaft = at.addCanvas(c, 'map');
-  const [c2, g2] = mk(30, 8); tile(g2, tex, 0, 0, 30, 8, tsc0 / AP, 0); g2.fillStyle = 'rgba(255,240,210,.14)'; g2.fillRect(0, 0, 30, 1); g2.fillStyle = 'rgba(0,0,0,.5)'; g2.fillRect(0, 6, 30, 2); g2.fillStyle = 'rgba(8,6,14,.25)'; g2.fillRect(0, 0, 30, 8);
+  const [c2, g2] = mkGrid(30, 8); tile(g2, tex, 0, 0, 30, 8, tsc0 / AP, 0); g2.fillStyle = 'rgba(255,240,210,.14)'; g2.fillRect(0, 0, 30, 1); g2.fillStyle = 'rgba(0,0,0,.5)'; g2.fillRect(0, 6, 30, 2); g2.fillStyle = 'rgba(8,6,14,.25)'; g2.fillRect(0, 0, 30, 8);
   const cap = at.addCanvas(c2, 'map');
   S.sup = { shaft, cap, cols: [] };
   const below = (x, y) => { let b = null; for (const q of geo.plats) if (x > q.x1 + 14 && x < q.x2 - 14 && q.y > y + 40 && (!b || q.y < b.y)) b = q; return b; };
@@ -77,7 +84,7 @@ export async function buildScene(M) {
   Object.assign(G.rd.sky, { top: th.sky.top, mid: th.sky.mid, bot: th.sky.bot, fog: th.sky.fog, orb: th.sky.orb.slice(), orbCol: th.sky.orbCol, stars: th.sky.stars, vignette: th.sky.vignette, dark: 0 });
   const [top, fill, ledge, wall] = await Promise.all([bitmap(th.ground.top), bitmap(th.ground.fill), bitmap(th.ledge.tex), th.backwall ? bitmap(th.backwall.tex) : null]);
   const pages = new Map(); const page = (src) => { if (!pages.has(src)) pages.set(src, bitmapFile(src)); return pages.get(src); };
-  // the platform-topper kit and the pixel materials (tools/themes_new/bake.py: kit, strip, mat)
+  // the platform-topper kit and the pixel materials (tools/themes_new/refs.py: kit, strip, mat)
   const K = th.kit, kbm = K ? await page(K.flat_turf_or_paving.src) : null;
   const gmat = th.gmat ? await bitmap(th.gmat) : null, cmat = th.cmat ? await bitmap(th.cmat) : null;
   const GS = th.gstrips || [], gstrip = GS.length ? GS[Math.floor(r() * GS.length)] : null, gsbm = gstrip ? await page(gstrip.src) : null;
@@ -85,14 +92,14 @@ export async function buildScene(M) {
   // the moon (or dead sun) rides above the tallest far layer, never behind a silhouette
   if (!th.backwall && th.far && th.far.length) { const o = G.rd.sky.orb, top = 0.94 - Math.max(...th.far.map(f => f.height)) * 1.25; if (o[1] + o[2] * 1.4 > top) o[1] = Math.max(0.07, top - o[2] * 1.6); }
 
-  // ---- ground: fill body, a top band of the walk surface, a lip, and side cliffs where it steps. Baked at art-pixel
-  // resolution (AP world units per pixel, like every baked prop) with banded, not smooth, shading.
+  // ---- ground: fill body, a top band of the walk surface, a lip, and side cliffs where it steps. The tiles keep
+  // their own resolution; the shading over them is banded, not smooth.
   const grounds = geo.plats.filter(p => p.ground);
   for (let gi = 0; gi < grounds.length; gi++) {
     const p = grounds[gi], L = grounds[gi - 1], R = grounds[gi + 1];
     if (gsbm) { S.chunks.push(...groundStrip(at, p, L, R, gsbm, gstrip, gmat || fill, th, r)); continue; }
     for (let x = p.x1; x < p.x2; x += CH) {
-      const w = Math.min(CH, p.x2 - x), cw = Math.ceil(w / AP), chh = Math.ceil(GROUND_H / AP), [c, g] = mk(cw, chh);
+      const w = Math.min(CH, p.x2 - x), cw = Math.ceil(w / AP), chh = Math.ceil(GROUND_H / AP), [c, g] = mkGrid(cw, chh);
       tile(g, fill, 0, 0, cw, chh, tsc(th.ground.fill) / AP, x / AP);
       tile(g, top, 0, 0, cw, Math.round(34 / AP), tsc(th.ground.top) / AP, x / AP);
       // banded falloff into the dark below the walk surface
@@ -124,10 +131,10 @@ export async function buildScene(M) {
     if (K && kbm) {
       let below = null; if (p.small) for (const q of geo.plats) if (q !== p && q.x1 <= p.x1 + 10 && q.x2 >= p.x2 - 10 && q.y > p.y && (!below || q.y < below.y)) below = q;
       if (below && below.y - p.y < 300) p.block = below.y;
-      S.chunks.push(kitLedge(at, kbm, K, p, r, p.block ? { bm: cmat || gmat || fill, h: p.block - p.y } : null)); continue;
+      S.chunks.push(kitLedge(at, kbm, K, p, r, p.block ? { bm: cmat || gmat || fill, sc: tsc(cmat ? th.cmat : gmat ? th.gmat : th.ground.fill), h: p.block - p.y } : null)); continue;
     }
     if (p.small) { let below = null; for (const q of geo.plats) if (q !== p && q.x1 <= p.x1 + 10 && q.x2 >= p.x2 - 10 && q.y > p.y && (!below || q.y < below.y)) below = q;
-      if (below && below.y - p.y < 300) { p.block = below.y; const bw = Math.ceil((len + 8) / AP), bh = Math.ceil((below.y - p.y + 14) / AP), [c, g] = mk(bw, bh);
+      if (below && below.y - p.y < 300) { p.block = below.y; const bw = Math.ceil((len + 8) / AP), bh = Math.ceil((below.y - p.y + 14) / AP), [c, g] = mkGrid(bw, bh);
         tile(g, fill, 0, 0, bw, bh, tsc(th.ground.fill) / AP, p.x1 / AP); tile(g, top, 0, 0, bw, Math.round(30 / AP), tsc(th.ground.top) / AP, p.x1 / AP);
         for (const [y0, a] of [[14, 0.12], [17, 0.14], [28, 0.16]]) { g.fillStyle = `rgba(0,0,0,${a})`; g.fillRect(0, y0, bw, bh); }
         g.fillStyle = 'rgba(0,0,0,0.45)'; g.fillRect(0, 14, bw, 2); g.fillStyle = 'rgba(255,240,210,0.16)'; g.fillRect(0, 0, bw, 1);
@@ -198,7 +205,7 @@ function kitLedge(at, bm, K, p, r, block) {
   const H = Math.max(K.flat_turf_or_paving.rect[3], K.suspended_ledge.rect[3]) + bodyH, [c, g] = mk(W, H); g.imageSmoothingEnabled = false;
   const put = (q, sx, sw, dx, dy = 0) => { const [rx, ry, , rh] = q.rect; if (sw > 0) g.drawImage(bm, rx + sx, ry, sw, rh, dx, dy, sw, rh); };
   if (block) {    // body first: the material, banded dark toward the floor, lit left edge and shadowed right
-    const mh = bodyH; tile(g, block.bm, 0, 16, W, mh, AP, p.x1); for (const [y0, a] of [[16, 0.16], [40, 0.14], [80, 0.14]]) { g.fillStyle = `rgba(0,0,0,${a})`; g.fillRect(0, y0, W, mh + 16 - y0); }
+    const mh = bodyH; tile(g, block.bm, 0, 16, W, mh, block.sc, p.x1); for (const [y0, a] of [[16, 0.16], [40, 0.14], [80, 0.14]]) { g.fillStyle = `rgba(0,0,0,${a})`; g.fillRect(0, y0, W, mh + 16 - y0); }
     for (let i = 0; i < 3; i++) { g.fillStyle = `rgba(0,0,0,${0.5 - i * 0.14})`; g.fillRect(W - (i + 1) * 3, 16, 3, mh); } g.fillStyle = 'rgba(255,240,210,0.1)'; g.fillRect(0, 16, 2, mh);
     g.fillStyle = 'rgba(8,6,14,0.3)'; g.fillRect(0, 16, W, mh);
     for (let k = 0; k < W * mh / 900; k++) { const cx = Math.floor(r() * W / AP) * AP, cy = 18 + Math.floor(r() * (mh - 4) / AP) * AP; g.fillStyle = r() < 0.75 ? 'rgba(0,0,0,0.45)' : 'rgba(255,240,210,0.12)'; g.fillRect(cx, cy, AP * (1 + (r() * 3 | 0)), AP); }      // chips and cracks
@@ -230,13 +237,14 @@ function groundStrip(at, p, L, R, bm, st, body, th, r) {
   }
   return out;
 }
-/** A ledge of any length from a baked 3-slice: the sprite's own left end + first repeat, the repeat as often as it
- * takes, and the last repeat + right end, so both joins are the sprite's own pixels. One canvas per ledge. */
+/** A ledge of any length from a 3-slice of the source sprite: its own left end + first repeat, the repeat as often as
+ * it takes, and the last repeat + right end, so both joins are the sprite's own pixels (L.ap world units per source
+ * pixel). One canvas per ledge. */
 function slice3(at, bm, L, p) {
-  const [rx, ry, , rh] = L.rect, over = 6;
-  const W = Math.ceil((p.x2 - p.x1 + over * 2) / AP);
+  const [rx, ry, , rh] = L.rect, over = 6, ap = L.ap || AP;
+  const W = Math.ceil((p.x2 - p.x1 + over * 2) / ap), div = fit(W);
   const head = L.seg[1] - L.capL[0], tail = L.capR[1] - L.seg[0], sw = L.seg[1] - L.seg[0];
-  const [c, g] = mk(W, rh); g.imageSmoothingEnabled = false;
+  const [c, g] = mk(W / div, rh / div); g.scale(1 / div, 1 / div); g.imageSmoothingEnabled = div > 1;
   const put = (sx, sw2, dx) => { if (sw2 > 0) g.drawImage(bm, rx + sx, ry, sw2, rh, dx, 0, sw2, rh); };
   if (W < head + tail) { const hl = Math.floor(W / 2); put(L.capL[0], hl, 0); put(L.capR[1] - (W - hl), W - hl, hl); }
   else {
@@ -244,14 +252,16 @@ function slice3(at, bm, L, p) {
     while (x < end) { const w = Math.min(sw, end - x); put(L.seg[0], w, x); x += w; }
     put(L.seg[0], tail, end);
   }
-  return [{ r: at.addCanvas(c, 'map'), x: p.x1 - over, y: p.y - L.top * AP, w: W * AP, h: rh * AP, x2: p.x1 - over + W * AP, ledge: true }];
+  return [{ r: at.addCanvas(c, 'map'), x: p.x1 - over, y: p.y - L.top * ap, w: W * ap, h: rh * ap, x2: p.x1 - over + W * ap, ledge: true }];
 }
-/** A ladder of any height: the baked rung period stacked from the floor up (the bottom rung always sits the same
- * height above the floor), rails standing a little proud of the ledge it leads onto. */
+/** A ladder of any height: one rung period of the source art (Ld.ap world units per source pixel) stacked from the
+ * floor up (the bottom rung always sits the same height above the floor), rails standing a little proud of the ledge
+ * it leads onto. */
 function ladderCanvas(at, bm, Ld, top, bot) {
-  const [rx, ry, rw, rh] = Ld.rect, H = Math.ceil((bot - top) / AP), [c, g] = mk(rw, H); g.imageSmoothingEnabled = false;
+  const [rx, ry, rw, rh] = Ld.rect, ap = Ld.ap || AP, H = Math.ceil((bot - top) / ap), div = fit(H);
+  const [c, g] = mk(rw / div, H / div); g.scale(1 / div, 1 / div); g.imageSmoothingEnabled = div > 1;
   for (let y = H; y > 0; y -= rh) { const h = Math.min(rh, y); g.drawImage(bm, rx, ry + rh - h, rw, h, 0, y - h, rw, h); }
-  return { r: at.addCanvas(c, 'map'), w: rw * AP, h: H * AP };
+  return { r: at.addCanvas(c, 'map'), w: rw * ap, h: H * ap };
 }
 function ledgeArt(g, tex, style, w, H, capL, capR, r, ox) {
   const T = 30;
@@ -444,8 +454,6 @@ async function facades(S, M, th, r) {
     if (dbm) { const dh = 160, dw = dbm.width * dh / dbm.height; g.imageSmoothingEnabled = false; g.drawImage(dbm, doorX - dw / 2, H - dh - 2, dw, dh); }
     const signPath = rec?.sign ? (F.signs.find(s => s.includes(rec.sign)) || rec.sign) : F.signs[i % F.signs.length], sbm = signPath && await bitmap(signPath.startsWith('env/') ? signPath : 'env/textures/biome/signs/' + signPath + '.png');
     if (sbm) { const sh2 = 62, sw = sbm.width * sh2 / sbm.height; g.fillStyle = '#120c08'; g.fillRect(doorX + 44, H - 186, 46, 5); g.drawImage(sbm, doorX + 52, H - 182, sw, sh2); }
-    { const [c2, g2] = mk(c.width / AP, c.height / AP); g2.imageSmoothingEnabled = true; g2.imageSmoothingQuality = 'high'; g2.drawImage(c, 0, 0, c2.width, c2.height);   // onto the art-pixel grid
-      g.clearRect(0, 0, c.width, c.height); g.imageSmoothingEnabled = false; g.drawImage(c2, 0, 0, c.width, c.height); }
     S.buildings.push({ r: at.addCanvas(c, 'map'), x: x - 30, y: p.y - 8 - 0, w: w + 60, h: H, top: p.y });
     // the building's canvas top is the ridge (roof line) = walkable; align so the ridge sits on the platform
     S.buildings[S.buildings.length - 1].y = p.y - 7; S.buildings[S.buildings.length - 1].h = H; S.buildings[S.buildings.length - 1].gy = g0.y;

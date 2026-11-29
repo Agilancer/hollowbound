@@ -8,4 +8,4 @@ Each sheet is an 800 × 640 PNG with five columns and four rows of 160 × 160 ce
 
 Each topper repeats horizontally with itself. Each material wraps horizontally and vertically with itself. Open `Repeat_Preview.html` after extraction to browse all 400 designs and see three copies across, plus three rows for material tiles.
 
-(Sheets stored here as lossless WebP; atlas paths updated. Baked into the game by tools/themes_new/bake.py.)
+(Sheets stored here as lossless WebP; atlas paths updated. Drawn by the game as they are; tools/themes_new/refs.py only indexes them.)
