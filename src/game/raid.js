@@ -283,7 +283,7 @@ class Encounter {
       const wall = ['paladin', 'lancer', 'death_knight', 'barbarian', 'dragon_knight', 'monk'];
       others.sort((a, b) => (wall.includes(b.cls) ? 1 : 0) - (wall.includes(a.cls) ? 1 : 0) || (b.ranged ? 0 : 1) - (a.ranged ? 0 : 1) || Math.abs(a.x - m.x) - Math.abs(b.x - m.x));
       const n = others[0]; m.aggro = n; m.aggroT = 20; m.threat.set(n, (m.threat.get(h) || 0) * 1.5 + 1000);
-      this.stats.swaps++; this.say('TANK SWAP', `${S.name} x${S.max} on ${h.name}: ${n.name} takes the boss`, 'warn');
+      this.stats.swaps++; if (h === G.player || n === G.player) this.say('TANK SWAP', `${S.name} x${S.max} on ${h.name}: ${n.name} takes the boss`, 'warn'); else emit('chat', { chan: 'party', text: `Tank swap: ${n.name} takes the boss from ${h.name}.` });
       if (n === G.player) { this.say('TAUNT NOW', 'you take the boss', 'warn'); try { rumble(0.6, 0.4, 240); } catch {} }
       if (n.kind === 'hero' && n !== G.player) n.speak(pick(['Taunting!', 'On me!', 'I have him, back off!', 'Swap! Mine!']), 'say', 2.5);
     } else this.say(S.name.toUpperCase() + ' x' + S.max, 'back away from the boss or stand in the font', 'warn');
@@ -333,8 +333,9 @@ class Encounter {
           // a bright floor strip and hard rims, and the seconds left above it
           if (hazard) { spr(rd, SHAPES.glow, (x1 + x2) / 2, y2 - 30, w * 1.1, 90, 0, [col[0], col[1], col[2], 0.32 * pulse], 1); rd.rect(x1, y2 - 5, w, 7, [col[0], col[1], col[2], 0.7], 1); }      // a lingering hazard: a soft pool on the floor, not a box
           else {
-          rd.rect(x1, y2 - H, w, H, [col[0], col[1], col[2], (0.12 + 0.1 * wind) * pulse], 1);
-          if (!hazard && z.kind !== 'font') { const fw = w * 0.5 * wind; rd.rect(x1, y2 - H, fw, H, [col[0], col[1], col[2], 0.16 + 0.14 * wind], 1); rd.rect(x2 - fw, y2 - H, fw, H, [col[0], col[1], col[2], 0.16 + 0.14 * wind], 1); }
+          const thin = z.kind === 'rainmark';            // (many overlap: a light fill, the rims and the strip carry it)
+          rd.rect(x1, y2 - H, w, H, [col[0], col[1], col[2], (thin ? 0.05 + 0.04 * wind : 0.12 + 0.1 * wind) * pulse], 1);
+          if (!hazard && !thin && z.kind !== 'font') { const fw = w * 0.5 * wind; rd.rect(x1, y2 - H, fw, H, [col[0], col[1], col[2], 0.16 + 0.14 * wind], 1); rd.rect(x2 - fw, y2 - H, fw, H, [col[0], col[1], col[2], 0.16 + 0.14 * wind], 1); }
           rd.rect(x1, y2 - 5, w, 7, [col[0], col[1], col[2], 0.7 + 0.3 * wind], 1);
           rd.rect(x1, y2 - H, w, 3, [col[0], col[1], col[2], 0.6], 1);
           rd.rect(x1, y2 - H, 4, H, [col[0], col[1], col[2], 0.95], 1); rd.rect(x2 - 4, y2 - H, 4, H, [col[0], col[1], col[2], 0.95], 1);
@@ -514,8 +515,14 @@ const MECH = {
   },
   rain(E, ab, c) {
     const hs = E.party(); if (!hs.length) return false;
-    c.end = (done) => { if (!done) return; for (let i = 0; i < ab.n; i++) { const h = hs[i % hs.length], x = h.x + (i >= hs.length ? rnd(-260, 260) : rnd(-30, 30)), p = dropTo(G.map.geo, x, h.y - 60) || h.body.plat; if (!p) continue;
-      blast({ owner: E.boss, x, y: p.y - 40, r: ab.r, dmg: () => ({ amount: h.maxHp * ab.pct * E.k2, crit: false }), el: ab.el, hopts: { raw: true, noHop: true, kb: 0 }, delay: 1.1 + i * 0.09, pillar: true, big: i % 3 === 0, quiet: i % 2 === 1 }); } };
+    // the impact spots are chosen as the cast begins and shown on the floor for the whole cast (rims + countdown),
+    // so "step out of the rings" always has rings to step out of
+    const spots = [];
+    for (let i = 0; i < ab.n; i++) { const h = hs[i % hs.length], x = h.x + (i >= hs.length ? rnd(-260, 260) : rnd(-30, 30)), p = dropTo(G.map.geo, x, h.y - 60) || h.body.plat; if (!p) continue;
+      const at = E.t + ab.cast + 1.1 + i * 0.09; spots.push({ x, p, h, i, at });
+      E.zones.push({ kind: 'rainmark', shape: 'circle', x, y: p.y + 4, r: ab.r, H: 90, t0: E.t, at, until: at + 0.05, col: COL.ember }); }
+    c.end = (done) => { if (!done) return; for (const sp of spots) {
+      blast({ owner: E.boss, x: sp.x, y: sp.p.y - 40, r: ab.r, dmg: () => ({ amount: sp.h.maxHp * ab.pct * E.k2, crit: false }), el: ab.el, hopts: { raw: true, noHop: true, kb: 0 }, delay: 1.1 + sp.i * 0.09, pillar: true, big: sp.i % 3 === 0, quiet: sp.i % 2 === 1, noTele: true }); } };
   },
   adds(E, ab, c) {
     const M = G.map, m = E.boss, g = E.ground(); const alive = G.actors.filter(a => a.kind === 'mob' && !a.dead && a.add).length; if (alive >= 8 && !ab.shield) return false;

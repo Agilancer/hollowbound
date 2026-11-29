@@ -124,7 +124,7 @@ export function hit(src, tgt, amount, opts = {}) {
   if (tgt.boss) { if (G.time - (tgt._flT || 0) < 0.25) tgt.flash = Math.min(tgt.flash, 0.05); else { tgt._flT = G.time; tgt.flash = 0.12; } }      // twenty attackers must not bleach the boss
   if (tgt.isPlayer && !opts.dot && amt > 0 && G.combo && G.combo.n > 0) { if (G.combo.n >= 10) emit('comboBreak', { n: G.combo.n }); G.combo.n = 0; G.combo.t = 0; }      // the streak is hits landed without being hit tgt.flashCol = el === 'phys' || opts.dot ? null : elemCore(el); tgt.hurtT = Math.max(tgt.hurtT, opts.dot ? 0.2 : 0.7);
   const mine = src && (src.isPlayer || src.owner === G.player), ours = mine || sideOf(src), hurtOurs = sideOf(tgt);
-  if (ours || hurtOurs || G.settings.allNumbers) {
+  if (mine || tgt.isPlayer || !G.bossFight && (ours || hurtOurs) || G.settings.allNumbers) {      // (in a boss fight: only what you dealt and what you took)
     const style = tgt.isPlayer ? 'p' : opts.crit && !opts.dot ? 'c' : mine && !opts.dot ? 'n' : hurtOurs ? 'p' : 's';
     numberOn(tgt, amt, style, (opts.crit && !opts.dot ? 1.3 : 1) * (mine || tgt.isPlayer ? 1 : opts.dot ? 0.55 : 0.62), opts.dot ? 'dot' : 'hit');
   }
@@ -171,7 +171,7 @@ export function hit(src, tgt, amount, opts = {}) {
 export function heal(a, amount, quiet) {
   if (a.dead || amount <= 0) return;
   const v = Math.min(a.maxHp - a.hp, Math.round(amount)); if (v <= 0) return;
-  a.hp += v; if (!quiet && near(a)) { if (sideOf(a)) floater(a.x, a.cy - 40, '+' + v, 'h', 0.9); G.parts.burst(a.x, a.cy, 6, { shape: 'glow', speed: 60, life: 0.7, size: 16, col: [0.4, 1, 0.5], g: -120 }); G.parts.burst(a.x, a.cy + 20, 5, { shape: 'mote', speed: 40, life: 0.9, size: 12, col: [0.7, 1, 0.75], g: -160, spread: 40 }); flashLight(a.x, a.cy, 150, HEAL_COL, 0.5, 0.45, a); }
+  a.hp += v; if (!quiet && near(a)) { if (a.isPlayer || sideOf(a) && !G.bossFight) floater(a.x, a.cy - 40, '+' + v, 'h', 0.9); G.parts.burst(a.x, a.cy, 6, { shape: 'glow', speed: 60, life: 0.7, size: 16, col: [0.4, 1, 0.5], g: -120 }); G.parts.burst(a.x, a.cy + 20, 5, { shape: 'mote', speed: 40, life: 0.9, size: 12, col: [0.7, 1, 0.75], g: -160, spread: 40 }); flashLight(a.x, a.cy, 150, HEAL_COL, 0.5, 0.45, a); }
 }
 export function tickDots(a, dt) {
   for (let i = a.dots.length - 1; i >= 0; i--) {

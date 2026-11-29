@@ -153,7 +153,8 @@ export function spawnProj(o) {
     if (o.grav && e.vy > 0) { const p = dropTo(G.map.geo, e.x, e.y - 30); if (p && e.y >= p.y) { if (o.exp) blast({ owner, x: e.x, y: p.y - 20, r: o.exp, dmg: o.dmg, el: o.el, hopts: o.hopts }); return false; } }
     return true;
   };
-  e.draw = (rd) => {
+  e.draw = (rd) => { const k0 = rd.addK; if (PL < 1) rd.addK = k0 * 0.5; try { draw(rd); } finally { rd.addK = k0; } };      // (bystanders' and party projectiles at half strength: a boss fight stays readable)
+  const draw = (rd) => {
     const ang = Math.atan2(e.vy, e.vx), s = e.size;
     if (tn > 1) {      // the ribbon: oldest faint and thin, newest bright, joined to the head
       let px = e.x, py = e.y;

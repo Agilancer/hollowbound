@@ -130,10 +130,11 @@ export function hudEvent(e) {
     case 'loading': if (e.on) { setText(el.fadeName, e.name || ''); el.fade.classList.add('on'); } else el.fade.classList.remove('on'); break;
     case 'mapChanged': mm = null; tickerClear(); break;
     case 'comboEnd': emit_notice(`${e.n} flawless hits`, `+${e.gold} gold`); break;
-    case 'toast': if (!tickToast(e)) toast(e.text, e.kind, e.rarity); break;
+    case 'toast': if (G.bossFight && e.kind !== 'boss' && e.kind !== 'item') { G.events.push({ type: 'chat', chan: 'sys', text: String(e.text).replace(/<[^>]*>/g, '') }); break; }      // (a boss fight's ticker carries the fight only)
+      if (!tickToast(e)) toast(e.text, e.kind, e.rarity); break;
     case 'notice': if (e.kind === 'warn' && G.bossFight) callout(e.head || e.text, e.rest || '');
       if (!tickHeadline(e.head || e.text, e.rest || '', e.kind)) toast((e.head || e.text) + (e.rest ? ' — ' + e.rest : ''), e.kind === 'warn' ? 'boss' : e.kind === 'quest' ? 'quest' : null); break;
-    case 'auto': if (!e.on) tickLine('Auto-play off: the hero is yours again.', 'auto'); break;
+    case 'auto': if (!e.on && !G.bossFight) tickLine('Auto-play off: the hero is yours again.', 'auto'); break;
     case 'levelUp': flourish('Level ' + e.lvl, 'You grow stronger. A skill point is yours to spend.', 'gold'); identity(); break;
     case 'taunt': setTimeout(() => taunt(e.lines || [], e.lvl), 1500); break;
     case 'quest': last.sig = null; if (e.what === 'done') flourish('Quest Complete', e.q ? e.q.name : '', 'gold'); break;
