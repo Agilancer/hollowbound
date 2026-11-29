@@ -87,8 +87,8 @@ export function drawFloaters(rd) {
 }
 
 /** Apply damage. opts: { el, crit, kb (0..), dir, sk, stun, freeze, slow, burn, poison, bleed, leech, silent } */
-/** The hit combo: every blow you (or your summons) land within 2.6 s of the last keeps it going; kills count triple.
- * When it lapses, a combo of 25+ pays a little gold and the HUD says how it went (G.combo, hud.js). */
+/** The flawless streak: every blow you (or your summons) land within 2.6 s of the last keeps it going (kills count
+ * triple) and any hit you take breaks it. A streak of 40+ that runs out on its own pays gold (G.combo, hud.js). */
 export function combo(n) {
   const C = G.combo || (G.combo = { n: 0, t: 0, best: 0 });
   C.n += n; C.t = 2.6; C.best = Math.max(C.best, C.n); C.bump = G.time;
@@ -96,7 +96,7 @@ export function combo(n) {
 export function tickCombo(dt) {
   const C = G.combo; if (!C || C.t <= 0) return;
   C.t -= dt; if (C.t > 0) return;
-  if (C.n >= 25 && G.char) { const g = Math.round(C.n * (2 + G.char.lvl * 0.6)); G.char.gold += g; emit('comboEnd', { n: C.n, gold: g }); emit('bag'); }
+  if (C.n >= 40 && G.char) { const g = Math.round(C.n * (1 + G.char.lvl * 0.4)); G.char.gold += g; emit('comboEnd', { n: C.n, gold: g }); emit('bag'); }
   C.n = 0;
 }
 export function hit(src, tgt, amount, opts = {}) {
@@ -120,7 +120,9 @@ export function hit(src, tgt, amount, opts = {}) {
   if (tgt.takeMul) amt *= tgt.takeMul;                                                    // exposed (raid.js burn windows)
   if (src && tgt.kind === 'hero' && (src.kind === 'hero' || (src.owner && src.owner.kind === 'hero'))) amt *= 0.4;      // duels last longer than a blink
   amt = Math.max(1, Math.round(amt));
-  tgt.hp -= amt; tgt.barT = 3; tgt.flash = opts.dot ? 0.2 : opts.crit ? 0.6 : 0.42; tgt.flashCol = el === 'phys' || opts.dot ? null : elemCore(el); tgt.hurtT = Math.max(tgt.hurtT, opts.dot ? 0.2 : 0.7);
+  tgt.hp -= amt; tgt.barT = 3; tgt.flash = opts.dot ? 0.2 : opts.crit ? 0.6 : 0.42;
+  if (tgt.boss) { if (G.time - (tgt._flT || 0) < 0.25) tgt.flash = Math.min(tgt.flash, 0.05); else { tgt._flT = G.time; tgt.flash = 0.12; } }      // twenty attackers must not bleach the boss
+  if (tgt.isPlayer && !opts.dot && amt > 0 && G.combo && G.combo.n > 0) { if (G.combo.n >= 10) emit('comboBreak', { n: G.combo.n }); G.combo.n = 0; G.combo.t = 0; }      // the streak is hits landed without being hit tgt.flashCol = el === 'phys' || opts.dot ? null : elemCore(el); tgt.hurtT = Math.max(tgt.hurtT, opts.dot ? 0.2 : 0.7);
   const mine = src && (src.isPlayer || src.owner === G.player), ours = mine || sideOf(src), hurtOurs = sideOf(tgt);
   if (ours || hurtOurs || G.settings.allNumbers) {
     const style = tgt.isPlayer ? 'p' : opts.crit && !opts.dot ? 'c' : mine && !opts.dot ? 'n' : hurtOurs ? 'p' : 's';

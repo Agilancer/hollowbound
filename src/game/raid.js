@@ -65,7 +65,7 @@ export const SCRIPTS = {
       decree: A('Brine Decree', 'drop', 24, 6, 5, { n: 2, rx: 130, life: 40, dps: 0.09, el: 'poison', warn: ['BRINE DECREE', 'take your pool to the edge of the room'] }),
       backhand: A('Courtly Backhand', 'frontal', 12, 3, 1.6, { len: 380, pct: 0.55, kb: 1.6, el: 'cold', warn: ['COURTLY BACKHAND', 'step out of the front'] }),
       petition: A('The Petitioners', 'adds', 38, 15, 2, { n: 3, warn: ['PETITIONERS APPROACH', 'cut them down'] }),
-      rises: A('The Cistern Rises', 'flood', 34, 4, 4.5, { dur: 9, dps: 0.13, el: 'cold', style: 'water', warn: ['THE CISTERN RISES', 'climb to a ledge!'] }),
+      rises: A('The Cistern Rises', 'flood', 34, 4, 5.5, { dur: 9, dps: 0.13, el: 'cold', style: 'water', warn: ['THE CISTERN RISES', 'climb to a ledge!'] }),
       undertow: A('Undertow', 'pull', 28, 14, 3.6, { speed: 115, r: 190, pct: 0.7, el: 'cold', warn: ['UNDERTOW', 'walk away from the chair'] }),
       requiem: A('Drowning Requiem', 'kick', 40, 10, 6, { brk: 0.055, fail: 0.65, el: 'cold', warn: ['DROWNING REQUIEM', 'interrupt him: all damage on the Regent!'] }),
       surge: A('Tidal Surge', 'wave', 15, 6, 1.5, { speed: 400, h: 58, pct: 0.35, el: 'cold', count: 2, warn: ['TIDAL SURGE', 'jump the waves'] }),
@@ -323,7 +323,7 @@ class Encounter {
     for (const z of this.zones) {
       const col = (z.fired && z.hazCol) || z.col || COL.red, wind = z.fired ? 1 : clamp(1 - (z.at - t) / Math.max(0.1, z.at - z.t0), 0, 1), pulse = 0.85 + 0.15 * Math.sin(G.time * 10);
       if (z.shape === 'band' || z.shape === 'circle') {
-        const x1 = z.shape === 'circle' ? z.x - z.r : z.x1, x2 = z.shape === 'circle' ? z.x + z.r : z.x2, w = x2 - x1, y2 = z.shape === 'band' ? z.y2 : z.y, H = z.shape === 'band' ? z.y2 - z.y1 : (z.H || 150);
+        const x1 = z.shape === 'circle' ? z.x - z.r : z.x1, x2 = z.shape === 'circle' ? z.x + z.r : z.x2, w = x2 - x1, y2 = z.shape === 'band' ? z.y2 : z.y, H = Math.min(160, z.shape === 'band' ? z.y2 - z.y1 : (z.H || 150));
         if (!z.fired || z.dps || z.kind === 'font') {
           const hazard = z.fired && z.dps;
           // a column of light in the warning colour, a bright floor strip, the fill closing from both edges inward
@@ -334,7 +334,7 @@ class Encounter {
           rd.rect(x1, y2 - 5, w, 7, [col[0], col[1], col[2], 0.7 + 0.3 * wind], 1);
           rd.rect(x1, y2 - H, w, 3, [col[0], col[1], col[2], 0.6], 1);
           rd.rect(x1, y2 - H, 4, H, [col[0], col[1], col[2], 0.95], 1); rd.rect(x2 - 4, y2 - H, 4, H, [col[0], col[1], col[2], 0.95], 1);
-          if (!z.fired && z.at > t && z.kind !== 'font') G.text.glyphs(rd, String(Math.max(1, Math.ceil(z.at - t))), 'c', (x1 + x2) / 2, y2 - H - 6, 1.15, 1);
+          if (!z.fired && z.at > t && z.kind !== 'font') { const n = Math.max(1, Math.ceil(z.at - t)), fr = (z.at - t) % 1, pop = 1 + Math.max(0, fr - 0.8) * 2; G.text.draw(rd, G.text.word(String(n), '#ffffff', 30), (x1 + x2) / 2, y2 - Math.min(H, 120) * 0.5 - 20, 1, pop); }
           spr(rd, SHAPES.pillar, x1 + 2, y2 - H * 0.5, 34, H, 0, [col[0], col[1], col[2], 0.45 * pulse], 1); spr(rd, SHAPES.pillar, x2 - 2, y2 - H * 0.5, 34, H, 0, [col[0], col[1], col[2], 0.45 * pulse], 1);
           spr(rd, SHAPES.ring, (x1 + x2) / 2, y2 - 3, w * 1.02, 24, 0, [col[0], col[1], col[2], 0.5 + 0.4 * wind], 1);
           if (z.kind === 'soak') { const n = this.party().filter(h => inZone(z, h)).length, need = z.need; G.text.draw(rd, G.text.word(n >= need ? `SOAKED · ${n} IN` : `${need} NEEDED · ${n} IN`, n >= need ? '#8cff7a' : '#ffb35a', 18), (x1 + x2) / 2, y2 - H - 40); }
@@ -445,7 +445,7 @@ const MECH = {
   },
   frontal(E, ab, c) {
     const m = E.boss, tg = m.aggro; if (tg) m.body.face = Math.sign(tg.x - m.x) || m.face; const f = m.face, p = m.body.plat || E.ground();
-    const x1 = f > 0 ? m.x - 20 : m.x - m.w * 0.5 - ab.len, x2 = f > 0 ? m.x + m.w * 0.5 + ab.len : m.x + 20;
+    const x1 = f > 0 ? m.x + m.w * 0.42 : m.x - m.w * 0.42 - ab.len, x2 = f > 0 ? m.x + m.w * 0.42 + ab.len : m.x - m.w * 0.42;      // (from his front edge: the warning never paints over him)
     c.face = f; const z = { kind: 'frontal', shape: 'band', x1: Math.max(0, x1), x2, y1: p.y - 40, y2: p.y + 4, t0: E.t, at: E.t + ab.cast, until: E.t + ab.cast + 0.1, col: COL.red, fire(z, party) {
       for (const h of party) if (inZone(z, h)) E.dmg(h, ab.pct, ab.el, { knock: ab.kb, dir: f });
       m.lunge = 1; G.cam.shake = Math.max(G.cam.shake, 10); flashFx({ shape: 'slash', follow: m, ox: f * (m.w * 0.5 + ab.len * 0.4), oy: 0, w: ab.len + m.w, h: m.h * 1.4, flip: f < 0, col: elemRgb(ab.el), dur: 0.3, grow: 0.25 });

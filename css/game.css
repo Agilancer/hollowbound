@@ -764,3 +764,21 @@ body.has-sp #bar .slot.empty:after{content:"+";position:absolute;inset:0;display
 body.touch .t-sk.empty{opacity:.28;box-shadow:0 0 0 1px rgba(176,140,68,.4)!important}
 body.has-sp.touch .t-sk.empty{opacity:.9}body.has-sp.touch .t-sk.empty:after{content:"+";position:absolute;inset:0;display:grid;place-items:center;font:700 22px var(--head);color:rgba(246,207,106,.8)}
 @media (max-height:520px){ body.touch .pf{width:92px;padding:1px 4px 2px 1px!important} body.touch .pf-name{font-size:9.5px!important} body.touch #party{gap:2px} }
+
+/* ---- critic round 2: the callout sits under the phase line and hides the debuff banner; INTERRUPT is its own pill;
+   the boss's lines as a subtitle; chat and greet prompts step back in a boss fight; the streak under the buffs */
+#callout{top:calc(162px + var(--st, 0px) + var(--tkh, 0px))}
+body.calling .raid-mark{visibility:hidden}
+.boss-cast.kick{overflow:visible}
+.boss-cast.kick b{left:10px}
+.boss-cast.kick::before{left:-118px;width:112px;top:-2px;bottom:-2px;border-radius:3px;clip-path:none;box-shadow:0 0 0 1px #000,0 0 12px rgba(180,120,255,.8)}
+body.touch .boss-cast.kick b{left:8px}body.touch .boss-cast.kick::before{left:-90px;width:86px}
+#bosssub{position:fixed;left:50%;transform:translateX(-50%);top:calc(232px + var(--st, 0px) + var(--tkh, 0px));z-index:12;pointer-events:none;max-width:min(720px,80vw);text-align:center;
+  font:italic 500 18px var(--body);color:#f2ecda;text-shadow:0 1px 2px #000,0 0 10px #000,0 0 3px #000}
+#bosssub.hide{display:none}
+body.touch #bosssub{font-size:13px;top:calc(150px + var(--st, 0px))}
+body.bossfight #chat:not(.open){opacity:.22}
+body.bossfight #hint{display:none}
+#combo{top:calc(64px + var(--st, 0px) + var(--tkh, 0px));right:calc(12px + var(--sr))}
+#combo b{font-size:36px}
+body.touch #combo{top:calc(96px + var(--st, 0px))}body.touch #combo b{font-size:26px}

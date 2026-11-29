@@ -282,7 +282,7 @@ export const game = {
     const ty = P.y - cam.viewH * (portrait ? 0.5 : 0.64);                               // a portrait phone keeps the hero in the upper half, clear of the thumbs
     // in a boss fight the camera leans toward the boss so both stay in frame (the hero never leaves the middle 70%)
     if (G.bossFight) { let b = null; for (const E of activeEncounters()) if (E.engaged && !E.boss.dead && (!b || Math.abs(E.boss.x - P.x) < Math.abs(b.x - P.x))) b = E.boss;
-      if (b && Math.abs(b.x - P.x) < cam.viewW * 1.1) { const mid = P.x + (b.x - P.x) * 0.42; tx = clamp(mid - cam.viewW / 2, P.x - cam.viewW * 0.85, P.x - cam.viewW * 0.15); } }
+      if (b && Math.abs(b.x - P.x) < cam.viewW * 1.1) { const mid = P.x + (b.x - P.x) * 0.42; tx = clamp(mid - cam.viewW / 2, P.x - cam.viewW * 0.72, P.x - cam.viewW * 0.28); } }      // (the hero stays between 28% and 72% across)
     const k = 1 - Math.exp(-dt * 5.5);
     if (Math.abs(tx - cam.x) > 4) cam.x += (tx - cam.x) * k; if (Math.abs(ty - cam.y) > 4) cam.y += (ty - cam.y) * (1 - Math.exp(-dt * 4));
     this.clampCam();
@@ -305,6 +305,7 @@ export const game = {
     const st = G.time * 61, sk = G.settings.shake === false ? 0 : cam.shake, sx = sk ? (Math.sin(st) * 0.6 + Math.sin(st * 1.73 + 1.3) * 0.4) * sk * 0.6 : 0, sy = sk ? (Math.sin(st * 1.31 + 2.1) * 0.6 + Math.sin(st * 2.17) * 0.4) * sk * 0.6 : 0;
     rd.camera(cam.x + sx, cam.y + sy, cam.zoom);
     const light = M.scene.light, vx0 = cam.x - 300, vx1 = cam.x + cam.viewW + 300;
+    rd.addK = G.bossFight ? 0.55 : 1;                                   // a boss fight's effects stay out of the way of the boss
     drawBack(rd, M);
     for (const e of G.effects) if (e.back) e.draw(rd);
     G.parts.draw(rd, false, vx0, vx1);
@@ -325,6 +326,7 @@ export const game = {
     rd.camera(cam.x + sx, cam.y + sy, cam.zoom).lit = true; drawLights(rd, M);
     rd.camera(cam.x + sx, cam.y + sy, cam.zoom);
     if (G.bossFight) for (const a of vis) if (a.boss && !a.dead) drawActor(rd, a, light);     // the boss, true-coloured, over the party's spells
+    rd.addK = 1;
     for (const e of G.effects) if (e.over) e.draw(rd);              // boss warnings: over everything, untouched by the light pass
     G._tags = []; G._bub = 0; { const P = G.player; G._fight = G.actors.some(m => m.kind === 'mob' && !m.dead && m.aggro === P); } for (const a of vis) if (a.kind === 'npc') drawOverlay(rd, a); for (const a of vis) if (a.isPlayer) drawOverlay(rd, a); for (const a of vis) if (a.kind !== 'npc' && !a.isPlayer) drawOverlay(rd, a);
     drawFloaters(rd);

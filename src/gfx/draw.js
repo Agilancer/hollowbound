@@ -65,7 +65,7 @@ export function drawActor(rd, a, light) {
     else if (!sp.slime) { rot = -dir * sstep(u) * 1.3; sy *= 1 - u * 0.25; alpha *= Math.max(0, 1 - Math.max(0, a.deadT - 0.5) * 1.8); }
     else alpha *= Math.max(0, 1 - Math.max(0, a.deadT - 0.4) * 2.5);
   }
-  if (a.inv > 0 && a.kind === 'hero' && !a.dead && a.hurtInv) alpha *= 0.55 + 0.35 * Math.sin(t * 30);
+  const blink = a.inv > 0 && a.kind === 'hero' && !a.dead && a.hurtInv && Math.floor(t * 10) % 2 === 0;      // hurt: a white blink at 10 Hz, never see-through
   const c = Math.cos(rot), s = Math.sin(rot), kx = dir * sx * k, ky = sy * k;
   M[0] = c * kx; M[1] = s * kx; M[2] = -s * ky; M[3] = c * ky; M[4] = b.x + ox; M[5] = b.y - lift;
   const fz = a.status.freeze > 0, dk = a.dead && a.kind === 'mob' ? 0.55 : 1;
@@ -76,7 +76,8 @@ export function drawActor(rd, a, light) {
   }
   let flash = null;
   if (a.flash > 0) { const hero = a.kind === 'hero', fc = hero ? null : a.flashCol;          // heroes flash a brief white, never a colour wash
-    FL[0] = fc ? fc[0] : 1; FL[1] = fc ? fc[1] : 1; FL[2] = fc ? fc[2] : 1; FL[3] = hero ? Math.min(0.22, a.flash * 1.1) : Math.min(fc ? 0.5 : 0.8, a.flash * (fc ? 1.1 : 1.9)); flash = FL; }
+    FL[0] = fc ? fc[0] : 1; FL[1] = fc ? fc[1] : 1; FL[2] = fc ? fc[2] : 1; FL[3] = hero ? Math.min(0.22, a.flash * 1.1) : a.boss ? Math.min(0.14, a.flash) : Math.min(fc ? 0.5 : 0.8, a.flash * (fc ? 1.1 : 1.9)); flash = FL; }
+  if (blink && (!flash || FL[3] < 0.25)) { FL[0] = FL[1] = FL[2] = 1; FL[3] = 0.25; flash = FL; }
   // outline: the same sprite as a flat silhouette, nudged eight ways behind the real one
   // monsters are outlined only once they matter: hunting you, or close by (grey: far beneath you; gold: elites and bosses)
   const P = G.player, mobOn = a.kind !== 'mob' || a.aggro || a.boss || (P && Math.abs(a.x - P.x) < 560 && Math.abs(a.y - P.y) < 400);
@@ -126,7 +127,7 @@ export function drawOverlay(rd, a) {
 }
 // speech bubbles: NPCs, you and your party always; at most two strangers at once, and none crowding you mid-fight
 function overlaySay(rd, a, top) {
-  if (!a.say) return;
+  if (!a.say || a.boss && G.bossFight) return;            // (a boss's lines are the HUD's subtitle in a fight)
   const T = G.text, b = a.body;
   if (a.kind === 'hero' && a.fake && !a.inParty) { const P = G.player; if ((G._bub || 0) >= 2 || (G._fight && P && Math.abs(b.x - P.x) < 150)) return; G._bub = (G._bub || 0) + 1; }
   const e = T.bubble(a.say, a.sayKind);

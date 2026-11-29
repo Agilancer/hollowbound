@@ -258,6 +258,7 @@ export class Renderer {
     }).catch(() => {});
   }
 
+  addK = 1;
   begin() { this.count = 0; this.batches.length = 0; this._batch = null; }
 
   // Start a batch. cam: { x, y, zoom } = world point at the screen's top-left and px scale.
@@ -276,6 +277,7 @@ export class Renderer {
     f[o + 8] = r.u0; f[o + 9] = r.v0; f[o + 10] = r.u1; f[o + 11] = r.v1;
     if (tint) { f[o + 12] = tint[0]; f[o + 13] = tint[1]; f[o + 14] = tint[2]; f[o + 15] = tint[3]; }
     else { f[o + 12] = 1; f[o + 13] = 1; f[o + 14] = 1; f[o + 15] = 1; }
+    if (add && this.addK !== 1) f[o + 15] *= this.addK;          // (boss fights: every additive effect softer, game.js)
     if (flash) { f[o + 16] = flash[0]; f[o + 17] = flash[1]; f[o + 18] = flash[2]; f[o + 19] = flash[3]; }
     else { f[o + 16] = 0; f[o + 17] = 0; f[o + 18] = 0; f[o + 19] = 0; }
   }
@@ -292,6 +294,7 @@ export class Renderer {
     f[o + 9] = r.v0; f[o + 11] = r.v1;
     if (tint) { f[o + 12] = tint[0]; f[o + 13] = tint[1]; f[o + 14] = tint[2]; f[o + 15] = tint[3]; }
     else { f[o + 12] = 1; f[o + 13] = 1; f[o + 14] = 1; f[o + 15] = 1; }
+    if (add && this.addK !== 1) f[o + 15] *= this.addK;
     if (flash) { f[o + 16] = flash[0]; f[o + 17] = flash[1]; f[o + 18] = flash[2]; f[o + 19] = flash[3]; }
     else { f[o + 16] = 0; f[o + 17] = 0; f[o + 18] = 0; f[o + 19] = 0; }
   }

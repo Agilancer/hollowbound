@@ -80,7 +80,8 @@ export function initHud(root) {
   el.bossInfo = h('div.boss-info'); el.raidMark = h('div.raid-mark.hide');
   el.boss = h('div#boss.hide', el.bossName, h('div.boss-bar', el.bossFill, el.bossPct), el.bossCast, el.bossInfo, el.raidMark);
   el.callHead = h('b'); el.callRest = h('span'); el.callout = h('div#callout.hide', el.callHead, el.callRest);
-  el.comboN = h('b'); el.comboL = h('small', 'HIT COMBO'); el.comboT = h('i');
+  el.bossSub = h('div#bosssub.hide');
+  el.comboN = h('b'); el.comboL = h('small', 'FLAWLESS'); el.comboT = h('i');
   el.combo = h('div#combo.hide', el.comboN, el.comboL, el.comboT);
   el.toasts = h('div#toasts'); el.flourish = h('div#flourish.hide'); el.taunt = h('div#taunt.hide');
   el.guide = h('div#guide.hide', h('i')); root.put(el.guide);
@@ -89,7 +90,7 @@ export function initHud(root) {
   el.awayTxt = h('span.away-t');
   el.away = h('div#away.hide', h('span.away-rune'), el.awayTxt, h('button.away-skip', { type: 'button', title: 'Stop catching up and carry on from here', onclick: () => G.clock && G.clock.skip() }, 'Skip'));
   el.fade = h('div#fade', h('div.fade-in', h('div.fade-rune'), el.fadeName = h('div.fade-name'), h('div.fade-sub', 'travelling')));
-  el.root = h('div#hud.hide', el.mm, el.buffs, el.tracker, el.party, el.boss, el.callout, el.combo, el.toasts, el.flourish, el.taunt, el.hint, el.away, el.menu, el.bar, el.xp);
+  el.root = h('div#hud.hide', el.mm, el.buffs, el.tracker, el.party, el.boss, el.callout, el.bossSub, el.combo, el.toasts, el.flourish, el.taunt, el.hint, el.away, el.menu, el.bar, el.xp);
   root.put(el.root, el.fade); initTicker(root);
   U.toast = toast; U.flourish = flourish; U.hudShow = (on) => el.root.classList.toggle('hide', !on);
   U.refreshHud = () => { last.sig = last.party = last.buffs = null; };
@@ -128,7 +129,8 @@ export function hudEvent(e) {
     case 'started': el.root.classList.remove('hide'); last.sig = last.party = last.buffs = null; mm = null; identity(); break;
     case 'loading': if (e.on) { setText(el.fadeName, e.name || ''); el.fade.classList.add('on'); } else el.fade.classList.remove('on'); break;
     case 'mapChanged': mm = null; tickerClear(); break;
-    case 'comboEnd': emit_notice(`${e.n} hit combo`, `+${e.gold} gold`); break;
+    case 'comboEnd': emit_notice(`${e.n} flawless hits`, `+${e.gold} gold`); break;
+    case 'comboBreak': if (e.n >= 25) toast(`Streak broken at ${e.n}`, null); break;
     case 'toast': if (!tickToast(e)) toast(e.text, e.kind, e.rarity); break;
     case 'notice': if (e.kind === 'warn' && G.bossFight) callout(e.head || e.text, e.rest || '');
       if (!tickHeadline(e.head || e.text, e.rest || '', e.kind)) toast((e.head || e.text) + (e.rest ? ' — ' + e.rest : ''), e.kind === 'warn' ? 'boss' : e.kind === 'quest' ? 'quest' : null); break;
@@ -157,12 +159,15 @@ let callT = 0;
 function callout(head, rest) {
   setText(el.callHead, String(head).toUpperCase()); setText(el.callRest, rest || '');
   el.callout.classList.remove('hide', 'go'); void el.callout.offsetWidth; el.callout.classList.add('go');
-  clearTimeout(callT); callT = setTimeout(() => el.callout.classList.add('hide'), 1700); sfx('warn');
+  document.body.classList.add('calling'); clearTimeout(callT); callT = setTimeout(() => { el.callout.classList.add('hide'); document.body.classList.remove('calling'); }, 1700); sfx('warn');
 }
 const emit_notice = (head, rest) => { if (!tickHeadline(head, rest, 'loot')) toast(head + ' · ' + rest, 'item'); };
 let measT = 0;
 export function hudFrame(dt) {
   const P = G.player, c = G.char; if (!P || !c || G.mode !== 'play') return;
+  document.body.classList.toggle('bossfight', !!G.bossFight);
+  { const b = G.bossFight && shownBoss, say = b && b.say; if (say && say !== el.bossSub._say) { el.bossSub._say = say; setText(el.bossSub, '\u201C' + say + '\u201D'); el.bossSub.classList.remove('hide'); el.bossSub._t = 3.2; }
+    if (el.bossSub._t > 0 && (el.bossSub._t -= dt) <= 0) { el.bossSub.classList.add('hide'); el.bossSub._say = null; } }
   // how much of the screen's foot the bar covers (the camera keeps the ground above it)
   if ((measT -= dt) <= 0) { measT = 1; const r = el.bar.getBoundingClientRect(); if (r.height) G.hudPx = Math.max(40, innerHeight - r.top); }
   { const C = G.combo, on = !!(C && C.n >= 5 && C.t > 0); setCls(el.combo, 'hide', !on);
@@ -194,7 +199,7 @@ function identityCheck() { const c = G.char, s = c.name + c.cls + (c.guild ? c.g
 // talk / enter prompt, pinned over the thing it is about
 let hintTarget = null;
 function findHint() {
-  const P = G.player, M = G.map; hintTarget = null; if (!M || P.dead || G.loading) return;
+  const P = G.player, M = G.map; hintTarget = null; if (!M || P.dead || G.loading || G.bossFight) return;      // (no greet prompts over a boss fight)
   let best = null, bd = 150;
   for (const a of G.actors) { if (a === P || a.dead) continue; if (a.kind !== 'npc' && !(a.kind === 'hero' && a.fake)) continue; const d = Math.abs(a.x - P.x) + Math.abs(a.y - P.y) * 1.5 + (a.kind === 'hero' ? 40 : 0) - (a.kind === 'npc' && (a.mark === 'bulb' || a.mark === 'done') ? 110 : 0); if (d < bd) { bd = d; best = a; } }      // someone with a quest for you wins over a passer-by
   const po = G.game.portalNear();
