@@ -13,7 +13,7 @@ node tools/check_nav.mjs                 # every foothold of every map reachable
 node tools/check_bot.mjs [mapId]         # the hero Bot walks/jumps/climbs to every foothold and back with the real physics
 node tools/check_raid.mjs [ids] [shots] [field]  # every scripted boss with a party on auto-play (needs the server): kill time, deaths and their causes, phases, abilities
 python3 tools/extract_newgfx.py          # cut assets/newgfx sheets into assets/env/new (sprites.json, tiles.json); needs numpy, scipy, Pillow
-python3 tools/themes_new/gen.py          # spec.py + base.json -> src/data/themes.js (references into the original sheets; needs numpy, Pillow)
+python3 tools/themes_new/gen.py          # spec.py + base.json -> assets/env/px/*.webp + src/data/themes.js (~2 min; needs numpy, Pillow)
 python3 tools/themes_new/lineup.py OUT [themes]   # every prop/ledge/ladder of a theme at its in-game height beside a 100-unit hero bar
 node tools/shots/shoot.mjs OUT map1,map2 [0.2,0.7] [w] [h] ['&ui']   # headless map screenshots (hero placed at those fractions of the width)
 node tools/gen_bestiary.mjs /path/to/velscour   # rebuild assets/bestiary.json from Velscour's data modules
@@ -65,16 +65,22 @@ draws to a texture and reads it back onto a 2D canvas (`src/gpu/renderer.js`); l
 - Art has no animation frames (slimes excepted): all motion is transform-based in `gfx/draw.js`.
 - Never recolour or refit hero gear by hand: change data in Velscour and re-copy.
 - Environment art is the side-view set in `assets/env/new` (cut from `assets/newgfx`); do not put isometric props back.
-- **The environment art is drawn exactly as it was made.** `src/data/themes.js` points every prop, tile, ladder, topper kit
-  and material at its own source sheet (`assets/env/new`, `assets/newgfx`) at full resolution, in its own colours, with its
-  own soft edges; `tools/themes_new/refs.py` only measures the art (bounds, walk lines, rung periods). Never downscale,
-  quantise, regrade, re-outline or "bake" the art onto a pixel grid: an earlier bake pipeline did that and the owner had it
-  removed as a visual downgrade. Change heights/placement in `spec.py` and re-run gen.py.
+- **Environment art style is the owner's call; do not change it unasked.** Tiles, topper kits and materials are drawn
+  exactly as made, straight from their source sheets (`assets/env/new`, `assets/newgfx`; `tools/themes_new/refs.py` only
+  measures them). Props and ladders go through "filter A" (`tools/themes_new/pixel.py`), which the owner picked from
+  side-by-side previews: redrawn at ONE pixel per world unit (the heroes' pixel grid), crisp alpha, a 48-colour palette of the
+  sprite's own colours, packed in `assets/env/px` and drawn doubled with hard pixels (`up`). An earlier bake that went
+  coarser (2 units per pixel, 22 colours) and regraded/darkened the art was removed by the owner as a visual downgrade:
+  never go coarser, cut the palette further, regrade, tint, outline or rim-light the art without showing the owner a
+  before/after first. Change heights/placement in `spec.py` and re-run gen.py.
+- Heroes get a finishing grade when composed (`HERO_GRADE` in `src/gfx/herolook.js`: deeper blacks, a gentle S-curve, +20%
+  colour), also picked by the owner from previews because the class art read washed out. It runs on the finished image;
+  the gear recolour data is untouched.
 - Prop placement (`scene.js` placeProps): `floor` set pieces stand on ground only, `ground` pieces on any foothold they fit;
   nothing overlaps another piece, a ledge, a ladder, a portal or a townsperson; back-wall architecture may tuck its top
   behind a ledge; `wall` fixtures hang at one height on interior walls; `hang` lanterns drop on a chain from long ledges.
   Open-air themes repeat their tall pieces in a hazy parallax band behind the play space. Ledges are 3-slices of the theme's
-  ledge art; ladders are one rung period of the source art stacked from the floor up (no seams). Stone ledges stand on columns of the
+  ledge art; ladders are one rung period of their art stacked from the floor up (no seams). Stone ledges stand on columns of the
   theme's stone down to what lies beneath (interiors hang them on chains where nothing does; earthy themes float); the
   little stepping ledges are solid blocks rising from the floor. Props treat columns and blocks as solid.
 - Spells leave from the weapon tip (`muzzle()` in `skillrun.js`, from the held-gear data); dragon breath from the mouth.

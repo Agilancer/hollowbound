@@ -113,6 +113,27 @@ function recolorPx(d, i, L, k) {
 }
 function toCanvas(px, w, h) { const c = mk(w, h); c.getContext('2d').putImageData(new ImageData(px, w, h), 0, 0); return c; }
 
+// The finishing grade on every composed hero (the owner's pick, "grade 1 balanced"): the class art reads washed out
+// beside the scenery, so blacks are set deeper, contrast gets a gentle S-curve about `pivot`, and colour is lifted
+// (`vib` lifts the dull colours more than the vivid ones). It runs on the finished image only: the gear recolour data
+// and palettes above are untouched. Set HERO_GRADE to null to see the art ungraded.
+export const HERO_GRADE = { black: 0.035, white: 0.94, contrast: 0.28, pivot: 0.42, sat: 1.2, vib: 0.15 };
+let gradeLut = null;
+function gradeHero(c, x) {
+  const G = HERO_GRADE; if (!G) return;
+  if (!gradeLut) { gradeLut = new Float32Array(256);
+    for (let i = 0; i < 256; i++) { const v = clamp((i / 255 - G.black) / (G.white - G.black), 0, 1), t = v - G.pivot;
+      gradeLut[i] = clamp(G.pivot + t * (1 + G.contrast) - Math.sign(t) * t * t * G.contrast * 0.9, 0, 1); } }
+  const im = x.getImageData(0, 0, c.width, c.height), d = im.data, L = gradeLut;
+  for (let i = 0; i < d.length; i += 4) {
+    if (!d[i + 3]) continue;
+    const r = L[d[i]], g = L[d[i + 1]], b = L[d[i + 2]], y = r * 0.299 + g * 0.587 + b * 0.114;
+    const s = Math.max(Math.abs(r - y), Math.abs(g - y), Math.abs(b - y)), k = G.sat + G.vib * (1 - clamp(s * 3, 0, 1));
+    d[i] = clamp(y + (r - y) * k, 0, 1) * 255; d[i + 1] = clamp(y + (g - y) * k, 0, 1) * 255; d[i + 2] = clamp(y + (b - y) * k, 0, 1) * 255;       // (the clamped array rounds)
+  }
+  x.putImageData(im, 0, 0);
+}
+
 function armorPixels(src, id, pi) {
   const { meta, armor, amask } = src, [fw, fh] = meta.frame;
   id = clamp(id | 0, 1, meta.armor.n);
@@ -185,7 +206,7 @@ export function composeHero(cls, look, hd = 2) {
   const src = classes.get(cls); if (!src) return null;
   const { meta } = src, [fw, fh] = meta.frame;
   const a = look.armor || [1, 0];
-  const c = mk(fw * hd, fh * hd), x = c.getContext('2d');
+  const c = mk(fw * hd, fh * hd), x = c.getContext('2d', { willReadFrequently: true });
   const body = toCanvas(armorPixels(src, a[0], a[1] | 0), fw, fh);
   // held pieces
   const fists = heldIndex?.fists?.[cls], F = fists ? fists[clamp(a[0], 1, fists.length) - 1] : null;
@@ -225,6 +246,7 @@ export function composeHero(cls, look, hd = 2) {
   for (const p of pcs) if (!p.behind) drawPiece(p);
   const w = pcs.find(p => p.slot === 'weapon');
   const tip = w && w.d.pts?.tip ? [w.f[0] + w.d.pts.tip[0], w.f[1] + w.d.pts.tip[1]] : null;
+  gradeHero(c, x);
   return { canvas: c, hd, tip, hand: w ? w.f : F ? F.R : [48, 133] };
 }
 
