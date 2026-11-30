@@ -508,13 +508,13 @@ export function spawnPlan(geo, def, A, o = {}) {
   const pref = (I, p) => { if (!I) return 0; const len = p.x2 - p.x1, shooter = I.ai === 'ranged' || I.ai === 'caster' || I.ai === 'beamer', heavy = I.ai === 'brute' || I.ai === 'charger' || I.ai === 'nova' || I.ai === 'boss';
     let s = 0; if (shooter) s += p.ground ? 0.3 : -0.2; if (heavy) s += p.ground || len >= 800 ? -0.25 : 0.5; if ((I.w || 0) > 150 && len < 520) s += 2; if (I.fly && !p.ground) s -= 0.1; return s; };
   const pack = (mobId, n, opts) => {
-    const I = mobId ? info(mobId) : null; let best = null, bs = 1e9;
+    const I = mobId ? info(mobId) : null; let best = null, bs = 1e9; const room = Math.max(84, Math.min(170, ((I && (I.ww || I.w)) || 0) * 0.75));      // (a pack stands shoulder to shoulder, not in one another)
     for (const p of lanes) { const u = used.get(p), c = cap(p); if (u >= c + 1) continue; const s = u / c + r() * 0.4 + pref(I, p) + (opts && opts.elite ? (p.role === 'perch' || p.role === 'alcove' ? -1 : 0) : 0); if (s < bs) { bs = s; best = p; } }
     if (!best) best = lanes[Math.floor(r() * lanes.length)];
     const p = best; let placed = 0;
     for (let tries = 0; tries < 14 && placed < n; tries++) {
       const cx = p.x1 + 60 + r() * Math.max(1, p.x2 - p.x1 - 120);
-      for (let i = 0; i < n * 3 && placed < n; i++) { const x = cx + (i % 2 ? 1 : -1) * Math.ceil(i / 2) * (84 + r() * 40); if (!fits(p, x) && tries < 13) continue; if (x < p.x1 + 30 || x > p.x2 - 30) continue; out.push({ mob: mobId, x: Math.round(x), y: p.y, plat: p, ...opts }); used.set(p, used.get(p) + 1); placed++; }
+      for (let i = 0; i < n * 3 && placed < n; i++) { const x = cx + (i % 2 ? 1 : -1) * Math.ceil(i / 2) * (room + r() * 40); if ((!fits(p, x) || out.some(s => s.plat === p && Math.abs(s.x - x) < room - 26)) && tries < 13) continue; if (x < p.x1 + 30 || x > p.x2 - 30) continue; out.push({ mob: mobId, x: Math.round(x), y: p.y, plat: p, ...opts }); used.set(p, used.get(p) + 1); placed++; }
     }
     return placed;
   };

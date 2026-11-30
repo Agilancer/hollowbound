@@ -9,6 +9,8 @@ import { nearestFoe, loud, spr, blast } from './effects.js';
 import { dropTo } from './body.js';
 import { light, flashLight } from '../gfx/light.js';
 import { drawMesh } from '../gfx/fx3d.js';
+import { tagOf } from '../gfx/spellfx/spellfx.js';
+import { rangLook, sawLook } from '../gfx/spellfx/missile.js';
 
 const TAU = Math.PI * 2, TILE = 62;
 const add = (e) => { G.effects.push(e); return e; };
@@ -59,7 +61,8 @@ export function spawnRang(o) {
   const e = { x: o.x, y: o.y, bx: o.x, by: o.y, ang: o.ang || 0, d: 0, D: o.dist || 350, back: false, hold: 0, t: 0, tb: 0, spin: rnd(6), hitSet: new Set(), bounce: o.bounce || 0, hop: null, hopT: 0, bounced: false, r0: 1, rang: true };
   const tr = new Trail(11), sp0 = o.speed || 620, face = Math.cos(e.ang) >= 0 ? 1 : -1, bow = (o.bow ?? 0.16) * e.D * face;
   const hand = () => [owner.x + owner.face * 18, owner.cy - 6];
-  const turn = () => { if (e.back) return; e.back = true; e.hop = null; e.hold = 0.07; e.hitSet.clear(); e.bx = e.x; e.by = e.y; const [hx, hy] = hand(); e.r0 = Math.hypot(hx - e.x, hy - e.y) || 1; if (L === 1 && seen(e.x)) G.parts.add({ shape: 'wave', x: e.x, y: e.y, life: 0.2, size: 10, size2: 70 * size, col: glow, a: 0.6 }); };
+  const T = tagOf(o, 'proj'), look = T && L === 1 ? rangLook(o, e, T, skin, glow, size, (rd, x, y, sz, spin, tilt) => drawRang(rd, x, y, sz, spin, skin, 1, tilt)) : null;      // the spell-effects look (gfx/spellfx/missile.js): a large blade in a smear disc
+  const turn = () => { if (e.back) return; e.back = true; e.hop = null; e.hold = 0.07; e.hitSet.clear(); e.bx = e.x; e.by = e.y; const [hx, hy] = hand(); e.r0 = Math.hypot(hx - e.x, hy - e.y) || 1; if (L === 1 && !look && seen(e.x)) G.parts.add({ shape: 'wave', x: e.x, y: e.y, life: 0.2, size: 10, size2: 70 * size, col: glow, a: 0.6 }); };
   const strike = () => {
     for (const t of G.actors) {
       if (!owner.enemyOf(t) || e.hitSet.has(t) || !(touches(t, e.x, e.y, 24 * size) || touches(t, e.x, e.by, 24 * size))) continue;      // (the bow of its flight never carries it over a foe's head)
@@ -99,13 +102,15 @@ export function spawnRang(o) {
       if (e.d >= e.D || e.bx < 20 || e.bx > G.map.geo.w - 20) turn();
     }
     tr.push(dt, e.x, e.y);
-    if (L === 1 && G.frame % 3 === 0 && seen(e.x)) G.parts.add({ shape: 'spark', x: e.x, y: e.y, vx: rnd(-90, 90), vy: rnd(-90, 90), life: 0.16, size: 14 * size, col: glow, orient: true, a: 0.7 });
+    if (look) { if (seen(e.x)) look.tick(e, dt); }
+    else if (L === 1 && G.frame % 3 === 0 && seen(e.x)) G.parts.add({ shape: 'spark', x: e.x, y: e.y, vx: rnd(-90, 90), vy: rnd(-90, 90), life: 0.16, size: 14 * size, col: glow, orient: true, a: 0.7 });
     strike();
     return e.t < 14;
   };
   e.draw = (rd) => {
     const k0 = rd.addK; if (L < 1) rd.addK = k0 * 0.5;
     try {
+      if (look) { look.draw(rd, e); return; }
       if (L === 1) { tr.draw(rd, e.x, e.y, 18 * size, glow, 0.5); light(e.x, e.y, 130 * size, glow, 0.4); }
       const s = 58 * size;
       spr(rd, SHAPES.arc, e.x, e.y, s * 1.5, s * 1.05, e.spin * 0.6, [glow[0], glow[1], glow[2], 0.5 * L], 1);       // the whirr of the spin
@@ -205,15 +210,18 @@ export function noteProj(o) {
 export function saw(o) {
   const owner = o.owner, L = loud(owner), size = o.size || 1, r = o.r || 46, col = elemRgb(o.el), last = new Map();
   const e = { x: o.x, y: o.y, d: 0, t: 0, back: false };
+  const T = tagOf(o, 'proj'), look = T && L === 1 ? sawLook(o, e, T) : null;
   e.upd = (dt) => {
     e.t += dt; const st = (o.speed || 520) * dt; e.x += o.dir * st; e.d += st;
     const p = dropTo(G.map.geo, e.x, e.y - 30); if (!p || Math.abs(p.y - e.y) > 70 || e.x < 30 || e.x > G.map.geo.w - 30) return false; e.y = p.y;
     for (const t of G.actors) { if (!owner.enemyOf(t) || !touches(t, e.x, e.y - r * 0.6, r)) continue; if (G.time - (last.get(t) || -9) < 0.25) continue; last.set(t, G.time); const q = o.dmg(); hit(owner, t, q.amount, { ...o.hopts, el: o.el, crit: q.crit, dir: o.dir, kb: 0.25, cut: true }); }
-    if (L === 1 && G.frame % 2 === 0 && seen(e.x)) { G.parts.add({ shape: 'spark', x: e.x - o.dir * r * 0.5, y: e.y - 4, vx: -o.dir * rnd(140, 380), vy: -rnd(120, 420), g: 1200, life: 0.3, size: rnd(14, 24), col: [1, 0.85, 0.5], orient: true }); if (G.frame % 6 === 0) G.parts.add({ shape: 'smoke', x: e.x - o.dir * r * 0.4, y: e.y - 4, vx: -o.dir * 40, vy: -30, life: 0.5, size: 16, size2: 46, col: [0.42, 0.38, 0.34], add: 0, a: 0.4, front: false }); }
+    if (look) { if (G.frame % 2 === 0 && seen(e.x)) look.tick(e, dt); }
+    else if (L === 1 && G.frame % 2 === 0 && seen(e.x)) { G.parts.add({ shape: 'spark', x: e.x - o.dir * r * 0.5, y: e.y - 4, vx: -o.dir * rnd(140, 380), vy: -rnd(120, 420), g: 1200, life: 0.3, size: rnd(14, 24), col: [1, 0.85, 0.5], orient: true }); if (G.frame % 6 === 0) G.parts.add({ shape: 'smoke', x: e.x - o.dir * r * 0.4, y: e.y - 4, vx: -o.dir * 40, vy: -30, life: 0.5, size: 16, size2: 46, col: [0.42, 0.38, 0.34], add: 0, a: 0.4, front: false }); }
     return e.d < (o.range || 500);
   };
   e.draw = (rd) => {
     const s = r * 1.8 * size, y = e.y - s * 0.42, fade = Math.min(1, e.t * 10, ((o.range || 500) - e.d) / 60 + 0.2);
+    if (look) { look.draw(rd, e, s, y, fade); return; }
     if (L === 1) light(e.x, e.y, s * 1.2, [1, 0.7, 0.4], 0.25 * fade);
     spr(rd, SHAPES.saw, e.x, y, s, s, e.t * 26 * o.dir, [0.6, 0.64, 0.72, fade], 0);
     spr(rd, SHAPES.arc, e.x, y, s * 1.12, s * 1.12, e.t * 30 * o.dir, [1, 0.9, 0.7, 0.35 * fade * L], 1);

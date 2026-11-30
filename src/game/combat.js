@@ -48,7 +48,9 @@ function numberOn(tgt, amt, style, scale, kind) {
   }
   const [n, oldest] = ofTarget(tgt); if (n >= 3 && oldest) G.floaters.splice(G.floaters.indexOf(oldest), 1);
   const lane = tgt._fLane = ((tgt._fLane ?? -1) + 1) % 3;
-  const top = Math.min(tgt._top ?? tgt.y - tgt.h, tgt.y - tgt.h) - (tgt.kind === 'mob' || tgt.barT > 0 ? 34 : 14);
+  // (over a monster the numbers start clear of its plate: the bar and the name under them stay readable, gfx/draw.js)
+  const head = Math.min(tgt._top ?? tgt.y - tgt.h, tgt.y - tgt.h);
+  const top = tgt.kind === 'mob' ? Math.min(head - 46, G.time - (tgt._plateAt ?? -9) < 0.5 ? tgt._plateTop : 1e9) - 14 : head - (tgt.barT > 0 ? 34 : 14);
   const dx = LANES[lane] + rnd(-4, 4), f = { tgt, dx, x: tgt.x + dx, y0: top - lane * 14, y: 0, val: amt, str: String(amt), style, scale, t: 0, life: LIFE[style] || 0.8, born: now, hits: 1, crit: style === 'c' };
   f.y = f.y0; G.floaters.push(f); tgt[key] = f;
 }
@@ -117,6 +119,7 @@ export function hit(src, tgt, amount, opts = {}) {
     if (el === 'holy' && tgt.def && (tgt.def.undead || tgt.def.demon)) amt *= 1.5;
     if (src && src.lvl < tgt.lvl - 5) amt *= Math.max(0.35, 1 - (tgt.lvl - 5 - src.lvl) * 0.08);   // punching far above your level
   }
+  if (opts.floor && tgt.kind === 'hero') amt = Math.max(amt, tgt.maxHp * opts.floor);      // (a field knight's signature move: brain.js)
   if (tgt.status.amp > 0) amt *= 1.3;
   if (tgt.takeMul) amt *= tgt.takeMul;                                                    // exposed (raid.js burn windows)
   if (src && tgt.kind === 'hero' && (src.kind === 'hero' || (src.owner && src.owner.kind === 'hero'))) amt *= 0.4;      // duels last longer than a blink
