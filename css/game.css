@@ -257,7 +257,7 @@ body.touch .boss-cast{height:12px}body.touch .boss-cast b,body.touch .boss-cast 
 .win-ic{width:24px;height:24px;object-fit:contain}
 .x{width:30px;height:30px;flex:none;border-radius:4px;display:grid!important;place-items:center}.x img{width:20px;height:20px;opacity:.85}.x:hover{background:rgba(255,255,255,.08)!important}.x:hover img{opacity:1}
 .win-b{padding:12px 14px 14px;flex:1;min-height:0}
-.w-inv{width:690px}.w-char{width:430px}.w-skills{width:800px}.w-quests{width:740px}.w-map{width:min(1220px,calc(100vw - 16px))}.w-party{width:460px}.w-guild{width:520px}.w-bestiary{width:880px}.w-menu{width:700px}
+.w-inv{width:730px}.w-forge{width:820px}.w-char{width:430px}.w-skills{width:800px}.w-quests{width:740px}.w-map{width:min(1220px,calc(100vw - 16px))}.w-party{width:460px}.w-guild{width:520px}.w-bestiary{width:880px}.w-menu{width:700px}
 #tip{position:fixed;left:0;top:0;z-index:1000;pointer-events:none;max-width:310px;padding:9px 12px;background:rgba(12,10,16,.97);border:1px solid var(--edge);border-radius:4px;box-shadow:0 0 0 1px #000,0 8px 24px rgba(0,0,0,.7)}
 .tt{font-size:13.5px;min-width:170px}
 .tt-name{font:700 15px var(--head);letter-spacing:.02em}
@@ -288,8 +288,8 @@ body.touch .boss-cast{height:12px}body.touch .boss-cast b,body.touch .boss-cast 
 .islot .ph{width:60%;height:60%;object-fit:contain;opacity:.22;filter:grayscale(1)}
 .mark{position:absolute;left:2px;bottom:0;font-size:11px;font-weight:700;text-shadow:0 0 2px #000,0 1px 0 #000}.mark.up{color:var(--good)}.mark.no{color:var(--bad)}
 .itemcard{width:340px}.ic-top{display:flex;gap:12px;align-items:flex-start}.ic-top .iticon{width:56px;height:56px}
-.inv{display:grid;grid-template-columns:214px 1fr;gap:16px}
-.doll{position:relative;display:grid;grid-template-columns:repeat(3,1fr);grid-template-areas:". head amulet" "weapon body offhand" ". ring .";gap:10px 8px;justify-items:center;padding:12px 6px;border:1px solid var(--edge2);border-radius:4px;background:radial-gradient(ellipse at 50% 30%,rgba(110,90,51,.22),transparent 70%),#0e0d12}
+.inv{display:grid;grid-template-columns:250px 1fr;gap:16px}
+.doll{position:relative;display:grid;grid-template-columns:repeat(4,1fr);grid-template-areas:"earring head amulet earring2" "weapon body body offhand" "bracelet hands feet bracelet2" "ring ring2 ring3 ring4";gap:8px 4px;justify-items:center;padding:12px 6px;border:1px solid var(--edge2);border-radius:4px;background:radial-gradient(ellipse at 50% 30%,rgba(110,90,51,.22),transparent 70%),#0e0d12}
 .doll-art{position:absolute;left:50%;top:50%;height:92%;transform:translate(-50%,-50%);opacity:.2;pointer-events:none;filter:grayscale(.4)}
 .doll-slot{position:relative;display:flex;flex-direction:column;align-items:center;gap:2px}.doll-slot small{font-size:10.5px;color:var(--dim);letter-spacing:.04em}
 .s-head{grid-area:head}.s-amulet{grid-area:amulet}.s-weapon{grid-area:weapon}.s-body{grid-area:body}.s-offhand{grid-area:offhand}.s-ring{grid-area:ring}
@@ -644,7 +644,7 @@ body.touch #dialog{bottom:calc(var(--xph) + 44px + var(--sb))}
 }
 @keyframes sheet{from{opacity:0;transform:translateY(14px)}}
 @media (max-width:760px){
-  .inv{grid-template-columns:1fr}.inv-l{display:grid;grid-template-columns:200px 1fr;gap:10px;align-items:start}.doll-sum{margin-top:0}
+  .inv{grid-template-columns:1fr}.inv-l{display:grid;grid-template-columns:240px 1fr;gap:10px;align-items:start}.doll-sum{margin-top:0}
   .bag-grid{grid-template-columns:repeat(auto-fill,48px);justify-content:center}
   .sk-main{grid-template-columns:1fr}.sk-grid{grid-template-columns:34px repeat(3,1fr)}
   .q-main{grid-template-columns:1fr;grid-template-rows:auto minmax(0,1fr);height:calc(100dvh - 120px)}.q-list{max-height:30dvh}
@@ -664,7 +664,7 @@ body.touch #dialog{bottom:calc(var(--xph) + 44px + var(--sb))}
   .cs-det{flex-direction:row;align-items:center;gap:8px;padding:8px 10px}.cs-art{flex:0 0 27%;width:27%;min-width:0;max-height:96%;height:auto}.cs-info{flex:1;min-width:0}.cs-info h3{font-size:19px}.cs-info p{font-size:12.5px;margin-bottom:6px}.cs-prim{font-size:11px;margin-bottom:3px}
   .cs-card.hc span b{font-size:9.5px}.cs-card.hc span small{font-size:8.5px}.cs-card .hc-lv{font-size:9px;line-height:13px;padding:0 4px}.hc-stats{font-size:12px;gap:1px 10px;margin-bottom:6px}
   .cs-trees{margin-bottom:7px;gap:3px}.cs-trees span{font-size:11px;padding:1px 7px}.cs-name{width:130px;height:38px}.cs-go .btn.big{min-height:38px;padding:4px 18px!important}
-  .inv{grid-template-columns:200px 1fr}.sk-main{grid-template-columns:auto 1fr}
+  .inv{grid-template-columns:240px 1fr}.sk-main{grid-template-columns:auto 1fr}
   .sk-cell{height:74px}.sk-cell .skicon{width:38px;height:38px}.sk-grid{grid-template-columns:34px repeat(3,88px);gap:5px}
   .sheet-art{height:110px}
   .gate h3{margin-bottom:8px;font-size:20px}.gate-facts b{font-size:16px}
@@ -817,3 +817,37 @@ body.bossfight:not(.touch) #menu{opacity:0;transition:opacity .25s}body.bossfigh
   .bn-row .tab{padding:2px 8px!important}.bn-sw{width:26px;height:26px}.bn-acts{padding:5px 18px 7px}
   .bn-acts::before{content:'▾ more ▾';position:absolute;left:0;right:0;bottom:100%;height:30px;display:grid;place-items:end center;font-size:11px;line-height:14px;color:#e2b765;background:linear-gradient(180deg,transparent,#15131b 85%);pointer-events:none}
   .bn-studio.end .bn-acts::before{display:none}}
+
+/* ---- gems, scrolls, tempering, locked looks (ui/win_forge.js) ---- */
+.s-earring{grid-area:earring}.s-head{grid-area:head}.s-amulet{grid-area:amulet}.s-earring2{grid-area:earring2}.s-weapon{grid-area:weapon}.s-body{grid-area:body}.s-offhand{grid-area:offhand}.s-bracelet{grid-area:bracelet}.s-hands{grid-area:hands}.s-feet{grid-area:feet}.s-bracelet2{grid-area:bracelet2}.s-ring{grid-area:ring}.s-ring2{grid-area:ring2}.s-ring3{grid-area:ring3}.s-ring4{grid-area:ring4}
+.doll-slot small{white-space:nowrap}.doll-slot .lockm{position:absolute;right:-3px;top:-5px;font-size:11px;line-height:1;filter:drop-shadow(0 0 2px #000);color:#ffd860;pointer-events:none}
+.forge-b{margin-top:8px;justify-content:center;gap:6px}
+.iticon .socks{position:absolute;left:0;right:0;bottom:2px;display:flex;justify-content:center;gap:2px;pointer-events:none}
+.iticon .socks i{width:7px;height:7px;transform:rotate(45deg);background:linear-gradient(135deg,var(--gc2),var(--gc) 60%);box-shadow:0 0 0 1px #000,0 0 5px var(--gc)}
+.iticon .socks i.empty{background:#0b0a0e;box-shadow:0 0 0 1px #6a6470}
+.iticon.ench::after{content:"";position:absolute;inset:-1px;border-radius:4px;pointer-events:none;box-shadow:inset 0 0 10px var(--ec),0 0 8px var(--ec);border:1px solid var(--ec2);animation:enchp 2.4s ease-in-out infinite}
+@keyframes enchp{50%{opacity:.45}}
+.iticon .pips{position:absolute;left:0;right:0;bottom:2px;display:flex;justify-content:center;gap:2px}.iticon .pips i{width:4px;height:4px;background:#fff;box-shadow:0 0 0 1px #000}
+.iticon.gem.t4{box-shadow:0 0 10px var(--rc)}
+.tt-gem,.tt-ench{font-weight:600}.tt-gem.empty{color:var(--dim);font-weight:400}
+.forge{display:grid;grid-template-columns:250px 1fr;gap:16px;height:min(560px,calc(100vh - 170px));min-height:0}
+.fg-l,.fg-r{display:flex;flex-direction:column;min-height:0;min-width:0}.fg-list,.fg-main{overflow-y:auto;flex:1;min-height:0;padding-right:4px}
+.fg-it{display:flex!important;gap:8px;align-items:center;width:100%;text-align:left;padding:4px!important;border:1px solid transparent!important;border-radius:4px;background:none!important}
+.fg-it.on{border-color:var(--gold)!important;background:rgba(240,165,58,.12)!important}.fg-it .iticon{width:38px;height:38px}
+.fg-it>span{min-width:0;display:flex;flex-direction:column}.fg-it b{font-size:13px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.fg-it small,.fg-gem small,.fg-head small{color:var(--dim);font-size:12px}
+.fg-head{display:flex;gap:10px;align-items:center;margin-bottom:8px}.fg-head>div:last-child{display:flex;flex-direction:column}.fg-head b{font-size:17px}
+.fg-socks{display:flex;gap:10px;padding:8px 2px}.sock{position:relative;width:52px;height:52px;display:grid!important;place-items:center;border-radius:6px;background:#0b0a0e!important;border:1px solid var(--edge2)!important;padding:0!important}
+.sock.empty{border-style:dashed!important}.sock.on{border-color:var(--gold)!important;box-shadow:0 0 10px rgba(240,165,58,.5)}
+.fg-gems,.fg-looks{display:flex;flex-direction:column;gap:4px}.fg-gem{display:flex;gap:10px;align-items:center;padding:3px 4px;border-radius:4px}.fg-gem.on{background:rgba(240,165,58,.1)}.fg-gem>div:not(.iticon){flex:1;min-width:0;display:flex;flex-direction:column}.fg-gem .iticon{width:40px;height:40px}
+.fg-temper{display:flex;gap:14px;align-items:center;padding:10px 4px}.fg-plus{font:700 34px var(--head);color:var(--gold);text-shadow:0 0 14px rgba(255,200,80,.6)}
+.fg-rad{padding-bottom:8px}.fg-rad small{color:var(--dim);margin-right:8px}.fg-rad b{color:var(--gold)}.fg-rad.r4 b,.fg-rad.r5 b{color:#fff;text-shadow:0 0 8px #ffce5a,0 0 14px #ff7ad0}.fg-rad .gbar{margin-top:4px}
+@media (max-width:760px){.forge{grid-template-columns:1fr;height:auto}.fg-list{max-height:170px}.fg-main{max-height:none}.fg-gem{flex-wrap:wrap}.fg-gem>div:not(.iticon){min-width:55%}}
+@media (prefers-reduced-motion:reduce){.iticon.ench::after{animation:none}}
+.fg-rad .gbar i{background:linear-gradient(90deg,#c8812c,#ffe28a)}
+@media (max-width:760px){.inv{grid-template-columns:minmax(0,1fr)}.inv-l{grid-template-columns:240px minmax(0,1fr)}.inv-l .doll{grid-row:1/3}.forge-b{margin:0;flex-direction:column;align-items:stretch}.forge-b .btn,.forge-b button{padding-left:4px!important;padding-right:4px!important;font-size:11px;white-space:normal;min-width:0;letter-spacing:0}.inv-r{min-width:0}}
+.fg-sock>button:last-child:not(.sock){margin-top:auto}.fg-sock{display:flex;flex-direction:column;align-items:center;gap:2px;width:112px;text-align:center}.fg-sock b{font-size:12.5px}.fg-sock small{font-size:11.5px;color:var(--dim)}
+.sock .iticon{width:48px;height:48px;border:0;background:radial-gradient(circle,color-mix(in srgb,var(--rc) 45%,#15131a),#0c0b10 80%)}
+.fg-main .q-steps li.done{text-decoration:none;color:#9fe0a0}.fg-main .q-steps li.done::after{content:" ✓"}
+.fg-rad .bt{color:#fff;text-shadow:0 0 2px #000,0 1px 2px #000,0 0 4px #000}
+@media (max-width:760px){.fg-l{min-width:0}.forge{grid-template-columns:minmax(0,1fr);gap:8px}.fg-list{display:flex;overflow-x:auto;overflow-y:hidden;flex:none;max-height:none;gap:4px;padding-bottom:4px}.fg-it{width:auto!important;flex:none}.fg-it>span{display:none}.fg-r .tabs{flex-wrap:nowrap}.fg-r .tab{padding:6px 8px!important;font-size:12px;flex:1}.fg-head{margin-bottom:4px}.fg-socks{flex-wrap:wrap;justify-content:space-around}.fg-sock{width:80px}
+.inv-l{grid-template-columns:228px minmax(0,1fr);gap:8px}.doll{padding:10px 2px;gap:8px 2px}.forge-b .btn,.forge-b button{width:100%}}

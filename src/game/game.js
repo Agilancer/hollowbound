@@ -24,7 +24,8 @@ import { loadNpcMeta, sweepLooks, heroSprite, mobSprite } from '../gfx/sprites.j
 import { loadHeldIndex } from '../gfx/herolook.js';
 import * as Q from './quests.js';
 import * as S from './social.js';
-import { kitFor, makeGear, itemScore, canEquip, POTIONS, setNextItemId } from './items.js';
+import { kitFor, makeGear, itemScore, canEquip, POTIONS, setNextItemId, normItem } from './items.js';
+import { GEM_IDS, SCROLL_IDS } from '../data/bling.js';
 import { TAUNTS, MILESTONES } from '../data/velscour/taunts.js';
 import { actions } from './actions.js';
 import { Director } from './director.js';
@@ -90,6 +91,7 @@ export const game = {
     const c = JSON.parse(localStorage.getItem(SLOT_PREFIX + slot)); c.slot = slot;
     if (c.pet === 'wf0' || /^bs/.test(c.pet || '')) delete c.pet;       // the grey wolf every hero used to start with
     let mx = 1; for (const it of [...c.bag, ...Object.values(c.equip)]) if (it && it.id >= mx) mx = it.id + 1; setNextItemId(mx);
+    for (const it of [...c.bag, ...Object.values(c.equip), ...(c.stash || [])]) normItem(it);
     G.roster = S.makeRoster(7);                                // friends, companions and guildmates belong to this hero
     for (const r of c.roster || []) { const f = G.roster[r[0]]; if (f) { f.lvl = Math.max(f.lvl, r[1]); f.map = r[2]; f.friend = r[3]; f.companion = !!r[4]; f.guild = r[5] ?? f.guild; } }
     Object.assign(G.settings, c.settings || {});
@@ -97,6 +99,7 @@ export const game = {
   },
   async begin(c) {
     timers.length = 0; G.char = c; c._t0 = G.time;
+    if (!c.gems) { c.gems = {}; c.scrolls = c.scrolls || {}; c.metal = c.metal || 0; const a = GEM_IDS.slice().sort(() => Math.random() - 0.5); for (let i = 0; i < 3; i++) c.gems[a[i] + ':0'] = 1; c.scrolls[SCROLL_IDS[Math.floor(Math.random() * SCROLL_IDS.length)]] = 1; this.later(14, () => emit('toast', { text: "Zafir's gift: three gems and a scroll. Open your bag, then Gems & upgrades.", kind: 'quest' })); }
     for (const f of G.roster) if (f.name.toLowerCase() === c.name.toLowerCase()) f.name = 'x' + f.name.slice(0, 13) + 'x';      // nobody else answers to your name
     const P = G.player = new Hero(c, 0, 0); P.isPlayer = true; P.guild = c.guild ? c.guild.name : ''; P.guildColor = '#7ae0a0'; P.bot = new Bot(P); P.director = new Director(P);
     G.actors = [P]; G.party = []; G.auto = !!c.auto;

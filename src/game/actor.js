@@ -4,6 +4,7 @@
 // 2 = the other side of a duel.
 import { G, clamp, rnd } from '../state.js';
 import { Body } from './body.js';
+import { itemStats } from './items.js';
 import { CLASSES, CLASS_SKILLS, SKILLS, GRANTS, xpToNext, armorDiv, refHit, refLife, mobLife, mobDamage, mobXp, HERO_H, isRanged, weaponAvg } from '../data/game.js';
 
 let uid = 1;
@@ -82,7 +83,7 @@ export class Hero extends Actor {
     // 5 points a level, placed as Velscour's auto-allocation does: primary and vitality 6:4
     const pts = (L - 1) * 5; a[C.primary] += Math.round(pts * 0.6); a.vit += Math.round(pts * 0.4);
     const g = { dmg: 0, armor: 0, life: 0, mana: 0, dmgPct: 0, crit: 0, speed: 0, leech: 0, regen: 0, block: 0, gf: 0, xp: 0, offDmg: 0 };
-    for (const slot in d.equip) { const it = d.equip[slot]; if (!it) continue; for (const k in it.stats) { if (k in a) a[k] += it.stats[k]; else if (k === 'dmg' && slot !== 'weapon') g.offDmg += it.stats[k]; else g[k] = (g[k] || 0) + it.stats[k]; } }
+    for (const slot in d.equip) { const it = d.equip[slot]; if (!it) continue; const S = itemStats(it); for (const k in S) { if (k in a) a[k] += S[k]; else if (k === 'dmg' && slot !== 'weapon') g.offDmg += S[k]; else g[k] = (g[k] || 0) + S[k]; } }
     if (d.guild && d.guild.up) { const u = d.guild.up; g.dmgPct += (u.armory || 0) * 3.4; g.xp += (u.hearth || 0) * 3; g.gf += (u.banner || 0) * 3; g.lifePct = (u.chapel || 0) * 4; }
     this.attr = a; this.gear = g;
     const B = (k) => this.buffSum(k);
@@ -95,8 +96,8 @@ export class Hero extends Actor {
     st.armor = (g.armor + a.str + (L - 1) * 1.5) * (1 + B('armor') / 100);
     st.crit = Math.min(75, 5 + a.dex * 0.1 + g.crit + B('crit'));
     st.critDmg = 50;
-    st.speed = (this.cls === 'barbarian' ? 1.1 : 1) * (1 + (g.speed + B('speed')) / 100);
-    st.leech = g.leech + B('leech'); st.regen = a.vit * 0.08 + g.regen + B('regen') * 0.4;
+    st.speed = (this.cls === 'barbarian' ? 1.1 : 1) * (1 + (Math.min(40, g.speed) + B('speed')) / 100);
+    st.leech = Math.min(15, g.leech) + B('leech'); st.regen = a.vit * 0.08 + g.regen + B('regen') * 0.4;
     st.block = Math.min(60, g.block + B('block')); st.thorns = B('thorns'); st.cdr = Math.min(60, B('cdr'));
     st.asMul = 1 + Math.min(150, a.dex * 0.3 + B('as')) / 100; st.res = Math.min(60, B('res') * 0.5);
     st.gf = g.gf; st.xp = g.xp;

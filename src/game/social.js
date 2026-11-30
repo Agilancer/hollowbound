@@ -2,7 +2,7 @@
 // tempers, who populate the maps, grind, loiter, trade-spam, chat in bubbles, hold little
 // conversations, shout across the world, react to what you do, join your party or guild.
 import { G, emit, rnd, ri, pick, chance, clamp } from '../state.js';
-import { CLASS_IDS, className } from '../data/game.js';
+import { CLASS_IDS, className, NPC_MAX_LEVEL } from '../data/game.js';
 import { SOLO } from '../data/chatter_solo.js';
 import { CONVOS, PARTY, GUILD } from '../data/chatter_convo.js';
 import { BARKS, CHATS } from '../data/velscour/townscripts.js';
@@ -31,18 +31,21 @@ const STYLE = ['grinder', 'grinder', 'grinder', 'social', 'trader', 'lfg', 'grin
 const fieldMaps = () => MAPS.filter(m => m.kind === 'field' && !m.special && m.level);
 const townMaps = () => MAPS.filter(m => m.kind === 'town');
 
+const ROSTER = 250;
 export function makeRoster(seed = 7) {
   let s = seed; const r = () => { s = (s * 1664525 + 1013904223) >>> 0; return s / 4294967296; };
   const used = new Set(), list = [], fm = fieldMaps(), tm = townMaps();
-  for (let i = 0; i < 170; i++) {
+  // the first 170 are the folk of these roads (levels 3-40); the rest are veterans, from 41 to the cap, with a few at the very top
+  for (let i = 0; i < ROSTER; i++) {
     let name; do { name = nameFor(i, r); } while (used.has(name.toLowerCase()) || name.length > 16); used.add(name.toLowerCase());
-    const lvl = clamp(Math.round(3 + Math.pow(r(), 1.2) * 35), 3, 40), g = r() < 0.72 ? GUILDS[Math.floor(r() * GUILDS.length)] : null;
+    const vet = i >= 170, lvl = !vet ? clamp(Math.round(3 + Math.pow(r(), 1.2) * 35), 3, 40) : i >= ROSTER - 6 ? NPC_MAX_LEVEL : clamp(Math.round(41 + Math.pow(r(), 1.35) * (NPC_MAX_LEVEL - 41)), 41, NPC_MAX_LEVEL), g = r() < 0.72 ? GUILDS[Math.floor(r() * GUILDS.length)] : null;
     const f = { id: i, name, cls: CLASS_IDS[Math.floor(r() * CLASS_IDS.length)], lvl, guild: g ? g.name : '', bad: r() < 0.24, style: STYLE[Math.floor(r() * STYLE.length)], friend: 0, map: null, xpT: 0, seed: Math.floor(r() * 1e9) };
     assign(f, fm, tm, r); list.push(f);
   }
   return list;
 }
 function assign(f, fm, tm, r = Math.random) {
+  if (f.lvl > 50) { f.map = r() < 0.12 ? (MAPS.find(m => m.kind === 'arena') || tm[0]).id : tm[Math.floor(r() * tm.length)].id; return; }      // nothing out there for them any more: they show off in town
   if (f.style === 'trader' || f.style === 'social' || r() < 0.3) { f.map = tm[Math.floor(r() * tm.length)].id; return; }
   // people hunt at or a little under their own level: they are further along than a map's newcomers
   let ok = fm.filter(m => m.level <= f.lvl && m.level >= f.lvl - 6);
@@ -52,20 +55,30 @@ function assign(f, fm, tm, r = Math.random) {
 }
 export const guildOf = (name) => GUILDS.find(g => g.name === name);
 
-/** Make the live hero for a roster entry. */
+/** Make the live hero for a roster entry. lvl: level-synced to this (parties, dungeons, duels); the finery they have earned stays on show. */
 export function spawnFake(f, x, y, lvl) {
-  if (!f.data || (lvl && f.data.lvl !== lvl) || f.data.lvl !== (lvl || f.lvl)) { const L = lvl || f.lvl; f.data = { name: f.name, cls: f.cls, lvl: L, equip: kitFor(f.cls, L, f.bad ? 0 : chance(0.2) ? 1 : 0), ranks: {}, bar: [], guild: f.guild, sp: Math.max(0, L - 1) }; const h0 = new Hero(f.data, 0, 0); autoSpend(f.data); }
+  if (!f.data || (lvl && f.data.lvl !== lvl) || f.data.lvl !== (lvl || f.lvl)) { const L = lvl || f.lvl; f.data = { name: f.name, cls: f.cls, lvl: L, equip: kitFor(f.cls, L, f.bad ? 0 : chance(0.2) ? 1 : 0, Math.max(L, f.lvl)), ranks: {}, bar: [], guild: f.guild, sp: Math.max(0, L - 1) }; const h0 = new Hero(f.data, 0, 0); autoSpend(f.data); }
   const h = new Hero(f.data, x, y); h.fake = f; h.guild = f.guild; h.guildColor = guildOf(f.guild)?.color; h.brain = new Bot(h); h.chatT = rnd(3, 30); h.spawnT = 0.3;
   h.body.place(G.map.geo, x, y); f.live = h;
   return h;
 }
+/** Bring a live veteran down to your level for as long as you travel together (no level-400 stranger clears your dungeon). */
+export function syncTo(h, L) {
+  const f = h.fake; if (!f || h.lvl <= L) return false;
+  const shown = h.equip, d = { name: f.name, cls: f.cls, lvl: L, equip: kitFor(f.cls, L, 0, f.lvl), ranks: {}, bar: [], guild: h.guild, sp: Math.max(0, L - 1) };
+  for (const s in shown) { const w = shown[s]; if (!w) continue;                    // the same clothes, at your level's strength
+    if (d.equip[s]) Object.assign(d.equip[s], { name: w.name, rarity: w.rarity, look: w.look, sock: w.sock, ench: w.ench, plus: w.plus });
+    else d.equip[s] = { ...w, stats: {} }; }
+  new Hero(d, 0, 0); autoSpend(d); f.data = h.data = d; h.cd = {}; h.recompute(true); return true;
+}
+export const SYNC_OVER = 5;
 /** How many other players a map holds at once. */
 function wantFor(def) {
   if (def.kind === 'town') return 11; if (def.kind === 'hall') return 0; if (def.kind === 'arena') return 4;
   if (def.special === 'breach') return 3; return def.w > 6000 ? 4 : 3;
 }
 const canCome = (f, def) => !f.inParty && !f.companion && f.map !== def.id && !(f.live && G.actors.includes(f.live)) &&
-  (def.kind === 'town' || def.kind === 'arena' || def.special === 'breach' || (f.lvl >= (def.level || 1) && f.lvl <= (def.level || 1) + 7));
+  (def.kind === 'town' || def.kind === 'arena' || (def.special === 'breach' && f.lvl <= Math.max(50, G.player.lvl + 10)) || (f.lvl >= (def.level || 1) && f.lvl <= (def.level || 1) + 7));
 /** The mob kinds the player's own quests ask for (other players leave those to you where they can). */
 function playerQuestMobs() { const s = new Set(); try { for (const q of Q.activeList()) { const o = Q.objective(q); if (o && o.mob) s.add(o.mob); } } catch {} return s; }
 /** Someone on a hunting map is part-way through a kill quest of their own, for one of the map's kinds. */
@@ -128,7 +141,7 @@ export function leaveMap(h, po) {
   const f = h.fake, i = G.actors.indexOf(h); if (i >= 0) G.actors.splice(i, 1);
   for (const s of h.summons) s.dead = true; h.target = null;
   G.parts.burst(h.x, h.cy, 10, { shape: 'glow', speed: 60, life: 0.5, size: 20, size2: 6, col: po && po.color ? po.color : [0.5, 0.7, 1], add: 1, a: 0.8 });
-  if (f) { f.live = null; const to = po && po.to && MAPS.find(m => m.id === po.to); f.map = to && !to.dungeon ? to.id : pick(townMaps()).id; if (f.q && f.q.have >= f.q.need) { f.q = null; if (f.lvl < 40 && chance(0.4)) { f.lvl++; f.data = null; } } }
+  if (f) { f.live = null; const to = po && po.to && MAPS.find(m => m.id === po.to); f.map = to && !to.dungeon ? to.id : pick(townMaps()).id; if (f.q && f.q.have >= f.q.need) { f.q = null; if (f.lvl < NPC_MAX_LEVEL && chance(0.4)) { f.lvl++; f.data = null; } } }
 }
 /** Now and then someone comes through a portal, and people who finished up here head off. */
 let comeT = 25;
@@ -241,7 +254,7 @@ export function partyLine(cat, extra) { const party = G.actors.filter(a => a.kin
 /** Time passes for people off-screen: they level slowly and wander between maps. */
 export function driftRoster(dt) {
   const fm = fieldMaps(), tm = townMaps();
-  for (const f of G.roster) { if (f.inParty || f.companion) continue; f.xpT += dt * (0.6 + (f.seed % 10) / 10); if (f.xpT > 900 + f.lvl * 240) { f.xpT = 0; if (f.lvl < 40) f.lvl++; } if (f.map !== G.map.def.id && chance(dt / 240)) assign(f, fm, tm); }
+  for (const f of G.roster) { if (f.inParty || f.companion) continue; f.xpT += dt * (0.6 + (f.seed % 10) / 10); if (f.xpT > 900 + Math.min(60, f.lvl) * 240) { f.xpT = 0; if (f.lvl < NPC_MAX_LEVEL) f.lvl++; } if (f.map !== G.map.def.id && chance(dt / 240)) assign(f, fm, tm); }
 }
 export { fill, GUILD, PARTY };
 export const SOLO_RIVAL = SOLO.rival, SOLO_GREET = SOLO.greet_player;

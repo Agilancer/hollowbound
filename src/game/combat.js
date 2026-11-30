@@ -3,6 +3,7 @@
 import { G, emit, rnd, ri, chance, clamp, pick } from '../state.js';
 import { skillBaseDamage, weaponCoef, armorDiv, xpToNext, mobGold, ELEM, MAX_LEVEL } from '../data/game.js';
 import { makeGear } from './items.js';
+import { GEMS, GEM_IDS, SCROLLS, SCROLL_IDS, gemName } from '../data/bling.js';
 import { grantSkills, autoSpend } from './actor.js';
 import { hexRgb, rarityRgb } from '../gfx/draw.js';
 import { audio } from '../core/audio.js';
@@ -276,6 +277,10 @@ function dropLoot(m) {
     spawnDrop({ kind: 'item', item: it, rarity: it.rarity, color: rarityRgb(it.rarity) }, m.x, m.y, i++);
     if (it.rarity >= 3) emit('rareDrop', { item: it });
   }
+  // gems, scrolls and starmetal
+  for (let k = m.boss ? ri(2, 3) : m.elite ? (chance(0.5) ? 1 : 0) : chance(0.035) ? 1 : 0; k > 0; k--) { const g = pick(GEM_IDS), t = clamp(Math.floor(L / 16) - ri(0, 1) + (m.boss && chance(0.4) ? 1 : 0), 0, L >= 60 ? 4 : 3); spawnDrop({ kind: 'gem', gem: g, tier: t, color: GEMS[g].c1, rarity: Math.min(4, 1 + t) }, m.x, m.y, i++); }
+  if (chance(m.boss ? 0.4 : m.elite ? 0.08 : 0.005)) { let tot = 0; for (const s of SCROLL_IDS) tot += SCROLLS[s].weight; let x = Math.random() * tot, id = SCROLL_IDS[0]; for (const s of SCROLL_IDS) { x -= SCROLLS[s].weight; if (x <= 0) { id = s; break; } } spawnDrop({ kind: 'scroll', scroll: id, color: SCROLLS[id].c1, rarity: 3 }, m.x, m.y, i++); }
+  if (L >= 8 && chance(m.boss ? 0.6 : m.elite ? 0.12 : 0.003)) spawnDrop({ kind: 'metal', n: m.boss ? ri(1, 3) : 1, color: [0.8, 0.9, 1], rarity: 3 }, m.x, m.y, i++);
   for (const q of G.game.questDrops(m)) spawnDrop({ kind: 'etc', name: q.item, quest: q.quest, color: [0.95, 0.85, 0.5], rarity: 1 }, m.x, m.y, i++);
 }
 export function tickDrops(dt) {
@@ -306,6 +311,9 @@ function collect(d) {
   if (d.kind === 'gold') { c.gold += d.amount; gainFloater(G.player, d.amount, 'G', 50); }
   else if (d.kind === 'potion') { c.potions[d.pot] = (c.potions[d.pot] || 0) + d.n; }
   else if (d.kind === 'etc') { c.etc[d.name] = (c.etc[d.name] || 0) + 1; G.game.onCollect(d.name); }
+  else if (d.kind === 'gem') { G.game.addGem(d.gem, d.tier); emit('toast', { text: `Found: ${gemName(d.gem, d.tier)}`, kind: 'item', rarity: d.rarity }); G.game.autoGem(d.gem, d.tier); }
+  else if (d.kind === 'scroll') { G.game.addScroll(d.scroll); emit('toast', { text: 'Found: ' + SCROLLS[d.scroll].name, kind: 'item', rarity: 3 }); }
+  else if (d.kind === 'metal') { c.metal = (c.metal || 0) + d.n; emit('toast', { text: `Found: Starmetal ×${d.n}`, kind: 'item', rarity: 4 }); }
   else if (d.kind === 'item') { c.bag.push(d.item); emit('gotItem', { item: d.item }); G.game.autoEquip(d.item); }
   emit('bag');
 }
