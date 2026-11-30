@@ -78,7 +78,7 @@ export const helmMeta = (cls) => helmSets[helmKind(cls)]?.meta || null;
 
 // ---------------------------------------------------------------- palettes (as Velscour)
 const lutCache = new Map();
-function luts(pi) {
+export function luts(pi) {
   let L = lutCache.get(pi); if (L) return L; L = {};
   for (const [m, stops] of Object.entries(PALETTES[pi].ramps)) {
     const rgb = stops.map(hexToRgb), n = rgb.length - 1, t = new Float32Array(256 * 3);

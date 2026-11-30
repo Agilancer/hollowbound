@@ -1,0 +1,112 @@
+{
+"assets/source/materials/textures/metal/MET-06_Tarnished_Silver.png": [
+0.1614,
+0.1268,
+0.0979
+],
+"assets/models/held/textures/wrap.png": [
+0.6049,
+0.5498,
+0.5181
+],
+"assets/models/held/textures/same.png": [
+0.5123,
+0.4773,
+0.3994
+],
+"assets/source/materials/textures/metal/MET-01_Hammered_Gunmetal.png": [
+0.037,
+0.034,
+0.0355
+],
+"assets/source/materials/textures/metal/MET-02_Riveted_Black_Iron.png": [
+0.0213,
+0.0169,
+0.0167
+],
+"assets/source/materials/textures/sailcloth/CLOTH-02_Stitched_Charcoal.png": [
+0.0165,
+0.0126,
+0.0134
+],
+"assets/source/materials/textures/gold/GOLD-02_Scratched_Gold_Leaf.png": [
+0.4401,
+0.2483,
+0.0533
+],
+"assets/source/materials/textures/metal/MET-10_Amethyst_Corrosion.png": [
+0.0454,
+0.0136,
+0.0167
+],
+"assets/source/materials/textures/gold/GOLD-04_Hammered_Reliquary_Gold.png": [
+0.2011,
+0.1062,
+0.0233
+],
+"assets/source/materials/textures/gold/GOLD-01_Beaten_Antique_Gold.png": [
+0.2986,
+0.1585,
+0.0324
+],
+"assets/source/materials/textures/gold/GOLD-05_Gilded_Charcoal_Alloy.png": [
+0.0916,
+0.0493,
+0.0158
+],
+"assets/models/held/textures/hada.png": [
+0.8138,
+0.8282,
+0.8501
+],
+"assets/source/materials/textures/metal/MET-09_Oxide_Stained_Brass.png": [
+0.1446,
+0.0745,
+0.0135
+],
+"assets/models/held/textures/ito_3.png": [
+0.186,
+0.1392,
+0.0899
+],
+"assets/models/held/textures/ito_0.png": [
+0.1193,
+0.1099,
+0.0976
+],
+"assets/models/held/textures/ito_2.png": [
+0.132,
+0.0048,
+0.009
+],
+"assets/models/held/textures/ito_4.png": [
+0.4763,
+0.4281,
+0.3805
+],
+"assets/models/held/textures/ito_7.png": [
+0.3726,
+0.2228,
+0.0276
+],
+"assets/models/held/textures/ito_5.png": [
+0.1579,
+0.0792,
+0.1265
+],
+"assets/models/held/textures/ito_6.png": [
+0.1147,
+0.1822,
+0.1394
+],
+"assets/source/materials/textures/metal/MET-04_Tarnished_Bronze.png": [
+0.0881,
+0.0421,
+0.0137
+],
+"assets/models/held/textures/ito_1.png": [
+0.1237,
+0.1289,
+0.1915
+]
+}
