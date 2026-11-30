@@ -27,7 +27,7 @@ const PIECES = ['body', 'head', 'feet', 'hands', 'offhand', 'weapon'];
 const ORDER = { weapon: 4, head: 2, offhand: 2, body: 1 };
 const STRENGTH = { weapon: 1, offhand: 0.9, head: 0.85, body: 0.62, hands: 0.85, feet: 0.85 };      // (a figure must stay readable under its finery)
 function specOf(a) {
-  const eq = shownOf(a) || {}, S = { layers: [], spark: [], plus: [], jewels: [], score: 0, rank: 0, col: GOLD, col2: WHITE, fx: null, fxCol: null, any: false };
+  const eq = shownOf(a) || {}, S = { layers: [], spark: [], plus: [], jewels: [], score: 0, rank: 0, asc: 0, col: GOLD, col2: WHITE, fx: null, fxCol: null, any: false };
   const tally = new Map(), vote = (c1, c2, w) => { const k = c1.join(); const t = tally.get(k) || { c1, c2, w: 0 }; t.w += w; tally.set(k, t); };
   for (const slot in eq) {
     const it = eq[slot]; if (!it) continue; S.score += blingScore(it);
@@ -43,11 +43,12 @@ function specOf(a) {
       const lv = 3 + it.ench.lv * 4, B = top ? mix(sc.c2, top.g.c1, 0.35) : sc.c2;
       S.layers.push({ ch, kind: FX[sc.fx], A: sc.c1, B, lv, a: k });
       if (top && sum >= 4) S.layers.push({ ch, kind: FX[top.g.fx], A: top.g.c1, B: top.g.c2, lv: Math.min(8, sum), a: k * 0.45, skinOnly: true });
-    } else if (top) S.layers.push({ ch, kind: sum >= 3 ? FX[top.g.fx] : FX.glow, A: top.g.c1, B: gems.length > 1 ? mix(top.g.c2, gems[gems.length - 1].g.c1, 0.3) : top.g.c2, lv: Math.min(10, 1 + sum), a: k * (sum >= 3 ? 0.85 : 0.8) });
-    const p = it.plus || 0, own = top ? top.g.c2 : sc ? sc.c2 : GOLD;
-    if (p >= 3) S.layers.push({ ch, kind: FX.sheen, A: own, B: WHITE, lv: p >= 7 ? p : 3, a: k * (0.55 + p * 0.03), skinOnly: p < 7 });
-    if (p >= 5 && !sc) S.layers.push({ ch, kind: FX.glow, A: top ? top.g.c1 : GOLD, B: WHITE, lv: Math.min(12, p - 2), a: k * 0.7, outOnly: true });
-    if (p >= 13) S.layers.push({ ch, kind: FX.bolt, A: top ? top.g.c1 : GOLD, B: WHITE, lv: p - 8, a: k * 0.6, outOnly: p < 15 });
+    } else if (top) S.layers.push({ ch, kind: sum >= 3 ? FX[top.g.fx] : FX.glow, A: top.g.c1, B: gems.length > 1 ? mix(top.g.c2, gems[gems.length - 1].g.c1, 0.3) : top.g.c2, lv: Math.min(10, 1 + sum), a: k * (sum >= 3 ? 0.85 : 0.4) });
+    const p = it.plus || 0, own = top ? top.g.c1 : sc ? sc.c1 : p >= 15 ? [1, 0.8, 0.3] : p >= 13 ? [0.45, 0.7, 1] : p >= 11 ? [1, 0.2, 0.15] : p >= 9 ? [0.72, 0.25, 1] : p >= 7 ? [0.15, 0.75, 1] : GOLD;      // (bare steel has a colour for each step)
+    if (p >= 3) S.layers.push({ ch, kind: FX.sheen, A: p >= 7 ? own : mix(own, WHITE, 0.3), B: WHITE, lv: p >= 7 ? p + 2 : p >= 5 ? 7 : 4, a: k * (0.7 + p * 0.025), skinOnly: p < 7 });
+    if (p >= 5) S.layers.push({ ch, kind: FX.glow, A: own, B: WHITE, lv: Math.min(13, p), a: k * (sc || top ? 0.5 : 0.95), outOnly: true, step: true });
+    if (p >= 13) S.layers.push({ ch, kind: FX.bolt, A: own, B: WHITE, lv: p - 3, a: k * 0.95, outOnly: p < 15, step: true });
+    if (p >= 15) { S.layers.push({ ch, kind: FX.solar, A: own, B: WHITE, lv: 13, a: k * 0.8, outOnly: true, step: true }); S.asc++; }
     if (p >= 9) S.plus.push({ slot, p, c1: own, c2: WHITE });
     // one pattern per kind of gem, on the sockets it sits in
     const seen = new Map(); for (const s of gems) { const e = seen.get(s.g) || { slot, pat: s.g.pat, c1: s.g.c1, c2: s.g.c2, t: 0, n: 0, at: [] }; e.t = Math.max(e.t, s.t); e.n++; e.at.push(s.i); seen.set(s.g, e); }
@@ -59,17 +60,22 @@ function specOf(a) {
   S.rank = radianceOf(S.score); if (S.rank >= 5) S.layers.unshift({ ch: CH.body, kind: FX.solar, A: S.col, B: S.col2, lv: 12, a: 0.5, outOnly: true });
   S.layers.sort((x, y) => PIECES.indexOf(Object.keys(CH)[x.ch]) - PIECES.indexOf(Object.keys(CH)[y.ch]));
   // a budget of light for the whole figure: what each layer gets shrinks as layers pile up, the gems' patterns go to the showiest pieces
-  const seen = {}, total = S.layers.reduce((n, L) => n + (L.skinOnly ? 0 : L.a), 0), k = Math.min(1, 3 / Math.max(0.1, total));
-  for (const L of [...S.layers].sort((x, y) => y.lv * y.a - x.lv * x.a)) { const n = seen[L.ch] = (seen[L.ch] || 0) + 1; L.out = L.a * k * (n > 1 ? 0.5 : 1); L.a *= n === 1 ? Math.max(0.6, k) : n === 2 ? 0.45 : 0.25; }
-  S.spark.sort((x, y) => (y.t * 2 + y.n + (ORDER[y.slot] || 0)) - (x.t * 2 + x.n + (ORDER[x.slot] || 0))); if (S.spark.length > 5) S.spark.length = 5;
+  const by = {}, sorted = [...S.layers].sort((x, y) => y.lv * y.a - x.lv * x.a); let total = 0;
+  for (const L of sorted) if (!L.skinOnly && !L.step && !by[L.ch]) { by[L.ch] = 1; total += L.a; }
+  const k = Math.min(1, 3 / Math.max(0.1, total)), seen = {}; for (const L of sorted) { const n = L.step ? 1 : (seen[L.ch] = (seen[L.ch] || 0) + 1); L.out = L.a * (L.step ? Math.max(0.55, k) * (total > 2 ? 0.3 : 1) : k * (n > 1 ? 0.5 : 1)); L.a *= n === 1 ? Math.max(0.6, k) : n === 2 ? 0.45 : 0.25; }
+  S.spark.sort((x, y) => (y.t * 2 + y.n + (ORDER[y.slot] || 0)) - (x.t * 2 + x.n + (ORDER[x.slot] || 0))); if (S.spark.length > 4) S.spark.length = 4;
   S.sparkK = S.spark.length > 2 ? 0.8 : 1;
   S.any = !!(S.layers.length || S.spark.length || S.jewels.length || S.plus.length || S.rank || S.fx);
   return S;
 }
 export function blingOf(a) {
   const now = G.frame; if (!a._bl || now - a._blF > 45 || a._blE !== a.equip) { a._bl = specOf(a); a._blF = now + (a.uid % 13); a._blE = a.equip; a._blS = hash(a.uid); }
+  if (a._blC === undefined || (now + a.uid) % 20 === 0) { let n = 0; for (const o of G.actors) if (o !== a && o.kind === 'hero' && !o.dead && Math.abs(o.x - a.x) < 80 && Math.abs(o.body.y - a.body.y) < 90) n++; a._blC = n; }
   return a._bl;
 }
+/** How much of its finery a hero shows: your own all of it, strangers half, and a crowd shares the light between them. */
+const share = (a) => a._blOwn && a._blC < 3 ? 1 : (a.isPlayer ? 1 : a.inParty ? 0.8 : 0.6) / (a.isPlayer ? 1 : 1 + a._blC * 0.4);
+const thin = (a) => !a.isPlayer && a._blC >= 3;
 const level = (a) => { const s = G.settings.bling ?? 2; return s <= 0 || a.dead ? 0 : s === 1 && !a.isPlayer ? 1 : 2; };
 const shown = (a) => a.alpha * (a.spawnT > 0 ? clamp(1 - a.spawnT / 0.3, 0, 1) : 1);
 
@@ -89,20 +95,22 @@ function px() {
 }
 const T4 = [0, 0, 0, 0], SM = [0, 0, 0, 0, 0, 0];
 let R = null, AL = 1, MX = null, SP = null;      // the hero being drawn: renderer, alpha, transform, sprite
+let HX = 0, HY = 0, guard = false;               // the face: what plays in front of it is faint
+const veil = (X, Y, r = 0) => (guard && Math.abs(X - HX) < 10 + r && Math.abs(Y - HY) < 12 + r ? 0.22 : 1);
 const wx = (x, y) => MX[0] * (x - SP.ax) + MX[2] * (y - SP.ay) + MX[4], wy = (x, y) => MX[1] * (x - SP.ax) + MX[3] * (y - SP.ay) + MX[5];
-function spr(r, X, Y, w, h, c, a, add = 1) { if (a <= 0.02) return; T4[0] = c[0]; T4[1] = c[1]; T4[2] = c[2]; T4[3] = Math.min(1, a * AL); R.quad(r, X - w / 2, Y - h / 2, w, h, T4, null, add); }
+function spr(r, X, Y, w, h, c, a, add = 1) { if (a <= 0.02) return; T4[0] = c[0]; T4[1] = c[1]; T4[2] = c[2]; T4[3] = Math.min(1, a * AL) * veil(X, Y, Math.min(5, w * 0.3)); R.quad(r, X - w / 2, Y - h / 2, w, h, T4, null, add); }
 const dot = (X, Y, s, c, a, add = 1) => spr(G.rd.atlas.white, X, Y, s, s, c, a, add);
 /** A glint of k 0..1 (how far it has flared): the pixel sprite of that size, white-hot in the middle. */
 function glint(X, Y, k, c, a = 1) { const P = px(), i = k > 0.8 ? 3 : k > 0.5 ? 2 : k > 0.25 ? 1 : 0, r = P.star[i]; spr(r, X, Y, r.w, r.h, c, a); if (i > 1) dot(X, Y, 1, WHITE, a); }
 function seg(x0, y0, x1, y1, w, c, a, add = 1) {
   const dx = x1 - x0, dy = y1 - y0, L = Math.hypot(dx, dy); if (L < 0.5 || a <= 0.02) return;
-  SM[0] = dx / L; SM[1] = dy / L; SM[2] = -dy / L; SM[3] = dx / L; SM[4] = x0; SM[5] = y0; T4[0] = c[0]; T4[1] = c[1]; T4[2] = c[2]; T4[3] = a * AL;
+  SM[0] = dx / L; SM[1] = dy / L; SM[2] = -dy / L; SM[3] = dx / L; SM[4] = x0; SM[5] = y0; T4[0] = c[0]; T4[1] = c[1]; T4[2] = c[2]; T4[3] = Math.min(1, a * AL) * Math.min(veil(x0, y0), veil(x1, y1), veil((x0 + x1) / 2, (y0 + y1) / 2));
   R.affine(G.rd.atlas.white, SM, 0, -w / 2, L, w, T4, null, add);
 }
 /** A jagged bolt between two points, redrawn a dozen times a second. */
 function bolt(x0, y0, x1, y1, c, a, seed, amp = 0.2) {
   const n = 4 + Math.floor(Math.hypot(x1 - x0, y1 - y0) / 14), nx = -(y1 - y0), ny = x1 - x0; let px0 = x0, py0 = y0;
-  for (let i = 1; i <= n; i++) { const u = i / n, j = i === n ? 0 : (hash(seed + i * 3.7) - 0.5) * 2 * amp, X = x0 + (x1 - x0) * u + nx * j, Y = y0 + (y1 - y0) * u + ny * j; seg(px0, py0, X, Y, 3.4, c, a * 0.4); seg(px0, py0, X, Y, 1.2, WHITE, a); px0 = X; py0 = Y; }
+  for (let i = 1; i <= n; i++) { const u = i / n, j = i === n ? 0 : (hash(seed + i * 3.7) - 0.5) * 2 * amp, X = x0 + (x1 - x0) * u + nx * j, Y = y0 + (y1 - y0) * u + ny * j; seg(px0, py0, X, Y, 4, c, a * 0.45); seg(px0, py0, X, Y, 1.8, mix(c, WHITE, 0.75), a); px0 = X; py0 = Y; }
 }
 const at = (pts, i) => pts[((i % pts.length) + pts.length) % pts.length];
 
@@ -110,23 +118,23 @@ const at = (pts, i) => pts[((i % pts.length) + pts.length) % pts.length];
 // (e: the gem's entry { c1, c2, t (grade 0..4), n (how many of it) }, socks: its sockets, pts: bright spots of the piece, A: the piece's spots, s: seed)
 const pw = (e) => Math.min(1.6, 0.55 + e.t * 0.16 + (e.n - 1) * 0.12);
 const PATTERNS = {
-  embers(e, socks, pts, A, s, t) { const n = 3 + e.t * 2 + e.n; for (let i = 0; i < n; i++) { const u = fr(t * (0.45 + hash(s + i) * 0.4) + hash(s + i * 7)), p = at(pts, i * 3 + Math.floor(t * 0.4 + i)), X = wx(p[0], p[1]) + Math.sin(u * 7 + i * 2) * 5, Y = wy(p[0], p[1]) - u * (20 + e.t * 5); dot(X, Y, u < 0.5 ? 2 : 1.3, mix(e.c2, e.c1, u), (1 - u) * 1.1); if (i % 3 === 0 && u < 0.2) glint(X, Y, 0.4, e.c2, 0.8); } },
+  embers(e, socks, pts, A, s, t) { const n = Math.min(9, 3 + e.t * 2); for (let i = 0; i < n; i++) { const u = fr(t * (0.45 + hash(s + i) * 0.4) + hash(s + i * 7)), p = at(pts, i * 3 + Math.floor(t * 0.4 + i)), X = wx(p[0], p[1]) + Math.sin(u * 7 + i * 2) * 5, Y = wy(p[0], p[1]) - u * (20 + e.t * 5); dot(X, Y, u < 0.5 ? 2 : 1.3, mix(e.c2, e.c1, u), (1 - u) * 1.1); if (i % 3 === 0 && u < 0.2) glint(X, Y, 0.4, e.c2, 0.8); } },
   snow(e, socks, pts, A, s, t) { const n = 3 + e.t + e.n, P = px(); for (let i = 0; i < n; i++) { const u = fr(t * 0.28 + hash(s + i * 5)), p = at(pts, i * 2 + 1), X = wx(p[0], p[1]) + Math.sin(u * 5 + i) * 8, Y = wy(p[0], p[1]) - 6 + u * 30, big = (i & 1) === 0; spr(big ? P.flake : P.star[0], X, Y, big ? 7 : 3, big ? 7 : 3, mix(e.c2, WHITE, 0.4), Math.sin(u * Math.PI) * 0.95); } for (let i = 0; i < 2 + (e.t >> 1); i++) { const p = at(pts, i * 4 + 2), k = Math.pow(Math.max(0, Math.sin(t * 1.9 + i * 2.3 + s * 9)), 12); if (k > 0.05) glint(wx(p[0], p[1]), wy(p[0], p[1]), k, e.c2, k); } },
   helix(e, socks, pts, A, s, t) {
     const L = A.line || [at(pts, 0), at(pts, 1)], x0 = wx(L[0][0], L[0][1]), y0 = wy(L[0][0], L[0][1]), x1 = wx(L[1][0], L[1][1]), y1 = wy(L[1][0], L[1][1]), len = Math.hypot(x1 - x0, y1 - y0) || 1, nx = -(y1 - y0) / len, ny = (x1 - x0) / len, r = Math.min(26, (A.line ? 5 : 7) + e.t + len * 0.06), n = 10 + e.t * 3;
     for (let k = 0; k < 2; k++) for (let i = 0; i < n; i++) { const u = fr(i / n + t * 0.16), q = u * (5 + len * 0.07) + t * 2.4 + k * Math.PI, z = Math.cos(q), o = Math.sin(q) * r * (0.6 + 0.4 * Math.sin(u * Math.PI)); dot(x0 + (x1 - x0) * u + nx * o, y0 + (y1 - y0) * u + ny * o, z > 0 ? 2.2 : 1.4, k ? e.c2 : e.c1, (z > 0 ? 1 : 0.35) * Math.sin(u * Math.PI)); } },
   arcs(e, socks, pts, A, s, t) {
     const P = socks.length > 1 ? socks : [socks[0], at(pts, 1), at(pts, 3)], f = Math.floor(t * 12), gate = hash(f + s * 91) < 0.4 + e.t * 0.09;
-    if (gate) { const i = Math.floor(hash(f * 1.7 + s) * P.length), a = at(P, i), b = hash(f * 2.3 + s) < 0.5 ? at(P, i + 1) : at(pts, Math.floor(hash(f + s * 3) * pts.length)); if (a && b) { bolt(wx(a[0], a[1]), wy(a[0], a[1]), wx(b[0], b[1]), wy(b[0], b[1]), e.c1, 0.9, f + s * 57, 0.22); glint(wx(b[0], b[1]), wy(b[0], b[1]), 0.6, e.c2, 0.9); } }
-    if (e.t >= 2 && hash(f + s * 13) < 0.16 + e.t * 0.04) { const p = at(pts, Math.floor(hash(f * 3.1 + s) * pts.length)), g = hash(f * 5.3) * TAU, l = 12 + e.t * 4, X = wx(p[0], p[1]), Y = wy(p[0], p[1]); bolt(X, Y, X + Math.cos(g) * l, Y + Math.sin(g) * l, e.c1, 0.7, f * 2 + s, 0.3); } },
+    if (gate) { const i = Math.floor(hash(f * 1.7 + s) * P.length), a = at(P, i), b = hash(f * 2.3 + s) < 0.5 ? at(P, i + 1) : at(pts, Math.floor(hash(f + s * 3) * pts.length)); if (a && b && Math.hypot(a[0] - b[0], a[1] - b[1]) < (A.line ? 60 : 34)) { bolt(wx(a[0], a[1]), wy(a[0], a[1]), wx(b[0], b[1]), wy(b[0], b[1]), e.c1, 0.9, f + s * 57, 0.14); glint(wx(b[0], b[1]), wy(b[0], b[1]), 0.6, e.c2, 0.9); } }
+    if (e.t >= 2 && hash(f + s * 13) < 0.16 + e.t * 0.04) { const p = at(pts, Math.floor(hash(f * 3.1 + s) * pts.length)), g = hash(f * 5.3) * TAU, l = 8 + e.t * 2, X = wx(p[0], p[1]), Y = wy(p[0], p[1]); bolt(X, Y, X + Math.cos(g) * l, Y + Math.sin(g) * l, e.c1, 0.7, f * 2 + s, 0.3); } },
   orbit(e, socks, pts, A, s, t) { const P = px(), c = A.c, n = 2 + e.n + (e.t >> 1), rx = A.rx + 7, ry = Math.max(5, A.rx * 0.34); for (let i = 0; i < n; i++) { const q = t * (1.1 + e.t * 0.12) + i / n * TAU, z = Math.sin(q), X = wx(c[0], c[1]) + Math.cos(q) * rx, Y = wy(c[0], c[1]) + z * ry; spr(P.dia, X, Y, z > 0 ? 5 : 4, z > 0 ? 7 : 5.5, mix(e.c1, e.c2, 0.5 + 0.5 * z), z > 0 ? 1 : 0.45); if (z > 0) dot(X - 0.5, Y - 1, 1, WHITE, 0.9); for (let k = 1; k < 4; k++) { const w = q - k * 0.13; dot(X - Math.cos(q) * rx + Math.cos(w) * rx, Y - z * ry + Math.sin(w) * ry, 1.2, e.c1, (z > 0 ? 0.6 : 0.3) * (1 - k / 4)); } } },
-  burst(e, socks, pts, A, s, t) { const n = 1 + (e.t >> 1) + e.n; for (let i = 0; i < n; i++) { const cyc = t * (0.5 + e.t * 0.06) + hash(s + i * 3), u = fr(cyc), p = i < e.n ? at(socks, i) : at(pts, i + Math.floor(cyc) * 3); if (u > 0.34) continue; const k = Math.sin(u / 0.34 * Math.PI), X = wx(p[0], p[1]), Y = wy(p[0], p[1]), l = (9 + e.t * 3.2) * k; seg(X - l, Y, X + l, Y, 1, mix(e.c1, WHITE, 0.5), k * 0.9); seg(X, Y - l, X, Y + l, 1, mix(e.c1, WHITE, 0.5), k * 0.9); if (e.t >= 3) { const d = l * 0.5; seg(X - d, Y - d, X + d, Y + d, 1, e.c1, k * 0.7); seg(X - d, Y + d, X + d, Y - d, 1, e.c1, k * 0.7); } glint(X, Y, k, WHITE, k); spr(SHAPES.glow, X, Y, l * 1.6, l * 1.6, e.c1, k * 0.35); } },
+  burst(e, socks, pts, A, s, t) { const n = Math.min(3, 1 + (e.t >> 1)); for (let i = 0; i < n; i++) { const cyc = t * (0.5 + e.t * 0.06) + hash(s + i * 3), u = fr(cyc), p = i < e.n ? at(socks, i) : at(pts, i + Math.floor(cyc) * 3); if (u > 0.34) continue; const k = Math.sin(u / 0.34 * Math.PI), X = wx(p[0], p[1]), Y = wy(p[0], p[1]), l = Math.min(13, 6 + e.t * 1.8) * k; seg(X - l, Y, X + l, Y, 1, mix(e.c1, WHITE, 0.5), k * 0.9); seg(X, Y - l, X, Y + l, 1, mix(e.c1, WHITE, 0.5), k * 0.9); if (e.t >= 3) { const d = l * 0.5; seg(X - d, Y - d, X + d, Y + d, 1, e.c1, k * 0.7); seg(X - d, Y + d, X + d, Y - d, 1, e.c1, k * 0.7); } glint(X, Y, k, WHITE, k); spr(SHAPES.glow, X, Y, l * 1.6, l * 1.6, e.c1, k * 0.35); } },
   chase(e, socks, pts, A, s, t) { const n = pts.length; if (n < 2) return; const sp = t * (1.6 + e.t * 0.3), tail = 7 + e.t * 2; for (let k = 0; k < tail; k++) { const q = sp - k * 0.12, i = Math.floor(q), u = q - i, a = at(pts, i), b = at(pts, i + 1), f = 1 - k / tail, X = wx(a[0] + (b[0] - a[0]) * u, a[1] + (b[1] - a[1]) * u), Y = wy(a[0] + (b[0] - a[0]) * u, a[1] + (b[1] - a[1]) * u), c = hueRgb(fr(t * 0.25 + k * 0.06)); if (!k) glint(X, Y, 0.9, mix(c, WHITE, 0.4), 1); else dot(X, Y, f > 0.5 ? 2.2 : 1.3, c, f); } for (let i = 0; i < n; i++) { const k = Math.pow(Math.max(0, Math.sin(t * 2.2 - i * 1.1)), 8); if (k > 0.05) glint(wx(pts[i][0], pts[i][1]), wy(pts[i][0], pts[i][1]), k * 0.55, hueRgb(fr(i / n + t * 0.2)), k); } },
-  smoke(e, socks, pts, A, s, t) { const n = 4 + e.t + e.n; for (let i = 0; i < n; i++) { const u = fr(t * 0.32 + hash(s + i * 4)), p = at(pts, i * 2), X = wx(p[0], p[1]) + Math.sin(u * 4 + i * 2.1) * 7, Y = wy(p[0], p[1]) - u * (22 + e.t * 3), sz = 8 + u * 14; spr(SHAPES.smoke, X, Y, sz, sz, [0.05, 0.02, 0.09], Math.sin(u * Math.PI) * 0.5, 0); if (i % 2) dot(X, Y, 1.4, e.c2, Math.sin(u * Math.PI)); } },
+  smoke(e, socks, pts, A, s, t) { const n = Math.min(7, 4 + e.t); for (let i = 0; i < n; i++) { const u = fr(t * 0.32 + hash(s + i * 4)), p = at(pts, i * 2), X = wx(p[0], p[1]) + Math.sin(u * 4 + i * 2.1) * 7, Y = wy(p[0], p[1]) - u * (22 + e.t * 3), sz = 8 + u * 14; spr(SHAPES.smoke, X, Y, sz, sz, [0.05, 0.02, 0.09], Math.sin(u * Math.PI) * 0.5, 0); if (i % 2) dot(X, Y, 1.4, e.c2, Math.sin(u * Math.PI)); } },
   pulse(e, socks, pts, A, s, t) { const P = px(), b = fr(t * 0.541); for (let i = 0; i < Math.min(4, e.at ? e.at.length : 1); i++) { const p = at(socks, i), X = wx(p[0], p[1]), Y = wy(p[0], p[1]); for (const o of [0, 0.19]) { const u = fr(b - o); if (u < 0.4) { const k = u / 0.4, sz = 6 + k * (16 + e.t * 5); spr(P.ring, X, Y, sz, sz, e.c1, (1 - k) * 0.9); } } glint(X, Y, 0.3 + 0.5 * Math.max(0, Math.sin(b * TAU)), e.c2, 0.8); } for (let i = 0; i < 2 + e.t; i++) { const u = fr(t * 0.5 + hash(s + i * 9)), p = at(pts, i * 3), X = wx(p[0], p[1]), Y = wy(p[0], p[1]) + u * u * 26; spr(G.rd.atlas.white, X, Y, 1.4, 2.6, e.c1, (1 - u) * 0.9); } },
   constel(e, socks, pts, A, s, t) { const n = Math.min(pts.length, 4 + e.t), on = fr(t * 0.2) * (n + 2); for (let i = 0; i < n; i++) { const a = pts[i], b = at(pts, i + 1), X = wx(a[0], a[1]), Y = wy(a[0], a[1]), k = 0.45 + 0.55 * Math.sin(t * (1.3 + hash(i + s)) + i * 2); if (i < n - 1 && Math.abs(a[0] - b[0]) + Math.abs(a[1] - b[1]) < 46) seg(X, Y, wx(b[0], b[1]), wy(b[0], b[1]), 0.9, mix(e.c1, e.c2, 0.4), clamp(on - i, 0, 1) * clamp((n + 2 - on) * 1.5, 0, 1) * 0.75); glint(X, Y, 0.25 + k * 0.5, mix(e.c2, WHITE, 0.3), 0.5 + 0.5 * k); } },
-  flare(e, socks, pts, A, s, t) { const n = 2 + (e.t >> 1); for (let i = 0; i < n; i++) { const u = fr(t * 0.42 + i / n + hash(s + i)), a = at(pts, i * 2), b = at(pts, i * 2 + 3), x0 = wx(a[0], a[1]), y0 = wy(a[0], a[1]), dx = clamp(wx(b[0], b[1]) - x0, -26, 26), dy = clamp(wy(b[0], b[1]) - y0, -26, 26), h = Math.sin(u * Math.PI) * (10 + e.t * 3), m = 9; let lx = x0, ly = y0; for (let k = 1; k <= m; k++) { const v = k / m, X = x0 + dx * v + (A.out || 0) * h * Math.sin(v * Math.PI) * 0.6, Y = y0 + dy * v - h * Math.sin(v * Math.PI); seg(lx, ly, X, Y, 2.6, e.c1, Math.sin(u * Math.PI) * 0.45); seg(lx, ly, X, Y, 1, e.c2, Math.sin(u * Math.PI)); lx = X; ly = Y; } } },
-  bubbles(e, socks, pts, A, s, t) { const P = px(), n = 4 + e.t + e.n; for (let i = 0; i < n; i++) { const u = fr(t * 0.36 + hash(s + i * 6)), p = at(pts, i * 2 + 1), X = wx(p[0], p[1]) + Math.sin(u * 8 + i) * 3, Y = wy(p[0], p[1]) - u * 24, sz = 3 + hash(i + s) * 4 + e.t * 0.4; if (u > 0.88) glint(X, Y, 0.5, e.c2, 1); else { spr(P.ring, X, Y, sz, sz, i & 1 ? e.c1 : e.c2, 0.85); dot(X - sz * 0.2, Y - sz * 0.2, 1, WHITE, 0.7); } } },
+  flare(e, socks, pts, A, s, t) { const n = 2 + (e.t >> 1); for (let i = 0; i < n; i++) { const u = fr(t * 0.42 + i / n + hash(s + i)), a = at(pts, i * 2), b = at(pts, i * 2 + 3), x0 = wx(a[0], a[1]), y0 = wy(a[0], a[1]), dx = clamp(wx(b[0], b[1]) - x0, -11, 11), dy = clamp(wy(b[0], b[1]) - y0, -9, 9), h = Math.sin(u * Math.PI) * (5 + e.t * 1.6), m = 7; let lx = x0, ly = y0; for (let k = 1; k <= m; k++) { const v = k / m, X = x0 + dx * v + (A.out || 0) * h * Math.sin(v * Math.PI) * 0.6, Y = y0 + dy * v - h * Math.sin(v * Math.PI); seg(lx, ly, X, Y, 2.6, e.c1, Math.sin(u * Math.PI) * 0.45); seg(lx, ly, X, Y, 1, e.c2, Math.sin(u * Math.PI)); lx = X; ly = Y; } } },
+  bubbles(e, socks, pts, A, s, t) { const P = px(), n = 4 + (e.t >> 1); for (let i = 0; i < n; i++) { const u = fr(t * 0.36 + hash(s + i * 6)), p = at(pts, i * 2 + 1), X = wx(p[0], p[1]) + Math.sin(u * 8 + i) * 3, Y = wy(p[0], p[1]) - u * 24, sz = 3 + hash(i + s) * 3; if (u > 0.88) glint(X, Y, 0.5, e.c2, 1); else { spr(P.ring, X, Y, sz, sz, i & 1 ? e.c1 : e.c2, 0.85); dot(X - sz * 0.2, Y - sz * 0.2, 1, WHITE, 0.7); } } },
 };
 // Velscour's worn effects (data/gear.js GEAR_FX): its emitters
 const EMIT = {
@@ -150,46 +158,54 @@ const ground = (a) => (a.body.plat ? a.body.y : null);
 /** Behind the figure: the auras outside its gear, the ring at its feet, the far half of what orbits it. */
 export function blingBack(rd, a, sp, M, lift) {
   const lv = level(a); if (!lv || !sp.spots) return; const S = blingOf(a); if (!S.any) return;
-  R = rd; MX = M; SP = sp; AL = shown(a); const t = G.time + a._blS * 40, b = a.body, gy = ground(a);
-  if (S.rank >= 2 && gy != null && lv > 1) {
+  R = rd; MX = M; SP = sp; guard = false; const sh = share(a), slim = thin(a); AL = shown(a) * sh; const t = G.time + a._blS * 40, b = a.body, gy = ground(a);
+  if (S.rank >= 2 && gy != null && lv > 1 && !slim) {
     const w = 74 + S.rank * 12, k = 0.75 + 0.25 * Math.sin(t * 2); spr(SHAPES.glow, b.x, gy, w * 1.2, w * 0.3, S.col, 0.2 * k, 0.5); spr(SHAPES.wave, b.x, gy, w, w * 0.24, S.col, 0.45 * k, 0.5);
     if (S.rank >= 3 || (S.fx && S.fx.ring)) { const m = SM, w2 = w * 0.86, q = t * 0.5; m[0] = Math.cos(q) * w2; m[1] = Math.sin(q) * w2 * 0.22; m[2] = -Math.sin(q) * w2; m[3] = Math.cos(q) * w2 * 0.22; m[4] = b.x; m[5] = gy; T4[0] = S.col2[0]; T4[1] = S.col2[1]; T4[2] = S.col2[2]; T4[3] = 0.6 * AL; rd.affine(SHAPES.rune, m, -0.5, -0.5, 1, 1, T4, null, 1); }
     if (S.rank >= 4) for (let i = 0; i < 5 + S.rank; i++) { const u = fr(t * 0.35 + hash(i + a._blS)), X = b.x + (hash(i * 3.3) - 0.5) * w, H = 30 + hash(i) * 40; spr(SHAPES.pillar, X, gy - 8 - u * 60 - H * 0.2, 4 + hash(i * 5) * 4, H, i & 1 ? S.col : S.col2, Math.sin(u * Math.PI) * 0.3, 0.6); }
   }
-  if (S.rank >= 5 && lv > 1) {        // Ascended: rays turning behind the shoulders
+  if (S.asc >= 2 && gy != null && lv > 1 && !slim) { const q = -t * 0.8, w = 70, m = SM; m[0] = Math.cos(q) * w; m[1] = Math.sin(q) * w * 0.22; m[2] = -Math.sin(q) * w; m[3] = Math.cos(q) * w * 0.22; m[4] = b.x; m[5] = gy; T4[0] = 1; T4[1] = 0.85; T4[2] = 0.4; T4[3] = Math.min(1, 0.95 * AL); rd.affine(SHAPES.rune, m, -0.5, -0.5, 1, 1, T4, null, 1); for (let i = 0; i < 6; i++) { const u = fr(t * 0.5 + i / 6); dot(b.x + (hash(i * 9) - 0.5) * 70, gy - u * 34, 2, GOLD, 1 - u); } }
+  if (S.rank >= 5 && lv > 1 && !slim) {        // Ascended: rays turning behind the shoulders
     const c = sp.spots.neck, X = wx(c[0], c[1] + 8), Y = wy(c[0], c[1] + 8); spr(SHAPES.glow, X, Y, 120, 120, S.col, 0.22 + 0.04 * Math.sin(t * 2.4), 0.4);
-    for (let i = 0; i < 12; i++) { const q = i / 12 * TAU + t * 0.22, l = 46 + 12 * Math.sin(t * 1.7 + i * 2.1) + (i & 1 ? 10 : 0); seg(X + Math.cos(q) * 20, Y + Math.sin(q) * 20, X + Math.cos(q) * l, Y + Math.sin(q) * l, i & 1 ? 2.4 : 1.2, i & 1 ? S.col : S.col2, 0.34); }
+    const fl = Math.sin(t * 1.8) * 0.1, P = px();
+    for (const side of [-1, 1]) for (let i = 0; i < 7; i++) {          // seven feathers a side, stepped on the pixel grid, shortest at the hip
+      const up = 1 - i / 6, q = -0.1 - up * 1.2 - fl * (0.4 + up), len = 26 + up * 34, col = i & 1 ? S.col : S.col2, rx = X + side * 5, ry = Y - 4 + i * 4;
+      for (let d = 8; d < len; d += 3) { const f = d / len, z = q + f * 0.55, a = (1 - f * 0.65) * 0.8, w = Math.round(6 * Math.sin((0.2 + f * 0.8) * Math.PI)) + 2; spr(G.rd.atlas.white, Math.round(rx + side * Math.cos(z) * d), Math.round(ry + Math.sin(z) * d), 4, w, mix(WHITE, col, 0.45 + f * 0.55), a, 0.35); }
+      const z = q + 0.55; if (Math.sin(t * 2.2 + i * 1.7 + side) > 0.75) spr(P.star[1], rx + side * Math.cos(z) * len, ry + Math.sin(z) * len, 5, 5, WHITE, 0.9);
+    }
   }
   for (const L of S.layers) { const P = sp.parts && sp.parts[L.ch]; if (P && !L.skinOnly) rd.bling(P.r, M, P.x - sp.ax, P.y - sp.ay, P.w, P.h, L.A, L.out * AL * (lv > 1 ? 1 : 0.6), L.B, a._blS, L.kind | (PART.back << 5) | (L.ch << 7) | (clamp(Math.round(L.lv), 0, 15) << 10)); }
   orbs(a, S, t, false, lv);
-  if (lv > 1 && S.rank >= 1 && a.isPlayer || S.rank >= 4) light(b.x, a.cy, 120 + S.rank * 34, S.col, 0.05 + S.rank * 0.025);
+  if (lv > 1 && !slim && (S.rank >= 1 && a.isPlayer || S.rank >= 4)) light(b.x, a.cy, 120 + S.rank * 34, S.col, 0.05 + S.rank * 0.025);
 }
 /** Over the figure: what shines on the gear itself, and every sparkle. */
 export function blingFront(rd, a, sp, M, lift) {
   const lv = level(a); if (!lv || !sp.spots) return; const S = blingOf(a); if (!S.any) return;
-  R = rd; MX = M; SP = sp; AL = shown(a); const t = G.time + a._blS * 40, b = a.body;
+  R = rd; MX = M; SP = sp; const sh = share(a), slim = thin(a), hc = sp.spots.headC; HX = wx(hc[0], hc[1]); HY = wy(hc[0], hc[1]); guard = true; AL = shown(a) * Math.max(0.5, sh); const t = G.time + a._blS * 40, b = a.body;
   for (const L of S.layers) {
     const P = sp.parts && sp.parts[L.ch]; if (!P) continue; const code = L.kind | (L.ch << 7) | (clamp(Math.round(L.lv), 0, 15) << 10), al = L.a * AL;
     if (!L.outOnly) rd.bling(P.r, M, P.x - sp.ax, P.y - sp.ay, P.w, P.h, L.A, al * (lv > 1 ? 1 : 0.6), L.B, a._blS, code | (PART.skin << 5));
-    if (L.ch < 2 && !L.skinOnly) rd.bling(P.r, M, P.x - sp.ax, P.y - sp.ay, P.w, P.h, L.A, L.out * AL, L.B, a._blS, code | (PART.front << 5));      // a weapon lights the arm that holds it
+    if (L.ch < 2 && !L.skinOnly && !slim) rd.bling(P.r, M, P.x - sp.ax, P.y - sp.ay, P.w, P.h, L.A, L.out * AL, L.B, a._blS, code | (PART.front << 5));      // a weapon lights the arm that holds it
   }
   if (lv < 2 || !near(a)) return;
+  AL = shown(a) * sh; if (slim) { jewels(S, sp, t); return; }
   const few = G.settings.quality < 1 && !a.isPlayer;
-  for (const e of S.spark) { const A = box(sp, e.slot); if (!A || few) continue; const socks = e.at.map(i => A.sock[i]).filter(Boolean); AL = shown(a) * pw(e) * S.sparkK; PATTERNS[e.pat](e, socks.length ? socks : A.pts, A.pts, A, hash(e.at[0] + e.slot.length * 3.1 + a._blS), t); }
-  AL = shown(a);
+  for (const e of S.spark) { const A = box(sp, e.slot); if (!A || few) continue; const socks = e.at.map(i => A.sock[i]).filter(Boolean); AL = shown(a) * sh * pw(e) * S.sparkK; PATTERNS[e.pat](e, socks.length ? socks : A.pts, A.pts, A, hash(e.at[0] + e.slot.length * 3.1 + a._blS), t); }
+  AL = shown(a) * sh;
   // every stone catches the light now and then
   for (const e of S.spark) { const A = box(sp, e.slot); if (!A) continue; for (const i of e.at) { const p = A.sock[i]; if (!p) continue; const k = Math.pow(Math.max(0, Math.sin(t * (1.2 + e.t * 0.1) + i * 2.1 + e.slot.length)), 10); if (k > 0.06) glint(wx(p[0], p[1]), wy(p[0], p[1]), k * (0.4 + e.t * 0.13), mix(e.c2, WHITE, 0.5), k); } }
   // tempering: +9 sparks, +11 circling motes, +15 a slow star over the piece
   for (const p of S.plus) {
-    const A = box(sp, p.slot); if (!A) continue; const n = p.p - 6;
+    const A = box(sp, p.slot); if (!A || (p.slot !== 'weapon' && p.slot !== 'offhand' && p.slot !== 'head')) continue; const n = Math.min(4, p.p - 7);
     for (let i = 0; i < n; i++) { const c = Math.floor(t * 0.9 + hash(i)), u = fr(t * 0.9 + hash(i)), q = at(A.pts, Math.floor(hash(i * 3 + c) * 99)); if (u < 0.4) glint(wx(q[0], q[1]), wy(q[0], q[1]), Math.sin(u / 0.4 * Math.PI) * 0.75, p.c1, Math.sin(u / 0.4 * Math.PI)); }
     if (p.p >= 11) for (let i = 0; i < 3; i++) { const q = t * 2 + i / 3 * TAU + p.slot.length, X = wx(A.c[0], A.c[1]) + Math.cos(q) * (A.rx + 5), Y = wy(A.c[0], A.c[1]) + Math.sin(q) * (A.rx + 5) * 0.45; dot(X, Y, 2, p.c1, 0.9); dot(X, Y, 1, WHITE, 1); }
   }
   jewels(S, sp, t);
   if (S.fx && S.fx.parts && !few) { const pts = sp.spots.body.pts; if (pts.length) for (const q of S.fx.parts) { const n = Math.min(9, Math.ceil(q.rate / 3)), f = EMIT[q.kind]; if (f) for (let i = 0; i < n; i++) f(at(pts, i * 5 + 1), i, fr(t * 0.55 + hash(i * 2.7 + q.rate)), S.fxCol); } }
   orbs(a, S, t, true, lv);
+  guard = false;
   if (S.rank >= 4) {                  // a crown of shards over the head (Transcendent), a broken halo behind it (Ascended)
-    const P = px(), c = sp.spots.headC, X = wx(c[0], c[1]), Y = wy(c[0], c[1]) - 30 + Math.sin(t * 1.6) * 1.5, n = S.rank >= 5 ? 9 : 6;
+    const P = px(), c = sp.spots.headC, X = wx(c[0], c[1]), Y = wy(c[0], c[1]) - 38 + Math.sin(t * 1.6) * 1.5, n = S.rank >= 5 ? 9 : 6;
     for (let i = 0; i < n; i++) { const q = t * 0.8 + i / n * TAU, z = Math.sin(q); spr(P.dia, X + Math.cos(q) * 17, Y + z * 4 - Math.abs(Math.cos(i * 2)) * 2, 4 + z, 6 + z * 1.5, i & 1 ? S.col : S.col2, 0.7 + 0.3 * z); }
     if (S.rank >= 5) { spr(SHAPES.ring, X, Y + 1, 46, 15, S.col2, 0.65); glint(X, Y - 8, 0.6 + 0.4 * Math.sin(t * 3), mix(S.col, WHITE, 0.6), 1); }
   }
