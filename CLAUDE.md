@@ -60,6 +60,12 @@ draws to a texture and reads it back onto a 2D canvas (`src/gpu/renderer.js`); l
   `drawWeapon3D(rd, item, cls, x, y, { ang, len, at, spin, tilt, ... })` dresses the item's design in its palette finish and element
   (a model per look via `defineModel` in beasts3d.js) and returns false until it can draw. Used by the Death Knight's floating sword and
   Runic Obliteration, the Rogue's Deathmark blade and the one over her head, the Ninja's Zanshin cuts (sigs.js); `settings.weapons3d = false` turns it off.
+  The Paladin's hammer (`hammer`, and Judgement's `hammer_light`: procedural meshes in meshes3d.js, Velscour's hammer3d.js prisms) tumbles in
+  Blessed Hammer (`ORB_LOOK.hammer` in classfx.js) and any thrown hammer (`spin3d` in spellfx/missile.js); Judgement drops the hammer of light
+  head down (`drop({ model })`). The Lancer's shields (`src/gfx/shields3d.js`, after Velscour's lancershields.js): four slabs built at load time
+  from `assets/fx/lancer/spinning_<round|diamond|kite|tower>.png` (front/back caps textured, rim from the edge-on frames), `shield_<variant>`;
+  his orbiting shields face out from the ring (`ORB_LOOK.tshield`, variant by skill: `LANCER_SHIELD`), Shield Throw turns upright as it flies,
+  the Paladin's Blessed Shield is the round one thrown flat like a discus.
 - `src/gfx/geolines.js` Settings > Platform and wall lines (`G.settings.geoLines`, off by default): the collision geometry over the art
   (orange footholds / walls / map ends, blue ropes and ladders, purple portals).
 - `src/gfx/lancerbanner.js` the Lancer's war banner (Velscour's cloth: verlet grid in Velscour px, K = 100/60 units each), rasterised on
