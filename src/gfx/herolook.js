@@ -247,10 +247,13 @@ function spotsOf(mask, pcs, fists, feetY, helmed) {
   return S;
 }
 
+/** Held sets whose tip is where spells and shots come out: staves, wands, crooks, the lute, bows, crossbows, pistols. */
+const CAST_FROM_TIP = new Set(['firestaves', 'totemstaves', 'crooks', 'bonewands', 'starwands', 'lutes', 'bows', 'crossbows', 'pistols']);
+
 /**
  * Compose a hero. look = { armor:[design,finish], helm:[design,finish]|null,
  *   weapon:{base,rarity,idx,finish,element}|null, offhand:{...}|null }.
- * Returns { canvas, hd, tip:[x,y]|null (weapon tip, art px), hand:[x,y] } — canvas is FW*hd x FH*hd.
+ * Returns { canvas, hd, tip:[x,y]|null (a casting / shooting weapon's tip, art px), hand:[x,y] (the weapon's fist) } — canvas is FW*hd x FH*hd.
  * Everything must have been loaded with loadLook first.
  */
 export function composeHero(cls, look, hd = 2) {
@@ -297,7 +300,8 @@ export function composeHero(cls, look, hd = 2) {
   }
   for (const p of pcs) if (!p.behind) drawPiece(p);
   const w = pcs.find(p => p.slot === 'weapon');
-  const tip = w && w.d.pts?.tip ? [w.f[0] + w.d.pts.tip[0], w.f[1] + w.d.pts.tip[1]] : null;
+  // spells leave from the tip only of a weapon that casts or shoots (CAST_FROM_TIP); a blade, axe, mace or spear casts from the fist
+  const tip = w && CAST_FROM_TIP.has(w.S.meta.set) && w.d.pts?.tip ? [w.f[0] + w.d.pts.tip[0], w.f[1] + w.d.pts.tip[1]] : null;
   gradeHero(c, x);
   // the effects' mask and spots (gfx/bling.js), and the stones set into the art
   let mask = null, spots = null;
