@@ -40,7 +40,7 @@ export async function loadMap(id, from, inst) {
   });
   // spawn points (layout.js spawnPlan): packs on lanes sized for them, away from the doors, the NPCs and the ropes
   const scale = inst ? (inst.raid ? 1.5 : 1.15) : 1.6;
-  const info = (id) => { const d = mobDef(id); return d ? { ai: d.ai, w: d.hw || d.w || 0, fly: !!d.fly } : null; };
+  const info = (id) => { const d = mobDef(id); return d ? { ai: d.ai, w: d.hw || d.w || 0, ww: d.ww || 0, fly: !!d.fly } : null; };
   const plan = def.kind === 'town' ? [] : spawnPlan(geo, def, A, { scale, info, known: (id) => { if (mobDef(id)) return true; console.warn('unknown mob', id, 'in', def.id); return false; }, breach: def.special === 'breach' });
   for (const q of plan) { if (q.elite) continue; M.spawns.push({ mob: q.mob, x: q.x, y: q.y, plat: q.plat, alive: false, t: 0, respawn: inst ? Infinity : 0, ...(q.breach ? { breach: true } : {}) }); }
   const place = (mobId, opts = {}) => { const q = plan.find(k => k.elite) || plan[0]; if (!q) return null; const s = { mob: mobId, x: q.x, y: q.y, plat: q.plat, alive: false, t: 0, respawn: inst ? Infinity : 0, ...opts }; M.spawns.push(s); return s; };

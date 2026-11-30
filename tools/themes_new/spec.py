@@ -18,7 +18,7 @@ THEMES = {
  'town': dict(
   ground=('s_005', 's_028'), ledge=('s_015', 'wood'), backwall=None,
   ledges='e02#16 e02#17 e02#18 e02#19 e12#16 e12#18 e12#19 e01#16', bridges='e01#6', ladders='e03#8', doors='e12#12',
-  props='''e01#1 400 back floor 2|e03#0 320 back floor 1|e02#6 280 back floor 1|e02#14 200 back floor 1|e12#9 140 back ground 2
+  props='''e01#14 560 back floor 1 tag=landmark|e01#1 400 back floor 2|e03#0 320 back floor 1|e02#6 280 back floor 1|e02#14 200 back floor 1|e12#9 140 back ground 2
    e12#0 220 back floor 1|e12#3 220 back floor 1|e01#9 140 back ground 1|e01#8 70 back ground 2|e03#9 75 back ground 1|a04#9 55 back ground 1
    e02#0 170 mid floor 1|e02#1 200 mid floor 2|e02#2 100 mid ground 2|e02#3 55 mid ground 3|e02#4 60 mid ground 1|e01#4 172 mid ground 4 warm|e02#9 165 mid ground 2 warm head=0.6
    e02#12 150 mid ground 1|e02#13 50 mid ground 2|e01#0 150 mid floor 1|e12#2 140 mid ground 1|e03#4 140 mid ground 1
@@ -167,6 +167,7 @@ THEMES = {
 #   lone   monuments and markers (statues, standing stones, a scarecrow, a crow's perch): one to a stretch, in its middle
 #   rubble debris, bones, rock piles, fallen masonry: at the foot of columns, ruins and ledge ends
 #   plant  bushes, ferns, reeds, mushrooms, stumps, logs, crystals: in clumps at the foot of trees, rocks and ruins
+#   landmark (tag=landmark on a prop line) a town's one tall landmark: the tower behind the roofs at the middle of the street
 # (wall and hang fixtures are placed by their `on`.)
 _T = dict(
  tree='e01#1 e03#0 e01#2 e04#0 e04#2 e09#0 e05#3 e16#0',

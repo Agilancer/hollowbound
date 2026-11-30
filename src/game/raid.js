@@ -31,6 +31,9 @@ import { Mob } from './actor.js';
 import { mobDef, BEST } from './bestiary.js';
 import { mobSprite } from '../gfx/sprites.js';
 import { MAPS } from '../data/world.js';
+import { fxFoe, fxRaid } from '../gfx/spellfx/spellfx.js';
+// looks: gfx/spellfx/foe.js draws the mechanics when the spell effects are on; the plain pictures below when they are off
+const foeFx = (kind, m, o) => { if (!fxFoe(kind, m, o)) flashFx(o); };
 
 const TIER_K = { raid: 1, dungeon: 0.85, field: 0.5 };
 const COL = { red: [1, 0.22, 0.14], gold: [1, 0.78, 0.25], violet: [0.72, 0.3, 1], green: [0.45, 0.95, 0.3], blue: [0.35, 0.7, 1], white: [1, 1, 1], ember: [1, 0.45, 0.12], holy: [1, 0.92, 0.6] };
@@ -521,10 +524,10 @@ class Encounter {
     this.swingT -= dt; this.boltT -= dt;
     const adx = Math.abs(tg.x - m.x), dy = Math.abs(tg.cy - m.cy), reach = m.w * 0.5 + 95;
     if (adx < reach && dy < 120 && this.swingT <= 0) {
-      this.swingT = (this.tier === 'raid' ? 1.9 : 2.3) * (this.enraged ? 0.7 : 1); m.windup = 0.35; m.lunge = 0.5;
+      this.swingT = (this.tier === 'raid' ? 1.9 : 2.3) * (this.enraged ? 0.7 : 1); m.windup = 0.35; m.lunge = 0.5; fxFoe('windup', m, { t: 0.35, name: 'melee', r: reach });
       m.pending = () => { m.lunge = 1; if (tg.dead || Math.abs(tg.x - m.x) > reach + 40) return; const st = this.stacks.get(tg), n = st ? st.n : 0, S = this.S.stacks; tg._why = 'melee' + (n ? ' x' + n : ''); tg._whyT = G.time;
         hit(m, tg, m.dmg * rnd(0.85, 1.1) * (1 + (S ? S.per * n : 0)), { el: 'phys', kb: 0.6, noHop: true });
-        flashFx({ shape: 'slash', follow: m, ox: m.face * m.w * 0.5, oy: 0, w: m.w + 90, h: m.h, flip: m.face < 0, col: [1, 0.8, 0.6], dur: 0.18, a: 0.8 });
+        foeFx('swing', m, { shape: 'slash', follow: m, ox: m.face * m.w * 0.5, oy: 0, w: m.w + 90, h: m.h, flip: m.face < 0, col: [1, 0.8, 0.6], dur: 0.18, a: 0.8 });
         if (S && !tg.dead) { const s = st || { n: 0, t: 0 }; s.n = Math.min(S.max, s.n + 1); s.t = S.dur; this.stacks.set(tg, s); if (s.n >= S.max) this.tankSwap(tg); } };
     } else if (adx > reach + 60 && adx < 900 && this.boltT <= 0) {
       this.boltT = this.tier === 'field' ? 3.5 : 2.6; const el = this.S.el === 'phys' ? 'shadow' : this.S.el;
@@ -577,7 +580,7 @@ class Encounter {
   drawGround(rd) {
     const t = this.t;
     for (const z of this.zones) {
-      const col = (z.fired && z.hazCol) || z.col || COL.red, wind = z.fired ? 1 : clamp(1 - (z.at - t) / Math.max(0.1, z.at - z.t0), 0, 1), pulse = 0.85 + 0.15 * Math.sin(G.time * 10);
+      const col = (z.fired && z.hazCol) || z.col || COL.red, wind = z.fired ? 1 : clamp(1 - (z.at - t) / Math.max(0.1, z.at - z.t0), 0, 1), pulse = 0.85 + 0.15 * Math.sin(G.time * 10); if (fxRaid('zone', rd, z, this, { wind, col, inZone })) continue;
       if (z.shape === 'band' || z.shape === 'circle') {
         const x1 = z.shape === 'circle' ? z.x - z.r : z.x1, x2 = z.shape === 'circle' ? z.x + z.r : z.x2, w = x2 - x1, y2 = z.shape === 'band' ? z.y2 : z.y, H = Math.min(160, z.shape === 'band' ? z.y2 - z.y1 : (z.H || 150));
         if (!z.fired || z.dps || z.kind === 'font') {
@@ -622,16 +625,17 @@ class Encounter {
   }
   drawOver(rd) {
     const c = this.cast, m = this.boss, T = G.text;
-    if (c) { const u = c.t / c.dur, col = c.kick ? COL.violet : elemRgb(c.ab.el || this.S.el); spr(rd, SHAPES.glow, m.x, m.cy, m.w * 1.6, m.h * 1.3, 0, [col[0], col[1], col[2], 0.18 + 0.2 * u], 1); if (c.kick) { spr(rd, SHAPES.rune, m.x, m.cy, m.h * 1.3, m.h * 1.3, G.time * 1.5, [col[0], col[1], col[2], 0.5], 1); } if (c.draw) c.draw(rd, c); }
+    if (c) { const u = c.t / c.dur, col = c.kick ? COL.violet : elemRgb(c.ab.el || this.S.el); if (!fxRaid('cast', rd, null, this, { c })) { spr(rd, SHAPES.glow, m.x, m.cy, m.w * 1.6, m.h * 1.3, 0, [col[0], col[1], col[2], 0.18 + 0.2 * u], 1); if (c.kick) { spr(rd, SHAPES.rune, m.x, m.cy, m.h * 1.3, m.h * 1.3, G.time * 1.5, [col[0], col[1], col[2], 0.5], 1); } } if (c.draw) c.draw(rd, c); }
     for (const k of this.marks) {
       const h = k.h, left = Math.max(0, k.dur - k.t), col = k.col || COL.violet, pulse = 0.7 + 0.3 * Math.sin(G.time * (left < 2 ? 18 : 8));
+      if (!fxRaid('mark', rd, k, this, { col, pulse })) {
       spr(rd, SHAPES.ring, h.x, h.y - 4, (k.r || 120) * 2, 34, 0, [col[0], col[1], col[2], 0.75 * pulse], 1);
-      spr(rd, SHAPES.ring, h.x, h.cy, 120, 120, G.time * 2, [col[0], col[1], col[2], 0.5 * pulse], 1);
+      spr(rd, SHAPES.ring, h.x, h.cy, 120, 120, G.time * 2, [col[0], col[1], col[2], 0.5 * pulse], 1); }
       T.glyphs(rd, String(Math.ceil(left)), 'c', h.x, h.y - h.h - 58, 1.1, 1);
       if (h.isPlayer) T.draw(rd, T.word(k.tip || 'MOVE!', '#ffd0ff', 15), h.x, h.y - h.h - 104);
     }
     for (const [h, s] of this.stacks) if (!h.dead && s.n >= 2) T.glyphs(rd, 'X' + s.n, s.n >= (this.S.stacks?.max || 4) ? 'p' : 's', h.x + 34, h.y - h.h - 10, 0.6, 0.9);
-    if (this.warder && !this.warder.dead) { const w = this.warder, n = 10; for (let i = 0; i < n; i++) { const u = i / n, x = w.x + (m.x - w.x) * u, y = w.cy + (m.cy - w.cy) * u - Math.sin(u * Math.PI) * 60; spr(rd, SHAPES.glow, x, y, 26, 26, 0, [1, 0.85, 0.3, 0.7], 1); } spr(rd, SHAPES.ring, m.x, m.cy, m.w * 1.5, m.h * 1.1, G.time, [1, 0.85, 0.35, 0.6], 1); }
+    if (this.warder && !this.warder.dead && !fxRaid('tether', rd, null, this, { w: this.warder })) { const w = this.warder, n = 10; for (let i = 0; i < n; i++) { const u = i / n, x = w.x + (m.x - w.x) * u, y = w.cy + (m.cy - w.cy) * u - Math.sin(u * Math.PI) * 60; spr(rd, SHAPES.glow, x, y, 26, 26, 0, [1, 0.85, 0.3, 0.7], 1); } spr(rd, SHAPES.ring, m.x, m.cy, m.w * 1.5, m.h * 1.1, G.time, [1, 0.85, 0.35, 0.6], 1); }
   }
 }
 
@@ -664,8 +668,9 @@ function drawHazard(rd, z, x1, x2, y) {
 // ------------------------------------------------------------------ mechanics
 const groundPlats = () => G.map.geo.plats.filter(p => p.ground);
 /** An explosion to look at (no damage: the mechanic deals its own). */
-const ringPulse = (x, y, w, col, delay = 0) => { const e = { t: -delay }; e.upd = (dt) => { e.t += dt; return e.t < 0.5; }; e.draw = (rd) => { if (e.t < 0) return; const u = e.t / 0.5; spr(rd, SHAPES.ring, x, y, w * (0.6 + u * 0.8), 40 * (0.6 + u), 0, [col[0], col[1], col[2], 1 - u], 1); }; return e; };
+const ringPulse = (x, y, w, col, delay = 0) => { const e = { t: -delay }; e.upd = (dt) => { e.t += dt; return e.t < 0.5; }; e.draw = (rd) => { if (e.t < 0) return; const u = e.t / 0.5; if (fxRaid('pulse', rd, { x, y, w, u }, null, { col })) return; spr(rd, SHAPES.ring, x, y, w * (0.6 + u * 0.8), 40 * (0.6 + u), 0, [col[0], col[1], col[2], 1 - u], 1); }; return e; };
 function boom(x, y, el, r = 120, big = true) {
+  if (fxRaid('boom', null, { x, y, r }, null, { el, big })) return;
   const col = elemRgb(el), core = elemCore(el);
   G.parts.burst(x, y, big ? 26 : 12, { shape: 'glow', speed: r * 2.6, life: 0.45, size: big ? 30 : 20, col, drag: 2.5 });
   G.parts.burst(x, y, big ? 14 : 6, { shape: 'spark', speed: r * 3.4, life: 0.35, size: 30, col: core, orient: true, drag: 2 });
@@ -692,7 +697,7 @@ const MECH = {
     const hs = pickHeroes(E, Math.min(ab.n, Math.max(1, E.party().length - 1))); if (!hs.length) return false;
     for (const h of hs) E.marks.push({ kind: 'spread', h, t: 0, dur: ab.cast, r: ab.r, col: COL.violet, tip: 'SPREAD OUT', fire(k, party) {
       E.dmg(k.h, ab.pct, ab.el); for (const o of party) if (o !== k.h && Math.abs(o.x - k.h.x) < ab.r && Math.abs(o.y - k.h.y) < 120) E.dmg(o, ab.splash, ab.el, { knock: 0.6, dir: Math.sign(o.x - k.h.x) || 1 });
-      boom(k.h.x, k.h.cy, ab.el, ab.r * 0.6); flashFx({ shape: 'ring', x: k.h.x, y: k.h.y - 10, w: ab.r * 2, h: 60, col: COL.violet, dur: 0.4, grow: 0.3 }); sfxAt('explode', k.h, 0.6); } });
+      boom(k.h.x, k.h.cy, ab.el, ab.r * 0.6); if (!fxRaid('burst', null, { x: k.h.x, y: k.h.y, r: ab.r }, E, {})) flashFx({ shape: 'ring', x: k.h.x, y: k.h.y - 10, w: ab.r * 2, h: 60, col: COL.violet, dur: 0.4, grow: 0.3 }); sfxAt('explode', k.h, 0.6); } });
   },
   drop(E, ab, c) {
     const hs = pickHeroes(E, Math.min(ab.n, E.party().length)); if (!hs.length) return false;
@@ -708,7 +713,7 @@ const MECH = {
     const x1 = f > 0 ? m.x + m.w * 0.42 : m.x - m.w * 0.42 - ab.len, x2 = f > 0 ? m.x + m.w * 0.42 + ab.len : m.x - m.w * 0.42;      // (from his front edge: the warning never paints over him)
     c.face = f; const z = { kind: 'frontal', shape: 'band', x1: Math.max(0, x1), x2, y1: p.y - 40, y2: p.y + 4, t0: E.t, at: E.t + ab.cast, until: E.t + ab.cast + 0.1, col: COL.red, fire(z, party) {
       for (const h of party) if (inZone(z, h)) E.dmg(h, ab.pct, ab.el, { knock: ab.kb, dir: f });
-      m.lunge = 1; G.cam.shake = Math.max(G.cam.shake, 10); flashFx({ shape: 'slash', follow: m, ox: f * (m.w * 0.5 + ab.len * 0.4), oy: 0, w: ab.len + m.w, h: m.h * 1.4, flip: f < 0, col: elemRgb(ab.el), dur: 0.3, grow: 0.25 });
+      m.lunge = 1; G.cam.shake = Math.max(G.cam.shake, 10); foeFx('swing', m, { kind: 'frontal', shape: 'slash', follow: m, ox: f * (m.w * 0.5 + ab.len * 0.4), oy: 0, w: ab.len + m.w, h: m.h * 1.4, flip: f < 0, col: elemRgb(ab.el), dur: 0.3, grow: 0.25 });
       G.parts.burst((z.x1 + z.x2) / 2, p.y - 20, 22, { shape: 'smoke', speed: 260, life: 0.7, size: 40, size2: 100, col: [0.18, 0.14, 0.12], add: 0, a: 0.5, dir: 0, arc: Math.PI * 2, front: false }); sfxAt('hit_heavy', m, 1); } };
     z.H = m.h + 40; z.y1 = p.y - (m.h + 40); E.zones.push(z);
   },
@@ -718,14 +723,14 @@ const MECH = {
     c.face = f; const z = { kind: 'beam', shape: 'band', x1, x2, y1: y0 - 46, y2: y0 + 46, t0: E.t, at: E.t + ab.cast, until: E.t + ab.cast + ab.chan, col: COL.violet, dps: ab.pct * 2.5, el: ab.el };
     z.fire = () => { sfxAt('cast_light', m, 1); G.cam.shake = Math.max(G.cam.shake, 6); };
     E.zones.push(z); c.dur = ab.cast + ab.chan;
-    c.draw = (rd, c) => { if (c.t < ab.cast) return; const col = elemRgb(ab.el), core = elemCore(ab.el), len = x2 - x1, mx = (x1 + x2) / 2, fl = 0.85 + 0.15 * Math.sin(G.time * 40);
+    c.draw = (rd, c) => { if (c.t < ab.cast) return; if (fxRaid('beam', rd, null, E, { c, ab, x1, x2, y0, f })) return; const col = elemRgb(ab.el), core = elemCore(ab.el), len = x2 - x1, mx = (x1 + x2) / 2, fl = 0.85 + 0.15 * Math.sin(G.time * 40);
       spr(rd, SHAPES.thrust, mx, y0, len, 130 * fl, f > 0 ? 0 : Math.PI, [col[0], col[1], col[2], 0.3], 1); spr(rd, SHAPES.thrust, mx, y0, len, 56 * fl, f > 0 ? 0 : Math.PI, [col[0], col[1], col[2], 0.7], 1); spr(rd, SHAPES.thrust, mx, y0, len, 14, f > 0 ? 0 : Math.PI, [core[0] * 0.6 + col[0] * 0.4, core[1] * 0.6 + col[1] * 0.4, core[2] * 0.6 + col[2] * 0.4, 0.85], 1); spr(rd, SHAPES.glow, m.x + f * m.w * 0.4, y0, 110, 110, 0, [core[0], core[1], core[2], 0.9], 1); };
   },
   nova(E, ab, c) {
     const m = E.boss, p = m.body.plat || E.ground();
     const z = { kind: 'nova', shape: 'band', x1: m.x - ab.r, x2: m.x + ab.r, y1: p.y - 200, y2: p.y + 4, t0: E.t, at: E.t + ab.cast, until: E.t + ab.cast + 0.1, col: COL.red, H: 200, fire(z, party) {
       for (const h of party) if (inZone(z, h)) E.dmg(h, ab.pct, ab.el, { knock: ab.kb });
-      m.squash = -0.3; G.cam.shake = Math.max(G.cam.shake, 14); flashFx({ shape: 'ring', x: m.x, y: p.y - 30, w: ab.r * 2, h: 110, col: elemRgb(ab.el === 'phys' ? 'fire' : ab.el), dur: 0.5, grow: 0.4 });
+      m.squash = -0.3; G.cam.shake = Math.max(G.cam.shake, 14); if (!fxRaid('nova', null, { x: m.x, y: p.y, r: ab.r }, E, { el: ab.el })) flashFx({ shape: 'ring', x: m.x, y: p.y - 30, w: ab.r * 2, h: 110, col: elemRgb(ab.el === 'phys' ? 'fire' : ab.el), dur: 0.5, grow: 0.4 });
       for (const s of [-1, 1]) G.parts.burst(m.x + s * ab.r * 0.5, p.y - 10, 14, { shape: 'smoke', speed: 300, life: 0.7, size: 40, size2: 110, col: [0.2, 0.16, 0.13], add: 0, a: 0.55, dir: s > 0 ? 0 : Math.PI, arc: 0.8, front: false }); sfxAt('explode', m, 1); } };
     E.zones.push(z);
   },
@@ -741,7 +746,7 @@ const MECH = {
   pull(E, ab, c) {
     const m = E.boss; const z = { kind: 'pull', shape: 'ring', r: ab.r, t0: E.t, at: E.t + ab.cast, until: E.t + ab.cast + 0.1, col: COL.violet, fire(z, party) {
       for (const h of party) if (Math.abs(h.x - m.x) < ab.r + m.w * 0.3 && Math.abs(h.y - m.y) < 140) E.dmg(h, ab.pct, ab.el, { knock: 1.4 });
-      flashFx({ shape: 'ring', x: m.x, y: m.y - 30, w: ab.r * 2.4, h: 120, col: COL.violet, dur: 0.5, grow: 0.5 }); G.cam.shake = Math.max(G.cam.shake, 12); sfxAt('explode', m, 1); } };
+      if (!fxRaid('crush', null, { r: ab.r }, E, { el: ab.el })) flashFx({ shape: 'ring', x: m.x, y: m.y - 30, w: ab.r * 2.4, h: 120, col: COL.violet, dur: 0.5, grow: 0.5 }); G.cam.shake = Math.max(G.cam.shake, 12); sfxAt('explode', m, 1); } };
     E.zones.push(z); z.pull = true;
     c.tick = (dt) => { for (const h of E.party()) { const b = h.body; if (b.rope || Math.abs(h.y - m.y) > 160 || Math.abs(h.x - m.x) < 40) continue; const nx = b.x - Math.sign(h.x - m.x) * ab.speed * dt; if (b.plat && (nx < b.plat.x1 || nx > b.plat.x2)) continue; b.x = nx; }
       if (G.frame % 2 === 0) for (const s of [-1, 1]) G.parts.add({ shape: 'spark', x: m.x + s * rnd(200, 600), y: m.y - rnd(10, 160), vx: -s * 520, life: 0.6, size: 30, col: [0.85, 0.8, 1], orient: true, a: 0.6, front: false }); };
@@ -792,7 +797,7 @@ const MECH = {
         if (warder) { a.priority = 3; a.aura = [1, 0.85, 0.3]; a.scale *= 1.15; E.warder = a; m.immune = true; }
         else a.priority = 1;
         G.actors.push(a); E.adds.push(a);
-        G.parts.burst(x, g.y - 40, 14, { shape: 'smoke', speed: 120, life: 0.7, size: 40, size2: 90, col: [0.15, 0.12, 0.15], add: 0, a: 0.6 });
+        if (!fxFoe('summon', a, { x, y: g.y })) G.parts.burst(x, g.y - 40, 14, { shape: 'smoke', speed: 120, life: 0.7, size: 40, size2: 90, col: [0.15, 0.12, 0.15], add: 0, a: 0.6 });
       }
       sfxAt('boss_roar', m, 0.7); };
   },

@@ -157,8 +157,8 @@ const KIND = {
       const up = k % 2 === 1; k++;
       if (thrust) { flashFx({ shape: 'thrust', follow: a, ox: f * (rx * 0.55), oy: -6 + rnd(-8, 8), w: rx * 1.25 * big, h: 34 * big, flip: f < 0, col, dur: 0.14 }); flashFx({ shape: 'thrust', follow: a, ox: f * (rx * 0.6), oy: -6, w: rx * 1.1 * big, h: 12, flip: f < 0, col: core, dur: 0.1 }); if (loud(a) === 1) flashLight(a.x + f * rx * 0.8, a.cy, 140, col, 0.5, 0.14); }
       else if (claw) flashFx({ shape: 'claw', follow: a, ox: f * rx * 0.5, oy: -6, w: rx * 1.3 * big, h: rx * 1.3 * big, flip: f < 0, rot: (up ? 0.5 : -0.3) * f, col: core, dur: 0.16 });
-      else slashFx({ follow: a, ox: f * (around ? 0 : rx * 0.42), oy: -4, w: rx * (around ? 2.1 : 1.35) * big * mul ** 0.3, h: (around ? 1.0 : 1.25) * Math.max(100, rx * 0.9) * big, flip: f < 0, rot: (up ? 0.5 : -0.25) * f, col, core, dur: 0.17, ...T });
-      if (around) slashFx({ follow: a, ox: 0, oy: -4, w: rx * 2.1 * big, h: rx * big, flip: f > 0, col, core, dur: 0.17, ...T });
+      else slashFx({ follow: a, ox: f * (around ? 0 : rx * 0.42), oy: -4, w: rx * (around ? 2.1 : 1.35) * big * mul ** 0.3, h: (around ? 1.0 : 1.25) * Math.max(100, rx * 0.9) * big, flip: f < 0, rot: (up ? 0.5 : -0.25) * f, col, core, dur: 0.17, ...T, sw: around ? 'around' : up ? 'up' : 'down' });
+      if (around) slashFx({ follow: a, ox: 0, oy: -4, w: rx * 2.1 * big, h: rx * big, flip: f > 0, col, core, dur: 0.17, ...T, sw: 'around' });
       a.lunge = Math.max(a.lunge, 0.75);
       if (list.length && T.tier >= 1 && (last || n === 1)) jolt(a, 2 + T.tier * 2, T.tier >= 2 ? 0.035 : 0);
       return list;
@@ -168,14 +168,14 @@ const KIND = {
     if (heavy) {
       // a heavy blow is a rising cut and a falling strike: he goes up with the blade and comes down on them
       const b = a.body, f = a.face; a.useT = Math.max(a.useT, 0.5); a.inv = Math.max(a.inv, 0.42); a.hurtInv = false; ghost(a, col, 0.55);
-      slashFx({ follow: a, ox: f * rx * 0.3, oy: -30, w: rx * 1.1 * big, h: 190 * big, flip: f < 0, rot: -1.1 * f, col, core, dur: 0.2, ...T });
+      slashFx({ follow: a, ox: f * rx * 0.3, oy: -30, w: rx * 1.1 * big, h: 190 * big, flip: f < 0, rot: -1.1 * f, col, core, dur: 0.2, ...T, sw: 'rise' });
       b.plat = null; b.rope = null; b.vy = -560 - 90 * T.tier; b.vx = f * 70; a.leaping = true;
       G.effects.push({ upd(dt) {
         t += dt; if (a.dead) { a.leaping = false; return false; }
         if (t < 0.1 || (!b.plat && t < 1.3)) { if (b.vy > 0) b.vy += 2400 * dt; b.vx = f * 70; return true; }
         a.leaping = false; b.vx = 0; a.squash = -0.24; a.body.face = f;
-        const got = strike(true, 1); slashFx({ follow: a, ox: f * rx * 0.45, oy: -20, w: rx * 1.5 * big, h: 250 * big, flip: f < 0, rot: 0.9 * f, col, core, dur: 0.22, ...T });
-        if (loud(a) === 1 && seen(a)) { G.parts.add({ shape: 'wave', x: a.x + f * rx * 0.5, y: a.y - 6, life: 0.35, size: 40, size2: 300 + 200 * T.power, asp: 0.2, col: core, a: 0.85 }); G.parts.burst(a.x + f * rx * 0.5, a.y - 4, 8, { shape: 'smoke', speed: 220, life: 0.5, size: 26, size2: 70, col: [0.4, 0.36, 0.32], add: 0, a: 0.5, dir: -Math.PI / 2, arc: 3, drag: 3 }); }
+        const got = strike(true, 1); slashFx({ follow: a, ox: f * rx * 0.45, oy: -20, w: rx * 1.5 * big, h: 250 * big, flip: f < 0, rot: 0.9 * f, col, core, dur: 0.22, ...T, sw: 'fall' });
+        if (loud(a) === 1 && seen(a) && !(a._fxMove > G.time)) { G.parts.add({ shape: 'wave', x: a.x + f * rx * 0.5, y: a.y - 6, life: 0.35, size: 40, size2: 300 + 200 * T.power, asp: 0.2, col: core, a: 0.85 }); G.parts.burst(a.x + f * rx * 0.5, a.y - 4, 8, { shape: 'smoke', speed: 220, life: 0.5, size: 26, size2: 70, col: [0.4, 0.36, 0.32], add: 0, a: 0.5, dir: -Math.PI / 2, arc: 3, drag: 3 }); }
         jolt(a, 7 + T.tier * 2, got.length ? 0.05 : 0); sfxAt('hit_heavy', a, 0.6);
         return false; }, draw() {} });
       return;
@@ -360,12 +360,12 @@ const KIND = {
     const back = m.nin === 'backflip', tg = target && a.enemyOf(target) ? target : aim(a, reach(sk), 260), b = a.body, maxd = 6.5 * TILE * (m.range ?? 1);
     const dx = back ? -a.face * 3 * TILE : tg ? clamp(tg.x - a.x, -maxd, maxd) : a.face * 4 * TILE, dive = T.tier >= 2 || /dragon|meteor/.test(sk.fx), T0 = dive ? 0.62 : 0.52, x0 = a.x, y0 = a.y, col = elemRgb(sk.el);
     b.plat = null; b.rope = null; b.vy = dive ? -1000 : -760; b.vx = dx / T0; a.inv = Math.max(a.inv, 0.7); a.hurtInv = false; a.useT = 0.5; let t = 0; a.leaping = true; ghost(a, col, 0.8);
-    G.effects.push({ upd(dt) { t += dt; if (a.dead) { a.leaping = false; return false; } if (t < 0.12 || !b.plat) { if (t > 1.8) { a.leaping = false; return false; } b.vx = dx / T0; if (dive && b.vy > 0) { b.vy += 2600 * dt; if (G.frame % 2 === 0 && loud(a) === 1) elemTrail(sk.el, a.x, a.cy, 1.6, 0, b.vy); } return true; }
+    G.effects.push({ upd(dt) { t += dt; if (a.dead) { a.leaping = false; return false; } if (t < 0.12 || !b.plat) { if (t > 1.8) { a.leaping = false; return false; } b.vx = dx / T0; if (dive && b.vy > 0) { b.vy += 2600 * dt; if (G.frame % 2 === 0 && loud(a) === 1 && !(a._fxMove > G.time)) elemTrail(sk.el, a.x, a.cy, 1.6, 0, b.vy); } return true; }
       a.leaping = false; b.vx = 0; a.squash = dive ? -0.34 : -0.25; a.ghostUntil = 0;
       blast({ owner: a, x: a.x, y: a.y - 30, r: 2.3 * TILE * (m.r ?? 1), ry: 90, dmg: dm(a, sk, T), hopts: hopts(sk), big: true, ult: T.tier >= 3, ...T });
       if (m.nova || T.tier >= 3) blast({ owner: a, x: a.x, y: a.y - 30, r: 3.7 * TILE * (m.r ?? 1), ry: 100, dmg: m.nova ? dm(a, sk, T, 0.5) : () => ({ amount: 0 }), hopts: { kb: 0.6 }, delay: 0.14, quiet: true, ...T, aftershock: true });
       if (back) zone({ owner: a, x: x0, y: y0, rx: 1.2 * TILE * (m.r ?? 1), ry: 70, dur: 5, tick: 0.5, dmg: dm(a, sk, T, 0.3), hopts: hopts(sk), style: 'field', ...T });
-      if (loud(a) === 1) { G.parts.burst(a.x, a.y - 4, 10, { shape: 'smoke', speed: 260, life: 0.6, size: 30, size2: 80, col: [0.4, 0.36, 0.32], add: 0, a: 0.55, dir: -Math.PI / 2, arc: 3.0, drag: 3 }); G.parts.add({ shape: 'wave', x: a.x, y: a.y - 6, life: 0.4, size: 40, size2: 420 + 260 * T.power, asp: 0.2, col: elemCore(sk.el), a: 0.9 }); }
+      if (loud(a) === 1 && !(a._fxMove > G.time)) { G.parts.burst(a.x, a.y - 4, 10, { shape: 'smoke', speed: 260, life: 0.6, size: 30, size2: 80, col: [0.4, 0.36, 0.32], add: 0, a: 0.55, dir: -Math.PI / 2, arc: 3.0, drag: 3 }); G.parts.add({ shape: 'wave', x: a.x, y: a.y - 6, life: 0.4, size: 40, size2: 420 + 260 * T.power, asp: 0.2, col: elemCore(sk.el), a: 0.9 }); }
       jolt(a, 8 + T.tier * 3, dive ? 0.06 : 0.03);
       return false; }, draw() {} });
   },
@@ -379,8 +379,8 @@ const KIND = {
       G.effects.push({ upd(dt) { if (a.dead) return false; t += dt; a.body.vx = f * dist / dur; a.lunge = 1;
         for (const o of inBox(a, a.x - 30, a.x + f * 60, a.y - a.h - 20, a.y + 20, 8)) { if (hitSet.has(o)) continue; hitSet.add(o); n++; const d = sh(a, sk, T); hit(a, o, d.amount, { ...hopts(sk), el: sk.el, crit: d.crit, dir: f, cut: true, melee: true }); if (m.exp && !m.n) blast({ owner: a, x: o.x, y: o.cy, r: 1.3 * TILE, dmg: dm(a, sk, T, 0.5), hopts: {}, skip: o, quiet: true, ...T });
           if (m.chain && n === 1) { const ss = new Set([o]), pts = [[o.x, o.cy]]; let c = o; for (let i = 0; i < m.chain; i++) { c = nearestFoe(a, c.x, c.cy, 5 * TILE, ss); if (!c) break; ss.add(c); pts.push([c.x, c.cy]); const q = sh(a, sk, T, 0.6); hit(a, c, q.amount, { el: sk.el, crit: q.crit }); } if (pts.length > 1) chainFx(pts, sk.el); } }
-        if (G.frame % 3 === 0) G.parts.add({ shape: 'thrust', x: a.x - f * 30, y: a.cy, life: 0.22, size: 110 * (1 + 0.4 * T.power), asp: 0.45, col, a: 0.45, rot: f > 0 ? 0 : Math.PI });
-        if (G.frame % 4 === 0 && a.body.plat) G.parts.add({ shape: 'smoke', x: a.x - f * 20, y: a.y - 6, vx: -f * 60, vy: -30, life: 0.45, size: 22, size2: 60, col: [0.45, 0.4, 0.36], add: 0, a: 0.4, front: false });
+        if (a._fxMove > G.time) { /* gfx/spellfx/melee.js draws the dash */ } else if (G.frame % 3 === 0) G.parts.add({ shape: 'thrust', x: a.x - f * 30, y: a.cy, life: 0.22, size: 110 * (1 + 0.4 * T.power), asp: 0.45, col, a: 0.45, rot: f > 0 ? 0 : Math.PI });
+        if (G.frame % 4 === 0 && a.body.plat && !(a._fxMove > G.time)) G.parts.add({ shape: 'smoke', x: a.x - f * 20, y: a.y - 6, vx: -f * 60, vy: -30, life: 0.45, size: 22, size2: 60, col: [0.45, 0.4, 0.36], add: 0, a: 0.4, front: false });
         if (t < dur) return true;
         a.body.vx = f * 120; seg++;
         if (m.exp && m.n) blast({ owner: a, x: a.x, y: a.cy, r: 1.5 * TILE, dmg: dm(a, sk, T, 0.5), hopts: {}, quiet: true, ...T });

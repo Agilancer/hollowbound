@@ -69,7 +69,7 @@ defineWin('menu', {
         h('div.sec-h', 'Display'),
         toggle('Show names over heads', () => S.names, (v) => { S.names = v; keep(); }),
         toggle('Damage numbers', () => S.dmgNumbers, (v) => { S.dmgNumbers = v; keep(); }),
-        toggle('Character outlines (O): green you, blue players, red enemies', () => S.outlines !== false, (v) => { S.outlines = v; keep(); }),
+        toggle('Character outlines (O): a dark ink line; a colour rim on you, your target and elites', () => S.outlines !== false, (v) => { S.outlines = v; keep(); }),
         toggle('Notice bar: messages, quests and WARNINGs crawl across the top', () => S.ticker !== false, (v) => { S.ticker = v; keep(); if (!v) tickerClear(); }),
         h('label.slider', h('span', 'Notice bar size'), h('input', { type: 'range', min: 70, max: 160, step: 5, value: Math.round((S.tickerSize || 1) * 100), oninput: (e) => { S.tickerSize = e.target.value / 100; e.target.nextSibling.textContent = e.target.value + '%'; keep(); }, onchange: () => tickHeadline('Notice bar', 'This is how big the bar reads now.', 'info') }), h('output', Math.round((S.tickerSize || 1) * 100) + '%')),
         toggle('Spell effects: the full looks of every skill and monster attack (off: the plain ones)', () => S.spellFx !== false, (v) => { S.spellFx = v; keep(); }),

@@ -74,18 +74,27 @@ fn grade(c: vec3f) -> vec3f {
   if (dot(v.p, cell.cut.xyz) + cell.cut.w < 0.0) { discard; }
   var n = normalize(v.n);
   if (!ff) { n = -n; }
-  let alb = grade(base.rgb) * cell.tint.rgb;
-  // lit like the painted art: a warm key from the upper left front, stepped into bands, a cool bounce from below right
-  let key = dot(n, normalize(vec3f(-0.52, 0.70, 0.49))) * 0.5 + 0.5;
-  var shade = 0.56;
-  shade = mix(shade, 0.88, smoothstep(0.30, 0.34, key));
-  shade = mix(shade, 1.22, smoothstep(0.54, 0.58, key));
-  shade = mix(shade, 1.55, smoothstep(0.86, 0.90, key));
-  let sky = n.y * 0.5 + 0.5;
-  var lit = alb * shade * mix(vec3f(0.80, 0.84, 1.00), vec3f(1.06, 1.02, 0.95), sky);
-  lit += alb * vec3f(0.30, 0.38, 0.55) * smoothstep(0.55, 0.9, dot(n, normalize(vec3f(0.75, -0.25, -0.2))));    // rim, cool, from behind right
-  var rgb = mix(lit * cell.tint.a, alb, cell.ink.a);
-  rgb += grade(te.rgb * mat.emis.rgb) * cell.glow.a * 0.75 + cell.glow.rgb * mask;
+  let alb0 = grade(base.rgb) * cell.tint.rgb;
+  // painted, not rendered: the hide's own colour a little richer and harder than the model's texture carries it
+  let al = dot(alb0, vec3f(0.299, 0.587, 0.114));
+  let alb = max(mix(vec3f(al), alb0, 1.28), vec3f(0.0)) * (0.78 + 0.5 * smoothstep(0.04, 0.55, al));
+  // lit like the painted art: a warm key from the upper left front in four hard bands (deep cool shadow, half tone, light,
+  // a small highlight), a cool rim from behind right and a hard glint where the key mirrors toward the viewer
+  let L = normalize(vec3f(-0.55, 0.68, 0.48));
+  let key = dot(n, L) * 0.5 + 0.5;
+  var shade = 0.42; var band = 0.0;
+  let b1 = smoothstep(0.345, 0.365, key); let b2 = smoothstep(0.565, 0.585, key); let b3 = smoothstep(0.80, 0.82, key);
+  shade = mix(shade, 0.72, b1); shade = mix(shade, 1.10, b2); shade = mix(shade, 1.46, b3);
+  band = (b1 + b2 + b3) / 3.0;
+  var lit = alb * shade * mix(vec3f(0.70, 0.74, 1.04), vec3f(1.08, 1.02, 0.90), band);
+  // the hue turns with the light, as a painter's ramp does: shadows sink toward a cold dark violet, the top band bleaches warm
+  lit = mix(lit, vec3f(0.07, 0.035, 0.11) + lit * vec3f(0.55, 0.5, 0.8), (1.0 - b1) * 0.45);
+  lit = mix(lit, (vec3f(dot(lit, vec3f(0.299, 0.587, 0.114))) * 0.6 + lit * 0.4) * vec3f(1.12, 1.04, 0.86) + vec3f(0.05, 0.04, 0.02), b3 * 0.42);
+  lit += alb * vec3f(0.24, 0.32, 0.50) * smoothstep(0.70, 0.74, dot(n, normalize(vec3f(0.75, -0.25, -0.2))));    // rim, cool, from behind right
+  lit += (alb * 0.45 + vec3f(0.20, 0.18, 0.14)) * smoothstep(0.955, 0.965, dot(n, normalize(L + vec3f(0.0, 0.0, 1.0))));
+  var rgb = mix(lit * cell.tint.a, alb0, cell.ink.a);
+  let em = grade(te.rgb * mat.emis.rgb);                      // the glow map: its hot cracks, not its haze (the haze greys the form)
+  rgb += em * smoothstep(0.16, 0.5, max(em.r, max(em.g, em.b))) * cell.glow.a * 0.75 + cell.glow.rgb * mask;
   return vec4f(clamp(rgb, vec3f(0.0), vec3f(1.0)), 1.0);
 }`;
 
@@ -113,7 +122,7 @@ fn D(p: vec2i) -> f32 { return textureLoad(dep, p, 0); }
     if (cell.post.y > 0.0) {                     // ink where something nearer overlaps this pixel
       let d = D(p);
       let dn = min(min(D(p + vec2i(1, 0)), D(p - vec2i(1, 0))), min(D(p + vec2i(0, 1)), D(p - vec2i(0, 1))));
-      rgb = mix(rgb, cell.ink.rgb, 0.62 * smoothstep(cell.post.y, cell.post.y * 1.6, d - dn));
+      rgb = mix(rgb, cell.ink.rgb, 0.82 * smoothstep(cell.post.y, cell.post.y * 1.3, d - dn));
     }
     return vec4f(rgb, 1.0);
   }
@@ -266,7 +275,7 @@ export class Mesh3D {
     f[o + 12] = gl ? gl[0] : 0; f[o + 13] = gl ? gl[1] : 0; f[o + 14] = gl ? gl[2] : 0; f[o + 15] = P.ember ?? 1;
     f[o + 16] = cu ? cu[0] : 0; f[o + 17] = cu ? cu[1] : 0; f[o + 18] = cu ? cu[2] : 0; f[o + 19] = cu ? cu[3] : 0;
     f[o + 20] = P.outline === false ? 0 : 1; f[o + 21] = (P.inner ?? 0) * 0.5 / zr; f[o + 22] = P.cover ?? 0.5; f[o + 23] = P.poster ?? 0;
-    f[o + 24] = ink ? ink[0] : 0.055; f[o + 25] = ink ? ink[1] : 0.04; f[o + 26] = ink ? ink[2] : 0.06; f[o + 27] = P.unlit || 0;
+    f[o + 24] = ink ? ink[0] : 0.045; f[o + 25] = ink ? ink[1] : 0.03; f[o + 26] = ink ? ink[2] : 0.055; f[o + 27] = P.unlit || 0;
     f[o + 28] = P.hue || 0; f[o + 29] = P.sat ?? 1; f[o + 30] = P.val ?? 1; f[o + 31] = 0;
     return r;
   }

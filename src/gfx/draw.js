@@ -7,11 +7,11 @@ import { light, pixelShapes } from './light.js';
 import { heroSprite, slimeFrame, peopleFrame, sheetPose } from './sprites.js';
 import { dropTo } from '../game/body.js';
 import { rarityColor } from '../game/items.js';
-import { drawBeastActor, drawHeroBack } from './beasts3d.js';
+import { drawBeastActor, drawHeroBack, outlineOf } from './beasts3d.js';
 
 const M = [1, 0, 0, 1, 0, 0], TINT = [1, 1, 1, 1], FL = [1, 1, 1, 0];
 const sstep = (t) => t * t * (3 - 2 * t);
-const OUT_GREEN = [0.25, 1, 0.35], OUT_BLUE = [0.3, 0.6, 1], OUT_RED = [1, 0.18, 0.15], OUT_GREY = [0.62, 0.6, 0.58], OUT_GOLD = [1, 0.78, 0.25], OT = [1, 1, 1, 1], OF = [0, 0, 0, 1];
+const OT = [1, 1, 1, 1], OF = [0, 0, 0, 1];
 const OX = [1, 0.7, 0, -0.7, -1, -0.7, 0, 0.7], OY = [0, 0.7, 1, 0.7, 0, -0.7, -1, -0.7];
 const GH_N = 6, GH_EVERY = 0.03, GH_LIFE = 0.2, GT = [1, 1, 1, 1], GF = [1, 1, 1, 0.85];
 /** Afterimages while a.ghostUntil is ahead of the clock (dashes, leaps): copies of this frame's transform,
@@ -86,9 +86,13 @@ export function drawActor(rd, a, light) {
   // monsters are outlined only once they matter: hunting you, or close by (grey: far beneath you; gold: elites and bosses)
   const P = G.player, mobOn = a.kind !== 'mob' || a.aggro || a.boss || (P && Math.abs(a.x - P.x) < 560 && Math.abs(a.y - P.y) < 400);
   if (G.settings.outlines && !a.dead && a.kind !== 'npc' && mobOn) {
-    const oc = a.kind === 'mob' ? (a.boss || a.elite ? OUT_GOLD : P && a.lvl < P.lvl - 6 ? OUT_GREY : OUT_RED) : a.team === 2 ? OUT_RED : a.isPlayer || (a.owner && a.owner.isPlayer) ? OUT_GREEN : OUT_BLUE, d = 1.6, x0 = M[4], y0 = M[5];
-    OT[3] = alpha >= 0.99 ? 0.95 : alpha * alpha * alpha * 0.45; OF[0] = oc[0]; OF[1] = oc[1]; OF[2] = oc[2];          // (8 stacked copies: a blinking body must not leave a solid silhouette)
-    for (let i = 0; i < 8; i++) { M[4] = x0 + OX[i] * d; M[5] = y0 + OY[i] * d; rd.affine(r, M, -sp.ax, -sp.ay, sp.w, sp.h, OT, OF, 0); }
+    // a thin dark ink line with a breath of the side's colour (beasts3d.js outlineOf); the bright colour is a second, faint
+    // rim kept for what matters: you, your target, elites and bosses, a duel foe, a monster winding up its blow
+    const O = outlineOf(a), x0 = M[4], y0 = M[5], solid = alpha >= 0.99;
+    if (O.rim && solid) { OT[3] = O.rimA * 0.55; OF[0] = O.rim[0]; OF[1] = O.rim[1]; OF[2] = O.rim[2];
+      for (let i = 0; i < 8; i++) { M[4] = x0 + OX[i] * 2.1; M[5] = y0 + OY[i] * 2.1; rd.affine(r, M, -sp.ax, -sp.ay, sp.w, sp.h, OT, OF, 0); } }
+    OT[3] = solid ? 0.9 : alpha * alpha * alpha * 0.45; OF[0] = O.ink[0]; OF[1] = O.ink[1]; OF[2] = O.ink[2];          // (8 stacked copies: a blinking body must not leave a solid silhouette)
+    for (let i = 0; i < 8; i++) { M[4] = x0 + OX[i]; M[5] = y0 + OY[i]; rd.affine(r, M, -sp.ax, -sp.ay, sp.w, sp.h, OT, OF, 0); }
     M[4] = x0; M[5] = y0;
   }
   if (a.cls === 'dragon_knight' && a.kind === 'hero') drawHeroBack(rd, a, light, lift);      // her wings, in 3D, behind her
@@ -97,16 +101,39 @@ export function drawActor(rd, a, light) {
   a._top = b.y - lift - a.h * (a.scale > 1 ? 1 : 1) - 6;     // where bars and bubbles sit
 }
 
+// Monster plates. A life bar for every monster hurt in the last seconds; a name only for the three that matter most
+// (your target, then what hunts you, nearest first), twins standing together under one name ("x2"); elites and bosses
+// always. Plates that would cover one another step upward. a._plateTop tells the damage numbers where the plate ends.
+let PLT = null; const NAMED = new Map();
+function plates() {
+  if (PLT === G._tags && G._plates) return; PLT = G._tags; NAMED.clear(); G._plates = [];
+  const P = G.player; if (!P) return; const c = [];
+  for (const m of G.actors) if (m.kind === 'mob' && !m.dead && !m.boss && !m.elite && m.barT > 0) { m._pk = (m === P.target ? -1e6 : 0) + (m.aggro === P ? 0 : 400) + Math.abs(m.x - P.x) + Math.abs(m.y - P.y) * 2; c.push(m); }
+  c.sort((a, b) => a._pk - b._pk);
+  for (const m of c) { let twin = null; for (const n of NAMED.keys()) if (n.name === m.name && n.lvl === m.lvl && Math.abs(n.x - m.x) < 170 && Math.abs(n.y - m.y) < 50) { twin = n; break; }
+    if (twin) NAMED.set(twin, NAMED.get(twin) + 1); else if (NAMED.size < 3) NAMED.set(m, 1); }
+}
+const plateHit = (PL, cx, cy, w, h) => PL.some(q => Math.abs(q[0] - cx) < (q[2] + w) / 2 + 3 && Math.abs(q[1] - cy) < (q[3] + h) / 2 + 1);
+
 /** Name tags, guild tags, hp bars and chat bubbles: drawn after all bodies. */
 export function drawOverlay(rd, a) {
   const T = G.text, b = a.body;
   if (a.dead && a.kind !== 'hero') return;
   const top = (a._top ?? (b.y - a.h)) - (a.kind === 'mob' ? 8 : 4);
   if (a.kind === 'mob') {
-    if (a.barT > 0 || a.boss || a.elite) {
-      const w = clamp(a.w * 1.1, 44, 150), f = clamp(a.hp / a.maxHp, 0, 1), x = b.x - w / 2, y = top - 8;
+    const big = a.boss || a.elite;
+    if (a.barT > 0 || big) {
+      plates(); const PL = G._plates;
+      const w = big ? clamp(a.w * 1.1, 44, 150) : clamp(a.w * 0.85, 40, 110), f = clamp(a.hp / a.maxHp, 0, 1), x = b.x - w / 2; let y = top - 8;
+      for (let k = 0; k < 4 && plateHit(PL, b.x, y + 2.5, w + 3, 8); k++) y -= 11;
+      PL.push([b.x, y + 2.5, w + 3, 8]);
       rd.rect(x - 1.5, y - 1.5, w + 3, 8, [0, 0, 0, 0.75]); rd.rect(x, y, w * f, 5, a.elite ? [1, 0.72, 0.15, 1] : [0.86, 0.14, 0.12, 1]);
-      if ((G.settings.names || a.elite) && !(a.boss && G.bossFight)) T.draw(rd, T.tag('Lv.' + a.lvl + ' ' + a.name, a.elite ? '#ffc04a' : a.lvl > G.player.lvl + 4 ? '#ff7a6a' : '#e8e0d0'), b.x, y - 26, Math.min(1, a.barT + (a.elite ? 1 : 0)));
+      let ptop = y - 2; const n = big ? 1 : NAMED.get(a);
+      if (n && (G.settings.names || a.elite) && !(a.boss && G.bossFight)) {
+        const e = T.tag('Lv.' + a.lvl + ' ' + a.name + (n > 1 ? '  x' + n : ''), a.elite ? '#ffc04a' : a.lvl > G.player.lvl + 4 ? '#ff7a6a' : '#e8e0d0');
+        if (e) { let ty = y - 4 - e.h; for (let k = 0; k < 4 && plateHit(PL, b.x, ty + e.h / 2, e.w, e.h); k++) ty -= e.h + 2; PL.push([b.x, ty + e.h / 2, e.w, e.h]); T.draw(rd, e, b.x, ty, Math.min(1, a.barT + (big ? 1 : 0))); ptop = ty; }
+      }
+      a._plateTop = ptop; a._plateAt = G.time;
     }
   } else if (a.kind === 'hero') {
     const col = a.isPlayer ? '#ffe9a0' : a.inParty ? '#9fd0ff' : a.team === 2 ? '#ff8a7a' : a.fake && a.fake.bad ? '#e8d0d0' : '#ffffff';

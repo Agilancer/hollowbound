@@ -20,6 +20,7 @@ import { asset } from '../core/paths.js';
 import { loadGLB, Poser } from './glb.js';
 import { meshModel } from './meshes3d.js';
 import { SHAPES } from './fx.js';
+import { pixelShapes } from './light.js';
 
 const BASE = asset('models/beasts/');
 const models = new Map(), skins = new Map();
@@ -144,8 +145,9 @@ export function drawBeast(rd, id, x, y, o = NOPTS) {
   if (!r) { m3.unreserve(n); return false; }
   const s = 1 / res, wx = Math.round(x * res) * s - ox * s, wy = Math.round(y * res) * s - oy * s, a = o.alpha ?? 1, lit = o.lit;
   if (o.ring && a > 0.05 && !o.add) {            // the game's outline: the cell as a flat silhouette, nudged eight ways behind it
-    RING[3] = a >= 0.99 ? 0.95 : a * a * a * 0.45; RINGF[0] = o.ring[0]; RINGF[1] = o.ring[1]; RINGF[2] = o.ring[2];
-    for (let i = 0; i < 8; i++) rd.quad(r, wx + OX[i] * 1.6, wy + OY[i] * 1.6, w * s, h * s, RING, RINGF, 0);
+    if (o.rim && a >= 0.99) { RING[3] = (o.rimA ?? 0.5) * 0.55; RINGF[0] = o.rim[0]; RINGF[1] = o.rim[1]; RINGF[2] = o.rim[2]; for (let i = 0; i < 8; i++) rd.quad(r, wx + OX[i] * 2.1, wy + OY[i] * 2.1, w * s, h * s, RING, RINGF, 0); }
+    RING[3] = a >= 0.99 ? 0.9 : a * a * a * 0.45; RINGF[0] = o.ring[0]; RINGF[1] = o.ring[1]; RINGF[2] = o.ring[2];
+    for (let i = 0; i < 8; i++) rd.quad(r, wx + OX[i], wy + OY[i], w * s, h * s, RING, RINGF, 0);
   }
   TINT[0] = lit ? lit[0] : 1; TINT[1] = lit ? lit[1] : 1; TINT[2] = lit ? lit[2] : 1; TINT[3] = a;
   rd.quad(r, wx, wy, w * s, h * s, TINT, o.flash || null, o.add ? (o.add === true ? 1 : o.add) : 0);
@@ -226,7 +228,24 @@ export function lookOfSummon(a) {
 
 // ------------------------------------------------------------------ the clip state machine
 const LAY = [{}, {}, {}, {}], OPT = { layers: null, at: null, points: null }, FLASH = [1, 1, 1, 0];
-const OUT_GREEN = [0.25, 1, 0.35], OUT_BLUE = [0.3, 0.6, 1], OUT_RED = [1, 0.18, 0.15];
+const OUT_GREEN = [0.25, 1, 0.35], OUT_BLUE = [0.3, 0.6, 1], OUT_RED = [1, 0.18, 0.15], OUT_GREY = [0.62, 0.6, 0.58], OUT_GOLD = [1, 0.78, 0.25];
+const INK = [0.05, 0.04, 0.07], OUTL = { ink: [0, 0, 0], rim: null, rimA: 0 };
+/**
+ * An actor's outline (the game's Outlines setting), for painted sprites and 3D cells alike: `ink`, a dark line like the
+ * art's own with a little of the side's colour in it (red foes, green yours, blue others, gold elites, grey the harmless),
+ * and for the few that matter `rim` + `rimA`: the bright colour as a faint second line (you, your target, elites and
+ * bosses, a duel foe, a monster winding up a blow). The returned record is reused: read it at once.
+ */
+export function outlineOf(a) {
+  const P = G.player, O = OUTL; let c, rim = 0, mix = 0.3;
+  if (a.kind === 'mob') {
+    if (a.boss || a.elite) { c = OUT_GOLD; rim = 0.5; mix = 0.45; }
+    else { c = P && a.lvl < P.lvl - 6 ? OUT_GREY : OUT_RED; if (P && P.target === a) rim = 0.5; if (a.windup > 0) rim = 0.8; }
+  } else { const own = a.owner || a; c = a.team === 2 ? OUT_RED : own.isPlayer ? OUT_GREEN : OUT_BLUE; if (a.kind === 'hero') rim = a.team === 2 ? 0.5 : a.isPlayer ? 0.3 : 0; }
+  for (let i = 0; i < 3; i++) O.ink[i] = INK[i] + (c[i] - INK[i]) * mix;
+  O.rim = rim > 0 ? c : null; O.rimA = rim;
+  return O;
+}
 /**
  * Advance a beast's state S by what its body is doing, and draw it. I: { x, y, face, moving, speedK, atk (a rising
  * counter or level: an attack starts when it jumps), hp, maxHp, dead, deadT, born (seconds alive), alpha, lit, flash,
@@ -269,7 +288,7 @@ function drawLook(rd, L, S, I) {
   if (L.halo && alpha > 0.05) { const g = L.halo, r = k * 2.6; rd.quad(SHAPES.glow, x - r, y - r, r * 2, r * 2, [g[0], g[1], g[2], g[3] * alpha], null, 1); }
   OPT.layers = LAY; OPT.nLayers = n; OPT.k = k; OPT.face = S.face; OPT.quarter = L.quarter; OPT.tilt = L.tilt; OPT.pitch = pitch; OPT.roll = roll;
   OPT.skin = L.skin; OPT.eskin = L.eskin; OPT.bones = L.bones; OPT.hide = L.hide; OPT.ember = ember; OPT.light = L.light; OPT.tint = I.frozen ? FROZEN : L.tint; OPT.hue = L.hue; OPT.sat = L.sat; OPT.val = L.val;
-  OPT.glow = null; OPT.lit = I.lit; OPT.alpha = alpha; OPT.ring = I.ring; OPT.points = L.points; OPT.at = S.at; OPT.flash = null;
+  OPT.glow = null; OPT.lit = I.lit; OPT.alpha = alpha; OPT.ring = I.ring; OPT.rim = I.rim; OPT.rimA = I.rimA; OPT.points = L.points; OPT.at = S.at; OPT.flash = null;
   if (I.flash > 0) { const c = I.flashCol; FLASH[0] = c ? c[0] : 1; FLASH[1] = c ? c[1] : 1; FLASH[2] = c ? c[2] : 1; FLASH[3] = Math.min(c ? 0.5 : 0.8, I.flash * (c ? 1.1 : 1.9)); OPT.flash = FLASH; }
   const ok = drawBeast(rd, L.model, x, y, OPT);
   S.ok = ok; S.x = x; S.y = y; S.k = k;
@@ -284,25 +303,26 @@ export function drawBeastActor(rd, a, light) {
   const S = a._b3 || (a._b3 = {}), b = a.body, P = G.player;
   const I = IN; I.x = b.x; I.y = b.y; I.face = b.face; I.moving = Math.abs(b.vx) > 20 || (b.fly && Math.abs(b.vy) > 30); I.atk = a.lunge; I.hp = a.hp; I.maxHp = a.maxHp; I.dead = a.dead; I.deadT = a.deadT;
   I.born = S.age = (S.age || 0) + Math.min(0.1, G.time - (S.last ?? G.time)); I.alpha = a.alpha; I.lit = light; I.flash = a.flash; I.flashCol = a.flashCol; I.scale = a.scale || 1; I.frozen = a.status.freeze > 0;
-  I.ring = G.settings.outlines && !a.dead ? (a.team === 2 ? OUT_RED : a.owner && a.owner.isPlayer ? OUT_GREEN : OUT_BLUE) : null;
+  I.ring = null; I.rim = null; if (G.settings.outlines && !a.dead) { const O = outlineOf(a); I.ring = RINK; RINK[0] = O.ink[0]; RINK[1] = O.ink[1]; RINK[2] = O.ink[2]; I.rim = O.rim; I.rimA = O.rimA; }
   if (L.fly) {                                 // fliers of one owner hold a loose formation instead of piling onto one spot
     let i = 0; if (a.owner) for (const s of a.owner.summons) if (s !== a && !s.dead && s.uid < a.uid && s._look && s._look.fly) i++;
     const f = FORM[i % FORM.length], kk = 0.75 + L.k / 280, dt = Math.min(0.1, G.time - (S.last ?? G.time)), q = Math.min(1, dt * 3);
     S.fx = (S.fx ?? f[0] * kk) + (f[0] * kk - (S.fx ?? f[0] * kk)) * q; S.fy = (S.fy ?? f[1] * kk) + (f[1] * kk - (S.fy ?? f[1] * kk)) * q;
     I.x += S.fx; I.y += S.fy - (L.k > 120 ? (L.k - 120) * 0.35 : 0);
   }
-  if (b.fly && L.shadow && !a.dead && S.ok) groundShadow(rd, I.x, b.y, L.shadow * (a.scale || 1), a.alpha);
+  if (b.fly && L.shadow && !a.dead && S.ok) groundShadow(rd, I.x, Math.min(I.y, b.y), L.shadow * (a.scale || 1), a.alpha);      // (under where it is drawn: the formation lifts it clear of the ground its body may skim)
   if (!drawLook(rd, L, S, I)) return false;
   a._top = S.y - (L.top || 60) * (S.k / L.k) - 6;
   return true;
 }
-const IN = {}, FORM = [[0, 0], [-72, -46], [78, -70], [-128, -6], [136, -30], [8, -112], [-176, -66], [184, -92]];
+const RINK = [0, 0, 0], IN = {}, FORM = [[0, 0], [-72, -46], [78, -70], [-128, -6], [136, -30], [8, -112], [-176, -66], [184, -92]];
 function groundShadow(rd, x, y, w, alpha) {
   const geo = G.map && G.map.geo; if (!geo) return;
   let gy = null; for (const p of geo.plats) if (x >= p.x1 && x <= p.x2 && p.y >= y - 4 && (gy == null || p.y < gy)) gy = p.y;
   if (gy == null) return;
-  const d = Math.min(1, (gy - y) / 320), ww = w * (1 - d * 0.45);
-  rd.quad(SHAPES.shadow, x - ww / 2, gy - ww * 0.11, ww, ww * 0.26, [1, 1, 1, alpha * (0.75 - d * 0.5)]);
+  // the same hard two-tone ellipse the walkers stand on (gfx/light.js pixelShapes), smaller and fainter the higher it flies
+  const d = Math.min(1, (gy - y) / 320), ww = w * 1.25 * (1 - d * 0.4), hh = Math.max(8, ww * 0.22);
+  rd.quad(pixelShapes().shadow, x - ww / 2, gy + 1 - hh / 2, ww, hh, [1, 1, 1, alpha * (1 - d * 0.5)]);
 }
 /** Where a bone named in the look's `points` was last drawn: [x, y] in the world, or null (not drawn in 3D yet). */
 export function beastPoint(a, name) {
@@ -336,7 +356,7 @@ export function drawBeastPet(rd, h, light) {
   const p = h.pet, L = p.look3d; if (!L) return false;
   const S = p._b3 || (p._b3 = {}), I = IN;
   I.x = p.x - (h.face < 0 ? -1 : 1) * (L.back || 0); I.y = p.y - (p.hop || 0); I.face = p.face;      // (a model is wider than the sprite it replaces: a step further behind its owner) I.moving = Math.abs(p.x - (S.px ?? p.x)) > 0.2; S.px = p.x; I.atk = 0; I.hp = 1; I.maxHp = 1; I.dead = false; I.deadT = 0; I.born = 9; I.alpha = h.alpha; I.lit = light;
-  I.flash = 0; I.flashCol = null; I.scale = 1; I.frozen = false; I.ring = null;
+  I.flash = 0; I.flashCol = null; I.scale = 1; I.frozen = false; I.ring = null; I.rim = null;
   if (L.shadow && S.ok) rd.quad(SHAPES.shadow, p.x - L.shadow / 2, p.y - 3, L.shadow, L.shadow * 0.26, [1, 1, 1, 0.45 * h.alpha]);
   return drawLook(rd, L, S, I);
 }
@@ -355,7 +375,7 @@ export function drawDkWings(rd, x, y, o) {
   if (o.flap > 0.02) { if (L[1].w > 0.5) L[0].clip = L[1].clip; L[1].clip = o.flapClip || 'flap'; L[1].t = o.flapT ?? t * 1.3; L[1].w = Math.min(1, o.flap); }
   if (L[1].w <= 0.001) n = 1;
   WING.nLayers = n; WING.k = o.k ?? 56 + 26 * open; WING.face = o.face < 0 ? -1 : 1; WING.quarter = o.quarter ?? 1.0; WING.tilt = o.tilt ?? 0.12; WING.lit = o.lit; WING.alpha = o.alpha; WING.ember = o.ember ?? 0.15 + 0.5 * open;
-  WING.light = o.light ?? 1.1; WING.tint = o.tint; WING.ring = o.ring; WING.add = o.add; WING.flash = o.flash;
+  WING.light = o.light ?? 1.1; WING.tint = o.tint; WING.ring = o.ring; WING.rim = o.rim; WING.rimA = o.rimA; WING.add = o.add; WING.flash = o.flash;
   return drawBeast(rd, 'dkwings', x, y, WING);
 }
 /**
@@ -402,6 +422,6 @@ export function drawHeroBack(rd, a, light, lift = 0) {
   const W = WSTATE, f = b.face < 0 ? -1 : 1;
   W.face = f; W.open = S.open; W.t = S.t; W.flap = S.flap * 0.9; W.flapClip = air && !form ? 'dash' : 'flap'; W.flapT = S.t * 1.3; W.k = (56 + 26 * S.open) * (a.scale || 1); W.lit = light; W.alpha = a.alpha;
   W.ember = 0.15 + (form ? 1.6 : 0.5 * S.open) + 1.4 * heat * heat;
-  W.ring = G.settings.outlines ? (a.team === 2 ? OUT_RED : a.isPlayer ? OUT_GREEN : OUT_BLUE) : null;
+  W.ring = null; W.rim = null; if (G.settings.outlines) { const O = outlineOf(a); W.ring = RINK; RINK[0] = O.ink[0]; RINK[1] = O.ink[1]; RINK[2] = O.ink[2]; W.rim = O.rim; W.rimA = O.rimA; }
   return drawDkWings(rd, b.x - f * 5, b.y - 58 * (a.scale || 1) - lift, W);
 }

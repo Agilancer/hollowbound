@@ -11,6 +11,9 @@ import { cast, ready, reach, costOf } from './skillrun.js';
 import { sigAllows, sigWants } from './sigs.js';
 import { dropTo, STAIR } from './body.js';
 import { encounterFor, planFor, focusFor, stepOk } from './raid.js';
+import { fxFoe } from '../gfx/spellfx/spellfx.js';
+// a monster's move asks the spell effects for its look (gfx/spellfx/foe.js); the plain picture when they are off
+const foeFx = (kind, m, o) => { if (!fxFoe(kind, m, o)) flashFx(o); };
 
 // ------------------------------------------------------------------ monsters
 const AGGRESSIVE = new Set(['brute', 'charger', 'exploder', 'swarm', 'boss', 'nova']);
@@ -29,10 +32,25 @@ export function tickMob(m, dt) {
   const casting = m.boss ? encounterFor(m).tick(dt, tg) : false;          // a boss runs its encounter script (game/raid.js)
   if (st.fear > 0 && tg) move = tg.x > m.x ? -1 : 1;
   else if (tg) {
-    const dx = tg.x - m.x, adx = Math.abs(dx), dy = tg.cy - m.cy, keep = m.rangedAtk ? 330 : m.w * 0.5 + 34;
+    const dx = tg.x - m.x, adx = Math.abs(dx), dy = tg.cy - m.cy; let keep = m.rangedAtk ? 330 : m.w * 0.5 + 34;
     const samePlat = b.fly || !b.plat || (tg.body.plat === b.plat) || Math.abs(tg.y - m.y) < 40;
+    // personal space: attackers take places round their quarry on both sides, a second rank waits a step behind and
+    // comes in for its blow; shooters each hold a distance of their own (slotOf, below)
+    let slotted = false;
+    if (!m.boss) {
+      slotOf(m, tg, dt); const ring = m.slotRing || 0;
+      if (m.rangedAtk) keep = 250 + ring * 85;
+      else if (samePlat && adx < 700) {
+        let d = keep + ring * clamp(m.w, 60, 120); const reachM = m.w * 0.5 + 58 + (m.def.reach || 0);
+        if (ring > 0 && (m.atkT <= 0.3 || m.windup > 0)) d = Math.min(d, reachM - 10);
+        let side = m.slotSide, tx = tg.x + side * d; const p = b.plat;
+        if (p && (tx < p.x1 + 16 || tx > p.x2 - 16)) { const ox = tg.x - side * d; if (ox > p.x1 + 16 && ox < p.x2 - 16 && ring === 0) { tx = ox; m.slotSide = -side; } else tx = clamp(tx, p.x1 + 16, p.x2 - 16); }
+        slotted = true; if (Math.abs(tx - m.x) > 14) move = Math.sign(tx - m.x); else b.face = dx >= 0 ? 1 : -1;
+      }
+    }
+    if (slotted) { /* walking to its place */ } else
     if (adx > keep + 12) move = Math.sign(dx); else if (m.rangedAtk && adx < keep - 120 && samePlat) move = -Math.sign(dx); else b.face = dx >= 0 ? 1 : -1;
-    if (b.fly) { want.up = dy < -24; want.down = dy > 24; }
+    if (b.fly) { const alt = ((m.uid % 3) - 1) * 28; want.up = dy + alt < -24; want.down = dy + alt > 24; }      // (fliers come in at three heights)
     // the way to the quarry: along its own foothold and the ones that join it (terraces, stairs); across to another
     // foothold by the platform graph (hops, drops, stairs, never a rope); where there is no way it holds back from the
     // edge (each at its own distance: no pile at the ledge's end) until the leap below takes it over
@@ -60,7 +78,7 @@ export function tickMob(m, dt) {
     if (!m.raid && (!b.fly && tg.body.plat && b.plat && tg.body.plat !== b.plat && Math.abs(tg.y - m.y) > 60 && !m.rangedAtk || (G.map.instance && adx > 1200))) { m.unreach = (m.unreach || 0) + dt; if (m.unreach > (G.map.instance ? 5 : 9) && tg.body.plat) { m.unreach = 0; const p = tg.body.plat, nx = clamp(tg.x + (m.x > tg.x ? 1 : -1) * rnd(110, 200), p.x1 + 20, p.x2 - 20); G.parts.burst(m.x, m.cy, 10, { shape: 'smoke', speed: 80, life: 0.6, size: 40, size2: 80, col: [0.2, 0.15, 0.2], add: 0, a: 0.6 }); b.x = nx; b.y = p.y; b.plat = p; b.vx = b.vy = 0; m.spawnT = 0.3; m.atkT = Math.max(m.atkT, 0.8); } } else m.unreach = 0;
   } else {
     // idle wander: every ~1.6s pick stand / left / right; turn at the edge of the foothold
-    m.thinkT -= dt;
+    m.thinkT -= dt; m.slotSide = 0; m.slotRing = 0;
     if (m.thinkT <= 0) {
       // mostly on the move: a stroll of a few seconds one way, a short pause, then on again
       m.thinkT = rnd(1.4, 4.2); m.move = pick([0, -1, 1, -1, 1, m.move || 1]);
@@ -79,6 +97,7 @@ export function tickMob(m, dt) {
   const walk = tg ? 1 : 0.45;
   b.speed = m.stats.speed * walk * (st.slow > 0 ? 0.55 : 1) * (st.fear > 0 ? 1.3 : 1);
   b.step(geo, dt, move, want);
+  if (!m.boss && !(m.busyT > 0) && !(m.windup > 0) && (b.plat || b.fly)) separate(m, dt);
   // touch: brushing against a monster hurts (the hop and the blink of invulnerability follow)
   if (!m.dead && st.stun <= 0 && st.freeze <= 0) {
     for (const h of G.heroes) {
@@ -87,12 +106,44 @@ export function tickMob(m, dt) {
     }
   }
 }
+/** A monster's place round its quarry: m.slotSide (-1 left of it, 1 right) and m.slotRing (0 = at arm's length, 1.. = the
+ *  ranks behind; for shooters: its turn in the line of distances). Looked at again a few times a second; places stick. */
+function slotOf(m, tg, dt) {
+  m.slotT = (m.slotT || 0) - dt;
+  if (m.slotT > 0 && m.slotTg === tg && m.slotSide) return;
+  m.slotT = 0.3 + (m.uid % 5) * 0.03;
+  const fresh = m.slotTg !== tg || !m.slotSide, my = fresh ? (m.x >= tg.x ? 1 : -1) : m.slotSide, d0 = Math.abs(m.x - tg.x), r0 = fresh ? 99 : m.slotRing; m.slotTg = tg;
+  let ring = 0, same = 1, other = 0;
+  for (const o of G.actors) {
+    if (o === m || o.kind !== 'mob' || o.dead || o.aggro !== tg || o.rangedAtk !== m.rangedAtk || (Math.abs(o.y - m.y) > 70 && !(o.body.fly && m.body.fly))) continue;
+    const set = o.slotTg === tg && o.slotSide, os = set ? o.slotSide : (o.x >= tg.x ? 1 : -1), or = o.boss ? -1 : set ? o.slotRing : 99, od = Math.abs(o.x - tg.x);
+    const ahead = or < r0 || (or === r0 && (od < d0 - 4 || (Math.abs(od - d0) <= 4 && o.uid < m.uid)));
+    if (m.rangedAtk) { if (ahead) ring++; continue; }
+    if (os === my) { same++; if (ahead) ring++; } else other++;
+  }
+  let side = my;
+  if (!m.rangedAtk && ring === same - 1 && same >= other + 2) { side = -my; ring = other; }      // the odd one out goes round to the open side
+  m.slotSide = side; m.slotRing = Math.min(ring, 3);
+}
+/** Same-side monsters on one level never stand in one another: a soft push apart along the foothold. */
+function separate(m, dt) {
+  const b = m.body; let push = 0;
+  for (const o of G.actors) {
+    if (o === m || o.kind !== 'mob' || o.dead || o.team !== m.team) continue;
+    const dy = o.y - m.y; if (dy > 60 || dy < -60) continue;
+    const dx = m.x - o.x, ad = dx < 0 ? -dx : dx, sep = (m.w + o.w) * 0.45; if (ad >= sep) continue;
+    push += (ad < 0.5 ? (m.uid > o.uid ? 1 : -1) : dx > 0 ? 1 : -1) * (1 - ad / sep) * (o.boss ? 2 : 1);
+  }
+  if (!push) return;
+  const nx = b.x + clamp(push, -1, 1) * 130 * dt, p = b.plat;
+  if (p ? nx > p.x1 + 10 && nx < p.x2 - 10 : nx > 40 && nx < G.map.geo.w - 40) b.x = nx;
+}
 function attack(m, tg, dt, adx, dy) {
   if (m.windup > 0) { m.windup -= dt; if (m.windup <= 0 && m.pending) { const f = m.pending; m.pending = null; if (!m.dead && m.status.stun <= 0 && m.status.freeze <= 0) { try { f(); } catch (e) { console.error('mob move failed', m.def && m.def.id, e); } } } return; }
   if (m.boss) return;                                              // the encounter (raid.js) swings for bosses
   m.atkT -= dt; if (m.atkT > 0 || m.status.stun > 0 || m.status.freeze > 0) return;
-  const el = m.el, dmg = () => ({ amount: m.dmg * rnd(0.85, 1.15) * (m.status.weaken > 0 ? 0.7 : 1), crit: false });
-  const tele = (t, f) => { m.windup = t; m.pending = f; m.flash = 0.6; m.flashCol = [1, 0.92, 0.6]; m.squash = -0.1; m.castT = 1; if (m.boss || m.elite) { const d = { t: 0, danger: { x: m.x, y: m.cy, r: m.w * 0.5 + 190 }, upd(dt) { this.t += dt; if (this.t >= t || m.dead) { this.danger = null; return false; } return true; }, draw() {} }; G.effects.push(d); } };
+  const el = m.el, kn = m.def.knight && !G.map.instance ? 1.8 : 1, dmg = () => ({ amount: m.dmg * kn * rnd(0.85, 1.15) * (m.status.weaken > 0 ? 0.7 : 1), crit: false });
+  const tele = (t, f) => { m.windup = t; m.pending = f; m.flash = 0.6; m.flashCol = [1, 0.92, 0.6]; m.squash = -0.1; m.castT = 1; fxFoe('windup', m, { t, name: m.ai }); if (m.boss || m.elite) { const d = { t: 0, danger: { x: m.x, y: m.cy, r: m.w * 0.5 + 190 }, upd(dt) { this.t += dt; if (this.t >= t || m.dead) { this.danger = null; return false; } return true; }, draw() {} }; G.effects.push(d); } };
   const reachM = m.w * 0.5 + 58 + (m.def.reach || 0);              // (a polearm's plain blow lands from further off)
   if (m.ai === 'ranged' || m.ai === 'beamer') {
     if (adx < 560 && Math.abs(dy) < 150) { m.atkT = rnd(1.8, 3); tele(0.35, () => { m.lunge = 0.8; const a = Math.atan2(tg.cy - m.cy, tg.x - m.x), sp = 430; spawnProj({ owner: m, x: m.x + m.face * 20, y: m.cy, vx: Math.cos(a) * sp, vy: Math.sin(a) * sp, dmg, el, fx: el === 'phys' ? 'arrow' : 'orb', hopts: { kb: 0.6 }, range: 640 }); sfxAt('shoot', m, 0.4); }); }
@@ -117,17 +168,20 @@ const MOVESETS = {
 };
 export function movesOf(m) { if (m.moves) return m.moves; if (m.def.moves) return (m.moves = m.def.moves);      // a creature with a kit of its own (the Hulking Castle Knights: its weapon's two moves)
   const set = MOVESETS[m.ai] || MOVESETS.melee, h = hashId(m.def.id); const a = set[h % set.length]; let b2 = set[(h >>> 8) % set.length]; if (b2 === a) b2 = set[(set.indexOf(a) + 1) % set.length]; return (m.moves = [a, b2]); }
-const mark = (m, x, y, r, t) => { const d = { t: 0, danger: { x, y, r }, upd(dt) { this.t += dt; if (this.t >= t || m.dead) { this.danger = null; return false; } return true; }, draw(rd) { const u = this.t / t, c = elemRgb(m.el); spr(rd, SHAPES.ring, x, y, r * 2 * (0.5 + 0.5 * u), 30, 0, [c[0], c[1], c[2], 0.3 + 0.5 * u], 1); } }; G.effects.push(d); };
+const mark = (m, x, y, r, t) => { const d = { t: 0, danger: { x, y, r }, upd(dt) { this.t += dt; if (this.t >= t || m.dead) { this.danger = null; return false; } return true; }, draw(rd) { if (this.fx) return; const u = this.t / t, c = elemRgb(m.el); spr(rd, SHAPES.ring, x, y, r * 2 * (0.5 + 0.5 * u), 30, 0, [c[0], c[1], c[2], 0.3 + 0.5 * u], 1); } }; d.fx = fxFoe('mark', m, { x, y, r, t, d }); G.effects.push(d); };
 // a straight warning along the floor: a thrust, a charge, a hook's reach (danger: false for one no step aside answers)
-const lane = (m, x1, x2, y, t, danger = true) => { const lo = Math.min(x1, x2), hi = Math.max(x1, x2), d = { t: 0, danger: danger ? { x: (lo + hi) / 2, y, r: (hi - lo) / 2 + 20 } : null, upd(dt) { this.t += dt; if (this.t >= t || m.dead) { this.danger = null; return false; } return true; }, draw(rd) { const u = this.t / t, c = elemRgb(m.el === 'phys' ? 'fire' : m.el); rd.rect(lo, y - 16, hi - lo, 16, [c[0], c[1], c[2], 0.1 + 0.22 * u], 1); rd.rect(lo, y - 3, hi - lo, 4, [c[0], c[1], c[2], 0.45 + 0.45 * u], 1); rd.rect(lo, y - 16, (hi - lo) * u, 2, [c[0], c[1], c[2], 0.7], 1); } }; G.effects.push(d); };
+const lane = (m, x1, x2, y, t, danger = true) => { const lo = Math.min(x1, x2), hi = Math.max(x1, x2), d = { t: 0, danger: danger ? { x: (lo + hi) / 2, y, r: (hi - lo) / 2 + 20 } : null, upd(dt) { this.t += dt; if (this.t >= t || m.dead) { this.danger = null; return false; } return true; }, draw(rd) { if (this.fx) return; const u = this.t / t, c = elemRgb(m.el === 'phys' ? 'fire' : m.el); rd.rect(lo, y - 16, hi - lo, 16, [c[0], c[1], c[2], 0.1 + 0.22 * u], 1); rd.rect(lo, y - 3, hi - lo, 4, [c[0], c[1], c[2], 0.45 + 0.45 * u], 1); rd.rect(lo, y - 16, (hi - lo) * u, 2, [c[0], c[1], c[2], 0.7], 1); } }; d.fx = fxFoe('lane', m, { lo, hi, y, t, d, f: Math.sign(x2 - x1) || 1 }); G.effects.push(d); };
 function special(m, tg, dt, adx, dy) {
   if (m.boss || m.windup > 0 || m.busyT > 0) { if (m.busyT > 0) m.busyT -= dt; return m.busyT > 0; }
   m.spT = (m.spT ?? rnd(2.5, 6)) - dt; if (m.spT > 0 || m.status.stun > 0 || m.status.freeze > 0 || Math.abs(dy) > 170 || adx > 560) return false;
   const mv = movesOf(m), name = mv[(m.spN = (m.spN || 0) + 1) % 2], el = m.el, b = m.body, f = Math.sign(tg.x - m.x) || 1, geo = G.map.geo;
   const D = (k = 1) => () => ({ amount: m.dmg * k * rnd(0.85, 1.15) * (m.status.weaken > 0 ? 0.7 : 1), crit: false });
-  const wind = (t, fn) => { m.windup = t; m.pending = fn; m.flash = 0.7; m.flashCol = elemRgb(el === 'phys' ? 'fire' : el); m.castT = 1; };
+  const wind = (t, fn) => { m.windup = t; m.pending = fn; m.flash = 0.7; m.flashCol = elemRgb(el === 'phys' ? 'fire' : el); m.castT = 1; fxFoe('windup', m, { t, name, special: true }); };
   const gy = (x) => { const p = dropTo(geo, x, tg.y - 60); return p ? p.y : tg.y; };
-  m.spT = rnd(5, 9) * (m.elite ? 0.7 : 1); b.face = f;
+  // a Hulking Knight in the open field hits like its size: its weapon's moves are worth stepping out of (harder, and never
+  // less than a share of the life of whoever stood in them, whatever the armour); dungeon and boss knights have their own numbers
+  const KN = m.def.knight && !G.map.instance ? 2.4 : 1, fl = (s) => (KN > 1 ? s : 0);
+  m.spT = rnd(5, 9) * (m.elite ? 0.7 : 1) * (m.def.knight && !G.map.instance ? 0.75 : 1); b.face = f;
   switch (name) {
     case 'pounce': if (adx < 90 || adx > 420 || !b.plat) return (m.spT = 1, false);
       wind(0.35, () => { b.plat = null; b.vy = -560; b.vx = clamp((tg.x - m.x) / 0.42, -900, 900); m.lunge = 1; m.busyT = 0.5; let t = 0; G.effects.push({ upd(d) { t += d; if (m.dead) return false; if (t > 0.12 && b.plat) { b.vx = 0; m.squash = -0.25; blast({ owner: m, x: m.x, y: m.y - 30, r: 85, dmg: D(1.2), el: 'phys', hopts: { kb: 1.1 } }); return false; } return t < 1.4; }, draw() {} }); }); return true;
@@ -137,14 +191,14 @@ function special(m, tg, dt, adx, dy) {
     case 'spikes': if (adx > 480) return (m.spT = 1, false);
       { const x0 = m.x; for (let i = 1; i <= 7; i++) mark(m, x0 + f * i * 60, m.y - 4, 34, 0.55 + i * 0.07); wind(0.5, () => { let i = 0, t = 0; G.effects.push({ upd(d) { t += d; while (t > 0.07 && i < 7) { t -= 0.07; i++; const x = x0 + f * i * 60; blast({ owner: m, x, y: gy(x) - 34, r: 40, ry: 70, dmg: D(1.1), el, hopts: { kb: 0.7 }, pillar: true, quiet: i % 2 === 0 }); for (let k = 0; k < 3; k++) G.parts.add({ shape: 'shard', x: x + rnd(-14, 14), y: gy(x), vy: -rnd(260, 520), g: 1500, life: 0.5, size: rnd(12, 22), col: elemCore(el), add: 0.3 }); } return i < 7 && !m.dead; }, draw() {} }); }); return true; }
     case 'whirl': if (adx > 150) return (m.spT = 1, false);
-      wind(0.3, () => { m.busyT = 1.1; let t = 0, tk = 0; G.effects.push({ upd(d) { t += d; tk -= d; m.spin = 1; b.vx = f * 90; if (tk <= 0) { tk += 0.22; for (const h of G.heroes) if (!h.dead && h.team !== m.team && Math.abs(h.x - m.x) < m.w * 0.5 + 80 && Math.abs(h.cy - m.cy) < 100) hit(m, h, m.dmg * 0.6, { el: 'phys', kb: 0.5 }); flashFx({ shape: 'slash', follow: m, ox: 0, oy: 0, w: m.w + 150, h: m.h * 0.8, flip: (t * 9 | 0) % 2 === 0, col: [1, 0.85, 0.7], dur: 0.18, a: 0.6 }); } return t < 1.1 && !m.dead; }, draw() {} }); }); return true;
+      wind(0.3, () => { m.busyT = 1.1; let t = 0, tk = 0; G.effects.push({ upd(d) { t += d; tk -= d; m.spin = 1; b.vx = f * 90; if (tk <= 0) { tk += 0.22; for (const h of G.heroes) if (!h.dead && h.team !== m.team && Math.abs(h.x - m.x) < m.w * 0.5 + 80 && Math.abs(h.cy - m.cy) < 100) hit(m, h, m.dmg * 0.6, { el: 'phys', kb: 0.5 }); foeFx('swing', m, { kind: 'whirl', shape: 'slash', follow: m, ox: 0, oy: 0, w: m.w + 150, h: m.h * 0.8, flip: (t * 9 | 0) % 2 === 0, col: [1, 0.85, 0.7], dur: 0.18, a: 0.6 }); } return t < 1.1 && !m.dead; }, draw() {} }); }); return true;
     case 'cleave': if (adx > 170) return (m.spT = 1, false);
-      mark(m, m.x + f * 80, m.y - 4, 130, 0.5); wind(0.5, () => { m.lunge = 1; for (const h of G.heroes) if (!h.dead && h.team !== m.team && (h.x - m.x) * f > -30 && Math.abs(h.x - m.x) < m.w * 0.5 + 150 && Math.abs(h.cy - m.cy) < 120) hit(m, h, m.dmg * 1.6, { el: 'phys', kb: 1.5, bleed: true }); flashFx({ shape: 'slash', follow: m, ox: f * (m.w * 0.5 + 40), oy: 0, w: m.w + 190, h: m.h * 1.3, flip: f < 0, col: [1, 0.3, 0.25], dur: 0.2, grow: 0.2 }); }); return true;
-    case 'frenzy': m.buffT = 6; m.aura = [1, 0.2, 0.15]; m.stats.speed *= 1.45; m.frenzy = true; flashFx({ shape: 'ring', follow: m, ox: 0, oy: 0, w: 60, h: 60, col: [1, 0.2, 0.15], dur: 0.35, grow: 2.5 }); G.game.later(6, () => { if (m.frenzy) { m.frenzy = false; m.stats.speed /= 1.45; if (!m.elite) m.aura = null; } }); m.atkT = 0; return false;
+      mark(m, m.x + f * 80, m.y - 4, 130, 0.5); wind(0.5, () => { m.lunge = 1; for (const h of G.heroes) if (!h.dead && h.team !== m.team && (h.x - m.x) * f > -30 && Math.abs(h.x - m.x) < m.w * 0.5 + 150 && Math.abs(h.cy - m.cy) < 120) hit(m, h, m.dmg * 1.6, { el: 'phys', kb: 1.5, bleed: true }); foeFx('swing', m, { kind: 'cleave', shape: 'slash', follow: m, ox: f * (m.w * 0.5 + 40), oy: 0, w: m.w + 190, h: m.h * 1.3, flip: f < 0, col: [1, 0.3, 0.25], dur: 0.2, grow: 0.2 }); }); return true;
+    case 'frenzy': m.buffT = 6; m.aura = [1, 0.2, 0.15]; m.stats.speed *= 1.45; m.frenzy = true; foeFx('frenzy', m, { shape: 'ring', follow: m, ox: 0, oy: 0, w: 60, h: 60, col: [1, 0.2, 0.15], dur: 0.35, grow: 2.5 }); G.game.later(6, () => { if (m.frenzy) { m.frenzy = false; m.stats.speed /= 1.45; if (!m.elite) m.aura = null; } }); m.atkT = 0; return false;
     case 'roar': if (adx > 260) return (m.spT = 1, false);
-      wind(0.45, () => { sfxAt('boss_roar', m, 0.35); flashFx({ shape: 'ring', follow: m, ox: 0, oy: 0, w: 80, h: 60, col: [0.9, 0.85, 0.7], dur: 0.45, grow: 5 }); for (const h of G.heroes) if (!h.dead && h.team !== m.team && Math.abs(h.x - m.x) < 280 && Math.abs(h.cy - m.cy) < 140) { h.status.slow = Math.max(h.status.slow, 2.5); h.status.weaken = Math.max(h.status.weaken, 4); h.body.vx = Math.sign(h.x - m.x) * 300; } for (const o of G.actors) if (o.kind === 'mob' && !o.dead && o !== m && Math.abs(o.x - m.x) < 420 && !o.aggro) { o.aggro = tg; o.aggroT = 10; } }); return true;
+      wind(0.45, () => { sfxAt('boss_roar', m, 0.35); foeFx('roar', m, { shape: 'ring', follow: m, ox: 0, oy: 0, w: 80, h: 60, col: [0.9, 0.85, 0.7], dur: 0.45, grow: 5 }); for (const h of G.heroes) if (!h.dead && h.team !== m.team && Math.abs(h.x - m.x) < 280 && Math.abs(h.cy - m.cy) < 140) { h.status.slow = Math.max(h.status.slow, 2.5); h.status.weaken = Math.max(h.status.weaken, 4); h.body.vx = Math.sign(h.x - m.x) * 300; } for (const o of G.actors) if (o.kind === 'mob' && !o.dead && o !== m && Math.abs(o.x - m.x) < 420 && !o.aggro) { o.aggro = tg; o.aggroT = 10; } }); return true;
     case 'vanish': if (!tg.body.plat) return (m.spT = 1, false);
-      wind(0.3, () => { const p = tg.body.plat || b.plat; if (!p) return; const nx = clamp(tg.x - tg.face * 70, p.x1 + 20, p.x2 - 20); G.parts.burst(m.x, m.cy, 12, { shape: 'smoke', speed: 90, life: 0.6, size: 36, size2: 80, col: [0.12, 0.1, 0.16], add: 0, a: 0.7 }); b.x = nx; b.y = p.y; b.plat = p; b.vx = b.vy = 0; b.face = tg.x > nx ? 1 : -1; m.spawnT = 0.25; m.atkT = 0.25; G.parts.burst(nx, p.y - m.h * 0.5, 12, { shape: 'smoke', speed: 90, life: 0.6, size: 36, size2: 80, col: [0.12, 0.1, 0.16], add: 0, a: 0.7 }); }); return true;
+      wind(0.3, () => { const p = tg.body.plat || b.plat; if (!p) return; const nx = clamp(tg.x - tg.face * 70, p.x1 + 20, p.x2 - 20); if (!fxFoe('vanish', m, { x: m.x, y: m.cy })) G.parts.burst(m.x, m.cy, 12, { shape: 'smoke', speed: 90, life: 0.6, size: 36, size2: 80, col: [0.12, 0.1, 0.16], add: 0, a: 0.7 }); b.x = nx; b.y = p.y; b.plat = p; b.vx = b.vy = 0; b.face = tg.x > nx ? 1 : -1; m.spawnT = 0.25; m.atkT = 0.25; if (!fxFoe('vanish', m, { x: nx, y: p.y - m.h * 0.5 })) G.parts.burst(nx, p.y - m.h * 0.5, 12, { shape: 'smoke', speed: 90, life: 0.6, size: 36, size2: 80, col: [0.12, 0.1, 0.16], add: 0, a: 0.7 }); }); return true;
     case 'volley': wind(0.45, () => { const base = Math.atan2(tg.cy - m.cy, tg.x - m.x); for (let i = -1; i <= 1; i++) spawnProj({ owner: m, x: m.x + f * 20, y: m.cy, vx: Math.cos(base + i * 0.16) * 470, vy: Math.sin(base + i * 0.16) * 470, dmg: D(0.7), el, fx: el === 'phys' ? 'arrow' : 'orb', hopts: { kb: 0.5 }, range: 680 }); sfxAt('shoot', m, 0.4); }); return true;
     case 'bombs': for (let i = 0; i < 3; i++) { const x = tg.x + (i - 1) * 110; mark(m, x, gy(x) - 4, 70, 0.95 + i * 0.12); }
       wind(0.3, () => { for (let i = 0; i < 3; i++) { const x = tg.x + (i - 1) * 110 + rnd(-20, 20), T = 0.65 + i * 0.12; spawnProj({ owner: m, x: m.x, y: m.cy - 20, vx: (x - m.x) / T, vy: -420, grav: 1300, dmg: D(1.1), el: el === 'phys' ? 'fire' : el, fx: 'bomb', hopts: { kb: 1 }, range: 2000, exp: 75 }); } }); return true;
@@ -152,7 +206,7 @@ function special(m, tg, dt, adx, dy) {
     case 'rain': { const cx = tg.x; mark(m, cx, gy(cx) - 4, 200, 1.5); wind(0.4, () => { for (let i = 0; i < 6; i++) { const x = cx + rnd(-180, 180); blast({ owner: m, x, y: gy(x) - 30, r: 58, dmg: D(0.9), el, hopts: { kb: 0.6 }, delay: 0.6 + i * 0.16, pillar: true, quiet: i % 2 === 1 }); } sfxAt('cast', m, 0.5); }); return true; }
     case 'orbs': wind(0.4, () => { for (let i = 0; i < 4; i++) { const a = -Math.PI / 2 + (i - 1.5) * 0.5; spawnProj({ owner: m, x: m.x, y: m.cy - 20, vx: Math.cos(a) * 240 + f * 120, vy: Math.sin(a) * 240, dmg: D(0.75), el, fx: 'orb', hopts: { kb: 0.5 }, range: 1200, home: true }); } sfxAt('cast_arcane', m, 0.4); }); return true;
     case 'snare': { const x = tg.x; mark(m, x, gy(x) - 4, 110, 0.8); wind(0.8, () => { zone({ owner: m, x, y: gy(x), rx: 110, ry: 80, dur: 4.5, tick: 0.6, dmg: D(0.3), el: el === 'phys' ? 'shadow' : el, hopts: { slow: 1.2 }, style: 'field' }); }); return true; }
-    case 'ward': m.inv = 2.2; m.aura = elemRgb(el); flashFx({ shape: 'ring', follow: m, ox: 0, oy: 0, w: m.w + 60, h: m.h + 40, col: elemRgb(el), dur: 2.2, grow: 0.15, a: 0.8 }); G.game.later(2.2, () => { if (!m.elite && !m.frenzy) m.aura = null; }); m.atkT = 0; return false;
+    case 'ward': m.inv = 2.2; m.aura = elemRgb(el); foeFx('ward', m, { shape: 'ring', follow: m, ox: 0, oy: 0, w: m.w + 60, h: m.h + 40, col: elemRgb(el), dur: 2.2, grow: 0.15, a: 0.8 }); G.game.later(2.2, () => { if (!m.elite && !m.frenzy) m.aura = null; }); m.atkT = 0; return false;
     case 'beam': if (Math.abs(dy) > 70) return (m.spT = 1, false);
       wind(0.7, () => { m.busyT = 1.0; beam({ owner: m, dur: 1.0, len: 430, thick: 22, dmg: D(0.35), el: el === 'phys' ? 'arcane' : el, hopts: {}, tick: 0.2, origin: () => [m.x + m.face * m.w * 0.4, m.cy - m.h * 0.15] }); }); return true;
     case 'boulder': wind(0.6, () => { const T = 0.8; mark(m, tg.x, gy(tg.x) - 4, 95, T); spawnProj({ owner: m, x: m.x, y: m.y - m.h, vx: (tg.x - m.x) / T, vy: -520, grav: 1300, dmg: D(1.6), el: 'phys', fx: 'rock', hopts: { kb: 1.4, stun: 0.6 }, range: 2200, exp: 95, size: 1.8 }); }); return true;
@@ -160,30 +214,30 @@ function special(m, tg, dt, adx, dy) {
     case 'thrust': {          // a pike, a lance, an estoc: everything down the lane in front
       const L = m.w * 0.5 + 300; if (adx > L + 20 || Math.abs(dy) > 70) return (m.spT = 1, false);
       lane(m, m.x + f * m.w * 0.3, m.x + f * L, m.y - 2, 0.55);
-      wind(0.55, () => { m.lunge = 1; for (const h of G.heroes) if (!h.dead && h.team !== m.team && (h.x - m.x) * f > -10 && Math.abs(h.x - m.x) < L + 16 && Math.abs(h.cy - m.cy) < 100) hit(m, h, m.dmg * 1.5, { el: 'phys', kb: 1.2, bleed: true });
-        flashFx({ shape: 'thrust', follow: m, ox: f * (m.w * 0.3 + L * 0.5), oy: -m.h * 0.08, w: L, h: 44, flip: f < 0, col: [1, 0.92, 0.8], dur: 0.2 }); sfxAt('hit_heavy', m, 0.5); }); return true; }
+      wind(0.55, () => { m.lunge = 1; for (const h of G.heroes) if (!h.dead && h.team !== m.team && (h.x - m.x) * f > -10 && Math.abs(h.x - m.x) < L + 16 && Math.abs(h.cy - m.cy) < 100) hit(m, h, m.dmg * 1.5 * KN, { el: 'phys', kb: 1.2, bleed: true, floor: fl(0.18) });
+        foeFx('thrust', m, { kind: 'thrust', shape: 'thrust', follow: m, ox: f * (m.w * 0.3 + L * 0.5), oy: -m.h * 0.08, w: L, h: 44, flip: f < 0, col: [1, 0.92, 0.8], dur: 0.2 }); sfxAt('hit_heavy', m, 0.5); }); return true; }
     case 'hook': {            // a polehook, a guisarme: reaches out, bites and drags its catch to the knight's feet
       const L = m.w * 0.5 + 340; if (adx < 110 || adx > L || Math.abs(dy) > 70) return (m.spT = 1, false);
       lane(m, m.x + f * m.w * 0.3, m.x + f * L, m.y - 2, 0.6);
-      wind(0.6, () => { m.lunge = 1; const got = []; for (const h of G.heroes) if (!h.dead && h.team !== m.team && (h.x - m.x) * f > 60 && Math.abs(h.x - m.x) < L + 16 && Math.abs(h.cy - m.cy) < 100) { hit(m, h, m.dmg * 0.9, { el: 'phys', kb: 0, noHop: true, slow: 1.2 }); if (!h.dead && !h.body.rope) got.push(h); }
-        flashFx({ shape: 'thrust', follow: m, ox: f * (m.w * 0.3 + L * 0.5), oy: -m.h * 0.08, w: L, h: 30, flip: f > 0, col: [0.9, 0.86, 0.8], dur: 0.3 });
+      wind(0.6, () => { m.lunge = 1; const got = []; for (const h of G.heroes) if (!h.dead && h.team !== m.team && (h.x - m.x) * f > 60 && Math.abs(h.x - m.x) < L + 16 && Math.abs(h.cy - m.cy) < 100) { hit(m, h, m.dmg * 0.9 * KN, { el: 'phys', kb: 0, noHop: true, slow: 1.2, floor: fl(0.10) }); if (!h.dead && !h.body.rope) got.push(h); }
+        foeFx('thrust', m, { kind: 'hook', shape: 'thrust', follow: m, ox: f * (m.w * 0.3 + L * 0.5), oy: -m.h * 0.08, w: L, h: 30, flip: f > 0, col: [0.9, 0.86, 0.8], dur: 0.3 });
         if (got.length) { const to = m.x + f * (m.w * 0.5 + 46); let t = 0; m.atkT = Math.min(m.atkT, 0.35); G.effects.push({ upd(d) { t += d; for (const h of got) { const hb = h.body; if (h.dead || hb.rope) continue; let nx = hb.x + (to - hb.x) * Math.min(1, d * 14); if (hb.plat) nx = clamp(nx, hb.plat.x1 + 4, hb.plat.x2 - 4); hb.x = nx; hb.vx = 0; } return t < 0.28 && !m.dead; }, draw() {} }); sfxAt('gate', m, 0.4); } }); return true; }
     case 'sweep': {           // a flail, a glaive, a fauchard: one wide stroke on both sides
       const R = m.w * 0.5 + 170 + (m.def.reach || 0); if (adx > R - 20 || Math.abs(dy) > 90) return (m.spT = 1, false);
       mark(m, m.x, m.y - 4, R, 0.65); wind(0.65, () => { m.spin = 1; m.squash = -0.15; G.cam.shake = Math.max(G.cam.shake, 4);
-        for (const h of G.heroes) if (!h.dead && h.team !== m.team && Math.abs(h.x - m.x) < R && Math.abs(h.cy - m.cy) < 120) hit(m, h, m.dmg * 1.35, { el: 'phys', kb: 1.3 });
-        for (const s2 of [1, -1]) flashFx({ shape: 'slash', follow: m, ox: s2 * R * 0.45, oy: 0, w: R * 1.1, h: m.h * 1.1, flip: s2 < 0, col: [1, 0.88, 0.72], dur: 0.22, grow: 0.2 }); sfxAt('hit_heavy', m, 0.5); }); return true; }
+        for (const h of G.heroes) if (!h.dead && h.team !== m.team && Math.abs(h.x - m.x) < R && Math.abs(h.cy - m.cy) < 120) hit(m, h, m.dmg * 1.35 * KN, { el: 'phys', kb: 1.3, floor: fl(0.16) });
+        for (const s2 of [1, -1]) foeFx('swing', m, { kind: 'sweep', shape: 'slash', follow: m, ox: s2 * R * 0.45, oy: 0, w: R * 1.1, h: m.h * 1.1, flip: s2 < 0, col: [1, 0.88, 0.72], dur: 0.22, grow: 0.2 }); sfxAt('hit_heavy', m, 0.5); }); return true; }
     case 'bolt': {            // a heavy crossbow, an arbalest: one long aim, one bolt that knocks its mark flat (jump it, or be elsewhere)
       if (adx < 150 || adx > 660 || Math.abs(dy) > 60) return (m.spT = 1, false);
       const y = m.cy - m.h * 0.05; lane(m, m.x + f * m.w * 0.4, m.x + f * 720, y + 8, 0.9, false);
-      wind(0.9, () => { m.lunge = 0.8; spawnProj({ owner: m, x: m.x + f * m.w * 0.4, y, vx: f * 980, vy: 0, dmg: D(1.9), el: 'phys', fx: 'arrow', hopts: { kb: 1.5, stun: 0.3 }, range: 760, size: 1.7 }); sfxAt('shoot', m, 0.7); }); return true; }
+      wind(0.9, () => { m.lunge = 0.8; spawnProj({ owner: m, x: m.x + f * m.w * 0.4, y, vx: f * 980, vy: 0, dmg: D(1.9 * KN), el: 'phys', fx: 'arrow', hopts: { kb: 1.5, stun: 0.3, floor: fl(0.22) }, range: 760, size: 1.7 }); sfxAt('shoot', m, 0.7); }); return true; }
     case 'ram': {             // a battering maul, a lance, a spiked shield: a charge down the length of its foothold
       const p = b.plat; if (!p || adx < 140 || adx > 640 || Math.abs(dy) > 60) return (m.spT = 1, false);
       const x1 = clamp(m.x + f * 660, p.x1 + 24, p.x2 - 24), dist = Math.abs(x1 - m.x); if (dist < 150) return (m.spT = 1, false);
       lane(m, m.x + f * m.w * 0.3, x1 + f * m.w * 0.4, m.y - 2, 0.7);
       wind(0.7, () => { const T = dist / 860, seen = new Set(); let t = 0; m.busyT = T + 0.25; m.lunge = 1;
         G.effects.push({ upd(d) { t += d; if (m.dead || m.status.stun > 0 || m.status.freeze > 0 || b.plat !== p) { b.vx = 0; return false; } b.vx = f * 860; b.face = f; m.lunge = 1;
-          for (const h of G.heroes) { if (seen.has(h) || h.dead || h.team === m.team) continue; if (Math.abs(h.x - m.x) < m.w * 0.5 + 34 && Math.abs(h.cy - m.cy) < 90) { seen.add(h); hit(m, h, m.dmg * 1.6, { el: 'phys', kb: 1.7, stun: 0.4 }); } }
+          for (const h of G.heroes) { if (seen.has(h) || h.dead || h.team === m.team) continue; if (Math.abs(h.x - m.x) < m.w * 0.5 + 34 && Math.abs(h.cy - m.cy) < 90) { seen.add(h); hit(m, h, m.dmg * 1.6 * KN, { el: 'phys', kb: 1.7, stun: 0.4, floor: fl(0.22) }); } }
           if (G.frame % 3 === 0) G.parts.add({ shape: 'smoke', x: m.x - f * m.w * 0.3, y: m.y - 8, vx: -f * 60, vy: -40, life: 0.45, size: 26, size2: 60, col: [0.3, 0.26, 0.22], add: 0, a: 0.5, front: false });
           if (t >= T || (x1 - m.x) * f <= 0) { b.vx = f * 120; m.squash = -0.2; G.cam.shake = Math.max(G.cam.shake, 5); return false; } return true; }, draw() {} }); }); return true; }
     case 'guard': {           // a pavise, a tower shield: nothing in front of it bites until somebody gets behind it
@@ -201,8 +255,8 @@ function special(m, tg, dt, adx, dy) {
   return false;
 }
 function melee(m, tg, dmg, reachM) {
-  m.atkT = rnd(1.1, 1.9) / (m.ai === 'swarm' ? 1.5 : 1); m.windup = m.ai === 'swarm' ? 0.32 : 0.42; m.lunge = 0.5; m.squash = -0.12; m.flash = 0.45; m.flashCol = [1, 0.96, 0.82];     // a crouch and a pale glint before the blow
-  m.pending = () => { m.lunge = 1; if (!tg.dead && Math.abs(tg.x - m.x) < reachM + 30 && Math.abs(tg.cy - m.cy) < 110) { const d = dmg(); hit(m, tg, d.amount, { el: 'phys', kb: 0.9 }); } flashFx({ shape: 'slash', follow: m, ox: m.face * m.w * 0.5, oy: 0, w: m.w + 60, h: m.h * 0.9, flip: m.face < 0, col: [1, 0.85, 0.7], dur: 0.15, a: 0.7 }); };
+  m.atkT = rnd(1.1, 1.9) / (m.ai === 'swarm' ? 1.5 : 1); m.windup = m.ai === 'swarm' ? 0.32 : 0.42; m.lunge = 0.5; m.squash = -0.12; m.flash = 0.45; m.flashCol = [1, 0.96, 0.82]; fxFoe('windup', m, { t: m.windup, name: 'melee' });     // a crouch and a pale glint before the blow
+  m.pending = () => { m.lunge = 1; if (!tg.dead && Math.abs(tg.x - m.x) < reachM + 30 && Math.abs(tg.cy - m.cy) < 110) { const d = dmg(); hit(m, tg, d.amount, { el: 'phys', kb: 0.9 }); } foeFx('swing', m, { shape: 'slash', follow: m, ox: m.face * m.w * 0.5, oy: 0, w: m.w + 60, h: m.h * 0.9, flip: m.face < 0, col: [1, 0.85, 0.7], dur: 0.15, a: 0.7 }); };
 }
 // ------------------------------------------------------------------ platform graph
 // Links between footholds: walk (off an end onto the neighbour: same level or one stair step), mount (onto the foot of
