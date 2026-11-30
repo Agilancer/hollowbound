@@ -488,6 +488,7 @@ function stardust(o, e, T) {
 }
 // ------------------------------------------------------------------ crows, moths, feathers, runes (the carrion witch's flock)
 function crowFlock(o, e, T) {
+  const R3 = { quarter: 0.5, clip: 'fly', loop: true, ember: 2.5, light: 0.62, sat: 0.7 };
   const pl = PL(o, T), seed = rnd(10), rb = new Ribbon(8), DARK = [0.88, 0.84, 1];
   const one = (rd, x, y, a, w, ph, t) => { const fr = Math.floor(t * 13 + ph) % 2; along(rd, fr ? S.ms_crow1 : S.ms_crow0, x, y + (fr ? 2 : -2), w, w * 0.78, a * 0.5, DARK, 1, 0); const f = Math.cos(a) < 0 ? -1 : 1; glow(rd, x + f * w * 0.27, y - w * 0.08, w * 0.05, PAL.shadow.rim, 0.95); };
   return {
@@ -497,7 +498,9 @@ function crowFlock(o, e, T) {
       bed(rd, e2, 16 * s, T); rb.draw(rd, e2.x, e2.y, 26 * s, INK, 0.45, 0); rb.draw(rd, e2.x, e2.y, 8 * s, pl.body, 0.45);
       glow(rd, e2.x, e2.y, 30 * s, pl.deep, 0.5);
       for (let i = 2; i >= 1; i--) { const d = (26 + i * 12) * s, off = (i === 1 ? -1 : 1) * (15 + 5 * Math.sin(t * 5 + i + seed)) * s; one(rd, e2.x - c * d - sn * off, e2.y - sn * d + c * off, a, 38 * s, seed + i * 0.6, t); }      // two wingmates
-      one(rd, e2.x, e2.y, a, 60 * s, seed, t);
+      // the lead crow is the live 3D raven (assets/models/beasts/raven.glb) where 3D is up; the painted crow otherwise
+      R3.k = 26 * s; R3.face = c < 0 ? -1 : 1; R3.pitch = clamp(sn * R3.face * -0.6, -0.5, 0.5); R3.t = t + seed;
+      if (!mesh(rd, 'raven', e2.x, e2.y + 10 * s, R3)) one(rd, e2.x, e2.y, a, 60 * s, seed, t);
       rim(rd, e2, 18 * s, T);
     },
     hit(e2) { bits(o.el, e2.x, e2.y, 3, AN(e2), T); if (bitOk()) for (let i = N(4); i > 0; i--) G.parts.add({ shape: 'feather', x: e2.x, y: e2.y, vx: rnd(-140, 140), vy: -rnd(20, 160), g: 260, drag: 1.5, life: 0.8, size: 8, asp: 2.6, rot: rnd(TAU), spin: rnd(-8, 8), col: [0.2, 0.17, 0.26], add: 0, fin: 0.1, curl: 50 }); },

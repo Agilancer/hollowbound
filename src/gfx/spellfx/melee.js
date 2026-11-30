@@ -11,6 +11,7 @@ import { G, rnd, clamp, S, TAU, pal, PAL, spr, sprM, glow, hot, ring, flare, mix
   tongues, puffs, smoke, debris, shards, motes, flakes, dust, groundAt, mark, flashLight, light, easeOut, easeOut3, sstep, lerp, N, seen } from './kit.js';
 import { defShape } from './shapes.js';
 import { KIND } from './elem.js';
+import { drawMesh } from '../fx3d.js';
 
 // ------------------------------------------------------------------ textures
 // a band across a smear: v = 0 is the leading (outer) edge, falling off inward
@@ -301,6 +302,7 @@ function onLeap(a, sk, info, T) {
   const P = palOf(sk.el, a.cls), W = T.W, key = sk.fx, k = W.k, pl = pal(sk.el), rb = new Ribbon(16, 1 / 70), fiery = P.k === 'fire' || key === 'dragon' || key === 'meteor', slime = key === 'slime';
   const col = fiery ? PAL.fire.deep : P.deep, core = fiery ? PAL.fire.core : P.rim, FP = fiery ? palOf('fire') : P;
   let landed = 0, acc = 0, n = 0, up = true;
+  const wyrm = key === 'dragon' && a.cls === 'dragon_knight', W3 = wyrm ? { quarter: 0.55, clip: 'fly', loop: true, ember: 2.4, add: 0.7, tint: [1, 0.6, 0.35], glow: [1, 0.35, 0.05], outline: false } : null;
   // the take-off: dust thrown both ways and back, grit, a flat puff on the floor
   const g0 = groundAt(info.x0, info.y0 - 10, 60), dir = Math.sign(a.body.vx) || a.face || 1;
   if (g0) { dust(info.x0, g0.y, 6 * W.n, 0, { speed: 220, size: 26, a: 0.5 }); dust(info.x0, g0.y, 3, -dir, { speed: 300, size: 30, a: 0.45 }); debris(info.x0, g0.y - 4, 2 * W.n, { floor: g0.y, speed: 300, size: 7, arc: 1.6, life: 0.6 });
@@ -334,6 +336,11 @@ function onLeap(a, sk, info, T) {
     },
     paint(rd, e) {
       const fade = landed ? Math.max(0, 1 - (e.t - landed) / 0.25) : Math.min(1, e.t * 8);
+      if (wyrm) {      // Dragon Leap: the red dragon as a thing of fire round her, wings beating (Velscour's dragon spectre)
+        const b = a.body, f = (b.vx || a.face || 1) < 0 ? -1 : 1, q = Math.min(1, e.t * 5) * (landed ? Math.max(0, 1 - (e.t - landed) / 0.3) : 1);
+        W3.k = 150 * k * (0.8 + 0.2 * q); W3.face = f; W3.t = e.t; W3.pitch = clamp(-(b.vy || 0) / 2400, -0.35, 0.35); W3.alpha = 0.7 * q;
+        if (q > 0.02) drawMesh(rd, 'dragon', a.x + f * 10, a.cy + 75 * k, W3);
+      }
       rb.draw(rd, a.x, a.cy, 54 * k, col, 0.36 * fade, slime ? 0.3 : 1, S.soft); rb.draw(rd, a.x, a.cy, 9 * k, core, 0.65 * fade); if (W.big) rb.draw(rd, a.x, a.cy - 22, 4 * k, FP.edge, 0.5 * fade);
     } });
   return true;
