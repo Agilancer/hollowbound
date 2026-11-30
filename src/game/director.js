@@ -50,6 +50,7 @@ export function questGuide(q) {
   const po = M.portals.find(p => p.to === path[1]); return po ? { portal: po } : null;
 }
 
+const BEYOND = 46;
 export class Director {
   constructor(h) { this.h = h; this.t = 0; this.key = ''; this.idle = 0; }
   set(key, goal) { if (this.key === key) return; this.key = key; this.h.bot.goal = goal; this.h.bot.roamTo = null; }
@@ -61,7 +62,7 @@ export class Director {
   grind(filter, key = 'grind') { this.set(key + G.map.def.id, { type: 'grind', filter, range: 6000 }); }
   toMap(ok) { const path = route(G.map.def.id, ok); if (!path) return false; if (path.length > 1) { this.hop(path); return true; } return false; }
   bestGround() {
-    const L = this.h.lvl; let best = null;
+    const L = this.h.lvl; let best = null; if (L > BEYOND) return 'breach';          // past the last road: the Breach grows with you, to the cap
     for (const m of MAPS) { if (m.kind !== 'field' || m.special || m.hidden || !m.level || m.level > L + 1) continue; if (!best || m.level > best.level) best = m; }
     return best ? best.id : 'wilds_1';
   }
@@ -85,7 +86,9 @@ export class Director {
       this.idle = 0; this.key = ''; G.game.leaveDungeon(); return;
     }
     // places you walked into on purpose are not left on auto: the Pit, the Breach
-    if (G.game.duel || M.def.special === 'breach' || M.def.kind === 'arena') return this.grind(null, 'stay');
+    const far = M.def.special === 'breach' && P.lvl > BEYOND;
+    if (G.game.duel || (M.def.special === 'breach' && !far) || M.def.kind === 'arena') return this.grind(null, 'stay');
+    if (far && c.bag.length > c.bagMax - 4) { if (this.toMap(m => MAP_BY_ID.get(m)?.kind === 'town')) return; }          // to town to sell, then back
     if (M.def.kind === 'town') { if (c.bag.length > c.bagMax - 8) G.game.sellJunk(true); }
     // potions
     if (c.potions.hp < 4 && c.gold >= 150) return this.npc('wren', () => { const s = G.game.shopStock('shop:potions', 'wren'); const hp = s.find(x => x.pot === 'hp'), mp = s.find(x => x.pot === 'mp'); const n = Math.max(1, Math.min(15, Math.floor(c.gold * 0.5 / hp.price))); G.game.buy(hp, n); if (P.cls !== 'barbarian' && c.potions.mp < 6) G.game.buy(mp, Math.max(1, Math.min(8, Math.floor(c.gold * 0.3 / mp.price)))); G.game.sellJunk(true); });

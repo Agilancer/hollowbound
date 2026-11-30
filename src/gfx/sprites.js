@@ -3,7 +3,8 @@
 import { G } from '../state.js';
 import { SlotPool } from '../gpu/atlas.js';
 import { loadLook, composeHero, designsFor, FEET } from './herolook.js';
-import { lookOf, lookKey } from '../game/items.js';
+import { lookOf, lookKey, shownEquip } from '../game/items.js';
+import { MW, MH } from './blingmask.js';
 import { asset } from '../core/paths.js';
 
 // ------------------------------------------------------------------ feet on the ground
@@ -95,12 +96,20 @@ export function slimeFrame(sp, anim, t) {
 
 // ------------------------------------------------------------------ heroes
 const HD = 2;
-let pool = null, bigPool = null;
+let pool = null, bigPool = null, maskPool = null;
+/** What a hero shows (locked appearances over worn gear). */
+export const shownOf = (hero) => (hero.data ? shownEquip(hero.data) : hero.equip);
+/** Upload a look's effect mask (raw values, so not through a canvas) and cut it into one region per piece. */
+function uploadMask(e, m) {
+  const at = G.rd.atlas; maskPool = maskPool || new SlotPool(at, MW * 2, MH, 20); const s = maskPool.take(); if (!s) return;
+  at.device.queue.writeTexture({ texture: at.tex, origin: [s.x, s.y, s.layer] }, m.data, { bytesPerRow: MW * 2 * 4, rowsPerImage: MH }, [MW * 2, MH]);
+  e.maskSlot = s; e.parts = m.boxes.map(b => { if (!b) return null; const x0 = Math.max(0, b[0] - 22), y0 = Math.max(0, b[1] - 22), x1 = Math.min(MW, b[2] + 22), y1 = Math.min(MH, b[3] + 22); return { r: at.sub(s, x0, y0, x1 - x0, y1 - y0), x: x0 - 24, y: y0 - 24, w: x1 - x0, h: y1 - y0 }; });
+}
 const looks = new Map();          // key -> { key, r, hd, tip, hand, refs, used, ready }
 export function heroSprite(hero) {
   const cls = hero.cls, big = hero.isPlayer;
   const designs = designsFor(cls);
-  const look = lookOf(cls, hero.equip, designs.helms.length || Object.keys(designs.armor).length ? designs : null);
+  const shown = shownOf(hero), look = lookOf(cls, shown, designs.helms.length || Object.keys(designs.armor).length ? designs : null);
   const key = (big ? 'B' : '') + lookKey(cls, look);
   if (hero.sprite && hero.sprite.ready && (hero.sprite.key === key || hero.sprite.final === key)) { hero.sprite.used = G.frame; return hero.sprite; }
   let e = looks.get(key);
@@ -108,15 +117,15 @@ export function heroSprite(hero) {
     e = { key, r: null, hd: big ? 4 : HD, ready: false, used: G.frame, w: 128, h: 192, ax: 64, ay: FEET, k: 1, hero: true };
     looks.set(key, e);
     // always fetch the helmet set when a helm is worn: its designs are not known until it has loaded
-    loadLook(cls, { ...look, helm: look.helm || (hero.equip && hero.equip.head ? [1, 0] : null) }).then(() => {
+    loadLook(cls, { ...look, helm: look.helm || (shown && shown.head ? [1, 0] : null) }).then(() => {
       // the class art may only now be known: resolve designs again and compose
-      const l2 = lookOf(cls, hero.equip, designsFor(cls)), c = composeHero(cls, l2, e.hd);
+      const l2 = lookOf(cls, shown, designsFor(cls)), c = composeHero(cls, l2, e.hd);
       if (!c) return;
       pool = pool || new SlotPool(G.rd.atlas, 128 * HD, 192 * HD, 21); bigPool = bigPool || new SlotPool(G.rd.atlas, 512, 768, 3);
       const slot = (big ? bigPool : pool).take(); if (!slot) return;
       G.rd.atlas.update(slot, c.canvas);
       { const f = feetOfCell(c.canvas, 0, 0, c.canvas.width, c.canvas.height, 1 / e.hd); if (f) e.ay = f.ay / e.hd; }      // (soles measured on the composed image)
-      e.r = slot; e.pool = big ? bigPool : pool; e.tip = c.tip; e.hand = c.hand; e.ready = true; e.key2 = lookKey(cls, l2); e.final = (big ? 'B' : '') + e.key2;
+      e.r = slot; e.pool = big ? bigPool : pool; e.tip = c.tip; e.hand = c.hand; e.spots = c.spots; if (c.mask) uploadMask(e, c.mask); e.ready = true; e.key2 = lookKey(cls, l2); e.final = (big ? 'B' : '') + e.key2;
     }).catch((err) => console.warn('hero look', err.message));
   }
   e.used = G.frame;
@@ -126,7 +135,7 @@ export function heroSprite(hero) {
 }
 export function sweepLooks() {
   if (looks.size < 70) return;
-  for (const [k, e] of looks) if (e.ready && G.frame - e.used > 600) { e.pool.give(e.r); e.ready = false; looks.delete(k); }
+  for (const [k, e] of looks) if (e.ready && G.frame - e.used > 600) { e.pool.give(e.r); if (e.maskSlot) maskPool.give(e.maskSlot); e.ready = false; looks.delete(k); }
 }
 /** NPC art: { va } vendor portraits, { people } townsfolk strips, { sheet } a character's own painted poses
  *  (assets/sprites/npc/<sheet>.webp + .json, Velscour's cut), { mob } a creature, { hero } an adventurer. */

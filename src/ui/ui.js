@@ -26,6 +26,7 @@ import './win_hero.js';
 import { initWorld } from './win_world.js';
 import './win_misc.js';
 import './win_banner.js';
+import './win_forge.js';
 
 const WIN_KEYS = { inv: 'inv', char: 'char', skills: 'skills', quests: 'quests', map: 'map', guild: 'guild', party: 'party', bestiary: 'bestiary' };
 const UI_ACTIONS = [...Object.keys(WIN_KEYS), 'menu', 'chat'];

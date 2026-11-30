@@ -7,6 +7,8 @@ import { PALETTES } from '../data/gear.js';
 import { HELD_PER, HELD_START, heldSetOf } from '../data/held.js';
 
 import { ASSETS } from '../core/paths.js';
+import { GEMS } from '../data/bling.js';
+import { CH, buildMask, brightSpots } from './blingmask.js';
 const BASE = ASSETS + 'sprites/gear/', HELD = ASSETS + 'sprites/held/';
 const MARTIAL = new Set(['monk', 'rogue', 'ninja']);
 const FINISH_K = { ninja: 0.35, rogue: 0.5 };
@@ -196,6 +198,55 @@ function heldSprite(S, d, finish, element) {
 /** A held design's bag icon (48x48 canvas), recolour-free. */
 export function heldIconRect(set, idx) { const S = heldSets.get(set); const d = S?.meta.designs[idx]; return d ? { img: S.img, rect: d.icon } : null; }
 
+// ---------------------------------------------------------------- gems and the effects' mask
+/** A set stone, on the heroes' pixel grid: dark setting, the gem's colour, one lit facet. */
+function setGem(x, hd, gx, gy, code) {
+  const g = GEMS[code.slice(0, -1)], t = +code.slice(-1); if (!g) return; gx = Math.floor(gx); gy = Math.floor(gy);
+  const css = (c, k) => `rgb(${c.map(v => Math.round(clamp(v * k, 0, 1) * 255)).join(',')})`, px = (a, b, col, w = 1, h = 1) => { x.fillStyle = col; x.fillRect((gx + a) * hd, (gy + b) * hd, w * hd, h * hd); };
+  px(-1, -2, '#140c10', 3, 5); px(-2, -1, '#140c10', 5, 3);
+  if (t >= 3) px(-1, -1, css(g.c1, 0.75), 3, 3); else { px(0, -1, css(g.c1, 0.8), 1, 3); px(-1, 0, css(g.c1, 0.8), 3, 1); }
+  px(0, 0, css(g.c1, 1.15)); px(0, -1, css(g.c2, 1)); px(-1, 0, css(g.c2, 0.9)); if (t >= 2) px(-1, -1, '#ffffff');
+}
+/** The label of the topmost piece at every hero pixel (blingmask.js), from the pieces as they were drawn. */
+function labelsOf(cls, id, body, helm, pcs, src) {
+  const label = new Uint8Array(FW * FH), put = (data, lb) => { for (let i = 0; i < FW * FH; i++) if (data[i * 4 + 3] > 100) label[i] = lb; };
+  const one = mk(FW, FH), ox = one.getContext('2d', { willReadFrequently: true });
+  const layer = (fn) => { ox.clearRect(0, 0, FW, FH); ox.save(); fn(ox); ox.restore(); return ox.getImageData(0, 0, FW, FH).data; };
+  const piece = (p) => put(layer(g => { g.imageSmoothingEnabled = false; g.drawImage(p.spr, p.x, p.y); }), CH[p.slot] + 1);
+  for (const p of pcs) if (p.behind) piece(p);
+  put(layer(g => g.drawImage(body, 0, 0)), CH.body + 1);
+  { const { meta, amask, armor } = src, [fw, fh] = meta.frame, n = clamp(id | 0, 1, meta.armor.n), sx = ((n - 1) % meta.cols) * fw, sy = Math.floor((n - 1) / meta.cols) * fh;      // (skin and hair are never lit)
+    for (let y = 0; y < fh; y++) for (let x = 0; x < fw; x++) if (label[y * FW + x] === CH.body + 1 && amask[(sy + y) * armor.width + sx + x]) label[y * FW + x] = 255; }
+  if (helm) put(layer(helm), CH.head + 1);
+  for (const p of pcs) if (!p.behind) piece(p);
+  return label;
+}
+/** Where things sit on this figure, in hero pixels: gem sockets and sparkle spots per piece, hands, wrists, neck, ears. */
+function spotsOf(mask, pcs, fists, feetY, helmed) {
+  const S = {}, b = mask.boxes;
+  for (const p of pcs) {
+    const q = p.d.pts || {}, at = (v) => [p.f[0] + v[0], p.f[1] + v[1]];
+    const ln = q.line && !Array.isArray(q.line[0][0]) ? [at(q.line[0]), at(q.line[1])] : null;
+    S[p.slot] = { sock: (q.slots || []).map(at), pts: brightSpots(mask, CH[p.slot], 8), line: ln, tip: q.tip ? at(q.tip) : null };
+    if (!S[p.slot].sock.length) S[p.slot].sock = S[p.slot].pts.slice(0, 4);
+  }
+  // the head: the figure's top rows; the neck and ears follow from it
+  let hx = 0, n = 0, top = 1e9; for (const ch of [CH.head, CH.body]) for (const o of mask.sets[ch]) { const y = ((o / 176) | 0) - 24; if (y < top) top = y; }
+  for (const ch of [CH.head, CH.body]) for (const o of mask.sets[ch]) { const y = ((o / 176) | 0) - 24; if (y < Math.max(top, 75) + 20) { hx += o % 176 - 24; n++; } }
+  hx = n ? hx / n : 64; const hy = 92;
+  S.headC = [hx, hy]; S.ears = [[hx - 8, hy + 2], [hx + 8, hy + 2]]; S.neck = [hx, 108];
+  S.head = { sock: [[hx, helmed ? 80 : 84]], pts: helmed ? brightSpots(mask, CH.head, 6) : [[hx - 5, 80], [hx + 5, 80], [hx, 76]], line: null };
+  S.head.sock = helmed ? brightSpots(mask, CH.head, 4, (x, y) => y < 96).slice(0, 4) : S.head.sock;
+  const torso = (x, y) => y > 106 && y < 150 && Math.abs(x - hx) < 22 && Math.hypot(x - fists.R[0], y - fists.R[1]) > 8 && Math.hypot(x - fists.L[0], y - fists.L[1]) > 8;
+  const chest = brightSpots(mask, CH.body, 5, torso);
+  S.body = { sock: chest.length ? chest : [[hx, 118]], pts: brightSpots(mask, CH.body, 12), line: [[hx, feetY - 8], [hx, 104]] };
+  S.hands = { sock: [fists.R, fists.L], pts: [fists.R, fists.L, [fists.R[0] - 3, fists.R[1] - 3], [fists.L[0] + 3, fists.L[1] - 3]], line: null };
+  const fb = b[CH.feet]; S.feet = { sock: fb ? [[fb[0] - 24 + 5, feetY - 6], [fb[2] - 24 - 5, feetY - 6]] : [[hx - 8, feetY - 6], [hx + 8, feetY - 6]], pts: fb ? brightSpots(mask, CH.feet, 4) : [], line: null };
+  if (S.feet.pts.length < 2) S.feet.pts = S.feet.sock;
+  S.wrists = [[fists.R[0] + 1, fists.R[1] - 7], [fists.L[0] - 1, fists.L[1] - 7]]; S.fists = [fists.R, fists.L];
+  return S;
+}
+
 /**
  * Compose a hero. look = { armor:[design,finish], helm:[design,finish]|null,
  *   weapon:{base,rarity,idx,finish,element}|null, offhand:{...}|null }.
@@ -224,15 +275,16 @@ export function composeHero(cls, look, hd = 2) {
   const drawPiece = (p) => x.drawImage(p.spr, p.x * hd, p.y * hd, p.spr.width * hd, p.spr.height * hd);
   for (const p of pcs) if (p.behind) drawPiece(p);
   x.drawImage(body, 0, 0, fw * hd, fh * hd);
+  let helmDraw = null;
   if (look.helm && helmSets[helmKind(cls)]) {
     const H = helmSets[helmKind(cls)], id = clamp(look.helm[0] | 0, 1, H.meta.designs.length);
     const { px, box, hc } = helmetPixels(cls, id, look.helm[1] | 0);
     const f = resolveHelmetFit(H.meta, H.placements, hc, id, meta.headTop ?? 75);
     const [x0, y0, x1, y1] = box, cx = (x0 + x1) / 2, cy = (y0 + y1) / 2;
     const [hdx, hdy] = meta.armor?.head?.[a[0] - 1] || [0, 0];
-    x.save(); x.imageSmoothingEnabled = true; x.imageSmoothingQuality = 'high';
-    x.scale(hd, hd); x.translate(f.x + cx * f.scaleX + hdx, f.y + cy * f.scaleY + hdy); x.rotate((f.rotation || 0) * Math.PI / 180);
-    x.scale(f.scaleX, f.scaleY); x.drawImage(toCanvas(px, ...H.meta.frame), -cx, -cy); x.restore();
+    const hc2 = toCanvas(px, ...H.meta.frame);
+    helmDraw = (g) => { g.imageSmoothingEnabled = true; g.imageSmoothingQuality = 'high'; g.translate(f.x + cx * f.scaleX + hdx, f.y + cy * f.scaleY + hdy); g.rotate((f.rotation || 0) * Math.PI / 180); g.scale(f.scaleX, f.scaleY); g.drawImage(hc2, -cx, -cy); };
+    x.save(); x.scale(hd, hd); helmDraw(x); x.restore();
     x.imageSmoothingEnabled = false;
   }
   for (const p of pcs) {           // contact shadow, darkening only the hero under the piece
@@ -247,7 +299,16 @@ export function composeHero(cls, look, hd = 2) {
   const w = pcs.find(p => p.slot === 'weapon');
   const tip = w && w.d.pts?.tip ? [w.f[0] + w.d.pts.tip[0], w.f[1] + w.d.pts.tip[1]] : null;
   gradeHero(c, x);
-  return { canvas: c, hd, tip, hand: w ? w.f : F ? F.R : [48, 133] };
+  // the effects' mask and spots (gfx/bling.js), and the stones set into the art
+  let mask = null, spots = null;
+  const fz = F || { R: [48, 133], L: [88, 133] }, feetY = meta.feet || FEET;
+  { const one = mk(FW, FH), ox = one.getContext('2d', { willReadFrequently: true }); ox.imageSmoothingEnabled = false; ox.drawImage(c, 0, 0, FW, FH);
+    const label = labelsOf(cls, a[0], body, helmDraw, pcs, src); mask = buildMask(label, ox.getImageData(0, 0, FW, FH).data, fz, feetY);
+    spots = spotsOf(mask, pcs, fz, feetY, !!helmDraw);
+    const setAll = (code, at) => { if (code && at) code.split(',').forEach((g, i) => { if (at[i]) setGem(x, hd, at[i][0], at[i][1], g); }); };
+    if (look.gems) { setAll(look.gems.body, spots.body.sock); if (helmDraw) setAll(look.gems.helm, spots.head.sock); }
+    for (const p of pcs) if (look[p.slot] && look[p.slot].gems) setAll(look[p.slot].gems, spots[p.slot].sock); }
+  return { canvas: c, hd, tip, hand: w ? w.f : F ? F.R : [48, 133], mask, spots };
 }
 
 /** Design choices available to a class: armor bands by rarity name and helmet ids by rarity. */

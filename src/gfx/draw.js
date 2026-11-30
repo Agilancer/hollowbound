@@ -9,6 +9,7 @@ import { dropTo } from '../game/body.js';
 import { rarityColor } from '../game/items.js';
 import { drawBeastActor, drawHeroBack, outlineOf } from './beasts3d.js';
 import { drawLancerBanner } from './lancerbanner.js';
+import { blingBack, blingFront } from './bling.js';
 
 const M = [1, 0, 0, 1, 0, 0], TINT = [1, 1, 1, 1], FL = [1, 1, 1, 0];
 const sstep = (t) => t * t * (3 - 2 * t);
@@ -100,7 +101,9 @@ export function drawActor(rd, a, light) {
   if (a.cls === 'dragon_knight' && a.kind === 'hero') drawHeroBack(rd, a, light, lift);      // her wings, in 3D, behind her
   if (a.cls === 'lancer' && a.kind === 'hero') { BP.lift = lift; BP.rot = rot; BP.k = k / sp.k; BP.tint = TINT; drawLancerBanner(rd, a, BP); }      // his war banner, in cloth, behind him
   if (a._gh || a.ghostUntil > G.time) ghosts(rd, a, r, sp);
+  if (a.kind === 'hero') blingBack(rd, a, sp, M, lift);
   rd.affine(r, M, -sp.ax, -sp.ay, sp.w, sp.h, TINT, flash, 0);
+  if (a.kind === 'hero') blingFront(rd, a, sp, M, lift);
   a._top = b.y - lift - a.h * (a.scale > 1 ? 1 : 1) - 6;     // where bars and bubbles sit
 }
 
@@ -144,7 +147,7 @@ export function drawOverlay(rd, a) {
     // in a boss fight only you keep a tag (the party frames name the rest), so tags never tower over the fight
     const P = G.player, dx = P ? Math.abs(b.x - P.x) : 0, mine = a.isPlayer || a.inParty || a.team === 2;
     if (!mine && dx > 420 || G.bossFight && !a.isPlayer) return overlaySay(rd, a, top);
-    const e = T.tag(a.name, col, mine && a.guild ? '<' + a.guild + '>' : '', a.guildColor || '#c9b27a'), na = mine ? 1 : Math.min(1, (420 - dx) / 120);
+    const e = T.tag((a.fake && a.fake.lvl >= 100 ? 'Lv.' + a.fake.lvl + ' ' : '') + a.name, col, mine && a.guild ? '<' + a.guild + '>' : '', a.guildColor || '#c9b27a'), na = mine ? 1 : Math.min(1, (420 - dx) / 120);
     let ty = b.y + 11; if (e) { const tags = G._tags || (G._tags = []); for (let k = 0; k < 3; k++) { if (tags.some(q => Math.abs(q[0] - b.x) < (q[2] + e.w) / 2 && Math.abs(q[1] - ty) < 20)) ty += 22; else break; } tags.push([b.x, ty, e.w]); }
     T.draw(rd, e, b.x, ty, a.alpha * na);
     if (a.isPlayer) rd.quad(SHAPES.shard, b.x - 5, (a.cls === 'lancer' && a._banner && a._banner.slot && !a.dead ? b.y - 206 : a._top ?? b.y - a.h) - 20 + Math.sin(G.time * 4) * 2, 10, 14, [1, 0.85, 0.3, 0.9]);

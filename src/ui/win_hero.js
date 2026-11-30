@@ -3,7 +3,8 @@ import { bannerThumb, bannerName } from './win_banner.js';
 import { BANNER_IX } from '../data/banners.js';
 import { G } from '../state.js';
 import { SKILLS, CLASSES, xpToNext, cooldown, describe, skillBaseDamage, weaponCoef, MAX_SKILL_LEVEL, ROW_LEVELS, ELEM } from '../data/game.js';
-import { rarityColor, rarityName, STAT_LABEL, SLOT_NAME, SLOTS, itemScore, canEquip } from '../game/items.js';
+import { rarityColor, rarityName, STAT_LABEL, SLOT_NAME, SLOTS, itemScore, canEquip, rivalOf, wornIn } from '../game/items.js';
+import { GEMS, SCROLLS, gemName, ROMAN, plusLook } from '../data/bling.js';
 import { h, U, A, ICON, clear, esc, fmt, sfx, btn, toggle, titleCase } from './dom.js';
 import { defineWin } from './windows.js';
 import { itemIcon, skillIcon } from './icons.js';
@@ -11,15 +12,20 @@ import { skillCost } from './hud.js';
 
 // ------------------------------------------------------------------ item helpers
 const statLine = (k, v) => { const L = STAT_LABEL[k] || k; if (k === 'dmg' || k === 'armor') return `${v} ${L}`; if (L[0] === '%') return `+${v}${L}`; return `+${v} ${L}`; };
+/** '+6% Damage' for any stat a gem or scroll gives. */
+export const bonusLine = (k, v) => { const L = STAT_LABEL[k] || titleCase(k); return L[0] === '%' ? `+${v}${L}` : `+${v} ${L}`; };
 const ORDER = ['dmg', 'armor', 'block', 'str', 'dex', 'vit', 'int', 'life', 'mana', 'dmgPct', 'crit', 'speed', 'leech', 'regen', 'gf', 'xp'];
 /** Tooltip HTML for an item. opts.compare: show deltas against what is worn in that slot. */
 export function itemTip(it, opts = {}) {
   if (!it) return '';
   if (it.type === 'potion') return `<div class="tt"><div class="tt-name">${esc(it.name)}</div><div class="tt-sub">${it.pot === 'hp' ? 'Restores 45% of your life.' : 'Restores 50% of your mana.'}</div><div class="tt-val">${fmt(it.price)} gold</div></div>`;
+  if (it.type === 'gem') return `<div class="tt"><div class="tt-name">${esc(it.name)}</div><div class="tt-stats"><div>${bonusLine(GEMS[it.gem].stat, GEMS[it.gem].v[it.tier])}</div></div><div class="tt-desc">In a socket: ${esc(GEMS[it.gem].says)}.</div><div class="tt-val">Price: ${fmt(it.price)} gold</div></div>`;
+  if (it.type === 'scroll') return `<div class="tt"><div class="tt-name">${esc(it.name)}</div><div class="tt-stats">${Object.entries(SCROLLS[it.scroll].stats).map(([k, v]) => `<div>${bonusLine(k, v)}</div>`).join('')}</div><div class="tt-desc">${esc(SCROLLS[it.scroll].says)}</div><div class="tt-val">Price: ${fmt(it.price)} gold</div></div>`;
+  if (it.type === 'metal') return `<div class="tt"><div class="tt-name">Starmetal</div><div class="tt-desc">Tempering takes it from +10 on.</div><div class="tt-val">Price: ${fmt(it.price)} gold</div></div>`;
   const col = rarityColor(it.rarity);
   if (it.type === 'banner_kit') return `<div class="tt"><div class="tt-name" style="color:#ffd860">${esc(it.name)}</div><div class="tt-sub">Banner Customization Kit · Lancer Only</div><div class="tt-desc">Open the kit to tailor the cloth silhouette, field colours, heraldic patterns and crest of your war banner.</div><div class="tt-val">${it.price ? 'Price: ' + fmt(it.price) : 'Sells for ' + fmt(it.value)} gold</div>${it.price ? '' : '<div class="tt-hint">Click: customize banner</div>'}</div>`;
   if (it.mystery) return `<div class="tt"><div class="tt-name" style="color:#c9a2ff">Unidentified ${SLOT_NAME[it.slot] || 'Relic'}</div><div class="tt-sub">Fortune favours somebody. Item level ${it.ilvl}.</div><div class="tt-val">${fmt(it.price)} gold</div></div>`;
-  const cur = opts.compare !== false && G.char ? G.char.equip[it.slot] : null, cmp = cur && cur !== it && cur.id !== it.id ? cur : null;
+  const worn = G.char && wornIn(G.char.equip, it), cur = opts.compare !== false && G.char ? (worn ? it : rivalOf(G.char.equip, it)) : null, cmp = cur && cur !== it && cur.id !== it.id ? cur : null;
   let s = `<div class="tt"><div class="tt-name" style="color:${col}">${esc(it.name)}${it.plus ? ' +' + it.plus : ''}</div><div class="tt-sub">${rarityName(it.rarity)} ${SLOT_NAME[it.slot] || ''}${it.base && it.base !== it.slot ? ' (' + titleCase(it.base) + ')' : ''}  ·  Item level ${it.ilvl}</div><div class="tt-stats">`;
   const keys = ORDER.filter((k) => it.stats[k] || (cmp && cmp.stats[k])).concat(Object.keys(it.stats).filter((k) => !ORDER.includes(k)));
   for (const k of keys) {
@@ -27,6 +33,9 @@ export function itemTip(it, opts = {}) {
     const delta = cmp && d ? ` <span class="${d > 0 ? 'up' : 'dn'}">(${d > 0 ? '+' : ''}${d})</span>` : '';
     s += v ? `<div class="${k === 'dmg' || k === 'armor' ? 'main' : ''}">${statLine(k, v)}${delta}</div>` : `<div class="lost">${STAT_LABEL[k] || k}${delta}</div>`;
   }
+  if (it.ench && SCROLLS[it.ench.id]) s += `<div class="tt-ench" style="color:rgb(${SCROLLS[it.ench.id].c2.map((v) => Math.round(v * 255)).join()})">${SCROLLS[it.ench.id].name.replace('Scroll of ', '')} ${ROMAN[it.ench.lv]}: ${Object.entries(SCROLLS[it.ench.id].stats).map(([k, v]) => bonusLine(k, v * it.ench.lv)).join(', ')}</div>`;
+  for (const g of it.sock || []) s += g ? `<div class="tt-gem" style="color:rgb(${GEMS[g.g].c2.map((v) => Math.round(110 + v * 145)).join()})">◆ ${gemName(g.g, g.t)}: ${bonusLine(GEMS[g.g].stat, GEMS[g.g].v[g.t])}</div>` : '<div class="tt-gem empty">◇ Empty socket</div>';
+  if (it.plus >= 3) s += `<div class="tt-gem empty">+${it.plus}: ${plusLook(it.plus)}</div>`;
   s += '</div>';
   if (cmp) { const d = Math.round(itemScore(it) - itemScore(cmp)); s += `<div class="tt-cmp ${d >= 0 ? 'up' : 'dn'}">${d >= 0 ? '▲ Better' : '▼ Worse'} than ${esc(cmp.name)} (${d >= 0 ? '+' : ''}${d} power)</div>`; }
   else if (G.char && cur === it) s += '<div class="tt-cmp eq">Equipped</div>';
@@ -41,7 +50,7 @@ export function itemSlot(it, o = {}) {
   if (!it) { if (o.ph) el.put(h('img.ph', { src: ICON(o.ph), draggable: false })); if (o.label) el.title = o.label; return el; }
   el.put(itemIcon(it, o.cls));
   el.style.setProperty('--rc', rarityColor(it.rarity));
-  if (o.mark && G.char && it.type !== 'banner_kit') { const c = G.char; if (!canEquip(it, c.cls)) el.put(h('span.mark.no', '✕')); else if (itemScore(it) > itemScore(c.equip[it.slot]) * 1.02) el.put(h('span.mark.up', '▲')); }
+  if (o.mark && G.char && it.type !== 'banner_kit') { const c = G.char; if (!canEquip(it, c.cls)) el.put(h('span.mark.no', '✕')); else if (itemScore(it) > itemScore(rivalOf(c.equip, it)) * 1.02) el.put(h('span.mark.up', '▲')); }
   U.tip(el, () => itemTip(it, { hint: o.hint, compare: o.compare }));
   let touch = false;
   el.addEventListener('pointerdown', (e) => { touch = e.pointerType !== 'mouse'; });
@@ -54,27 +63,28 @@ export function itemCard(it, where) {
   const c = G.char, g = G.game; let close;
   const act = (label, fn, cls) => btn(label, () => { close(); fn(); }, cls);
   const acts = h('div.row.wrap.end');
+  if (it.type === 'gear' && where !== 'stash') acts.put(act('Gems & upgrades', () => U.openForge(it.id, 'gems')), act('Appearance', () => U.openForge(it.id, 'look')));
   if (where === 'bag') {
     if (it.type === 'banner_kit' && c.cls === 'lancer') acts.put(act('Customize Banner', () => U.openBanner(it.id), 'primary'));
     if (canEquip(it, c.cls)) acts.put(act('Equip', () => g.equip(it.id), 'primary'));
     if (U.shop) acts.put(act(`Sell (${fmt(it.value)}g)`, () => g.sell(it.id)));
     if (U.storage) acts.put(act('Stash', () => g.stash(it.id)));
     acts.put(act('Drop', () => { const go = () => { g.dropItem(it.id); sfx('ui_close'); }; if (it.rarity >= 2) U.confirm({ title: 'Destroy ' + it.name + '?', text: 'It will be gone for good.', yes: 'Destroy', danger: true }, go); else go(); }, 'danger'));
-  } else if (where === 'equip') acts.put(act('Unequip', () => { if (c.bag.length >= c.bagMax) U.toast('Your bag is full.'); else g.unequip(it.slot); }));
+  } else if (where === 'equip') acts.put(act('Unequip', () => { if (c.bag.length >= c.bagMax) U.toast('Your bag is full.'); else g.unequip(wornIn(c.equip, it)); }));
   else if (where === 'stash') acts.put(act('Take', () => g.unstash(it.id), 'primary'));
   acts.put(act('Close', () => {}));
   close = U.modal(h('div.panel.itemcard', h('div.ic-top', itemIcon(it), h('div', { html: itemTip(it) })), acts), { cls: 'light', block: false });
 }
 
 // ------------------------------------------------------------------ bag + equipment
-const PH = { weapon: 'slot_main', offhand: 'slot_off', head: 'slot_head', body: 'slot_chest', ring: 'slot_ring', amulet: 'slot_neck' };
+const PH = { weapon: 'slot_main', offhand: 'slot_off', head: 'slot_head', body: 'slot_chest', hands: 'take', feet: 'slot_feet', amulet: 'slot_neck', earring: 'slot_neck', earring2: 'slot_neck', bracelet: 'slot_ring', bracelet2: 'slot_ring', ring: 'slot_ring', ring2: 'slot_ring', ring3: 'slot_ring', ring4: 'slot_ring' };
 let bag = {};
 defineWin('inv', {
   title: 'Bag & Equipment', icon: 'pack', pos: [0.74, 0.42], on: ['bag', 'gotItem', 'started'],
   build(body) {
     bag.doll = h('div.doll'); bag.grid = h('div.bag-grid'); bag.count = h('span'); bag.gold = h('b'); bag.etc = h('div.etc'); bag.pots = h('div.bag-pots'); bag.sum = h('div.doll-sum'); bag.ctx = h('div.bag-ctx');
     body.put(h('div.inv',
-      h('div.inv-l', bag.doll, bag.sum),
+      h('div.inv-l', bag.doll, h('div.row.wrap.forge-b', btn('Gems & upgrades', () => U.openForge(), 'primary sm'), btn('Appearance', () => U.openForge(null, 'look'), 'sm')), bag.sum),
       h('div.inv-r',
         h('div.sec-h', 'Bag ', bag.count, h('span.grow'), h('span.goldline', h('img', { src: ICON('gold') }), bag.gold)),
         bag.grid, bag.ctx,
@@ -85,8 +95,8 @@ defineWin('inv', {
     const c = G.char, g = G.game, P = G.player;
     clear(bag.doll).put(h('img.doll-art', { src: A('sprites/select/' + c.cls + '.webp'), draggable: false }));
     for (const s of SLOTS) {
-      const it = c.equip[s], el = itemSlot(it, { ph: PH[s], label: SLOT_NAME[s], compare: false, hint: 'Click: unequip', onUse: (x) => { if (c.bag.length >= c.bagMax) U.toast('Your bag is full.'); else g.unequip(s); }, onMore: (x) => itemCard(x, 'equip') });
-      bag.doll.put(h('div.doll-slot.s-' + s, el, h('small', SLOT_NAME[s])));
+      const it = c.equip[s], el = itemSlot(it, { ph: PH[s], label: SLOT_NAME[s], compare: false, hint: 'Click: unequip · Right-click: gems, upgrades, appearance', onUse: (x) => { if (c.bag.length >= c.bagMax) U.toast('Your bag is full.'); else g.unequip(s); }, onMore: (x) => itemCard(x, 'equip') });
+      bag.doll.put(h('div.doll-slot.s-' + s, el, c.skins && c.skins[s] ? h('span.lockm', { title: 'Appearance locked' }, c.skins[s].hide ? '∅' : '🔒') : null, h('small', SLOT_NAME[s])));
     }
     clear(bag.sum).put(stat('Power', Math.round(SLOTS.reduce((a, s) => a + itemScore(c.equip[s]), 0))), stat('Life', P.maxHp), stat('Armor', Math.round(P.stats.armor)), stat('Damage', '×' + P.stats.dmgMul.toFixed(2)));
     clear(bag.grid);

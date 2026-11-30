@@ -4,10 +4,11 @@
 import { G } from '../state.js';
 import { DUNGEONS } from '../data/world.js';
 import * as Q from '../game/quests.js';
-import { rarityColor, SLOT_NAME, SLOTS, STAT_LABEL } from '../game/items.js';
+import { rarityColor, SLOT_NAME, SLOTS, STAT_LABEL, wornIn } from '../game/items.js';
+import { GEMS, SCROLLS, PLUS_TOP } from '../data/bling.js';
 import { h, U, ICON, clear, esc, fmt, sfx, btn } from './dom.js';
 import { itemIcon } from './icons.js';
-import { itemTip, itemSlot, itemCard } from './win_hero.js';
+import { itemTip, itemSlot, itemCard, bonusLine } from './win_hero.js';
 import { rewardRow } from './win_world.js';
 
 let el = {}, D = null;           // D: the open dialog { npc, id, name, title, role, text, view, q, mode }
@@ -85,20 +86,22 @@ function serviceView(b) {
     if (r === 'innkeeper') { const cost = 10 + c.lvl * 3; b.put(h('div.shop-row.rest', h('div.iticon.bed', '☾'), h('div.sr-t', h('b', 'Rest by the fire'), h('small', 'Restores life and mana. Kindled: +10% experience for ten minutes.')), h('span.price', fmt(cost)), dis(btn('Rest', () => g.rest(), 'sm primary'), c.gold < cost))); }
     const items = g.shopStock(r, D.id), list = h('div.shop-list');
     for (const it of items) {
-      const pot = it.type === 'potion', row = h('div.shop-row', itemIcon(it), h('div.sr-t', h('b', { style: { color: pot ? '' : it.mystery ? '#c9a2ff' : rarityColor(it.rarity) } }, it.mystery ? 'Unidentified ' + SLOT_NAME[it.slot] : it.name), h('small', it.type === 'banner_kit' ? 'Heraldic dyes, cloth cuts and crests for your war banner' : pot ? (it.pot === 'hp' ? `Restores life · you carry ${c.potions.hp || 0}` : `Restores mana · you carry ${c.potions.mp || 0}`) : it.mystery ? `Item level ${it.ilvl}` : statBrief(it))), h('span.price', fmt(it.price)),
-        pot ? h('span.row', [1, 5, 10].map((n) => dis(btn('×' + n, () => g.buy(it, n), 'sm'), c.gold < it.price * n))) : dis(btn('Buy', () => g.buy(it), 'sm primary'), c.gold < it.price));
+      const pot = it.type === 'potion' || STACK.has(it.type), row = h('div.shop-row', itemIcon(it), h('div.sr-t', h('b', { style: { color: pot ? '' : it.mystery ? '#c9a2ff' : rarityColor(it.rarity) } }, it.mystery ? 'Unidentified ' + SLOT_NAME[it.slot] : it.name), h('small', STACK.has(it.type) ? stackNote(it) : it.type === 'banner_kit' ? 'Heraldic dyes, cloth cuts and crests for your war banner' : pot ? (it.pot === 'hp' ? `Restores life · you carry ${c.potions.hp || 0}` : `Restores mana · you carry ${c.potions.mp || 0}`) : it.mystery ? `Item level ${it.ilvl}` : statBrief(it))), h('span.price', fmt(it.price)),
+        STACK.has(it.type) ? h('span.row', [1, 3].map((n) => dis(btn('×' + n, () => g.buy(it, n), 'sm'), c.gold < it.price * n))) : pot ? h('span.row', [1, 5, 10].map((n) => dis(btn('×' + n, () => g.buy(it, n), 'sm'), c.gold < it.price * n))) : dis(btn('Buy', () => g.buy(it), 'sm primary'), c.gold < it.price));
       U.tip(row.firstChild, () => itemTip(it)); list.put(row);
     }
     if (!items.length) list.put(h('p.note', 'Sold out. Come back later.'));
     b.put(list, h('div.row.end.wrap', btn('Open bag', () => U.openWin('inv')), btn('Sell junk', () => { if (!g.sellJunk()) U.toast('Nothing worth less than what you wear.'); })));
   } else if (r === 'smith' || r === 'enchant') {
     const up = r === 'smith';
-    head(up ? 'The Forge' : 'The Enchanter', up ? 'Each tempering adds +1 (to +10): more damage or armour.' : 'Rerolls an item\'s magical properties. Its damage and armour stay.');
+    head(up ? 'The Forge' : 'The Enchanter', up ? 'Each tempering adds +1 (to +15): more damage or armour, and a brighter piece. From +10 on it takes starmetal.' : 'Scrolls wreathe a piece in an aura. Rerolling changes its magical properties; its damage and armour stay.');
     const all = [...SLOTS.map((s) => c.equip[s]).filter(Boolean), ...c.bag.filter((x) => x.type !== 'banner_kit')], list = h('div.shop-list');
+    b.put(h('div.row.wrap', btn('Gems, scrolls and looks', () => U.openForge(null, up ? 'temper' : 'scrolls'), 'primary')));
+    for (const it of g.shopStock(r, D.id) || []) { const row = h('div.shop-row', itemIcon(it), h('div.sr-t', h('b', it.name), h('small', stackNote(it))), h('span.price', fmt(it.price)), h('span.row', [1, 3].map((n) => dis(btn('×' + n, () => g.buy(it, n), 'sm'), c.gold < it.price * n)))); U.tip(row.firstChild, () => itemTip(it)); list.put(row); }
     for (const it of all) {
-      const maxed = up && (it.plus || 0) >= 10, cost = up ? g.upgradeCost(it) : g.enchantCost(it), worn = c.equip[it.slot] === it;
-      const row = h('div.shop-row', itemIcon(it), h('div.sr-t', h('b', { style: { color: rarityColor(it.rarity) } }, it.name + (it.plus ? ' +' + it.plus : '')), h('small', (worn ? 'Worn · ' : '') + statBrief(it, up ? 2 : 6))), h('span.price', maxed ? '—' : fmt(cost)),
-        dis(btn(maxed ? 'Max' : up ? 'Temper' : 'Reroll', () => (up ? g.upgrade(it.id) : g.enchant(it.id)), 'sm primary'), maxed || c.gold < cost || (!up && it.rarity < 1)));
+      const maxed = up && (it.plus || 0) >= PLUS_TOP, cost = up ? g.upgradeCost(it) : g.enchantCost(it), metal = up && !maxed ? g.upgradeMetal(it) : 0, worn = wornIn(c.equip, it);
+      const row = h('div.shop-row', itemIcon(it), h('div.sr-t', h('b', { style: { color: rarityColor(it.rarity) } }, it.name + (it.plus ? ' +' + it.plus : '')), h('small', (worn ? 'Worn · ' : '') + statBrief(it, up ? 2 : 6))), h('span.price', maxed ? '—' : fmt(cost) + (metal ? ` + ${metal} starmetal` : '')),
+        dis(btn(maxed ? 'Max' : up ? 'Temper' : 'Reroll', () => (up ? g.upgrade(it.id) : g.enchant(it.id)), 'sm primary'), maxed || c.gold < cost || (c.metal || 0) < metal || (!up && it.rarity < 1)));
       U.tip(row.firstChild, () => itemTip(it, { compare: false })); list.put(row);
     }
     b.put(list);
@@ -124,6 +127,8 @@ function serviceView(b) {
   }
 }
 const dis = (b, off) => { b.disabled = !!off; return b; };
+const STACK = new Set(['gem', 'scroll', 'metal']);
+function stackNote(it) { const c = G.char; return it.type === 'gem' ? `${bonusLine(GEMS[it.gem].stat, GEMS[it.gem].v[it.tier])} · ${GEMS[it.gem].says} · you carry ${(c.gems || {})[it.gem + ':' + it.tier] || 0}` : it.type === 'scroll' ? `${Object.entries(SCROLLS[it.scroll].stats).map(([k, v]) => bonusLine(k, v)).join(', ')} · ${SCROLLS[it.scroll].says} · you carry ${(c.scrolls || {})[it.scroll] || 0}` : `For tempering past +9 · you carry ${c.metal || 0}`; }
 function statBrief(it, n = 3) { const ks = Object.keys(it.stats); return ks.slice(0, n).map((k) => { const L = STAT_LABEL[k] || k, v = it.stats[k]; return k === 'dmg' || k === 'armor' ? `${v} ${L}` : L[0] === '%' ? `+${v}${L}` : `+${v} ${L}`; }).join(' · ') + (ks.length > n ? ' …' : ''); }
 
 // ------------------------------------------------------------------ dungeon gate, death, dungeon done

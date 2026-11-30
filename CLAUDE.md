@@ -15,6 +15,8 @@ node tools/check_raid.mjs [ids] [shots] [field]  # every scripted boss with a pa
                                                  #   ids: dungeon ids (end boss), `id:N` = the captain (mid-boss) in room N, `knights` = all 17 scripted knight bosses; field: any value, or `map,map`
 node tools/check_knights.mjs OUT [sheet]         # the 100 Hulking Castle Knights lined up beside the hero, a sheet a shot: cell loads, size, feet on the floor, kit
 node tools/check_banner.mjs OUT [map]             # the Lancer's cloth banner: art, hang, trail, fall, blink, cost; shots (needs the server)
+PORT=8240 node tools/check_bling.mjs OUT [sheets]  # gear rules (15 slots, sockets, scrolls, +15, locked looks, cap) and sheets: scrolls,gems,plus,rank,classes,street,ui; BLING=0 for a 'before'
+PORT=8240 node tools/check_levels.mjs [levels] [s] # heroes past the last road on auto-play: kills, deaths, pace (the Breach)
 python3 tools/extract_newgfx.py          # cut assets/newgfx sheets into assets/env/new (sprites.json, tiles.json); needs numpy, scipy, Pillow
 python3 tools/themes_new/gen.py          # spec.py + base.json -> assets/env/px/*.webp + src/data/themes.js (~2 min; needs numpy, Pillow)
 python3 tools/themes_new/lineup.py OUT [themes]   # every prop/ledge/ladder of a theme at its in-game height beside a 100-unit hero bar
@@ -69,7 +71,7 @@ draws to a texture and reads it back onto a 2D canvas (`src/gpu/renderer.js`); l
 - `src/world/layout.js` seeded foothold generator (town/field/tiers/tower/cavern/arena/hall), `map.js` map runtime.
 - `src/game/` `body.js` foothold physics, `actor.js` Hero/Mob, `combat.js`, `effects.js` + `skillrun.js`
   (the 23 skill kinds in side view), `brain.js` (monster AI, platform graph, hero Bot), `director.js`
-  (auto-play), `social.js` (the 170 simulated players, guilds, chatter), `quests.js`, `items.js`,
+  (auto-play), `social.js` (the 250 simulated players, guilds, chatter), `quests.js`, `items.js`,
   `actions.js` (everything the UI can ask for), `game.js` (loop, travel, dungeons, save: one localStorage
   entry per hero, `velscour_hollowbound_v1:<slot>`; `game.heroes()` lists them for the title's hero select).
 - `src/game/raid.js` boss encounters (after Velscour's docs/RAID_MECHANICS.md): per-boss scripts (`SCRIPTS`, keyed by bestiary id;
@@ -79,6 +81,18 @@ draws to a texture and reads it back onto a 2D canvas (`src/gpu/renderer.js`); l
   party's DPS), stacks on the boss's swings (tank swap + Font of Mercy), enrage timer, EXPOSED burn windows. Warnings go out as
   `emit('notice', { head, rest, kind })`. The Bot reads `planFor(h)` / `focusFor(h)` / `stepOk(h, x)`; floor telegraphs draw in the
   `mid` effect layer (after the terrain, before the actors). Damage is a share of the hero's life (`hit(..., { raw: true })`).
+- Gear: 15 slots (`SLOTS` in `game/items.js`; a *kind* such as `ring` fits several slots: `slotsFor`, `bestSlot`, `rivalOf`, `wornIn`; never
+  read `equip[it.slot]`). Items have `sock` (gems `{ g, t }` or null), `ench` (`{ id, lv }`), `plus` (to 15, starmetal from +10); `itemStats(it)`
+  is the total. `data/bling.js` has the 12 gems x 5 grades, 12 scrolls, the tempering steps and the radiance thresholds; pouch `c.gems`, `c.scrolls`,
+  `c.metal`; looks `c.skins[slot]` (a kept item, or `hide`; `live` = the worn piece's effects). Draw a hero from `shownEquip(data)`, never from `equip`.
+  The bench is `ui/win_forge.js` (`U.openForge(id, tab)`).
+- Gear effects (`gfx/bling.js`): shader layers (`gpu/blingshader.js`, one instance a layer, code = kind, part, channel, strength) over each piece's
+  distance field (`gfx/blingmask.js`, made with the hero's sprite), then stateless sparkle patterns on the piece's spots (`PATTERNS`, one per
+  gem), then radiance (rings, orbs, crown) from the whole outfit. They are overlays: the recoloured gear art itself is untouched. A layer covers
+  as well as adds, and a figure has a light budget (`specOf`), so a veteran in full finery never burns out to white: keep it so, check the
+  `classes` sheet. Settings > Gear effects: Full / Subtle / Off (`settings.bling`).
+- Levels go to 500 for everyone. The maps end at 40: from 46 on the Director hunts the Eternal Breach (mobs at the hero's level; `mobLife` grows
+  with the gear past 60). The roster is 170 locals and 80 veterans (41-500); veterans level-sync to the player + 5 in a party.
 - The Hulking Castle Knights (Velscour's `knightsroster.js`; bestiary group `hulking_knights`, ids `phx_hk_WW_NN_*`): 50 knights in
   five liveried wings (WW 01-05) and 50 boss knights in five castles (06-10). `tools/gen_bestiary.mjs` gives each one its size (a knight
   stands as tall as its art, 1 px = 1 unit, 122-144; a boss 0.87 of its art, 219-251), a temperament of its own (`man_at_arms`,

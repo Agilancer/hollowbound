@@ -7,16 +7,18 @@
 // pass, and those cells are sprites like any other.
 import { Atlas } from './atlas.js';
 import { Mesh3D } from './mesh3d.js';
+import { BLING_WGSL } from './blingshader.js';
 
 const FLOATS = 20;                      // floats per sprite instance (5 x vec4)
 const MAX_SPRITES = 24000;
 
 const SPRITE_WGSL = /* wgsl */`
-struct Cam { scale: vec2f, offset: vec2f };
+struct Cam { scale: vec2f, offset: vec2f, more: vec4f };      // more.x = time (seconds)
 @group(0) @binding(0) var<uniform> cam: Cam;
 @group(0) @binding(1) var samp: sampler;
 @group(0) @binding(2) var tex: texture_2d_array<f32>;
 
+${BLING_WGSL}
 struct Inst {
   @location(0) xy: vec4f,     // X axis (xy), Y axis (zw) of the quad in world px
   @location(1) tl: vec4f,     // origin xy, atlas layer, additive 0..1
@@ -51,6 +53,7 @@ struct VOut {
   let fw = max(fwidth(px), vec2f(0.0001));
   let seam = floor(px + 0.5);
   let sp = seam + clamp((px - seam) / fw, vec2f(-0.5), vec2f(0.5));
+  if (v.add > 1.5) { return bling(px, v.layer, v.tint, v.flash, v.add); }      // a gear effect (blingshader.js)
   var c = textureSampleLevel(tex, samp, sp / 2048.0, v.layer, 0.0);   // premultiplied
   let rgb = mix(c.rgb * v.tint.rgb, v.flash.rgb * c.a, v.flash.a) * v.tint.a;
   return vec4f(rgb, c.a * v.tint.a * (1.0 - v.add));
@@ -187,7 +190,7 @@ export class Renderer {
     this.sampler = d.createSampler({ magFilter: 'linear', minFilter: 'linear', addressModeU: 'clamp-to-edge', addressModeV: 'clamp-to-edge' });
     const mod = d.createShaderModule({ code: SPRITE_WGSL });
     this.spriteLayout = d.createBindGroupLayout({ entries: [
-      { binding: 0, visibility: GPUShaderStage.VERTEX, buffer: { type: 'uniform', hasDynamicOffset: true, minBindingSize: 16 } },
+      { binding: 0, visibility: GPUShaderStage.VERTEX | GPUShaderStage.FRAGMENT, buffer: { type: 'uniform', hasDynamicOffset: true, minBindingSize: 32 } },
       { binding: 1, visibility: GPUShaderStage.FRAGMENT, sampler: {} },
       { binding: 2, visibility: GPUShaderStage.FRAGMENT, texture: { viewDimension: '2d-array' } },
     ] });
@@ -303,6 +306,17 @@ export class Renderer {
     else { f[o + 16] = 0; f[o + 17] = 0; f[o + 18] = 0; f[o + 19] = 0; }
   }
 
+  // One gear effect layer over one worn piece (blingshader.js). r = the piece's box in the hero's mask.
+  bling(r, m, lx, ly, w, h, A, alpha, B, phase, code) {
+    if (!r || r.layer < 0 || this.count >= MAX_SPRITES) return;
+    const o = this.count++ * FLOATS, f = this.data;
+    f[o] = m[0] * w; f[o + 1] = m[1] * w; f[o + 2] = m[2] * h; f[o + 3] = m[3] * h;
+    f[o + 4] = m[0] * lx + m[2] * ly + m[4]; f[o + 5] = m[1] * lx + m[3] * ly + m[5]; f[o + 6] = r.layer; f[o + 7] = 2 + code;
+    f[o + 8] = r.u0; f[o + 9] = r.v0; f[o + 10] = r.u1; f[o + 11] = r.v1;
+    f[o + 12] = A[0]; f[o + 13] = A[1]; f[o + 14] = A[2]; f[o + 15] = alpha * this.addK;
+    f[o + 16] = B[0]; f[o + 17] = B[1]; f[o + 18] = B[2]; f[o + 19] = phase;
+  }
+
   // Solid colour rectangle (uses the atlas's white texel).
   rect(x, y, w, h, tint, add) { this.quad(this.atlas.white, x, y, w, h, tint, null, add); }
 
@@ -317,7 +331,7 @@ export class Renderer {
     this.atlas.flush();
     if (this._bindVersion !== this.atlas.version) {
       this.spriteBind = d.createBindGroup({ layout: this.spriteLayout, entries: [
-        { binding: 0, resource: { buffer: this.camBuf, size: 16 } },
+        { binding: 0, resource: { buffer: this.camBuf, size: 32 } },
         { binding: 1, resource: this.sampler },
         { binding: 2, resource: this.atlas.view() } ] });
       this._bindVersion = this.atlas.version;
@@ -328,7 +342,7 @@ export class Renderer {
       const b = this.batches[i], o = i * 64;          // 256-byte aligned slots
       const sx = 2 * b.zoom / this.w, sy = -2 * b.zoom / this.h;
       this.camData[o] = sx; this.camData[o + 1] = sy;
-      this.camData[o + 2] = -1 - b.x * sx; this.camData[o + 3] = 1 - b.y * sy;
+      this.camData[o + 2] = -1 - b.x * sx; this.camData[o + 3] = 1 - b.y * sy; this.camData[o + 4] = time % 1800;
     }
     d.queue.writeBuffer(this.camBuf, 0, this.camData, 0, nb * 64);
     const s = this.sky, sd = this.skyData;
