@@ -6,6 +6,7 @@ import { THEMES } from '../data/themes.js';
 import { AREA_BANNERS, BANNER_IX, bannerProp } from '../data/banners.js';
 import { rng, hashStr } from '../world/layout.js';
 import { asset } from '../core/paths.js';
+import { KitSet, dressOf } from './kits.js';
 import { SHAPES } from './fx.js';
 import { pixelShapes, flicker } from './light.js';
 
@@ -71,17 +72,20 @@ function supports(S, M, th, r, tex, tsc0) {
   // What holds a ledge is what the layout says holds it (layout.js S5): columns to the floor, arches (columns with
   // sprung corbels), brackets under the end built into a wall, chains only from a ledge that exists above, and
   // nothing at all for spans, solid blocks, houses and the earth clods that float.
+  const yUnder = (p) => p.y + LEDGE_BAND - 10;
   for (const p of geo.plats) {
     if (p.ground || p.roof || p.block) continue;
+    if (p.kitFeet?.length) { for (const f of p.kitFeet) S.sup.cols.push({ x: f.x, y0: yUnder(p), y1: (below(f.x, p.y) || p).y + 4, own: true }); continue; }          // (stands on its own piers: solid, nothing to draw)
     const sup = p.support, len = p.x2 - p.x1, yU = p.y + LEDGE_BAND - 10;
     if (sup === 'columns' || sup === 'arches') {
       const n = Math.max(1, Math.round(len / (sup === 'arches' ? 300 : 460))), xs = [];
       if (len < 300) xs.push((p.x1 + p.x2) / 2); else for (let k = 0; k <= n; k++) xs.push(p.x1 + 48 + (len - 96) * k / n);
       for (const x0 of xs) { const x = Math.round(x0 / AP) * AP, b = below(x, p.y);
         if (!(b && b.y - p.y < 620 && clear(x, p.y, b.y))) continue;
+        const col = S.kit && S.kit.column(Math.round(b.y + 4 - yU + 12)); if (col) { S.sup.cols.push({ x, y0: yU - 12, y1: b.y + 4, art: col }); continue; }
         S.sup.cols.push({ x, y0: yU, y1: b.y + 4 });
         if (sup === 'arches' && b.y - p.y > 130) S.sup.braces.push({ x: x + 22, y: yU, f: 1 }, { x: x - 22, y: yU, f: -1 }); }
-    } else if (sup === 'brackets') {
+    } else if (sup === 'brackets' && !p.kit) {
       const at2 = p.attach === 'left' ? [[p.x1 + 4, 1]] : p.attach === 'right' ? [[p.x2 - 4, -1]] : [[p.x1 + 30, 1], [p.x2 - 30, -1], ...(len > 520 ? [[(p.x1 + p.x2) / 2 - 24, -1], [(p.x1 + p.x2) / 2 + 24, 1]] : [])];
       for (const [x, f] of at2) S.sup.braces.push({ x, y: yU, f });
     } else if (sup === 'chains') {
@@ -93,21 +97,25 @@ function drawSupports(rd, S, vx0, vx1, LT) {
   const U = S.sup; if (!U || U.shaft.layer < 0) return;
   const D = [LT[0] * 0.82, LT[1] * 0.82, LT[2] * 0.85, 1], r = U.shaft;
   for (const c of U.cols) {
-    if (c.x < vx0 - 60 || c.x > vx1 + 60 || c.y1 - c.y0 < 8) continue;
+    if (c.own || c.x < vx0 - 60 || c.x > vx1 + 60 || c.y1 - c.y0 < 8) continue;
+    if (c.art) { if (c.art.r.layer >= 0) rd.quad(c.art.r, c.x - c.art.w / 2, c.y0, c.art.w, c.art.h, D); continue; }
     for (let y = c.y0; y < c.y1; y += 512) { const hgt = Math.min(512, c.y1 - y); rd.quad({ layer: r.layer, u0: r.u0, u1: r.u1, v0: r.v0, v1: r.v0 + (r.v1 - r.v0) * hgt / 512 }, c.x - 22, y, 44, hgt, D); }
     rd.quad(U.cap, c.x - 30, c.y1 - 16, 60, 16, D);
   }
   if (U.brace && U.brace.layer >= 0) for (const b of U.braces) { if (b.x < vx0 - 60 || b.x > vx1 + 60) continue; rd.affine(U.brace, [b.f, 0, 0, 1, b.x, b.y], 0, 0, 48, 48, D); }
 }
 
+const DEV_KITS = new URLSearchParams(globalThis.location?.search || '').get('kits');          // (?kits=marsh,river: try kits on any map)
+const dressed = (th0) => { const th = DEV_KITS ? { ...th0, kits: DEV_KITS.split(',') } : th0; return (th.dress ? { ...th, props: [...(th.props || []), ...dressOf(th)] } : th); };
 export async function buildScene(M) {
-  const at = G.rd.atlas, geo = M.geo, th = THEMES[M.area.theme] || THEMES.wilds, r = rng(hashStr(M.def.id) ^ 0x9e3779b9);
+  const at = G.rd.atlas, geo = M.geo, th = dressed(THEMES[M.def.theme || M.area.theme] || THEMES.wilds), r = rng(hashStr(M.def.id) ^ 0x9e3779b9);
   const S = { theme: th, platSprites: [], stairs: [], chunks: [], far: [], props: { far: [], back: [], mid: [], front: [] }, buildings: [], lights: [], ropes: [], chains: [], deep: null, wall: null, light: th.light || [1, 1, 1] };
   Object.assign(G.rd.sky, { top: th.sky.top, mid: th.sky.mid, bot: th.sky.bot, fog: th.sky.fog, orb: th.sky.orb.slice(), orbCol: th.sky.orbCol, stars: th.sky.stars, vignette: th.sky.vignette, dark: 0 });
   const [top, fill, ledge, wall] = await Promise.all([bitmap(th.ground.top), bitmap(th.ground.fill), bitmap(th.ledge.tex), th.backwall ? bitmap(th.backwall.tex) : null]);
   const pages = new Map(); const page = (src) => { if (!pages.has(src)) pages.set(src, bitmapFile(src)); return pages.get(src); };
   // the platform-topper kit and the pixel materials (tools/themes_new/refs.py: kit, strip, mat)
   const K = th.kit, kbm = K ? await page(K.flat_turf_or_paving.src) : null;
+  const KS = await KitSet.make(at, th, page, hashStr(M.def.id) ^ 0x51ab); S.kit = KS;          // (the biome's own walkways: gfx/kits.js)
   const gmat = th.gmat ? await bitmap(th.gmat) : null, cmat = th.cmat ? await bitmap(th.cmat) : null;
   const GS = th.gstrips || [], gstrip = GS.length ? GS[Math.floor(r() * GS.length)] : null, gsbm = gstrip ? await page(gstrip.src) : null;
   const town = M.def.kind === 'town';
@@ -148,6 +156,12 @@ export async function buildScene(M) {
     if (p.ground) continue;
     if (town && !p.small) { p.roof = true; continue; }               // town ledges are rooftops (drawn with the building)
     const len = p.x2 - p.x1;
+    if (KS) {
+      let under = null, room = 400; for (const q of geo.plats) if (q !== p && q.x1 < p.x2 - 10 && q.x2 > p.x1 + 10) { if (q.y > p.y && q.x1 <= p.x1 + 10 && q.x2 >= p.x2 - 10 && (!under || q.y < under.y)) under = q; if (q.y < p.y) room = Math.min(room, p.y - q.y); }
+      if (p.small && under && under.y - p.y < 300) { p.block = under.y; S.chunks.push(kitBlock(at, KS, p, r, { bm: cmat || gmat || fill, sc: tsc(cmat ? th.cmat : gmat ? th.gmat : th.ground.fill), h: p.block - p.y })); continue; }
+      const legs = p.support === 'columns' || p.support === 'arches', clear = (x) => !geo.ropes.some(o => Math.abs(o.x - x) < 44 && o.y2 > p.y && under && o.y1 < under.y) && !M.portals.some(po => Math.abs(po.x - x) < 110 && po.y > p.y && under && po.y <= under.y + 4);
+      const cs = KS.ledge(p, under, legs, clear, room); if (cs) { p.kit = true; S.chunks.push(...cs); continue; }
+    }
     // a stepping stone half-way up is built as a solid block rising from the floor under it (it reads as something
     // you can stand on, never as a plank hanging in the air)
     if (K && kbm) {
@@ -190,9 +204,10 @@ export async function buildScene(M) {
     const sk = th.sky.top, col = f.color.map((v, k) => Math.max(v, sk[k] * 1.25 + 0.05));
     S.far.push({ r: at.addCanvas(c, 'map'), color: col, parallax: f.parallax, height: f.height }); }
   // ---- ropes
-  S.ropeTex = at.addCanvas(ropeArt(th.rope), 'map'); S.ropeKind = th.rope; S.chainTex = at.addCanvas(ropeArt('chain'), 'map');
+  S.ropeTex = at.addCanvas(ropeArt(th.rope), 'map'); S.ropeKind = th.rope; S.chainTex = at.addCanvas(ropeArt('chain'), 'map'); S.ropeW = S.ropeKind.startsWith('ladder') ? 34 : 22; S.ropeH = 64; S.chainW = 13; S.chainH = 64;
+  if (KS) { const a = KS.any(KS.ropes), b = KS.any(KS.chains), ra = a && KS.strand(a), cb = b && KS.strand(b); if (ra) { S.ropeTex = ra.r; S.ropeW = ra.w; S.ropeH = ra.h; S.ropeKind = 'kit'; } if (cb) { S.chainTex = cb.r; S.chainW = cb.w; S.chainH = cb.h; } }
   // ---- ladders: every rope flagged as a ladder (and every climbable in a ladder-themed map) gets one seamless ladder
-  { const Ld = th.ladders && th.ladders.length ? th.ladders[Math.floor(r() * th.ladders.length)] : null, bm = Ld ? await page(Ld.src) : null;
+  { const Ld = KS && KS.ladders.length ? KS.any(KS.ladders) : th.ladders && th.ladders.length ? th.ladders[Math.floor(r() * th.ladders.length)] : null, bm = Ld ? await page(Ld.src) : null;
     S.ladders = new Map();
     if (bm) for (const rp of geo.ropes) if (rp.ladder || String(th.rope).startsWith('ladder')) S.ladders.set(rp, ladderCanvas(at, bm, Ld, rp.y1 - 18, rp.y2 + 6)); }
   // ---- town facades under the rooftops
@@ -252,6 +267,14 @@ function kitLedge(at, bm, K, p, r, block) {
     put(K.right_end_cap, 0, cr, end);
   }
   return { r: at.addCanvas(c, 'map'), x: p.x1 - over, y: p.y - wk, w: W, h: H, x2: p.x2 + over, ledge: true };
+}
+/** A solid stepping block or stair tread in a kit's own deck: the theme's material down to the floor, the deck's top across it. */
+function kitBlock(at, KS, p, r, b) {
+  const over = 5, W = Math.ceil(p.x2 - p.x1 + over * 2), H = Math.ceil(b.h + 12), wk = 4, [c, g] = mk(W, H + wk); g.imageSmoothingEnabled = false;
+  tile(g, b.bm, 3, wk, W - 6, H, b.sc, p.x1); for (const [y0, a] of [[wk, 0.3], [wk + 34, 0.12], [wk + 80, 0.14]]) { g.fillStyle = `rgba(6,5,12,${a})`; g.fillRect(3, y0, W - 6, H); }
+  for (let i = 0; i < 3; i++) { g.fillStyle = `rgba(0,0,0,${0.5 - i * 0.14})`; g.fillRect(W - 3 - (i + 1) * 3, wk, 3, H); } g.fillStyle = 'rgba(255,240,210,0.1)'; g.fillRect(3, wk, 2, H);
+  KS.deckTop(g, W, wk, 20); g.fillStyle = 'rgba(0,0,0,0.4)'; g.fillRect(3, wk + 17, W - 6, 4);
+  return { r: at.addCanvas(c, 'map'), x: p.x1 - over, y: p.y - wk, w: W, h: H + wk, x2: p.x2 + over, ledge: true };
 }
 /** A run of ground with a themed walk surface (an 071-080 topper repeated along it) over a body of the theme's
  * material, at one world unit per pixel, in chunks; cliff faces shaded where it drops to lower ground. */
@@ -638,7 +661,7 @@ export function drawBack(rd, M) {
       const sp = q.s, r = sp.r; if (!r || r.layer < 0) continue; const k = sp.k * q.sc; rd.affine(r, [k * (q.flip ? -1 : 1), 0, 0, k, x, y], -sp.ax, -sp.ay, sp.w, sp.h, T); } }
   if (S.wall) { const s = 510, a = [1, 1, 1, S.wall.alpha]; for (let x = Math.floor(vx0 / s) * s; x < vx1; x += s) for (let y = Math.floor(cam.y / s) * s; y < vy1; y += s) rd.quad(S.wall.r, x, y, s + 0.5, s + 0.5, a); }
   for (const b of S.buildings) if (b.x < vx1 && b.x + b.w > vx0) rd.quad(b.r, b.x, b.y, b.w, b.h);
-  { const ct = S.chainTex, L = S.light, T = [L[0] * 0.6, L[1] * 0.6, L[2] * 0.62, 1]; if (ct && ct.layer >= 0) for (const c of S.chains) { if (c.x < vx0 - 40 || c.x > vx1 + 40) continue; for (let y = c.y1; y < c.y2; y += 32) { const h = Math.min(32, c.y2 - y); rd.quad({ layer: ct.layer, u0: ct.u0, v0: ct.v0, u1: ct.u1, v1: ct.v0 + (ct.v1 - ct.v0) * h / 64 }, c.x - 6, y, 13, h, T); } } }
+  { const ct = S.chainTex, L = S.light, T = [L[0] * 0.6, L[1] * 0.6, L[2] * 0.62, 1]; if (ct && ct.layer >= 0) for (const c of S.chains) { if (c.x < vx0 - 40 || c.x > vx1 + 40) continue; const st = S.chainH === 64 ? 32 : S.chainH; for (let y = c.y1; y < c.y2; y += st) { const h = Math.min(st, c.y2 - y); rd.quad({ layer: ct.layer, u0: ct.u0, v0: ct.v0, u1: ct.u1, v1: ct.v0 + (ct.v1 - ct.v0) * h / S.chainH }, c.x - S.chainW / 2, y, S.chainW, h, T); } } }
   drawProps(rd, S.props.back, S, S.theme.backDim ?? 0.56, vx0, vx1, [0.92, 0.97, 1.08]);
   // lamp halos: a small stepped glow around each flame, behind its lantern (what the lamp LIGHTS is drawn in the light pass, gfx/light.js)
   { const P = pixelShapes(), t = G.time; for (const l of S.lights) { if (l.x < vx0 - l.r || l.x > vx1 + l.r) continue; rd.quad(P.glow, l.x - l.r, l.y - l.r, l.r * 2, l.r * 2, [l.col[0], l.col[1], l.col[2], (l.soft ? 0.3 : 0.55) * flicker(l, t)], null, 1); } }
@@ -654,9 +677,9 @@ export function drawTerrain(rd, M) {
     const half = { layer: r.layer, u0: q.up ? r.u0 : (r.u0 + r.u1) / 2, u1: q.up ? (r.u0 + r.u1) / 2 : r.u1, v0: r.v0, v1: r.v1 };
     rd.quad(half, q.up ? q.x - hw * k : q.x, q.y - q.h, hw * k, 80 * k, LT); }
   // ropes
-  const rt = S.ropeTex, lad = S.ropeKind.startsWith('ladder');
-  for (const r of M.geo.ropes) { if (r.x < vx0 - 30 || r.x > vx1 + 30) continue; const w = lad ? 34 : 22;
-    const Lc = S.ladders && S.ladders.get(r); if (Lc) { if (Lc.r.layer >= 0) rd.quad(Lc.r, r.x - Lc.w / 2, r.y1 - 18, Lc.w, Lc.h, LT); continue; } const yb = r.y2 + (r.bot ? clamp(r.bot.y - r.y2 - 14, 0, 44) : 0); for (let y = r.y1 - 4; y < yb; y += 64) { const h = Math.min(64, yb - y); rd.quad({ layer: rt.layer, u0: rt.u0, v0: rt.v0, u1: rt.u1, v1: rt.v0 + (rt.v1 - rt.v0) * h / 64 }, r.x - w / 2, y, w, h, [S.light[0], S.light[1], S.light[2], 1]); } }
+  const rt = S.ropeTex, rh = S.ropeH;
+  for (const r of M.geo.ropes) { if (r.x < vx0 - 30 || r.x > vx1 + 30) continue; const w = S.ropeW;
+    const Lc = S.ladders && S.ladders.get(r); if (Lc) { if (Lc.r.layer >= 0) rd.quad(Lc.r, r.x - Lc.w / 2, r.y1 - 18, Lc.w, Lc.h, LT); continue; } const yb = r.y2 + (r.bot ? clamp(r.bot.y - r.y2 - 14, 0, 44) : 0); for (let y = r.y1 - 4; y < yb; y += rh) { const h = Math.min(rh, yb - y); rd.quad({ layer: rt.layer, u0: rt.u0, v0: rt.v0, u1: rt.u1, v1: rt.v0 + (rt.v1 - rt.v0) * h / rh }, r.x - w / 2, y, w, h, [S.light[0], S.light[1], S.light[2], 1]); } }
   drawProps(rd, S.props.mid, S, 1, vx0, vx1);
   // portals: Velscour's free-standing vortex — rune rings on the ground, nested arcs of light sweeping
   // round a tall ellipse, a bright heart, motes rising

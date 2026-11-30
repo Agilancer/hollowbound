@@ -18,6 +18,7 @@ node tools/check_banner.mjs OUT [map]             # the Lancer's cloth banner: a
 python3 tools/extract_newgfx.py          # cut assets/newgfx sheets into assets/env/new (sprites.json, tiles.json); needs numpy, scipy, Pillow
 python3 tools/themes_new/gen.py          # spec.py + base.json -> assets/env/px/*.webp + src/data/themes.js (~2 min; needs numpy, Pillow)
 python3 tools/themes_new/lineup.py OUT [themes]   # every prop/ledge/ladder of a theme at its in-game height beside a 100-unit hero bar
+py -3.12 tools/kits/import.py SRC; contact.py OUT; rails.py OUT   # cut the platform packs into kits, check sheets, walk lines (tools/kits/README.md)
 node tools/shots/shoot.mjs OUT map1,map2 [0.2,0.7] [w] [h] ['&ui']   # headless map screenshots (hero placed at those fractions of the width)
 node tools/gen_bestiary.mjs /path/to/velscour   # rebuild assets/bestiary.json from Velscour's data modules (and the knights' sizes, temperaments and kits: KNIGHT_* in the tool)
 node tools/shots/beasts.mjs OUT [looks=all] [zoom=2]   # contact sheets of the 3D beasts: every clip, both facings, beside a hero; lineup, wings, meshes
@@ -31,6 +32,9 @@ draws to a texture and reads it back onto a 2D canvas (`src/gpu/renderer.js`); l
 `game.toggleAuto(true)`, `window.HB_SPEED = 4`).
 
 ## Layout
+- `src/data/kits.js` + `src/gfx/kits.js` the biome kits ("style lock" platforms, tools/kits/README.md): a theme's `kits: [...]` draws its ledges,
+  ladders, ropes and columns from those biomes' pieces, `dress: [...]` adds their set dressing; a map's own `theme` overrides its area's.
+  Feet stand on a piece's `top`, its DECK, never a handrail (the owner checks): after a re-bake look at `tools/kits/rails.py OUT`.
 - `src/gpu/` renderer (one instanced sprite pipeline + procedural sky + post pass) and the atlas (one rgba8
   texture array; `keep` pages for heroes/UI/FX, `map` pages wiped on map change; monsters upload as cells).
 - Real 3D (`src/gpu/mesh3d.js`, `src/gfx/glb.js`, `beasts3d.js`, `meshes3d.js`, `fx3d.js`; no dependencies): Velscour's GLBs in
