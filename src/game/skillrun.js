@@ -343,7 +343,7 @@ const KIND = {
   orbit(a, sk, rank, m, target, T) {
     let n = Math.min(10, m.n || 3); const o = { owner: a, n, dur: m.dur || 6, radius: m.spiral ? 50 : 1.6 * TILE * (m.r ?? 1), grow: m.spiral ? 85 : 0, dmg: dm(a, sk, T), hopts: hopts(sk), ...T };
     if (m.shields) { o.n = Math.min(10, (m.n || 2) + Math.floor((rank - 1) / 2)); o.speed = 2.4; if (a._shields) a._shields.dead = true; }      // the Lancer's tower shields: more with rank, a recast replaces the ring
-    if (hasOrbLook(sk.fx)) { const e = orbiters({ ...o, glyph: sk.fx.slice(2), tierCol: /^n_/.test(sk.fx) ? NOTE_TIERS[noteTier(rank)] : null, size: 1 + 0.2 * T.power, speed: o.speed || (m.spiral ? 5 : 4.2) }); if (m.shields) a._shields = e; }
+    if (hasOrbLook(sk.fx)) { const e = orbiters({ ...o, skName: sk.name, glyph: sk.fx.slice(2), tierCol: /^n_/.test(sk.fx) ? NOTE_TIERS[noteTier(rank)] : null, size: 1 + 0.2 * T.power, speed: o.speed || (m.spiral ? 5 : 4.2) }); if (m.shields) a._shields = e; }
     else orbit(o);
   },
   cyclone(a, sk, rank, m, target, T) { const n = Math.min(5, m.n || 1); for (let i = 0; i < n; i++) cyclone({ owner: a, x: a.x + a.face * (50 + i * 40), y: a.y, dir: i % 2 && n > 1 ? -a.face : a.face, speed: (m.spd || 1) * 2.6 * TILE * (1 + i * 0.15), dur: m.dur || 3.5, r: 1.1 * TILE * (m.r ?? 1) * (1 + 0.25 * T.power), dmg: dm(a, sk, T), hopts: hopts(sk), pull: !!m.pull, ...T }); if (T.tier >= 3) jolt(a, 6); },

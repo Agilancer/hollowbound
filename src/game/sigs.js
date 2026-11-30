@@ -14,6 +14,7 @@ import { after, seg, drop, spike, spawnRang, drawRang, RANG_SKINS, flyer, notePr
 import { dropTo } from './body.js';
 import { heroSprite, shownOf } from '../gfx/sprites.js';
 import { drawWeapon3D, preloadWeapon3D } from '../gfx/weapons3d.js';
+import { drawMesh } from '../gfx/fx3d.js';
 import { light, flashLight, pulse } from '../gfx/light.js';
 import { spawnSummon } from './skillrun.js';
 
@@ -162,7 +163,7 @@ const SIG = {
     fire(a, s) {
       const t = toughest(a, 9) || crowd(a, 9), x = t ? t.x : a.x + a.face * 2 * TILE, y = floorY(x, t ? t.y : a.y), T = tag('Judgement'); s.n = 0; s.busy = 1;
       word(a, 'JUDGEMENT', '#ffd860');
-      drop({ owner: a, shape: 'hammer', x, y: y - 40, dx: -a.face * 150, h: 560, dur: 0.55, w: 150, hh: 200, col: [1, 0.9, 0.55], glow: GOLD, trail: 'holy', spin: 5 * a.face, onLand: () => {
+      drop({ owner: a, shape: 'hammer', x, y: y - 40, dx: -a.face * 150, h: 560, dur: 0.55, w: 150, hh: 200, col: [1, 0.9, 0.55], glow: GOLD, trail: 'holy', spin: 5 * a.face, model: (rd, x, y, rot) => drawMesh(rd, 'hammer_light', x, y, { k: 8.5, yaw: rot * 0.35, tilt: 0.2, rot: [0, 0, Math.PI], glow: [1, 0.9, 0.5], ember: 1.5 }), onLand: () => {
         blast({ owner: a, x, y: y - 40, r: 2.6 * TILE, dmg: sd(a, 6), el: 'holy', hopts: { sig: true, stun: 0.9, kb: 1.2 }, big: true, pillar: true, ult: true, ...T });
         for (const o of near(a, x, y - 40, 4.5, 110)) shit(a, o, 2, 'holy', { silent: true });      // the cross of light along the floor
         flashFx({ shape: 'thrust', x: x + 2.25 * TILE, y: y - 40, w: 4.5 * TILE, h: 50, col: GOLD, dur: 0.3 }); flashFx({ shape: 'thrust', x: x - 2.25 * TILE, y: y - 40, w: 4.5 * TILE, h: 50, flip: true, col: GOLD, dur: 0.3 });

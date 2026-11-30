@@ -7,6 +7,7 @@
 //                                                                           its origin (grow `scale` and it erupts from the floor)
 //   blade     a crescent glaive in the xy plane (spins about z)     boomerang a two-armed thrown blade in the xy plane
 //   ring      a torus lying in the xz plane (axis y)                bone      a long bone along z
+//   hammer    the Paladin's hammer (head along x, haft down -y)     hammer_light  Judgement's hammer of light
 // MESHES[name]() builds one; meshModel(name) returns it in gfx/glb.js's model shape (built once).
 const TAU = Math.PI * 2;
 const hash = (x, y, z) => { const s = Math.sin(x * 127.1 + y * 311.7 + z * 74.7) * 43758.5453; return s - Math.floor(s); };
@@ -94,7 +95,42 @@ function plate(pts, mid, th, face, edge) {
   return S;
 }
 
+/** The Paladin's hammer (Velscour's hammer3d.js, the same prisms): an octagonal head along x with flared striking faces
+ *  and a gold band carrying a glowing cross on each flat side (+-z, toward the viewer), a turned haft down -y with gold
+ *  rings, a leather grip and a pommel. Origin = the tumbling pivot near its centre of mass; ~24 units end to end.
+ *  `light`: Judgement's hammer of light (pale gold all over). The cross carries the glow mask (o.glow lights it). */
+function hammer(light) {
+  const S = new Soup(), hx = (h) => [parseInt(h.slice(1, 3), 16) / 255, parseInt(h.slice(3, 5), 16) / 255, parseInt(h.slice(5, 7), 16) / 255];
+  const C = light ? { steel: '#fff2c0', gold: '#ffd860', wood: '#f0c050', grip: '#e8b040', cross: '#ffffff' } : { steel: '#c2cad6', gold: '#d8a838', wood: '#6a4426', grip: '#3e2c22', cross: '#fff6c0' };
+  const col = (k, g = 0) => { const c = hx(C[k]); return [c[0], c[1], c[2], g]; };
+  const P = (x, y, z) => [x, z + 3, y];      // Velscour's (x, y = the cross's side, z = up the haft) -> ours (y up, z to the viewer), pivot 3 down
+  const poly = (pts, c, ctr) => {            // a convex face, wound to face away from its part's centre
+    const n = (() => { let a = [0, 0, 0]; for (let i = 0; i < pts.length; i++) { const p = pts[i], q = pts[(i + 1) % pts.length]; a[0] += (p[1] - q[1]) * (p[2] + q[2]); a[1] += (p[2] - q[2]) * (p[0] + q[0]); a[2] += (p[0] - q[0]) * (p[1] + q[1]); } return a; })();
+    const fc = pts.reduce((a, p) => [a[0] + p[0] / pts.length, a[1] + p[1] / pts.length, a[2] + p[2] / pts.length], [0, 0, 0]);
+    const out = (n[0] * (fc[0] - ctr[0]) + n[1] * (fc[1] - ctr[1]) + n[2] * (fc[2] - ctr[2])) >= 0, q = out ? pts : pts.slice().reverse();
+    for (let i = 1; i < q.length - 1; i++) S.tri(q[0], q[i], q[i + 1], c);
+  };
+  const prism = (axis, a0, a1, r0, r1, sides, k, rot = 0.5) => {
+    const ring = (a, r) => Array.from({ length: sides }, (_, i) => { const th = (i + rot) * TAU / sides, c = Math.cos(th) * r, s2 = Math.sin(th) * r; return axis === 'x' ? P(a, c, s2) : P(c, s2, a); });
+    const A = ring(a0, r0), B = ring(a1, r1), ctr = axis === 'x' ? P((a0 + a1) / 2, 0, 0) : P(0, 0, (a0 + a1) / 2), c = col(k);
+    for (let i = 0; i < sides; i++) { const j = (i + 1) % sides; poly([A[i], A[j], B[j], B[i]], c, ctr); }
+    poly(A, c, ctr); poly(B, c, ctr);
+  };
+  const R = 3.3, RB = 3.65, ry = RB * Math.cos(Math.PI / 8) + 0.05;
+  prism('x', -7.4, -5, 4.1, 3.4, 8, 'steel'); prism('x', -5, -2.6, R, R, 8, 'steel'); prism('x', -2.6, 2.6, RB, RB, 8, 'gold');
+  prism('x', 2.6, 5, R, R, 8, 'steel'); prism('x', 5, 7.4, 3.4, 4.1, 8, 'steel');
+  prism('z', -3.2, -5.2, 1.85, 1.4, 6, 'gold'); prism('z', -5.2, -9.6, 1.25, 1.25, 6, 'wood'); prism('z', -9.6, -10.3, 1.5, 1.5, 6, 'gold');
+  prism('z', -10.3, -14.4, 1.35, 1.35, 6, 'grip'); prism('z', -14.4, -15.3, 1.4, 1.95, 6, 'gold'); prism('z', -15.3, -16.4, 1.95, 0.9, 6, 'gold');
+  for (const side of [1, -1]) for (const [x0, z0, x1, z1] of [[-0.45, -1.25, 0.45, 1.25], [-1.7, 0.15, 1.7, 0.75]]) {      // the cross, just proud of the band
+    const y = side * (ry + 0.06), q = [P(x0, y, z0), P(x1, y, z0), P(x1, y, z1), P(x0, y, z1)];
+    poly(q, col('cross', 1), P(0, 0, (z0 + z1) / 2));
+  }
+  return S;
+}
+
 export const MESHES = {
+  hammer: () => hammer(false).model('hammer'),
+  hammer_light: () => hammer(true).model('hammer_light'),
   meteor: () => rock(3, 1, 1, false).model('meteor'),
   boulder: () => rock(11, 0.6, 0.35, true).model('boulder'),
   shard: () => spike(new Soup(), [0, 0, -0.75], [0, 0, 1], 1.75, 0.3, 6, 0.3, [0.86, 0.95, 1], [0.55, 0.74, 0.92]).model('shard'),

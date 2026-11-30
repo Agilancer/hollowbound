@@ -9,6 +9,7 @@ import { nearestFoe, loud, spr, blast } from './effects.js';
 import { dropTo } from './body.js';
 import { light, flashLight } from '../gfx/light.js';
 import { drawMesh } from '../gfx/fx3d.js';
+import { drawShield3D, shieldVariant } from '../gfx/shields3d.js';
 import { tagOf } from '../gfx/spellfx/spellfx.js';
 import { rangLook, sawLook } from '../gfx/spellfx/missile.js';
 
@@ -271,11 +272,15 @@ const ORB_LOOK = {
   rang: (rd, x, y, t, i, s) => drawRang(rd, x, y, 0.8 * s, t * 20 + i, RANG_SKINS['Blade Ring Nova']),
   chakram: (rd, x, y, t, i, s) => drawRang(rd, x, y, 0.85 * s, t * 20 + i, RANG_SKINS.Chakram),
   shuriken: (rd, x, y, t, i, s) => drawRang(rd, x, y, 0.8 * s, t * 22 + i, RANG_SKINS['Windmill Shuriken']),
-  tshield: (rd, x, y, t, i, s, col, z) => spr(rd, SHAPES.shield, x, y, 44 * s * (0.55 + 0.45 * Math.abs(z)), 52 * s, 0, [0.8 + 0.2 * col[0], 0.8 + 0.2 * col[1], 0.85 + 0.15 * col[2], 1], 0),
+  // the Lancer's shields: his 3D models (gfx/shields3d.js), facing out from the ring (front on the near side, back on the far)
+  tshield: (rd, x, y, t, i, s, col, z, ang, o) => drawShield3D(rd, shieldVariant(o && o.skName), x, y, { k: 1.15 * s, yaw: Math.PI / 2 - ang, tilt: 0.15 })
+    || spr(rd, SHAPES.shield, x, y, 44 * s * (0.55 + 0.45 * Math.abs(z)), 52 * s, 0, [0.8 + 0.2 * col[0], 0.8 + 0.2 * col[1], 0.85 + 0.15 * col[2], 1], 0),
   dagger3: (rd, x, y, t, i, s, col, z, ang) => spr(rd, SHAPES.blade, x, y, 12 * s, 52 * s, ang + Math.PI, [1, 0.9, 0.9, 1], 0),
   blade: (rd, x, y, t, i, s, col, z, ang) => spr(rd, SHAPES.blade, x, y, 14 * s, 62 * s, t * 9 + i, [0.9, 0.95, 1, 1], 0),
   spear: (rd, x, y, t, i, s, col, z, ang) => spr(rd, SHAPES.lance, x, y, 84 * s, 11 * s, -Math.PI / 2, [0.9, 0.95, 1, 1], 0),
-  hammer: (rd, x, y, t, i, s) => spr(rd, SHAPES.hammer, x, y, 40 * s, 54 * s, t * 10 + i, [1, 0.9, 0.55, 1], 0),
+  // the Paladin's Blessed Hammers: the 3D hammer (gfx/meshes3d.js), tumbling end over end, its crosses lit
+  hammer: (rd, x, y, t, i, s) => drawMesh(rd, 'hammer', x, y, { k: 2.3 * s, yaw: 0.35, tilt: 0.2, rot: [0, 0, -(t * 10 + i)], glow: [1, 0.85, 0.4] })
+    || spr(rd, SHAPES.hammer, x, y, 40 * s, 54 * s, t * 10 + i, [1, 0.9, 0.55, 1], 0),
 };
 export const hasOrbLook = (fx) => !!ORB_LOOK[fx] || /^n_/.test(fx);
 /**
@@ -299,7 +304,7 @@ export function orbiters(o) {
       const [x, y, z, ang] = pos(i);
       spr(rd, SHAPES.glow, x, y, 50 * sz, 50 * sz, 0, [col[0], col[1], col[2], 0.45 * fade * L], 1);
       if (note) drawGlyph(rd, o.glyph, x, y, 0.95 * sz, col, fade);
-      else { spr(rd, SHAPES.arc, x, y, 54 * sz, 40 * sz, e.t * 12 + i, [col[0], col[1], col[2], 0.4 * fade * L], 1); look(rd, x, y, e.t, i, sz, col, z, ang); }
+      else { spr(rd, SHAPES.arc, x, y, 54 * sz, 40 * sz, e.t * 12 + i, [col[0], col[1], col[2], 0.4 * fade * L], 1); look(rd, x, y, e.t, i, sz, col, z, ang, o); }
       if (L === 1 && i < 4) light(x, y, 100, col, 0.35 * fade);
     }
   };

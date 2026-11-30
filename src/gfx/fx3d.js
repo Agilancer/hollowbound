@@ -37,6 +37,8 @@ export const MESH_DEF = {
   boomerang: { yaw: 0.3, tilt: 0.95, spin: [0, 0, 14], fallback: 'ring' },
   ring: { yaw: 0, tilt: 0.32, fallback: 'ring' },
   bone: { yaw: 0, tilt: 0.2, spin: [0, 5, 9], fallback: 'dot' },
+  hammer: { yaw: 0, tilt: 0.2, spin: [0, 0, 12], fallback: 'dot' },
+  hammer_light: { yaw: 0, tilt: 0.2, spin: [0, 0, 8], fallback: 'dot' },
 };
 const O = {}, ROT = [0, 0, 0], NONE = {};
 /** Draw a mesh or a model now, with its origin at world (x, y). See the header; returns false if it could not be drawn in 3D. */

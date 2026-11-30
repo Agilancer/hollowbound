@@ -11,6 +11,7 @@ import { G, rnd, clamp, S, TAU, pal, PAL, spr, sprM, seg, glow, hot, disc, under
 import { defShape } from './shapes.js';
 import { explode, KIND } from './elem.js';
 import { drawMesh } from '../fx3d.js';
+import { drawShield3D } from '../shields3d.js';
 
 // ------------------------------------------------------------------ textures (pointing right, painted in their own colours)
 const INKC = 'rgba(10,8,14,0.95)';
@@ -589,6 +590,15 @@ const SPIN = {
   pshield: { sh: 'shield', w: 54, h: 60, rate: 15, sq: 0.62, tint: [1, 0.9, 0.6] },
   hammer: { sh: 'hammer', w: 46, h: 62, rate: 13, sq: 1, tint: [1, 0.92, 0.66] },
 };
+/** The thrown pieces that have 3D models: the Lancer's shield turning about its upright axis as it flies, the Paladin's
+ *  Blessed Shield flat like a discus spinning in its own plane (the round model, a thinner slab of holy light), the
+ *  Paladin's hammer tumbling end over end. False when 3D cannot draw (the painted piece is drawn instead). */
+function spin3d(rd, kind, x, y, s, rot, e2, k) {
+  if (kind === 'tshield') return drawShield3D(rd, 'round', x, y, { k: 1.15 * s, yaw: rot * 0.6, tilt: 0.15 });
+  if (kind === 'pshield') return drawShield3D(rd, 'round', x, y, { k: 1.25 * s, yaw: 0, tilt: 1.05, rot: [0, 0, rot], bones: { root: { sz: 0.5 } }, glow: k === 'holy' ? [0.35, 0.3, 0.12] : null });
+  if (kind === 'hammer') return drawMesh(rd, 'hammer', x, y, { k: 2.3 * s, yaw: 0.35, tilt: 0.2, rot: [0, 0, -rot], glow: [1, 0.85, 0.4] });
+  return false;
+}
 function spinner(kind) {
   const D = SPIN[kind];
   return (o, e, T) => {
@@ -602,7 +612,7 @@ function spinner(kind) {
         under(rd, x, y, R * 1.1, R * 1.1 * D.sq, dark ? 0.7 : 0.3, INK);
         if (el) glow(rd, x, y, R * 1.7, pl.deep, 0.55);
         disc(rd, S.arc, x, y, R * 1.12, D.sq, rot * 0.83, sm, 0.5, 1); disc(rd, S.arc, x, y, R * 1.12, D.sq, rot * 0.83 + PI, acc, 0.32, 1);      // the smear of its spin
-        spun(rd, S[D.sh], x, y, D.w * s, D.h * s, rot, D.sq, tint, 1, 0);
+        if (!spin3d(rd, kind, x, y, s, rot, e2, k)) spun(rd, S[D.sh], x, y, D.w * s, D.h * s, rot, D.sq, tint, 1, 0);
         const gl = Math.max(0, Math.sin(rot * 2)); if (gl > 0.6) flare(rd, x + Math.cos(rot) * R * 0.5, y + Math.sin(rot) * R * 0.5 * D.sq, R * 0.6 * gl, acc, gl, 0.4, 0.6);      // a glint as an edge turns to the light
         if (k === 'holy') { spr(rd, S.streak, x, y, R * 3, 4 * s, 0, pl.core, 0.55, 1); spr(rd, S.streak, x, y, R * 2, 4 * s, PI / 2, pl.core, 0.5, 1); }
         if (el) light(x, y, 150 * s, pl.body, 0.5);
