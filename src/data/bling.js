@@ -47,7 +47,7 @@ export const SCROLL_TOP = 3;                  // the same scroll read again deep
 export const ROMAN = ['', 'I', 'II', 'III'];
 
 export const PLUS_TOP = 15, PLUS_METAL = 10;  // from +10 on each step also takes starmetal
-export const PLUS_LOOK = [[3, 'a light runs over it'], [5, 'it glows'], [7, 'its edges shine'], [9, 'it throws sparks'], [11, 'star-motes circle it'], [13, 'it crackles'], [15, 'Ascended: wreathed in light']];
+export const PLUS_LOOK = [[3, 'a light runs over it'], [5, 'it glows'], [7, 'its edges shine'], [9, 'it throws sparks'], [11, 'star-motes circle it'], [13, 'it crackles with lightning'], [15, 'Ascended: wreathed in fire and light, over a sigil']];
 export const plusLook = (p) => { let s = ''; for (const [n, t] of PLUS_LOOK) if (p >= n) s = t; return s; };
 
 /** Whole-hero radiance, from everything worn: the score each rank starts at. */

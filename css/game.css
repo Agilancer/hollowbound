@@ -845,7 +845,7 @@ body.bossfight:not(.touch) #menu{opacity:0;transition:opacity .25s}body.bossfigh
 @media (prefers-reduced-motion:reduce){.iticon.ench::after{animation:none}}
 .fg-rad .gbar i{background:linear-gradient(90deg,#c8812c,#ffe28a)}
 @media (max-width:760px){.inv{grid-template-columns:minmax(0,1fr)}.inv-l{grid-template-columns:240px minmax(0,1fr)}.inv-l .doll{grid-row:1/3}.forge-b{margin:0;flex-direction:column;align-items:stretch}.forge-b .btn,.forge-b button{padding-left:4px!important;padding-right:4px!important;font-size:11px;white-space:normal;min-width:0;letter-spacing:0}.inv-r{min-width:0}}
-.fg-sock{display:flex;flex-direction:column;align-items:center;gap:2px;width:112px;text-align:center}.fg-sock b{font-size:12.5px}.fg-sock small{font-size:11.5px;color:var(--dim)}
+.fg-sock>button:last-child:not(.sock){margin-top:auto}.fg-sock{display:flex;flex-direction:column;align-items:center;gap:2px;width:112px;text-align:center}.fg-sock b{font-size:12.5px}.fg-sock small{font-size:11.5px;color:var(--dim)}
 .sock .iticon{width:48px;height:48px;border:0;background:radial-gradient(circle,color-mix(in srgb,var(--rc) 45%,#15131a),#0c0b10 80%)}
 .fg-main .q-steps li.done{text-decoration:none;color:#9fe0a0}.fg-main .q-steps li.done::after{content:" ✓"}
 .fg-rad .bt{color:#fff;text-shadow:0 0 2px #000,0 1px 2px #000,0 0 4px #000}
