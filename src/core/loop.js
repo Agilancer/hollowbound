@@ -68,9 +68,28 @@ export function startLoop(game, ui) {
     emit('toast', { text: `While you were away (${m ? m + ' min' : Math.round(clock.total) + ' s'})` + (bits.length ? ': ' + bits.join(', ') : '') });
   };
 
-  const frame = (now) => { rafAt = performance.now(); pump(true); game.render(); requestAnimationFrame(frame); };
-  requestAnimationFrame(frame);
-  const tick = () => { if (performance.now() - rafAt > 200) pump(false); };
+  // The next frame is asked for FIRST and each half is fenced: one exception (a draw that fails while the window comes
+  // back from being minimised, a GPU hiccup) must never end the chain, or the background ticker keeps the world
+  // running unseen behind a frozen picture.
+  let gen = 0, errAt = 0;
+  const oops = (what, e) => { const t = performance.now(); if (t - errAt > 5000) { errAt = t; console.error(what, e); } };
+  const frame = (g) => {
+    if (g !== gen) return;                                   // a chain that was replaced by kick()
+    requestAnimationFrame(() => frame(g));
+    rafAt = performance.now();
+    try { pump(true); } catch (e) { oops('frame update', e); }
+    try { game.render(); } catch (e) { oops('frame render', e); }
+  };
+  // a fresh chain when the page comes back and no frame has come for a while (some browsers drop the pending one)
+  const kick = () => { if (!document.hidden && performance.now() - rafAt > 500) { const g = ++gen; requestAnimationFrame(() => frame(g)); } };
+  requestAnimationFrame(() => frame(gen));
+  for (const ev of ['focus', 'pageshow']) addEventListener(ev, () => setTimeout(kick, 100));
+  document.addEventListener('visibilitychange', () => { if (!document.hidden) setTimeout(kick, 100); });
+  const tick = () => {
+    if (performance.now() - rafAt <= 200) return;
+    try { pump(false); } catch (e) { oops('background tick', e); }
+    if (!document.hidden && performance.now() - rafAt > 1500) kick();     // shown, yet no frames: restart the chain
+  };
   backgroundTicker(tick, 50);
   // a page that is about to be frozen or put away keeps its progress
   const save = () => { try { if (live()) game.save(); } catch (e) { /* not fatal */ } };

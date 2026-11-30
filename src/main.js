@@ -13,6 +13,13 @@ async function boot() {
   try { G.rd = await Renderer.create(canvas); }
   catch (e) { ui.fatal('This game needs WebGPU', String(e.message || e) + ' Use a current Chrome, Edge or Safari (iOS/macOS 26+), or Firefox on Windows.'); return; }
   G.game = game; window.HOLLOWBOUND = { G, game };
+  // The GPU device can be lost (a driver reset while the window was minimised, the GPU process restarting): the
+  // picture would stay frozen for good while the world plays on. Save, reload, and step straight back in.
+  G.rd.onLost = (info) => {
+    if (info && info.reason === 'destroyed') return;
+    try { if (G.mode === 'play' && G.char) { game.save(); if (G.char.slot && G.char.slot !== 'dev') sessionStorage.setItem('hb_resume', G.char.slot); } } catch (e) { /* reload anyway */ }
+    setTimeout(() => location.reload(), 300);
+  };
   initInput(); audio.init();
   const fit = () => game.resize(innerWidth, innerHeight, Math.min(devicePixelRatio || 1, G.settings.quality >= 1 ? 2 : 1.25));
   addEventListener('resize', fit); addEventListener('orientationchange', fit); fit();
