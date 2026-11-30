@@ -43,6 +43,7 @@ function migrateSave() {
 }
 const dust = (a, n) => G.parts.burst(a.x, a.y - 2, n, { shape: 'smoke', speed: 70, life: 0.4, size: 14, size2: 34, col: [0.55, 0.5, 0.45], add: 0, a: 0.35, dir: -Math.PI / 2, arc: Math.PI, front: false });
 const timers = [];
+const ZOOM_MIN = 0.6, ZOOM_MAX = 2.2;
 export const game = {
   ...actions,
   async boot() {
@@ -282,6 +283,7 @@ export const game = {
   footsteps(dt) { const P = G.player; if (P.body.plat && Math.abs(P.body.vx) > 80) { this.stepT = (this.stepT || 0) - dt; if (this.stepT <= 0) { this.stepT = 0.3; audio.sfx('step', { vol: 0.25 }); } } },
   toggleAuto(v) { G.auto = v ?? !G.auto; G.char.auto = G.auto; emit('auto', { on: G.auto }); audio.sfx('ui_click'); if (G.auto) emit('toast', { text: 'Auto-play on: questing, hunting, looting.' }); },
   camera(dt) {
+    this.easeZoom(dt);
     const cam = G.cam, P = G.player, touch = document.body.classList.contains('touch'), portrait = cam.viewH > cam.viewW * 1.15;
     let tx = P.x - cam.viewW * (touch ? 0.42 : 0.5) + P.face * (touch ? 20 : 40);      // on a phone the hero stands left of centre, clear of the button ring
     const ty = P.y - cam.viewH * (portrait ? 0.5 : 0.64);                               // a portrait phone keeps the hero in the upper half, clear of the thumbs
@@ -346,6 +348,15 @@ export const game = {
     const viewH = h < 520 ? 600 : h < 760 ? 680 : 760;
     cam.zoom = (h * dpr) / viewH; cam.viewH = viewH; cam.viewW = (w * dpr) / cam.zoom; cam.cssZoom = h / viewH;
     if (cam.viewW < 760) { cam.viewW = 760; cam.zoom = (w * dpr) / 760; cam.viewH = (h * dpr) / cam.zoom; cam.cssZoom = w / 760; }
+    cam.fit = { zoom: cam.zoom, cssZoom: cam.cssZoom, viewW: cam.viewW, viewH: cam.viewH }; this.applyZoom();
+  },
+  // the player's own zoom (mouse wheel, pinch) on top of the window's fit; cam.user eases toward G.settings.zoom
+  zoomBy(f) { if (G.mode !== 'play' || !(f > 0)) return; G.settings.zoom = clamp((G.settings.zoom || 1) * f, ZOOM_MIN, ZOOM_MAX); if (G.char) G.char.settings = { ...G.settings }; },
+  applyZoom() { const cam = G.cam, f = cam.fit, u = cam.user || (cam.user = clamp(G.settings.zoom || 1, ZOOM_MIN, ZOOM_MAX)); cam.zoom = f.zoom * u; cam.cssZoom = f.cssZoom * u; cam.viewW = f.viewW / u; cam.viewH = f.viewH / u; },
+  easeZoom(dt) {
+    const cam = G.cam, P = G.player, want = clamp(G.settings.zoom || 1, ZOOM_MIN, ZOOM_MAX); if (!cam.fit || cam.user === want) return;
+    const w0 = cam.viewW, h0 = cam.viewH; cam.user += (want - cam.user) * (1 - Math.exp(-dt * 14)); if (Math.abs(cam.user - want) < 0.002) cam.user = want;
+    this.applyZoom(); cam.x = P.x - (P.x - cam.x) * cam.viewW / w0; cam.y = P.y - (P.y - cam.y) * cam.viewH / h0;      // (the hero stays put on screen)
   },
   /** World point -> CSS pixel (for the UI to pin things to actors). */
   toScreen(x, y) { const c = G.cam; return [(x - c.x) * c.cssZoom, (y - c.y) * c.cssZoom]; },

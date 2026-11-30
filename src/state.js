@@ -9,7 +9,7 @@ export const G = {
   roster: null,                               // the simulated players
   party: [],                                  // heroes in the player's party (not the player)
   auto: false,
-  settings: { music: 0.5, sfx: 0.7, amb: 0.5, names: true, dmgNumbers: true, outlines: true, quality: 1, ticker: true, tickerSize: 1, rumble: true, geoLines: false },
+  settings: { music: 0.5, sfx: 0.7, amb: 0.5, names: true, dmgNumbers: true, outlines: true, quality: 1, ticker: true, tickerSize: 1, rumble: true, geoLines: false, zoom: 1 },
   ui: null, game: null, best: null,
   events: [],                                 // queued {type, ...} for the UI
   paused: false, mode: 'title',
