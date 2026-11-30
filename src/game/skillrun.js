@@ -53,11 +53,12 @@ function aim(a, range, yTol = 170) {
   for (const o of G.actors) { if (!a.enemyOf(o)) continue; const dx = (o.x - a.x) * a.face, dy = Math.abs(o.cy - a.cy); if (dy > yTol) continue; const d = dx >= -30 ? Math.abs(dx) : Math.abs(dx) * 2.2 + 60; if (d < bd) { bd = d; best = o; } }
   return best;
 }
-/** Where a hero's spells leave from: the tip of the wand or staff in their hand (from the held-gear data). */
+/** Where a hero's spells and attacks leave from (from the held-gear data): the tip of a staff, wand, bow or gun;
+ *  with a melee weapon, the fist that holds it. */
 export function muzzle(a) {
-  const sp = a.sprite, tip = sp && sp.ready && sp.tip;
-  if (tip) return [a.x + a.face * (tip[0] - 64), a.y + (tip[1] - 183)];
-  const h = sp && sp.ready && sp.hand; if (h) return [a.x + a.face * (h[0] - 64 + 6), a.y + (h[1] - 183) - 18];
+  const sp = a.sprite; if (!(sp && sp.ready && sp.hero)) return [a.x + a.face * 26, a.cy - 8];
+  const p = sp.tip || sp.hand, s = a.scale || 1;
+  if (p) return [a.x + a.face * (p[0] - 64) * s, a.y + (p[1] - (sp.ay || 183)) * s];
   return [a.x + a.face * 26, a.cy - 8];
 }
 /** The Dragoon's breath comes out of his mouth. */
@@ -164,7 +165,7 @@ const KIND = {
       return list;
     };
     // the Barbarian's Bash throws a fan of five short forks of lightning
-    if (sk.id === 'barbarian.0.0') for (let i = -2; i <= 2; i++) spawnProj({ owner: a, x: a.x + a.face * 26, y: a.cy - 8, vx: Math.cos(i * 0.23) * 12 * TILE * a.face, vy: Math.sin(i * 0.23) * 12 * TILE, dmg: dm(a, sk, T, 0.24), hopts: { kb: 0.1 }, range: 3.1 * TILE, size: 0.68, ...T, el: 'light', fx: 'bolt' });
+    if (sk.id === 'barbarian.0.0') for (let i = -2; i <= 2; i++) spawnProj({ owner: a, x: muzzle(a)[0], y: muzzle(a)[1], vx: Math.cos(i * 0.23) * 12 * TILE * a.face, vy: Math.sin(i * 0.23) * 12 * TILE, dmg: dm(a, sk, T, 0.24), hopts: { kb: 0.1 }, range: 3.1 * TILE, size: 0.68, ...T, el: 'light', fx: 'bolt' });
     if (heavy) {
       // a heavy blow is a rising cut and a falling strike: he goes up with the blade and comes down on them
       const b = a.body, f = a.face; a.useT = Math.max(a.useT, 0.5); a.inv = Math.max(a.inv, 0.42); a.hurtInv = false; ghost(a, col, 0.55);
@@ -190,7 +191,7 @@ const KIND = {
   proj(a, sk, rank, m, target, T) {
     const n0 = m.n || 1, tg = target && a.enemyOf(target) ? target : aim(a, reach(sk) * 1.1), f = a.face;
     const range = reach(sk);
-    const [ox, oy] = sk.attack && !RANGED_GUN.test(sk.fx) ? [a.x + f * 26, a.cy - 8] : muzzle(a);
+    const [ox, oy] = muzzle(a);
     let base = 0; if (tg) base = clamp(Math.atan2(tg.cy - oy, Math.abs(tg.x - ox) + 1), -0.65, 0.65);
     const full = m.ring || m.nova;
     // ---- boomerangs: out along an arc and home to the hand, cutting on both passes
@@ -226,7 +227,7 @@ const KIND = {
     const size = (/meteor|fireball|comet|sun|quasar|nuke|rocket/.test(sk.fx) ? 1.5 : 1) * (1 + 0.3 * T.power) * (m.r && !m.exp ? Math.min(1.6, Math.sqrt(m.r)) : 1);
     const ricN = m.ricochet ? Math.min(m.ricochet, 2 + Math.floor((rank - 1) / 4)) : 0;
     const fire = (i, ang) => {
-      const [mx, my] = m.rand ? (sk.attack && !RANGED_GUN.test(sk.fx) ? [a.x + a.face * 26, a.cy - 8] : muzzle(a)) : [ox, oy], ff = full ? 1 : m.rand ? a.face : f;
+      const [mx, my] = m.rand ? muzzle(a) : [ox, oy], ff = full ? 1 : m.rand ? a.face : f;
       const vx = Math.cos(ang) * sp * ff, vy = Math.sin(ang) * sp;
       spawnProj({ owner: a, x: mx, y: my, vx, vy: vy + (m.lob ? -260 : 0), grav: m.lob ? 900 : 0, dmg: dm(a, sk, T, more), hopts: hopts(sk), range,
         pierce: !!m.pierce, home: !!m.home, exp: m.exp ? 1.5 * TILE : 0, bounce: m.bounce || (ricN ? ricN - 1 : 0) || (m.chain ? 3 : 0), size, ...T,
