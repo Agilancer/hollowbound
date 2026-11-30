@@ -52,7 +52,7 @@ defineWin('bestiary', {
 
 // ------------------------------------------------------------------ settings
 const KEYS = [['Move', '← → / A D'], ['Climb, enter portals', '↑ / W'], ['Drop down', '↓ + Jump'], ['Jump', 'Space / Alt / K'], ['Attack', 'X / Ctrl / J'], ['Skills', '1 – 8'], ['Potions', 'Q life · E mana'], ['Talk, use', 'F'], ['Pick up loot', 'Z'], ['Auto-play', 'T'], ['Chat', 'Enter'],
-  ['Bag · Hero · Skills', 'I · C · V'], ['Quests · Map · Party', 'L · M · P'], ['Guild · Bestiary', 'G · B'], ['Close / Menu', 'Esc']];
+  ['Bag · Hero · Skills', 'I · C · V'], ['Quests · Map · Party', 'L · M · P'], ['Guild · Bestiary', 'G · B'], ['Zoom', 'Mouse wheel / pinch'], ['Close / Menu', 'Esc']];
 const PADKEYS = [['Move, climb', 'Left stick / D-pad'], ['Enter portals', 'Up'], ['Jump · Drop down', 'A · Down + A'], ['Attack', 'X'], ['Talk, use, loot', 'Y'], ['Skills 1 – 4', 'B · RB · RT · LT'], ['Skills 5 – 8', 'hold LB + the same'],
   ['Potions', 'Right stick ↑ life · ↓ mana'], ['Pick up loot', 'R3 (or Y)'], ['Auto-play', 'Back / Select'], ['Menu', 'Start']];
 const WINS = [['inv', 'Bag'], ['char', 'Hero'], ['skills', 'Skills'], ['quests', 'Quests'], ['map', 'Map'], ['party', 'Party'], ['guild', 'Guild'], ['bestiary', 'Bestiary']];

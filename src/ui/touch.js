@@ -35,6 +35,26 @@ export function initTouch(root) {
   el.stick.addEventListener('pointerup', end); el.stick.addEventListener('pointercancel', end); el.stick.addEventListener('lostpointercapture', end);
   el.stick.addEventListener('contextmenu', (e) => e.preventDefault());
 
+  // ---- pinch to zoom: two fingers on the open screen (or the stick's zone) that land together and both move;
+  // a thumb on the stick or a button while the other taps about is never a pinch
+  const open = (t) => t.target.id === 'game' || t.target === document.body || !!(t.target.closest && t.target.closest('#stick'));
+  const touches = new Map(); let pinch = null;
+  document.addEventListener('touchstart', (e) => { for (const t of e.changedTouches) if (open(t)) touches.set(t.identifier, { x: t.clientX, y: t.clientY, x0: t.clientX, y0: t.clientY, at: performance.now() }); pinch = null; }, { passive: true });
+  document.addEventListener('touchmove', (e) => {
+    for (const t of e.changedTouches) { const q = touches.get(t.identifier); if (q) { q.x = t.clientX; q.y = t.clientY; } }
+    if (touches.size !== 2 || G.mode !== 'play') return; const [a, b] = [...touches.values()], d = Math.hypot(a.x - b.x, a.y - b.y), far = (q) => Math.hypot(q.x - q.x0, q.y - q.y0) > 8;
+    if (!pinch) { if (Math.abs(a.at - b.at) > 350 || !far(a) || !far(b) || d < 20) return; pinch = d; if (pid !== null) end({ pointerId: pid }); return; }
+    if (d > 20) { G.game.zoomBy(d / pinch); pinch = d; }
+  }, { passive: true });
+  const lift = (e) => { for (const t of e.changedTouches) touches.delete(t.identifier); if (!e.touches.length) touches.clear(); pinch = null; };
+  document.addEventListener('touchend', lift, { passive: true }); document.addEventListener('touchcancel', lift, { passive: true });
+
+  // ---- mouse wheel (and a trackpad's pinch, which comes as ctrl + wheel) over the world; over a window it scrolls as ever
+  addEventListener('wheel', (e) => {
+    if (G.mode !== 'play' || !(e.target.id === 'game' || e.target === document.body)) return; e.preventDefault();
+    const px = e.deltaY * (e.deltaMode === 1 ? 33 : e.deltaMode === 2 ? 400 : 1); G.game.zoomBy(Math.exp(-Math.max(-200, Math.min(200, px)) * (e.ctrlKey ? 0.008 : 0.0011)));
+  }, { passive: false });
+
   // ---- right cluster
   const b = (cls, action, kids, also) => { const x = h('button.tb.' + cls, { type: 'button' }, kids); hold(x, action, also); return x; };
   const atk = makeSlot(-1, '', 'tb.t-atk'); hold(atk.el, 'attack');

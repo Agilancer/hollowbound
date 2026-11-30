@@ -195,7 +195,7 @@ const KIND = {
     const full = m.ring || m.nova;
     // ---- boomerangs: out along an arc and home to the hand, cutting on both passes
     if (m.ret) {
-      const n = Math.min(8, n0), dist = (m.r ?? 1) >= 2 && a.cls === 'boomerang_knight' ? Math.max(range * 1.45, G.cam.viewW * 0.48) : range, size = Math.pow(m.r ?? 1, 0.8) * (1 + 0.15 * T.power), speed = 9 * TILE * (m.spd || 1) * 1.1;
+      const n = Math.min(8, n0), dist = (m.r ?? 1) >= 2 && a.cls === 'boomerang_knight' ? Math.max(range * 1.45, (G.cam.fit ? G.cam.fit.viewW : G.cam.viewW) * 0.48) : range, size = Math.pow(m.r ?? 1, 0.8) * (1 + 0.15 * T.power), speed = 9 * TILE * (m.spd || 1) * 1.1;
       for (let i = 0; i < n; i++) {
         const ang = full ? i / n * Math.PI * 2 : (f > 0 ? base : Math.PI - base), bow = full ? 0.12 : n === 1 ? 0.16 : (i - (n - 1) / 2) / ((n - 1) / 2) * 0.34;
         spawnRang({ owner: a, x: ox, y: oy, ang, dist: dist * (full ? 0.8 : 1), speed, dmg: dm(a, sk, T), hopts: hopts(sk), bow, size, home: !!m.home, bounce: m.bounce || 0, ...T, name: sk.fx === 'shuriken' ? 'Windmill Shuriken' : sk.fx === 'chakram' && sk.name !== 'Chakram' ? 'Chakram' : sk.name });
