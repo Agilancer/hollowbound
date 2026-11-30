@@ -24,6 +24,7 @@ py -3.12 tools/kits/import.py SRC; contact.py OUT; rails.py OUT   # cut the plat
 node tools/shots/shoot.mjs OUT map1,map2 [0.2,0.7] [w] [h] ['&ui']   # headless map screenshots (hero placed at those fractions of the width)
 node tools/gen_bestiary.mjs /path/to/velscour   # rebuild assets/bestiary.json from Velscour's data modules (and the knights' sizes, temperaments and kits: KNIGHT_* in the tool)
 node tools/shots/beasts.mjs OUT [looks=all] [zoom=2]   # contact sheets of the 3D beasts: every clip, both facings, beside a hero; lineup, wings, meshes
+cd tools/weapons3d && npm i --no-save three@0.170.0 && node bake.mjs /path/to/velscour   # re-bake the 3D weapons (texavg.py first if textures changed)
 ```
 3D: `HOLLOWBOUND.game.demo3d()` plays the spell-mesh showcase round the player (`demo3d(true)` repeats, `demo3d(false)` stops);
 `?no3d` forces the painted-sprite fallback, `?b3aa=1` turns the cells' multisampling off; `G.rd.mesh3d.stats` has last frame's cells / triangles / posing ms.
@@ -53,6 +54,12 @@ draws to a texture and reads it back onto a 2D canvas (`src/gpu/renderer.js`); l
   Signature spells in 3D: the Carrion Witch's Crow Swarm leads with the live raven (`crowFlock` in `spellfx/missile.js`), the Dragon
   Knight's Dragon Leap carries a fire spectre of the red dragon (`onLeap` in `spellfx/melee.js`), her breath raises the dragon's head
   (`dragonHead` in `spellfx/fire.js`); each falls back to the painted look when 3D is unavailable.
+  Held weapons in 3D (`src/gfx/weapons3d.js`): Velscour's three.js weapon designs (greatswords, katanas, stilettos: 150) baked by
+  `tools/weapons3d/bake.mjs` (three.js at bake time only; `texavg.py` folds textures into colours) into `assets/models/held/<set>/NN.glb`
+  (int16 positions, a mesh per region: metal / trim / grip / glow / gem / other; marker nodes tip, guard, grip, head, slot, l0, l1).
+  `drawWeapon3D(rd, item, cls, x, y, { ang, len, at, spin, tilt, ... })` dresses the item's design in its palette finish and element
+  (a model per look via `defineModel` in beasts3d.js) and returns false until it can draw. Used by the Death Knight's floating sword and
+  Runic Obliteration, the Rogue's Deathmark blade and the one over her head, the Ninja's Zanshin cuts (sigs.js); `settings.weapons3d = false` turns it off.
 - `src/gfx/geolines.js` Settings > Platform and wall lines (`G.settings.geoLines`, off by default): the collision geometry over the art
   (orange footholds / walls / map ends, blue ropes and ladders, purple portals).
 - `src/gfx/lancerbanner.js` the Lancer's war banner (Velscour's cloth: verlet grid in Velscour px, K = 100/60 units each), rasterised on

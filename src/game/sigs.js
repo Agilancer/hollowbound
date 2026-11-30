@@ -12,7 +12,8 @@ import { hit, heal, elemRgb } from './combat.js';
 import { blast, zone, beam, chainFx, nearestFoe, loud, spr, flashFx, pillarFx, slashFx } from './effects.js';
 import { after, seg, drop, spike, spawnRang, drawRang, RANG_SKINS, flyer, noteProj, glyphFly, noteBurst, soundRing, drawGlyph, NOTE_TIERS } from './classfx.js';
 import { dropTo } from './body.js';
-import { heroSprite } from '../gfx/sprites.js';
+import { heroSprite, shownOf } from '../gfx/sprites.js';
+import { drawWeapon3D, preloadWeapon3D } from '../gfx/weapons3d.js';
 import { light, flashLight, pulse } from '../gfx/light.js';
 import { spawnSummon } from './skillrun.js';
 
@@ -34,6 +35,14 @@ const word = (a, text, color) => { if (loud(a) === 1 && seen(a)) G.floaters.push
 const jolt = (a, shake, stop = 0) => { if (!seen(a)) return; const k = a.isPlayer ? 1 : loud(a) === 1 ? 0.5 : 0; if (!k) return; G.cam.shake = Math.max(G.cam.shake, shake * k); if (stop && a.isPlayer) G.hitStop = Math.max(G.hitStop || 0, stop); };
 const buff = (a, id, name, stat, dur, el) => { const i = a.buffs.findIndex(b => b.id === id); if (i >= 0) a.buffs.splice(i, 1); a.buffs.push({ id, name, stat, t: dur, dur, el }); a.recompute(); };
 const head = (a) => [a.x, a.y - a.h - 30];
+/** The weapon a hero shows (its item), for the 3D weapon models (gfx/weapons3d.js). */
+const own = (a) => (shownOf(a) || {}).weapon || null;
+/** Zanshin: the Ninja's own katana drawn through a marked foe in a blink, point leading (3D; nothing where it cannot be). */
+function katanaCut(a, t) {
+  const it = own(a), ang0 = rnd(-0.5, 0.5) + (chance(0.5) ? Math.PI : 0), e = { t: 0, upd(dt) { return (e.t += dt) < 0.2; },
+    draw(rd) { const u = e.t / 0.2, d = (u - 0.5) * 150; drawWeapon3D(rd, it, a.cls, t.x + Math.cos(ang0) * d, t.cy + Math.sin(ang0) * d, { ang: ang0, len: 90, at: 'mid', spin: 1.3, alpha: Math.min(1, (1 - u) * 4), glow: [0.12, 0.22, 0.25], flash: [0.6, 0.95, 1, 0.2] }); } };
+  G.effects.push(e);
+}
 const hex = (h) => [parseInt(h.slice(1, 3), 16) / 255, parseInt(h.slice(3, 5), 16) / 255, parseInt(h.slice(5, 7), 16) / 255];
 const GOLD = hex('#ffd040'), DIM = [0.34, 0.36, 0.42];
 
@@ -301,10 +310,10 @@ const SIG = {
         if (maj === 'unholy' && cnt[maj] >= 4) blast({ owner: a, x: a.x + f * 2.6 * TILE, y: a.cy, r: 3.2 * TILE, dmg: sd(a, 0.3), el: 'poison', hopts: { sig: true, poison: true }, big: true, ...T, fx: 'plague' });
         if (maj === 'blood' && cnt[maj] >= 4) heal(a, a.maxHp * 0.12);
         pulse(a.x + f * 120, a.cy, col, 0.9); jolt(a, 14, 0.07); } return e.t < 0.6; };
-      e.draw = (rd) => { const u = Math.min(1, e.t / 0.32), ang = (-0.5 + 2.0 * u * u) * f, len = 250; spr(rd, SHAPES.glow, a.x + Math.sin(ang) * len * 0.5, a.cy - 20 - Math.cos(ang) * len * 0.5, 120, 120, 0, [col[0], col[1], col[2], 0.5 * (1 - Math.max(0, e.t - 0.32) / 0.28)], 1); spr(rd, SHAPES.blade, a.x + Math.sin(ang) * len * 0.5, a.cy - 20 - Math.cos(ang) * len * 0.5, 54, len, ang, [col[0] * 0.5 + 0.5, col[1] * 0.5 + 0.5, col[2] * 0.5 + 0.5, 1 - Math.max(0, e.t - 0.32) / 0.28], 0.5); };
+      e.draw = (rd) => { const u = Math.min(1, e.t / 0.32), ang = (-0.5 + 2.0 * u * u) * f, len = 250; if (e.t < 0.45) drawWeapon3D(rd, own(a), a.cls, a.x, a.cy - 20, { ang: ang - Math.PI / 2, len: len * 0.8, spin: -f * 0.6, alpha: Math.min(1, (0.45 - e.t) * 8), glow: [col[0] * 0.3, col[1] * 0.3, col[2] * 0.3], flash: [col[0], col[1], col[2], 0.2] }); spr(rd, SHAPES.glow, a.x + Math.sin(ang) * len * 0.5, a.cy - 20 - Math.cos(ang) * len * 0.5, 120, 120, 0, [col[0], col[1], col[2], 0.5 * (1 - Math.max(0, e.t - 0.32) / 0.28)], 1); spr(rd, SHAPES.blade, a.x + Math.sin(ang) * len * 0.5, a.cy - 20 - Math.cos(ang) * len * 0.5, 54, len, ang, [col[0] * 0.5 + 0.5, col[1] * 0.5 + 0.5, col[2] * 0.5 + 0.5, 1 - Math.max(0, e.t - 0.32) / 0.28], 0.5); };
       G.effects.push(e);
     },
-    draw(rd, a, s) { const [cx, cy] = head(a), bob = Math.sin(G.time * 2.2) * 3; spr(rd, SHAPES.blade, cx - a.face * 30, cy + 26 + bob, 12, 56, a.face * 0.5 + Math.PI, [0.75, 0.85, 1, 0.9], 0.2); for (let i = 0; i < 6; i++) { const r = s.runes[i], c = r ? DKC[r] : DIM, x = cx - 20 + i * 8; if (r) spr(rd, SHAPES.glow, x, cy, 16, 16, 0, [c[0], c[1], c[2], 0.7], 1); spr(rd, SHAPES.px, x, cy, 6, 8, 0, [c[0], c[1], c[2], r ? 1 : 0.5], 0); } } },
+    draw(rd, a, s) { const [cx, cy] = head(a), bob = Math.sin(G.time * 2.2) * 3; if (!drawWeapon3D(rd, own(a), a.cls, cx - a.face * 30, cy + 26 + bob, { ang: Math.PI / 2 + a.face * 0.5, len: 60, at: 'mid', spin: G.time * 1.3, alpha: 0.95, glow: [0.06, 0.12, 0.2] })) spr(rd, SHAPES.blade, cx - a.face * 30, cy + 26 + bob, 12, 56, a.face * 0.5 + Math.PI, [0.75, 0.85, 1, 0.9], 0.2); for (let i = 0; i < 6; i++) { const r = s.runes[i], c = r ? DKC[r] : DIM, x = cx - 20 + i * 8; if (r) spr(rd, SHAPES.glow, x, cy, 16, 16, 0, [c[0], c[1], c[2], 0.7], 1); spr(rd, SHAPES.px, x, cy, 6, 8, 0, [c[0], c[1], c[2], r ? 1 : 0.5], 0); } } },
   // ---- Astronomer: the star chart
   arcane_sorcerer: { max: 5, init: () => ({ stars: [], basic: 0 }),
     cast(a, s, sk, target, rank) {
@@ -469,19 +478,19 @@ const SIG = {
     upd(a, s) { if (s.n >= 15 && !s.busy && s.poll <= 0) { s.poll = 0.3; if (near(a, a.x, a.cy, 8).length) this.fire(a, s); } },
     fire(a, s) {
       const q = toughest(a, 8), T = tag('Deathmark'), red = hex('#ff2a3c'); if (!q) return; s.n = 0; s.busy = 1; word(a, 'DEATHMARK', '#ff4050');
-      drop({ owner: a, shape: 'blade', x: q.x, y: q.cy, dx: -a.face * 90, h: 480, dur: 0.5, w: 60, hh: 240, col: [1, 0.75, 0.75], glow: red, trail: 'blood', onLand: () => { if (!q.dead) shit(a, q, 6, 'blood', { bleed: true, cut: true }); blast({ owner: a, x: q.x, y: q.cy, r: TILE, dmg: () => ({ amount: 0 }), el: 'blood', hopts: { sig: true }, big: true, max: 0, ...T }); jolt(a, 12, 0.07); } });
+      drop({ owner: a, shape: 'blade', x: q.x, y: q.cy, dx: -a.face * 90, h: 480, dur: 0.5, w: 60, hh: 240, model: (rd, x, y, rot, hh) => drawWeapon3D(rd, own(a), a.cls, x, y, { ang: rot - Math.PI / 2, len: hh, at: 'mid', tilt: 0.2, glow: [red[0] * 0.25, red[1] * 0.25, red[2] * 0.25] }), col: [1, 0.75, 0.75], glow: red, trail: 'blood', onLand: () => { if (!q.dead) shit(a, q, 6, 'blood', { bleed: true, cut: true }); blast({ owner: a, x: q.x, y: q.cy, r: TILE, dmg: () => ({ amount: 0 }), el: 'blood', hopts: { sig: true }, big: true, max: 0, ...T }); jolt(a, 12, 0.07); } });
       near(a, a.x, a.cy, 8).filter(o => o !== q).slice(0, 12).forEach((o, i) => spike({ x: o.x, y: o.y, delay: 0.12 + 0.05 * i, col: red, onLand: () => { if (!o.dead) shit(a, o, 3, 'blood', { bleed: true, cut: true }); } }));
     },
-    draw(rd, a, s) { const [cx, cy] = head(a), f = s.n / 15, cp = a.cp || 0; spr(rd, SHAPES.blade, cx, cy, 9, 46, Math.PI / 2, [0.4, 0.4, 0.46, 0.8], 0); if (f > 0) rd.rect(cx - 23, cy - 1.5, 46 * f, 3, [1, 0.16, 0.24, 0.95]); for (let i = 0; i < 5; i++) spr(rd, SHAPES.dot, cx - 16 + i * 8, cy + 12, 6, 6, 0, i < cp ? [1, 0.25, 0.3, 1] : [0.3, 0.26, 0.28, 0.7], i < cp ? 1 : 0); } },
+    draw(rd, a, s) { const [cx, cy] = head(a), f = s.n / 15, cp = a.cp || 0; if (!drawWeapon3D(rd, own(a), a.cls, cx, cy, { ang: 0, len: 46, at: 'mid', tilt: 0.3, alpha: 0.9 })) spr(rd, SHAPES.blade, cx, cy, 9, 46, Math.PI / 2, [0.4, 0.4, 0.46, 0.8], 0); if (f > 0) rd.rect(cx - 23, cy - 1.5, 46 * f, 3, [1, 0.16, 0.24, 0.95]); for (let i = 0; i < 5; i++) spr(rd, SHAPES.dot, cx - 16 + i * 8, cy + 12, 6, 6, 0, i < cp ? [1, 0.25, 0.3, 1] : [0.3, 0.26, 0.28, 0.7], i < cp ? 1 : 0); } },
   // ---- Ninja: Zanshin
   ninja: { max: 16, init: () => ({ marks: new Map() }),
     hit(a, s, t, o) { if (s.busy || !(o.cut || o.melee) || s.n >= 16) return; const m = s.marks.get(t) || 0; if (m >= 4) return; s.marks.set(t, m + 1); s.n++; if (s.n >= 16) this.fire(a, s); },
     upd(a, s) { for (const [t] of s.marks) if (t.dead || t.remove) s.marks.delete(t); },
     fire(a, s) {
       const marks = [...s.marks]; s.busy = 0.9; word(a, 'ZANSHIN', '#80f0ff'); a.useT = Math.max(a.useT, 0.3);
-      after(0.28, () => { for (const [t, m] of marks) { if (t.dead) continue; shit(a, t, 1.4 + 0.65 * m, 'phys', { bleed: true, cut: true }); for (let i = 0; i < m; i++) flashFx({ shape: 'thrust', x: t.x, y: t.cy + rnd(-20, 20), w: 140 + 24 * i, h: 14, rot: rnd(-0.9, 0.9), col: [0.6, 0.95, 1], dur: 0.22 + i * 0.035 }); } s.marks.clear(); s.n = 0; jolt(a, 9, 0.07); }, a);
+      after(0.28, () => { for (const [t, m] of marks) { if (t.dead) continue; shit(a, t, 1.4 + 0.65 * m, 'phys', { bleed: true, cut: true }); for (let i = 0; i < m; i++) flashFx({ shape: 'thrust', x: t.x, y: t.cy + rnd(-20, 20), w: 140 + 24 * i, h: 14, rot: rnd(-0.9, 0.9), col: [0.6, 0.95, 1], dur: 0.22 + i * 0.035 }); katanaCut(a, t); } s.marks.clear(); s.n = 0; jolt(a, 9, 0.07); }, a);
     },
-    draw(rd, a, s) { const [cx, cy] = head(a), cy0 = cy; for (let i = 0; i < 16; i++) { const x = cx - 26 + i * 3 + (i >> 2) * 2, on = i < s.n; seg(rd, x, cy0 + 6, x + 3, cy0 - 6, 2, on ? [0.5, 0.95, 1] : DIM, on ? 1 : 0.5, 'ribbon', on ? 1 : 0); } const pu = 0.6 + 0.4 * Math.sin(G.time * 8); for (const [t, m] of s.marks) { if (t.dead) continue; for (let i = 0; i < m; i++) { const ang = (i * 1.9 + t.uid) % 3 - 1.5; seg(rd, t.x - Math.cos(ang) * 16, t.cy - 6 - Math.sin(ang) * 16, t.x + Math.cos(ang) * 16, t.cy - 6 + Math.sin(ang) * 16, 3, [0.5, 0.95, 1], pu); } } } },
+    draw(rd, a, s) { preloadWeapon3D(own(a), a.cls); const [cx, cy] = head(a), cy0 = cy; for (let i = 0; i < 16; i++) { const x = cx - 26 + i * 3 + (i >> 2) * 2, on = i < s.n; seg(rd, x, cy0 + 6, x + 3, cy0 - 6, 2, on ? [0.5, 0.95, 1] : DIM, on ? 1 : 0.5, 'ribbon', on ? 1 : 0); } const pu = 0.6 + 0.4 * Math.sin(G.time * 8); for (const [t, m] of s.marks) { if (t.dead) continue; for (let i = 0; i < m; i++) { const ang = (i * 1.9 + t.uid) % 3 - 1.5; seg(rd, t.x - Math.cos(ang) * 16, t.cy - 6 - Math.sin(ang) * 16, t.x + Math.cos(ang) * 16, t.cy - 6 + Math.sin(ang) * 16, 3, [0.5, 0.95, 1], pu); } } } },
   // ---- Bard: the measure (cast() composes; see above)
   bard: { max: 4, init: () => ({ notes: [], beats: 0, key: 'treble', harmony: 0, harmonyT: 0, idle: 0, flash: 0, discord: 0, play: null }),
     cast(a, s, sk, target, rank) { compose(a, s, sk, rank); bardCastFx(a, sk, rank, target); s.n = s.beats; },

@@ -253,6 +253,7 @@ export function drop(o) {
     spr(rd, SHAPES.glow, x, y, w * 2.2, w * 2.2, 0, [g[0], g[1], g[2], 0.45 * L], 1);
     // a falling rock is a real 3D boulder, tumbling (gfx/fx3d.js); the painted shape is the fallback
     if (o.shape === 'rock' && L === 1 && drawMesh(rd, 'meteor', x, y, { scale: w * 0.6, rot: [e.t * 5, e.t * 3.2, e.t * 1.7], ember: 1, glow: 0.6 })) return;
+    if (o.model && L === 1 && o.model(rd, x, y, o.spin ? e.t * o.spin : rot0, hh)) return;      // a 3D model of its own (a hero's weapon)
     spr(rd, SHAPES[o.shape], x, y, w, hh, o.spin ? e.t * o.spin : (o.point === false ? 0 : rot0), [col[0], col[1], col[2], 1], o.add || 0);
   };
   return add(e);

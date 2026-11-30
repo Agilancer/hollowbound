@@ -14,6 +14,7 @@
 //   beastPoint(a, name)            where a bone asked for in a look's `points` was last drawn, in the world.
 //   drawDkWings / drawDoll / drawFirebird   Velscour's signature models by name, for game/sigs.js and the spells.
 //   preloadBeasts(...ids)          start loading models ('id' or 'id:skin') ahead of their first draw.
+//   defineModel(id, model)         a model made elsewhere drawn by id (held weapons: gfx/weapons3d.js).
 // Effects built on this (spells): gfx/fx3d.js.
 import { G, clamp } from '../state.js';
 import { asset } from '../core/paths.js';
@@ -60,6 +61,12 @@ export function beast(id) {
   return B;
 }
 export const beastReady = (id) => beast(id).ready;
+/** Register a model built in code or dressed from another (gfx/weapons3d.js: a weapon in an item's finish) under `id`. */
+export function defineModel(id, m) {
+  const old = models.get(id); if (old && old.ready) return old;
+  const B = old || { id, ready: false, failed: false, model: null, poser: null, gpu: null, fat: 0, clips: {} };
+  models.set(id, B); finish(B, m); return B;
+}
 export function preloadBeasts(...ids) { for (const s of ids) { const [id, skin] = s.split(':'); beast(id); if (skin && G.rd && G.rd.mesh3d.ok) skinTex(G.rd.mesh3d, id, skin); } }
 /** Another hide for a model's UVs: assets/models/beasts/<id>_<skin>.webp. undefined while loading, null if missing. */
 function skinTex(m3, id, skin) {
