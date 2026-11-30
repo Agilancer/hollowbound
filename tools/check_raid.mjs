@@ -22,7 +22,7 @@ await page.goto(`http://localhost:${process.env.PORT || 8200}/?cls=paladin&lvl=1
 await page.waitForFunction(() => window.HOLLOWBOUND && window.HOLLOWBOUND.G.mode === 'play' && !window.HOLLOWBOUND.G.loading, null, { timeout: 120000 });
 await page.waitForTimeout(1500);
 
-const LV = { barrow: 10, cistern: 15, ossuary: 19, gatehouse: 26, vault: 30, crimson: 34, hammerhall: 36, bookvault: 38, menagerie: 40, whiteaisle: 42 };
+const LV = { rootthrone: 46, drownlight: 50, bastion: 53, furnace: 56, eyebelow: 58, longtable: 60, oubliette: 61, throne: 62, barrow: 10, cistern: 15, ossuary: 19, gatehouse: 26, vault: 30, crimson: 34, hammerhall: 36, bookvault: 38, menagerie: 40, whiteaisle: 42 };
 let fails = 0;
 // software WebGPU (?offscreen) runs seconds behind: freeze the world, then wait for three fresh frames on the 2D canvas
 const shot = async (name) => {

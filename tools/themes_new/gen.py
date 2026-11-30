@@ -27,6 +27,7 @@ def tile(code):
     return ids[0]
 
 def tex(code):
+    if code.startswith('mat:'): return refs.mat(code[4:])
     t = TILES[tile(code)]
     return {'src': t['src'], 'rect': t['rect']}
 
@@ -134,7 +135,7 @@ def main():
         R['gstrips'] = [refs.strip(m) for m in s.get('gstrips', '').split()]
         R['gmat'] = refs.mat(s['gmat']) if s.get('gmat') else None
         R['cmat'] = refs.mat(s['cmat']) if s.get('cmat') else None
-        n = B.pack()                      # (fills src/rect into every prop and ladder ref)
+        n = B.pack() if B.items else 0                      # (fills src/rect into every prop and ladder ref)
         for p in R['props']: p.update(p.pop('_ref'))
         print(f'{tid}: {len(B.items)} props and ladders on {n} sheet(s), kit {s.get("kit")}')
         o += f'    ground: {js(R["ground"])},\n'
@@ -147,6 +148,12 @@ def main():
         o += lines('ladders', R['ladders'])
         o += lines('props', [{k: v for k, v in p.items()} for p in R['props']])
         o += f'    kit: {js(R["kit"])},\n    gstrips: {js(R["gstrips"])},\n    gmat: {js(R["gmat"])},\n    cmat: {js(R["cmat"])},\n'
+        for f in ('kits', 'dress'):
+            if s.get(f): o += f'    {f}: {js(s[f].split())},\n'
+        for f in ('bays', 'water'):
+            if s.get(f): o += f'    {f}: {js(s[f])},{chr(10)}'
+        if s.get('grand'): o += f'    grand: true,{chr(10)}'
+        if s.get('tex'): o += f'    tex: {js({k: (v.split() if k == "floor" else v) for k, v in s["tex"].items()})},\n'
         drs = []
         for c in s['doors'].split():
             i = sid(c); drs.append({**spr(c), 'anchor': [BY_ID[i]['rect'][2] // 2, ground_anchor(i)[1]], 'h': 300})

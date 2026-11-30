@@ -73,7 +73,7 @@ export const HOP = 95;            // a deliberate hop up (half a tier)
 export const RISE = 38;           // one stair step (walked, never jumped: see STAIR in body.js)
 export const RUN = 58;            // one stair tread
 const GAP = 90;                   // a deliberate hop across
-const INSIDE = new Set(['catacombs', 'sewers', 'caves', 'hall', 'arena', 'barrow', 'cistern', 'ossuary', 'gatehouse', 'vault']);
+const INSIDE = new Set(['catacombs', 'sewers', 'caves', 'hall', 'arena', 'barrow', 'cistern', 'ossuary', 'gatehouse', 'vault', 'mycelium', 'cinder', 'aqueduct', 'starless', 'velhall', 'velchapel', 'veldungeon']);
 const EARTHY = new Set(['wilds', 'forest', 'march', 'caves', 'barrow']);
 const clampN = (v, a, b) => Math.max(a, Math.min(b, v));
 
@@ -354,7 +354,8 @@ function arena(b, desc) {
   const w = b.w, M = 90, c = Math.round(w / 2), bw = clampN(Math.round(w * 0.2), 480, 760); b.ground(0, w, 0); b.piece = 'arena';
   const A = b.ledge(M, M + bw, TIER, 1, 'balcony', { attach: 'left' }), Z = b.ledge(w - M - bw, w - M, TIER, 1, 'balcony', { attach: 'right' });
   b.rope(M + bw - 100, A, { ladder: true }); b.rope(w - M - bw + 100, Z, { ladder: true }); b.block(M + bw + 10, M + bw + 180, HOP); b.block(w - M - bw - 180, w - M - bw - 10, HOP);
-  const hw = Math.round(bw * 0.42), C = b.ledge(c - hw, c + hw, TIER, 1, 'gallery'); b.block(c - hw - 180, c - hw - 10, HOP); b.rope(c + hw - 90, C);
+  const hw = Math.round(bw * 0.42), C = b.ledge(c - hw, c + hw, TIER, 1, 'gallery'); b.rope(c + hw - 90, C, { ladder: !!desc.open });
+  if (desc.open) b.rope(c - hw + 90, C, { ladder: true }); else b.block(c - hw - 180, c - hw - 10, HOP);          // (`open`: a throne room's floor stays clear)
   if (w >= 3800 || (desc.tiers ?? 1) >= 2) { const U = b.ledge(M, M + bw * 0.6, 2 * TIER, 2, 'balcony', { attach: 'left' }), V = b.ledge(w - M - bw * 0.6, w - M, 2 * TIER, 2, 'balcony', { attach: 'right' }); b.rope(M + 110, U, { ladder: true }); b.rope(w - M - 110, V, { ladder: true }); }
   b.top = C;
 }
@@ -405,7 +406,7 @@ export function build(desc) {
   return finish(b, tiers, shape, th);
 }
 /** The layout of a map from world.js (its area gives the theme). */
-export function buildFor(def) { return build({ id: def.id, w: def.w, shape: def.shape, tiers: def.tiers, seed: def.seed, plan: def.plan, portals: def.portals, npcs: def.npcs, boss: def.boss, theme: (AREAS[def.area] || {}).theme }); }
+export function buildFor(def) { return build({ id: def.id, w: def.w, shape: def.shape, tiers: def.tiers, seed: def.seed, plan: def.plan, open: def.open, portals: def.portals, npcs: def.npcs, boss: def.boss, theme: def.theme || (AREAS[def.area] || {}).theme }); }
 
 function finish(b, tiers, shape, th) {
   const w = b.w; let P = b.P.filter(p => p && p.x2 - p.x1 >= 2);
