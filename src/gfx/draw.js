@@ -8,9 +8,11 @@ import { heroSprite, slimeFrame, peopleFrame, sheetPose } from './sprites.js';
 import { dropTo } from '../game/body.js';
 import { rarityColor } from '../game/items.js';
 import { drawBeastActor, drawHeroBack, outlineOf } from './beasts3d.js';
+import { drawLancerBanner } from './lancerbanner.js';
 
 const M = [1, 0, 0, 1, 0, 0], TINT = [1, 1, 1, 1], FL = [1, 1, 1, 0];
 const sstep = (t) => t * t * (3 - 2 * t);
+const BP = { lift: 0, rot: 0, k: 1, tint: TINT };      // (gfx/lancerbanner.js)
 const OT = [1, 1, 1, 1], OF = [0, 0, 0, 1];
 const OX = [1, 0.7, 0, -0.7, -1, -0.7, 0, 0.7], OY = [0, 0.7, 1, 0.7, 0, -0.7, -1, -0.7];
 const GH_N = 6, GH_EVERY = 0.03, GH_LIFE = 0.2, GT = [1, 1, 1, 1], GF = [1, 1, 1, 0.85];
@@ -96,6 +98,7 @@ export function drawActor(rd, a, light) {
     M[4] = x0; M[5] = y0;
   }
   if (a.cls === 'dragon_knight' && a.kind === 'hero') drawHeroBack(rd, a, light, lift);      // her wings, in 3D, behind her
+  if (a.cls === 'lancer' && a.kind === 'hero') { BP.lift = lift; BP.rot = rot; BP.k = k / sp.k; BP.tint = TINT; drawLancerBanner(rd, a, BP); }      // his war banner, in cloth, behind him
   if (a._gh || a.ghostUntil > G.time) ghosts(rd, a, r, sp);
   rd.affine(r, M, -sp.ax, -sp.ay, sp.w, sp.h, TINT, flash, 0);
   a._top = b.y - lift - a.h * (a.scale > 1 ? 1 : 1) - 6;     // where bars and bubbles sit
@@ -144,7 +147,7 @@ export function drawOverlay(rd, a) {
     const e = T.tag(a.name, col, mine && a.guild ? '<' + a.guild + '>' : '', a.guildColor || '#c9b27a'), na = mine ? 1 : Math.min(1, (420 - dx) / 120);
     let ty = b.y + 11; if (e) { const tags = G._tags || (G._tags = []); for (let k = 0; k < 3; k++) { if (tags.some(q => Math.abs(q[0] - b.x) < (q[2] + e.w) / 2 && Math.abs(q[1] - ty) < 20)) ty += 22; else break; } tags.push([b.x, ty, e.w]); }
     T.draw(rd, e, b.x, ty, a.alpha * na);
-    if (a.isPlayer) rd.quad(SHAPES.shard, b.x - 5, (a._top ?? b.y - a.h) - 20 + Math.sin(G.time * 4) * 2, 10, 14, [1, 0.85, 0.3, 0.9]);
+    if (a.isPlayer) rd.quad(SHAPES.shard, b.x - 5, (a.cls === 'lancer' && a._banner && a._banner.slot && !a.dead ? b.y - 206 : a._top ?? b.y - a.h) - 20 + Math.sin(G.time * 4) * 2, 10, 14, [1, 0.85, 0.3, 0.9]);
     if (!a.isPlayer && (a.inParty || a.barT > 0 || a.team === 2) && !a.dead) {
       const w = 54, f = clamp(a.hp / a.maxHp, 0, 1), x = b.x - w / 2, y = top - 4;
       rd.rect(x - 1.5, y - 1.5, w + 3, 7, [0, 0, 0, 0.7]); rd.rect(x, y, w * f, 4, a.team === 2 ? [0.9, 0.2, 0.15, 1] : [0.25, 0.85, 0.35, 1]);

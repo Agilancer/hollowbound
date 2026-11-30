@@ -72,6 +72,7 @@ export const rarityColor = (r) => RARITY[Math.min(6, r | 0)].color;
 export const rarityName = (r) => RARITY[Math.min(6, r | 0)].name;
 /** Can `cls` use this weapon/off-hand? (class weapon bases; armor and jewellery fit everyone) */
 export function canEquip(it, cls) {
+  if (it.type === 'banner_kit') return false;
   if (it.slot === 'weapon') return it.base === classWeapon(cls);
   if (it.slot === 'offhand') return it.base === (classOffhand(cls) || '?');
   return true;
@@ -112,3 +113,6 @@ export function kitFor(cls, lvl, quality = 0) {
   return eq;
 }
 export const POTIONS = { hp: { name: 'Blood Draught', price: 20, pct: 0.45 }, mp: { name: 'Wit Tincture', price: 24, pct: 0.5 } };
+/** The Lancer's Banner Kit (Fortunato sells them to Lancers): opens the Banner Studio (ui/win_banner.js), used up by Apply. */
+export const BANNER_KIT_PRICE = 75;
+export const bannerKit = () => ({ id: nextId++, type: 'banner_kit', name: "Lancer's Banner Kit", rarity: 2, stats: {}, ilvl: 1, value: 18 });

@@ -14,6 +14,7 @@ node tools/check_bot.mjs [mapId]         # the hero Bot walks/jumps/climbs to ev
 node tools/check_raid.mjs [ids] [shots] [field]  # every scripted boss with a party on auto-play (needs the server): kill time, deaths and their causes, phases, abilities
                                                  #   ids: dungeon ids (end boss), `id:N` = the captain (mid-boss) in room N, `knights` = all 17 scripted knight bosses; field: any value, or `map,map`
 node tools/check_knights.mjs OUT [sheet]         # the 100 Hulking Castle Knights lined up beside the hero, a sheet a shot: cell loads, size, feet on the floor, kit
+node tools/check_banner.mjs OUT [map]             # the Lancer's cloth banner: art, hang, trail, fall, blink, cost; shots (needs the server)
 python3 tools/extract_newgfx.py          # cut assets/newgfx sheets into assets/env/new (sprites.json, tiles.json); needs numpy, scipy, Pillow
 python3 tools/themes_new/gen.py          # spec.py + base.json -> assets/env/px/*.webp + src/data/themes.js (~2 min; needs numpy, Pillow)
 python3 tools/themes_new/lineup.py OUT [themes]   # every prop/ledge/ladder of a theme at its in-game height beside a 100-unit hero bar
@@ -45,6 +46,10 @@ draws to a texture and reads it back onto a 2D canvas (`src/gpu/renderer.js`); l
   `fx3d.js` (meteor, boulder, shard, crystal, blade, boomerang, ring, bone, or any model id).
 - `src/gfx/geolines.js` Settings > Platform and wall lines (`G.settings.geoLines`, off by default): the collision geometry over the art
   (orange footholds / walls / map ends, blue ropes and ladders, purple portals).
+- `src/gfx/lancerbanner.js` the Lancer's war banner (Velscour's cloth: verlet grid in Velscour px, K = 100/60 units each), rasterised on
+  the CPU into an atlas slot per Lancer (`SlotPool`) and drawn as a sprite behind the hero from `draw.js`; it unrolls with `sig.n` (Valor).
+  Art `assets/fx/lancer/banner_*.png` and `src/gfx/bannergen.js` (custom skins) are Velscour's unchanged. Fortunato sells Lancers a Banner Kit
+  (bag item `type: 'banner_kit'`, not gear: `canEquip` is false) that opens `src/ui/win_banner.js`; the design is `char.banner`. Strangers' designs come from their names.
 - `src/gfx/herolook.js` the hero compositor ported from Velscour (armor recolour by palette, helmet fit,
   held weapons in the fists) — uses Velscour's `assets/sprites/gear` + `held` data unchanged.
   `sprites.js` sprite sources, `draw.js` the transform "animation" (bob, squash, lunge, cast, topple),
