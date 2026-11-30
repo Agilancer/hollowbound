@@ -4,7 +4,7 @@ import { G, emit, rnd, ri, pick, chance, clamp } from '../state.js';
 import { audio } from '../core/audio.js';
 import { NPCS } from '../data/npcs.js';
 import { SKILLS, CLASS_SKILLS, MAX_SKILL_LEVEL } from '../data/game.js';
-import { makeGear, itemScore, canEquip, POTIONS, SLOTS } from './items.js';
+import { makeGear, itemScore, canEquip, POTIONS, SLOTS, bannerKit, BANNER_KIT_PRICE } from './items.js';
 import * as Q from './quests.js';
 import * as S from './social.js';
 import { levelFx } from './combat.js';
@@ -50,20 +50,27 @@ export const actions = {
     if (role === 'shop:weapons') { for (let i = 0; i < 5; i++) items.push(g('weapon', i < 2 ? 0 : i < 4 ? 1 : 2)); for (let i = 0; i < 3; i++) items.push(g('offhand', i)); }
     else if (role === 'shop:armor') { for (let i = 0; i < 4; i++) items.push(g('body', Math.min(2, i))); for (let i = 0; i < 4; i++) items.push(g('head', Math.min(2, i))); }
     else if (role === 'shop:gems') { for (let i = 0; i < 4; i++) items.push(g('ring', 1 + (i > 1))); for (let i = 0; i < 4; i++) items.push(g('amulet', 1 + (i > 1))); }
-    else if (role === 'gamble') { for (let i = 0; i < 8; i++) { const it = makeGear({ cls: c.cls, ilvl: L + 1, luck: 3 }); it.price = Math.round((40 + L * 26) * 1.0); it.mystery = true; items.push(it); } }
+    else if (role === 'gamble') { for (let i = 0; i < 8; i++) { const it = makeGear({ cls: c.cls, ilvl: L + 1, luck: 3 }); it.price = Math.round((40 + L * 26) * 1.0); it.mystery = true; items.push(it); } if (c.cls === 'lancer') { const k = bannerKit(); k.price = BANNER_KIT_PRICE; items.unshift(k); } }
     if (role === 'shop:potions' || role === 'innkeeper') { items.push({ type: 'potion', pot: 'hp', name: POTIONS.hp.name, price: POTIONS.hp.price + L * 2, id: 'hp' }); items.push({ type: 'potion', pot: 'mp', name: POTIONS.mp.name, price: POTIONS.mp.price + L * 2, id: 'mp' }); }
     stock.set(key, { t: G.time, items }); return items;
   },
   buy(entry, n = 1) {
     const c = G.char, cost = entry.price * n; if (c.gold < cost) { emit('toast', { text: 'Not enough gold.' }); audio.sfx('ui_error'); return false; }
     if (entry.type === 'potion') { c.potions[entry.pot] = (c.potions[entry.pot] || 0) + n; }
+    else if (entry.type === 'banner_kit') { if (c.bag.length >= c.bagMax) { emit('toast', { text: 'Your bag is full.' }); return false; } c.bag.push(bannerKit()); emit('toast', { text: "Lancer's Banner Kit bought. Open it from your bag." }); }
     else { if (c.bag.length >= c.bagMax) { emit('toast', { text: 'Your bag is full.' }); return false; } entry.mystery = false; delete entry.price; c.bag.push(entry); for (const s of stock.values()) { const i = s.items.indexOf(entry); if (i >= 0) s.items.splice(i, 1); } this.autoEquip(entry); }
     c.gold -= cost; audio.sfx('coin'); emit('bag'); return true;
+  },
+  /** The Banner Studio's Apply: fly this design (uses up the kit). */
+  setBanner(cfg, kitId) {
+    const c = G.char, i = c.bag.findIndex(it => it.id === kitId && it.type === 'banner_kit'); if (c.cls !== 'lancer' || i < 0) return false;
+    c.bag.splice(i, 1); c.banner = cfg ? { ...cfg } : null; if (G.player._banner) G.player._banner.cloth = null;
+    audio.sfx('quest_done'); emit('toast', { text: 'The Order rides under your colours!', kind: 'quest' }); emit('bag'); this.save(); return true;
   },
   sell(id) { const c = G.char, i = c.bag.findIndex(it => it.id === id); if (i < 0) return; const it = c.bag[i]; c.bag.splice(i, 1); c.gold += it.value; audio.sfx('coin'); emit('bag'); },
   sellJunk(quiet) {
     const c = G.char; let n = 0, g = 0;
-    for (let i = c.bag.length - 1; i >= 0; i--) { const it = c.bag[i]; if (it.lock) continue; const cur = c.equip[it.slot]; if (it.rarity >= 4) continue; if (!canEquip(it, c.cls) || itemScore(it) <= itemScore(cur)) { c.bag.splice(i, 1); g += it.value; n++; } }
+    for (let i = c.bag.length - 1; i >= 0; i--) { const it = c.bag[i]; if (it.lock || it.type === 'banner_kit') continue; const cur = c.equip[it.slot]; if (it.rarity >= 4) continue; if (!canEquip(it, c.cls) || itemScore(it) <= itemScore(cur)) { c.bag.splice(i, 1); g += it.value; n++; } }
     c.gold += g; if (n) { audio.sfx('coin'); if (!quiet || n) emit('toast', { text: `Sold ${n} item${n > 1 ? 's' : ''} for ${g} gold.` }); emit('bag'); } return n;
   },
   rest() { const c = G.char, cost = 10 + c.lvl * 3; if (c.gold < cost) return emit('toast', { text: 'Not enough gold.' }); c.gold -= cost; const P = G.player; P.hp = P.maxHp; P.mp = P.cls === 'barbarian' ? P.mp : P.maxMp; levelFx(P); c.kindled = G.time + 600; emit('toast', { text: 'Rested. Kindled: +10% experience for a while.' }); emit('bag'); },

@@ -787,3 +787,26 @@ body.touch #combo{top:calc(96px + var(--st, 0px))}body.touch #combo b{font-size:
 
 /* a boss fight keeps the floor clear: the gold and menu row steps back (hover brings it back; the keys still work) */
 body.bossfight:not(.touch) #menu{opacity:0;transition:opacity .25s}body.bossfight:not(.touch) #menu:hover{opacity:1}
+
+/* ------------------------------------------------ the Lancer's War Banner Studio (ui/win_banner.js) */
+.bn-studio{width:min(760px,100%);padding:14px 18px}
+.bn-studio h3{margin:0 0 8px}
+.bn-wrap{display:flex;gap:18px;flex-wrap:wrap;align-items:flex-start;justify-content:center;margin-bottom:12px}
+.bn-side{flex:0 0 164px;display:flex;flex-direction:column;gap:8px}
+.bn-frame{border:2px solid #8e6a3c;border-radius:6px;padding:8px 8px 0;background:radial-gradient(#20160d,#0b0805);box-shadow:inset 0 0 24px #000,0 4px 16px rgba(0,0,0,.8)}
+.bn-live{display:block;width:144px;height:336px;image-rendering:pixelated}
+.bn-unf{display:flex;flex-direction:column;gap:2px;font-size:12px;text-align:center}
+.bn-acts{position:sticky;bottom:-14px;margin:0 -18px -14px;padding:10px 18px 12px;background:#15131b;border-top:1px solid var(--edge2);z-index:2}
+.bn-opts{flex:1 1 380px;min-width:260px;display:flex;flex-direction:column;gap:8px}
+.bn-sec .sec-h{margin:0 0 5px}
+.bn-row{display:flex;flex-wrap:wrap;gap:6px}
+.bn-row .tab{border-radius:4px!important;border:1px solid var(--edge2)!important;margin:0!important;padding:4px 9px!important;font-size:12px!important;color:#e6d8bb!important}
+.bn-row .tab.on{border-color:#ffd860!important;color:#ffd860!important;background:linear-gradient(180deg,#6c4b24,#3a220d)!important}
+.bn-sw{width:28px;height:28px;border-radius:50%!important;border:2px solid #1a1008!important;box-shadow:0 0 0 1.5px #b08a55,0 2px 4px #000;padding:0!important;cursor:var(--curh)}
+.bn-sw:hover{box-shadow:0 0 0 2px #f0c850,0 3px 6px #000}
+.bn-sw.on{border-color:#fff!important;box-shadow:0 0 0 2px #ffd860,0 0 12px rgba(255,216,96,.7);transform:scale(1.12)}
+@media (max-width:760px),(max-height:520px){
+  .bn-studio{padding-top:8px}.bn-studio h3{margin-bottom:4px}.bn-side{flex-basis:100px;gap:3px}.bn-live{width:72px;height:168px}.bn-frame{align-self:center}.bn-opts{gap:4px}.bn-sec .sec-h{margin-bottom:3px}.bn-row{gap:5px}
+  .bn-row .tab{padding:2px 8px!important}.bn-sw{width:26px;height:26px}.bn-acts{padding:5px 18px 7px}
+  .bn-acts::before{content:'▾ more ▾';position:absolute;left:0;right:0;bottom:100%;height:30px;display:grid;place-items:end center;font-size:11px;line-height:14px;color:#e2b765;background:linear-gradient(180deg,transparent,#15131b 85%);pointer-events:none}
+  .bn-studio.end .bn-acts::before{display:none}}

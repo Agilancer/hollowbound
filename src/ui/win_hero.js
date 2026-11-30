@@ -15,6 +15,7 @@ export function itemTip(it, opts = {}) {
   if (!it) return '';
   if (it.type === 'potion') return `<div class="tt"><div class="tt-name">${esc(it.name)}</div><div class="tt-sub">${it.pot === 'hp' ? 'Restores 45% of your life.' : 'Restores 50% of your mana.'}</div><div class="tt-val">${fmt(it.price)} gold</div></div>`;
   const col = rarityColor(it.rarity);
+  if (it.type === 'banner_kit') return `<div class="tt"><div class="tt-name" style="color:#ffd860">${esc(it.name)}</div><div class="tt-sub">Banner Customization Kit · Lancer Only</div><div class="tt-desc">Open the kit to tailor the cloth silhouette, field colours, heraldic patterns and crest of your war banner.</div><div class="tt-val">${it.price ? 'Price: ' + fmt(it.price) : 'Sells for ' + fmt(it.value)} gold</div>${it.price ? '' : '<div class="tt-hint">Click: customize banner</div>'}</div>`;
   if (it.mystery) return `<div class="tt"><div class="tt-name" style="color:#c9a2ff">Unidentified ${SLOT_NAME[it.slot] || 'Relic'}</div><div class="tt-sub">Fortune favours somebody. Item level ${it.ilvl}.</div><div class="tt-val">${fmt(it.price)} gold</div></div>`;
   const cur = opts.compare !== false && G.char ? G.char.equip[it.slot] : null, cmp = cur && cur !== it && cur.id !== it.id ? cur : null;
   let s = `<div class="tt"><div class="tt-name" style="color:${col}">${esc(it.name)}${it.plus ? ' +' + it.plus : ''}</div><div class="tt-sub">${rarityName(it.rarity)} ${SLOT_NAME[it.slot] || ''}${it.base && it.base !== it.slot ? ' (' + titleCase(it.base) + ')' : ''}  ·  Item level ${it.ilvl}</div><div class="tt-stats">`;
@@ -38,7 +39,7 @@ export function itemSlot(it, o = {}) {
   if (!it) { if (o.ph) el.put(h('img.ph', { src: ICON(o.ph), draggable: false })); if (o.label) el.title = o.label; return el; }
   el.put(itemIcon(it, o.cls));
   el.style.setProperty('--rc', rarityColor(it.rarity));
-  if (o.mark && G.char) { const c = G.char; if (!canEquip(it, c.cls)) el.put(h('span.mark.no', '✕')); else if (itemScore(it) > itemScore(c.equip[it.slot]) * 1.02) el.put(h('span.mark.up', '▲')); }
+  if (o.mark && G.char && it.type !== 'banner_kit') { const c = G.char; if (!canEquip(it, c.cls)) el.put(h('span.mark.no', '✕')); else if (itemScore(it) > itemScore(c.equip[it.slot]) * 1.02) el.put(h('span.mark.up', '▲')); }
   U.tip(el, () => itemTip(it, { hint: o.hint, compare: o.compare }));
   let touch = false;
   el.addEventListener('pointerdown', (e) => { touch = e.pointerType !== 'mouse'; });
@@ -52,6 +53,7 @@ export function itemCard(it, where) {
   const act = (label, fn, cls) => btn(label, () => { close(); fn(); }, cls);
   const acts = h('div.row.wrap.end');
   if (where === 'bag') {
+    if (it.type === 'banner_kit' && c.cls === 'lancer') acts.put(act('Customize Banner', () => U.openBanner(it.id), 'primary'));
     if (canEquip(it, c.cls)) acts.put(act('Equip', () => g.equip(it.id), 'primary'));
     if (U.shop) acts.put(act(`Sell (${fmt(it.value)}g)`, () => g.sell(it.id)));
     if (U.storage) acts.put(act('Stash', () => g.stash(it.id)));
@@ -89,7 +91,7 @@ defineWin('inv', {
     const n = Math.max(c.bagMax, c.bag.length);
     for (let i = 0; i < n; i++) {
       const it = c.bag[i];
-      bag.grid.put(itemSlot(it, { mark: true, hint: U.shop ? 'Click: equip · Right-click: sell, drop' : 'Click: equip · Right-click: more', onUse: (x) => { if (canEquip(x, c.cls)) g.equip(x.id); else itemCard(x, 'bag'); }, onMore: (x) => itemCard(x, 'bag') }));
+      bag.grid.put(itemSlot(it, { mark: true, hint: U.shop ? 'Click: equip · Right-click: sell, drop' : 'Click: equip · Right-click: more', onUse: (x) => { if (x.type === 'banner_kit' && c.cls === 'lancer') U.openBanner(x.id); else if (canEquip(x, c.cls)) g.equip(x.id); else itemCard(x, 'bag'); }, onMore: (x) => itemCard(x, 'bag') }));
     }
     bag.count.textContent = `${c.bag.length} / ${c.bagMax}`; bag.gold.textContent = fmt(c.gold);
     clear(bag.ctx);

@@ -85,7 +85,7 @@ function serviceView(b) {
     if (r === 'innkeeper') { const cost = 10 + c.lvl * 3; b.put(h('div.shop-row.rest', h('div.iticon.bed', '☾'), h('div.sr-t', h('b', 'Rest by the fire'), h('small', 'Restores life and mana. Kindled: +10% experience for ten minutes.')), h('span.price', fmt(cost)), dis(btn('Rest', () => g.rest(), 'sm primary'), c.gold < cost))); }
     const items = g.shopStock(r, D.id), list = h('div.shop-list');
     for (const it of items) {
-      const pot = it.type === 'potion', row = h('div.shop-row', itemIcon(it), h('div.sr-t', h('b', { style: { color: pot ? '' : it.mystery ? '#c9a2ff' : rarityColor(it.rarity) } }, it.mystery ? 'Unidentified ' + SLOT_NAME[it.slot] : it.name), h('small', pot ? (it.pot === 'hp' ? `Restores life · you carry ${c.potions.hp || 0}` : `Restores mana · you carry ${c.potions.mp || 0}`) : it.mystery ? `Item level ${it.ilvl}` : statBrief(it))), h('span.price', fmt(it.price)),
+      const pot = it.type === 'potion', row = h('div.shop-row', itemIcon(it), h('div.sr-t', h('b', { style: { color: pot ? '' : it.mystery ? '#c9a2ff' : rarityColor(it.rarity) } }, it.mystery ? 'Unidentified ' + SLOT_NAME[it.slot] : it.name), h('small', it.type === 'banner_kit' ? 'Heraldic dyes, cloth cuts and crests for your war banner' : pot ? (it.pot === 'hp' ? `Restores life · you carry ${c.potions.hp || 0}` : `Restores mana · you carry ${c.potions.mp || 0}`) : it.mystery ? `Item level ${it.ilvl}` : statBrief(it))), h('span.price', fmt(it.price)),
         pot ? h('span.row', [1, 5, 10].map((n) => dis(btn('×' + n, () => g.buy(it, n), 'sm'), c.gold < it.price * n))) : dis(btn('Buy', () => g.buy(it), 'sm primary'), c.gold < it.price));
       U.tip(row.firstChild, () => itemTip(it)); list.put(row);
     }
@@ -94,7 +94,7 @@ function serviceView(b) {
   } else if (r === 'smith' || r === 'enchant') {
     const up = r === 'smith';
     head(up ? 'The Forge' : 'The Enchanter', up ? 'Each tempering adds +1 (to +10): more damage or armour.' : 'Rerolls an item\'s magical properties. Its damage and armour stay.');
-    const all = [...SLOTS.map((s) => c.equip[s]).filter(Boolean), ...c.bag], list = h('div.shop-list');
+    const all = [...SLOTS.map((s) => c.equip[s]).filter(Boolean), ...c.bag.filter((x) => x.type !== 'banner_kit')], list = h('div.shop-list');
     for (const it of all) {
       const maxed = up && (it.plus || 0) >= 10, cost = up ? g.upgradeCost(it) : g.enchantCost(it), worn = c.equip[it.slot] === it;
       const row = h('div.shop-row', itemIcon(it), h('div.sr-t', h('b', { style: { color: rarityColor(it.rarity) } }, it.name + (it.plus ? ' +' + it.plus : '')), h('small', (worn ? 'Worn · ' : '') + statBrief(it, up ? 2 : 6))), h('span.price', maxed ? '—' : fmt(cost)),
