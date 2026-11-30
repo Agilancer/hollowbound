@@ -63,7 +63,8 @@ defineWin('quests', {
 
 // ------------------------------------------------------------------ world map
 // Where each area's cluster sits on the chart (column, row); anything new flows in after.
-const AT = { wilds: [0, 1], hollow: [1, 1], forest: [2, 1], graveyard: [3, 1], march: [4, 0], castle: [4, 1], sewers: [1, 2], caves: [2, 2], catacombs: [3, 2], breach: [0, 0], guildhall: [1, 0], pit: [2, 0] };
+const AT = { wilds: [0, 1], hollow: [1, 1], forest: [2, 1], graveyard: [3, 1], march: [4, 0], castle: [4, 1], sewers: [1, 2], caves: [2, 2], catacombs: [3, 2], breach: [0, 0], guildhall: [1, 0], pit: [2, 0],
+  drowned: [0, 4], thornreach: [1, 4], aqueduct: [2, 4], saltwind: [3, 4], stormcrown: [4, 4], underbloom: [1, 5], hoarfrost: [4, 5], ashwaste: [3, 5], starless: [2, 5], cinderworks: [3, 6], velgate: [0, 5], velhall: [0, 6], velchapel: [1, 6], veldungeon: [2, 6] };
 let wm = {};
 defineWin('map', {
   title: 'World Map', icon: 'map', pos: [0.5, 0.45], on: ['mapChanged', 'started'],
@@ -75,7 +76,7 @@ defineWin('map', {
     let extra = 0;
     for (const [aid, maps] of Object.entries(byArea)) {
       const A = AREAS[aid] || { name: aid, level: [1, 1] }, at = AT[aid] || [extra++ % 5, 3];
-      const box = h('div.wm-area.a-' + aid + (A.under ? '.under' : ''), { style: { gridColumn: at[0] + 1, gridRow: at[1] + 1 } }, h('div.wm-an', A.name, maps.some((m) => m.level) ? h('small', ` Lv ${A.level[0]}–${A.level[1]}`) : null));
+      const box = h('div.wm-area.a-' + aid + (A.under ? '.under' : ''), { style: { gridColumn: at[0] + 1, gridRow: at[1] + 1 } }, h('div.wm-an', A.name, maps.some((m) => m.level) ? h('small', ` Lv ${A.level[0]}${A.level[1] > A.level[0] ? "–" + A.level[1] : ""}`) : null));
       const row = h('div.wm-maps');
       for (const m of maps) {
         row.put(wm.nodes[m.id] = h('button.wm-node.k-' + m.kind + (m.boss ? '.boss' : ''), { type: 'button', onclick: () => info(m) }, m.level ? h('i', String(m.level)) : null, h('span', m.kind === 'town' ? m.street || m.name : m.name)));

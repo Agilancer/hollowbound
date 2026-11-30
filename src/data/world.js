@@ -2,6 +2,7 @@
 // Mob ids are bestiary ids (assets/bestiary.json).
 // Validate with: node tools/check_content.mjs
 
+import { FAR_AREAS, FAR_MAPS, FAR_DUNGEONS } from './world_far.js';
 export const AREAS = {
   hollow:    { name: "Herrington Hollow", theme: "town", level: [1, 1], music: "town" },
   wilds:     { name: "The Forsaken Wilds", theme: "wilds", level: [1, 6], music: "wilds" },
@@ -31,6 +32,7 @@ export const AREAS = {
   whiteaisle:   { name: "The White Aisle", theme: "vault", level: [40, 40], music: "raid" },
   guildhall: { name: "The Charterhouse", theme: "hall", level: [1, 1], music: "town" },
   pit:       { name: "The Pit of Small Mercies", theme: "arena", level: [1, 1], music: "arena" },
+  ...FAR_AREAS,
 };
 
 export const MAPS = [
@@ -368,7 +370,7 @@ export const MAPS = [
     mobs: [ ["phx_hk_05_05_limestone_chalice_knight", 3], ["phx_hk_05_06_the_ivory_shield_biter", 3], ["phx_hk_05_07_crypt_lace_guard", 3], ["phx_hk_05_09_arched_helm_totenguard", 3], ["ck_sacristy_shade", 4] ],
     elite: "phx_hk_05_10_the_last_chapel_pike",
     boss: { id: "phx_hk_10_04_the_ossuary_gallows_lord", name: "The Ossuary Gallows Lord", respawn: 300 },
-    portals: [ { at: "left", to: "sanctuary_1" }, { at: 0.66, dungeon: "whiteaisle", label: "The White Aisle", style: "raid" } ],
+    portals: [ { at: "left", to: "sanctuary_1" }, { at: "right", to: "drowned_1", label: "The Postern", style: "gate" }, { at: 0.66, dungeon: "whiteaisle", label: "The White Aisle", style: "raid" } ],
     npcs: [ { id: "aldric", at: 0.62 } ] },
 
   // ───────────────────────────── The Eternal Breach ─────────────────────────────
@@ -528,6 +530,7 @@ export const MAPS = [
   { id: "wa_boss", area: "whiteaisle", dungeon: "whiteaisle", name: "The Brass Coffin", street: "The White Aisle", kind: "raid", shape: "arena", w: 4200, tiers: 1, level: 40,
     boss: { id: "phx_hk_10_10_the_coffin_brass_tyrant", name: "The Coffin Brass Tyrant" },
     portals: [ { at: "left", to: "wa_2" } ] },
+  ...FAR_MAPS,
 ];
 
 // Party dungeons (you + 4) and the raid (you + up to 19). `rooms` are map ids in order; the last is the boss arena.
@@ -554,4 +557,5 @@ export const DUNGEONS = [
     rooms: ["mng_1", "mng_2", "mng_3", "mng_boss"], boss: { id: "phx_hk_09_01_the_verdigris_menagerie_duke", name: "The Verdigris Menagerie Duke" } },
   { id: "whiteaisle", name: "The White Aisle", kind: "raid", area: "whiteaisle", level: 40, party: 20, entrance: "sanctuary_2", keeper: "aldric",
     rooms: ["wa_1", "wa_2", "wa_boss"], boss: { id: "phx_hk_10_10_the_coffin_brass_tyrant", name: "The Coffin Brass Tyrant" } },
+  ...FAR_DUNGEONS,
 ];

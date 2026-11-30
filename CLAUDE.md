@@ -96,6 +96,14 @@ draws to a texture and reads it back onto a 2D canvas (`src/gpu/renderer.js`); l
   Forge Cellars field bosses, Gatehouse / Vault / Ossuary rooms, captains in `gate_2` and `vault_2`). The main quest runs on from
   `q_ossuarch` through `q_inner_gate` ... `q_white_aisle` (30-40). After changing any of it: `check_content.mjs`, `check_knights.mjs`
   (look at the sheets), `check_raid.mjs knights`.
+- The Far Road (`src/data/world_far.js`, `npcs_far.js`, `quests_far.js`, `src/game/raid_far.js`; spread into world / npcs / quests / raid): through
+  the Postern, ten lands built from the biome kits (Drowned Bell Marsh 41, Thornreach, Underbloom, aqueducts, Saltwind, Stormcrown, Hoarfrost,
+  Ashwaste, Cinder, Starless; to 56), then Velscour's Castle (`velgate`, `velhall`, `velchapel`, `veldungeon`; 57-60). Seven strongholds and the raid
+  `throne` (The Empty Throne, 60), each with two captains (a mid-boss script) and a scripted end boss. The main quest runs `q_postern` ... `q_empty_throne`.
+  Theme fields they brought: `kits` / `dress` (`velscour.hall`, `velscour.pillars`), `tex` (castle textures by name, `kitTex`), `grand` (windows and hangings
+  in tiers on a hall's high walls), `bays` (spacing of the tall back-wall pieces), `water` (standing water, `drawWater`), particles `storm`. Map fields:
+  `theme` (overrides the area's), `stage` (props set by hand, see `thr_boss`), `open` (an arena without its centre block). In `kits.js`, GROWN / SHELVED /
+  FEET hold what the cutter cannot know; `known` facts about a piece go there. No prop that looks walkable (arcades with a railed top, wall walks) goes into PROPS.
 - `src/core/loop.js` the frame loop: fixed 1/120 steps on requestAnimationFrame; a Web Worker ticker keeps stepping
   (without drawing) when the tab is hidden or minimised, and time the page spent frozen (mobile background, sleep)
   is replayed fast with sfx hushed (`G.clock.away`, HUD "Catching up" with Skip, capped at 30 min).

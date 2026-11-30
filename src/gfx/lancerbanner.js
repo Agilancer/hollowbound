@@ -41,7 +41,7 @@ function rollOf(im) { let r = 0, g = 0, b = 0, n = 0; const d = im.px; for (let 
 export function preloadBanner() {
   if (art.loading) return art; art.loading = true;
   for (const k of ['skin', 'pole']) G.rd.atlas.bitmap(asset(`fx/lancer/banner_${k}.png`)).then((bm) => { const im = pixels(bm, bm.width, bm.height); if (k === 'skin') im.roll = rollOf(im); art[k] = im; }).catch((e) => console.warn('lancer banner', e.message));
-  G.rd.atlas.bitmap(asset(BANNER_SHEET)).then((bm) => { art.sheet = bm; }).catch((e) => console.warn('lancer banners', e.message));
+  G.rd.atlas.bitmap(asset(BANNER_SHEET)).then((bm) => createImageBitmap(bm)).then((bm) => { art.sheet = bm; }).catch((e) => console.warn('lancer banners', e.message));
   return art;
 }
 const cuts = new Map();

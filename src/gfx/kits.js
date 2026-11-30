@@ -7,13 +7,34 @@ import { rng } from '../world/layout.js';
 const mk = (w, h) => { const c = new OffscreenCanvas(Math.max(1, Math.ceil(w)), Math.max(1, Math.ceil(h))); return [c, c.getContext('2d')]; };
 export const kitsOf = (th) => (th.kits || []).map(id => KITS[id]).filter(Boolean);
 /** A kit's set dressing: `dress: ['marsh', 'velscour.hall']` on a theme adds it to the theme's own props. */
-export const dressOf = (th) => (th.dress || []).flatMap(q => { const [k, set = 'biome'] = q.split('.'); return KITS[k]?.props?.[set] || []; });
+export const dressOf = (th) => (th.dress || []).flatMap(q => { const [k, set = 'biome'] = q.split('.');
+  if (set === 'pillars') return (KITS[k]?.pillars || []).filter(p => p.h >= 260 && p.w < 150).map(p => ({ tag: 'set', weight: 1, layer: 'back', on: 'floor', h: p.h, anchor: [p.w / 2, p.h - 2], box: [0, 0, p.w, p.h], up: 2, light: null, src: p.src, rect: p.rect }));
+  return KITS[k]?.props?.[set] || []; });
+
+// What the cutter cannot know. GROWN: pieces drawn growing out of the ground (rubble, roots, a snow bank at their feet) go only
+// where that base really meets the ground. SHELVED: ends that read as pipes and inserts with a cut edge stay in the library.
+// FEET: the true piers of a piece whose end piers were drawn a step shorter than the rest: [x, w, the row they end on].
+const GROWN = new Set(['new_05A#0', 'new_05C#10', 'new_03A#0', 'new_03A#1', 'new_03A#2', 'new_03A#4', 'new_03B#11', 'new_04A#0', 'new_04A#1', 'new_04A#2', 'new_04A#7', 'new_04A#11', 'new_04B#10', 'new_04B#21', 'new_04C#9']);
+const SHELVED = new Set(['new_09A#17', 'new_03B#18']);
+const FEET = { 'traversal_01#6': [[0, 93], [188, 45], [341, 45], [481, 92]], 'traversal_04#4': [[23, 23, 193], [163, 28], [318, 29], [444, 25, 193]] };
+const known = (q) => (FEET[q.id] ? { ...q, feet: FEET[q.id] } : q);
+const STICK = 15, STRIDE = 130, LAP = 5;          // no leg thinner, no two nearer on a modular run (a walk on sticks reads as a cage); how far its parts lap
+
+/** `tex: { wall, floor: [..], body, column }` on a theme: names of its first kit's textures, in place of the theme's own. */
+export function kitTex(th) {
+  const T = th.tex && KITS[th.kits?.[0]]?.tex; if (!T) return th;
+  const o = { ...th }, { wall, floor, body, column } = th.tex, ref = (n) => ({ src: T[n].src, rect: T[n].rect, scale: 1 });
+  if (floor) o.gstrips = floor.map(n => ({ ...T[n] })); if (body) o.gmat = ref(body); if (column) o.cmat = ref(column);
+  if (wall) o.backwall = { tex: ref(wall), tint: [1, 1, 1], alpha: 1, dim: 0.18 };
+  return o;
+}
 
 export class KitSet {
   constructor(at, kits, bms, seed) {
     this.at = at; this.bms = bms; this.r = rng(seed); this.used = new Map(); this.kits = kits;
     const all = (k) => kits.flatMap(q => q[k] || []);
-    this.wholes = [...all('spans'), ...all('plats')]; this.stones = all('stones'); this.mods = all('mods').filter(m => m.M.length);
+    this.wholes = [...all('spans'), ...all('plats')].map(known); this.stones = all('stones');
+    this.mods = all('mods').filter(m => !SHELVED.has(m.L.id)).map(m => ({ ...m, M: m.M.filter(q => !SHELVED.has(q.id)) })).filter(m => m.M.length);
     this.ladders = all('ladders'); this.pillars = all('pillars').filter(q => q.seg); this.ropes = [...all('vines'), ...all('ropes')]; this.chains = all('chains');
   }
   static async make(at, th, page, seed) {
@@ -37,6 +58,7 @@ export class KitSet {
     const fits = (q) => {
       if (q.top > room - 24) return false;
       const deep = q.h - q.top;
+      if (GROWN.has(q.id)) return !!floor && floor.ground && drop <= deep + 3 && drop > deep - 60;
       if (q.stands || q.feet) {       // drawn standing: its feet reach the floor, or it is sunk into the ground a little
         if (q.feet && legs && floor && drop >= deep - 4 && drop < 640) return true;
         return !!floor && floor.ground && drop <= deep && drop > deep - 70;
@@ -72,38 +94,40 @@ export class KitSet {
     for (const [sx, w, dx] of runs) this.put(g, q, dx, 0, sx, w, 0, q.h - bury);
     if (ext) {
       p.kitFeet = [];
-      for (const [sx, w, dx] of runs) for (const [fx, fw] of q.feet) {
-        if (fx < sx || fx + fw > sx + w + 2) continue;
+      for (const [sx, w, dx] of runs) for (const [fx, fw, fy = q.h] of q.feet) {
+        if (fx < sx || fx + fw > sx + w + 2 || fw < STICK) continue;
         const X = dx + fx - sx; if (!clear(x0 + X + fw / 2)) continue;
-        this.leg(g, q, X, fx, fw, ext); p.kitFeet.push({ x: x0 + X + fw / 2, w: fw });
+        this.leg(g, q, X, fx, fw, ext + q.h - fy, 0, fy); p.kitFeet.push({ x: x0 + X + fw / 2, w: fw });
       }
     }
     return { r: this.at.addCanvas(c, 'map'), x: x0, y: p.y - q.top, w: W, h: q.h + ext - bury, x2: x0 + W, ledge: true, rise: q.top };
   }
   /** A pier or post carried on down to the floor: the stretch above its base (mirrored every other time, so it never steps), then the base. */
-  leg(g, q, X, fx, fw, ext, oy = 0) {
+  leg(g, q, X, fx, fw, ext, oy = 0, fy = q.h) {
     const bm = this.bms.get(q.src); if (!bm) return;
-    const base = Math.min(9, q.h >> 3), seg = Math.max(6, Math.min(34, (q.h - q.top) >> 1)), y0 = q.h - base - seg, yb = oy + q.h - base;
+    const base = Math.min(9, q.h >> 3), seg = Math.max(6, Math.min(34, (fy - q.top) >> 1)), y0 = fy - base - seg, yb = oy + fy - base;
     for (let y = 0, k = 0; y < ext; y += seg, k++) {
       const h = Math.min(seg, ext - y); g.save();
       if (k & 1) g.drawImage(bm, q.rect[0] + fx, q.rect[1] + y0, fw, h, X, yb + y, fw, h);
       else { g.translate(0, yb + y + h); g.scale(1, -1); g.drawImage(bm, q.rect[0] + fx, q.rect[1] + y0 + seg - h, fw, h, X, 0, fw, h); }
       g.restore();
     }
-    this.put(g, q, X, yb + ext, fx, fw, q.h - base, base);
+    this.put(g, q, X, yb + ext, fx, fw, fy - base, base);
   }
   /** A ledge of any length from the biome's modular set: end, middles in turn (the last one cut to fit), end. */
   modular(p, m, floor, legs, clear) {
     const W = p.x2 - p.x1 + 10, parts = [];
     if (W < m.L.w + m.R.w) { const hl = Math.floor(W / 2); parts.push([m.L, 0, hl, 0], [m.R, m.R.w - (W - hl), W - hl, hl]); }
     else {
-      parts.push([m.L, 0, m.L.w, 0]); let x = m.L.w, i = Math.floor(this.r() * m.M.length); const end = W - m.R.w;
-      while (x < end) { const q = m.M[i++ % m.M.length], left = end - x; let w = Math.min(q.w, left); if (left - w > 0 && left - w < 24) w = left - 24; parts.push([q, 0, w, x]); x += w; }
+      parts.push([m.L, 0, m.L.w, 0]); let x = m.L.w - LAP, i = Math.floor(this.r() * m.M.length); const end = W - m.R.w;          // (the parts lap: their ragged ends must not show the sky between)
+      while (x < end) { const q = m.M[i++ % m.M.length], left = end + LAP - x; let w = Math.min(q.w, left); if (left - w > 0 && left - w < 24) w = left - 24; parts.push([q, 0, w, x]); x += w; if (x < end) x -= LAP; }
       parts.push([m.R, 0, m.R.w, end]);
     }
-    const top = Math.max(...parts.map(q => q[0].top)), drop = floor ? floor.y - p.y : 0, legY = []; let H = top + Math.max(...parts.map(q => q[0].h - q[0].top));
+    const top = Math.max(...parts.map(q => q[0].top)), drop = floor ? floor.y - p.y : 0, legY = []; let last = -1e9, H = top + Math.max(...parts.map(q => q[0].h - q[0].top));
     if (legs && floor) for (const [q, sx, w, dx] of parts) for (const [fx, fw] of q.feet || []) {
-      const ext = drop - (q.h - q.top) + 3; if (ext < 4 || ext > 520 || fx < sx || fx + fw > sx + w + 1 || !clear(p.x1 - 5 + dx + fx - sx + fw / 2)) continue;
+      const ext = drop - (q.h - q.top) + 3, at = p.x1 - 5 + dx + fx - sx + fw / 2;
+      if (ext < 4 || ext > 520 || fw < STICK || Math.abs(at - last) < STRIDE || fx < sx || fx + fw > sx + w + 1 || !clear(at)) continue;
+      last = at;
       legY.push([q, dx + fx - sx, fx, fw, ext]); H = Math.max(H, top + drop + 4);
     }
     if (legY.length) p.kitFeet = legY.map(l => ({ x: p.x1 - 5 + l[1] + l[3] / 2, w: l[3] }));

@@ -30,6 +30,7 @@ export const MUSIC_FOR = {
   wilds: 'stone_room_reverberation', forest: 'stone_room_reverberation', march: 'stone_room_reverberation',
   castle: 'stone_room_reverberation',
   graveyard: 'stone_room_reverberation_2', catacombs: 'stone_room_reverberation_2', sewers: 'stone_room_reverberation_2',
+  coast: 'stone_room_reverberation', heights: 'stone_room_reverberation', works: 'stone_room_reverberation_2',
   caves: 'stone_room_reverberation_2', dungeon: 'stone_room_reverberation_2',
   breach: 'hymn_of_the_abyss', raid: 'hymn_of_the_abyss', boss: 'hymn_of_the_abyss', arena: 'hymn_of_the_abyss',
 };
@@ -45,6 +46,7 @@ export const AMB_FOR = {
   march: 'forest_day_storm',       // mountainside
   castle: 'inside_night_rain',     // library / blood keep
   caves: 'cave',
+  coast: 'beach_storm', heights: 'forest_day_storm', works: 'torch_loop',          // the Far Road's shore, high passes and forges
   breach: 'inside_night_storm',    // eternal_breach
   dungeon: 'cave_rain',
   raid: 'sea_storm',               // abyss

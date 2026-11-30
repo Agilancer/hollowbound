@@ -31,6 +31,7 @@ import { Mob } from './actor.js';
 import { mobDef, BEST } from './bestiary.js';
 import { mobSprite } from '../gfx/sprites.js';
 import { MAPS } from '../data/world.js';
+import { FAR_SCRIPTS } from './raid_far.js';
 import { fxFoe, fxRaid } from '../gfx/spellfx/spellfx.js';
 // looks: gfx/spellfx/foe.js draws the mechanics when the spell effects are on; the plain pictures below when they are off
 const foeFx = (kind, m, o) => { if (!fxFoe(kind, m, o)) flashFx(o); };
@@ -392,6 +393,7 @@ function knightScript(m) {
     phases: [{ hp: 1, name: m.name, abilities: ['a', 'b'] }, { hp: 0.5, name: 'The House Stands', say: null, abilities: ['a', 'b', 'adds', 'soak'], pace: 0.85 }],
   };
 }
+Object.assign(SCRIPTS, FAR_SCRIPTS);
 // field bosses and anything without a script of its own: a lighter fight built from its temperament
 function fieldScript(m) {
   if (m.def && m.def.kit && m.def.kit.mech) return knightScript(m);

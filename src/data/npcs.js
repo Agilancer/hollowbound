@@ -2,6 +2,7 @@
 // sprite: { va } painted vendor portrait · { people } People & Animals sheet · { mob } bestiary creature · { hero } class id.
 // greet = said when you talk to them; idle = unprompted bubble barks.
 
+import { FAR_NPCS } from './npcs_far.js';
 export const NPCS = {
   // ───────────────────────────── Market Square ─────────────────────────────
   tobin: { name: "Old Tobin", title: "Retired Veteran", sprite: { va: "npc_tobin" }, role: "quest",
@@ -1100,4 +1101,5 @@ export const NPCS = {
       "The censer smoke comes up through the floor here at night. It smells of every funeral I've stood through.",
       "When this is done I'll lie down in the chapel and let somebody else stand the watch. Any volunteers? No. Thought not.",
     ] },
+  ...FAR_NPCS,
 };

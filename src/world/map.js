@@ -58,7 +58,7 @@ export async function loadMap(id, from, inst) {
   P.body.place(geo, ex, ey == null ? null : ey - 10); P.inv = 1.5; P.hurtInv = false;
   let i = 0; for (const h of G.actors) if (h.kind === 'hero' && h !== P) { h.body.place(geo, ex - 40 - 30 * i++, ey == null ? null : ey - 10); h.spawnT = 0.3; }
   for (const s of M.spawns) if (!s.t) spawnAt(M, s);
-  const mk = inst ? (inst.raid ? 'raid' : def.kind === 'arena' || def.shape === 'arena' ? 'boss' : 'dungeon') : def.area in MUSIC_FOR ? def.area : def.kind === 'town' ? 'town' : def.kind === 'hall' ? 'hall' : def.kind === 'arena' ? 'arena' : 'wilds';
+  const mk = inst ? (inst.raid ? 'raid' : def.kind === 'arena' || def.shape === 'arena' ? 'boss' : 'dungeon') : def.area in MUSIC_FOR ? def.area : area.music in MUSIC_FOR && def.kind === 'field' ? area.music : def.kind === 'town' ? 'town' : def.kind === 'hall' ? 'hall' : def.kind === 'arena' ? 'arena' : 'wilds';
   audio.music(MUSIC_FOR[mk] || MUSIC_FOR.wilds); audio.ambience(AMB_FOR[mk] || null);
   emit('mapChanged', { id });
   return M;

@@ -226,3 +226,55 @@ KITS = {
  'vault': dict(kit='070', gstrips='80_18 80_08 80_03', gmat='84_01', cmat='84_18'),
 }
 for _t, _k in KITS.items(): THEMES[_t].update(_k)
+
+
+# ---- the biome kits' own places (tools/kits): ledges, ladders, ropes and columns come from src/data/kits.js (`kits`), part of the
+# set dressing too (`dress`), and the castle's floors, walls and body stone from its texture sheets (`tex`, resolved in gfx/kits.js).
+# A backwall may be a material: 'mat:85_08'.
+def _b(ground, backwall, gstrips, gmat, cmat, kits, dress, props, **o):
+    return dict(ground=ground, ledge=('s_005', 'stone'), backwall=backwall, ledges='', bridges='', ladders='', doors='', kit=None, gstrips=gstrips, gmat=gmat, cmat=cmat, kits=kits, dress=dress, props=props, **o)
+THEMES.update({
+ 'marsh': _b(('s_022', 's_021'), None, '71_01 77_04', '81_07', '86_08', 'marsh river', 'marsh',
+  """e04#2 380 back floor 2|e04#0 330 back floor 1|d34#4 230 back floor 1 tag=set|e14#11 210 back floor 1 tag=gate|x061#3 180 back floor 1|d38#3 150 back floor 1 tag=lone|e17#2 170 back floor 1
+   e14#13 100 back ground 2 tag=bound|e14#4 170 mid floor 1 tag=gate|e14#1 130 mid floor 1 tag=work|x015#0 150 back floor 1 tag=set|x015#3 130 mid ground 1 tag=lone
+   d34#5 150 mid ground 3 amber tag=lamp|e14#2 150 mid ground 2 amber tag=lamp head=0.8|e14#3 80 mid ground 1 tag=goods|e14#0 60 mid ground 1 tag=goods|e14#12 80 mid ground 2 tag=goods
+   e04#10 60 mid ground 2|e04#4 60 mid ground 2|e04#3 90 mid ground 2|x061#2 110 mid ground 1 tag=work|e04#4 50 front ground 2"""),
+ 'ashen': _b(('s_020', 's_013'), None, '77_11 71_20', '83_12', '83_04', 'ashen', 'ashen',
+  """e16#0 300 back floor 2|e16#12 220 back floor 2|e16#13 200 back floor 1|e16#14 170 back floor 1|e17#12 230 back floor 1 tag=gate|e17#2 170 back floor 1|e17#5 190 back floor 1|e15#0 110 back floor 1 tag=lone warm
+   e16#8 80 back ground 2|e16#4 165 mid ground 3 fire|e16#2 130 mid ground 1|e16#1 80 mid ground 2|d23#3 70 mid ground 1|d23#4 100 mid ground 2 fire|e17#1 110 mid ground 2|e16#3 100 mid ground 2|d04#3 130 mid ground 1|e05#0 70 mid ground 1|e16#3 45 front ground 1"""),
+ 'glacial': _b(('s_020', 's_013'), None, '75_16', '87_11', '87_16', 'glacial', '',
+  """e20#0 340 back floor 3 tag=tree|e20#1 260 back floor 1 tag=tree|e20#12 220 back floor 2 tag=gate|e20#13 240 back floor 1 tag=set|e20#14 220 back floor 1 tag=set|d18#0 170 back floor 1 tag=set|d17#3 180 back floor 1 tag=set|d20#3 170 back floor 1 tag=set|x071#2 100 back floor 1 tag=lone
+   e20#9 90 back ground 3 tag=bound|e20#3 160 mid ground 2 amber tag=lamp|d19#5 150 mid ground 3 amber tag=lamp|e20#2 130 mid ground 1 tag=sign|d18#5 130 mid ground 2 warm tag=fire|e20#4 130 mid ground 2 tag=lone|d17#5 150 mid ground 2 tag=lone|x071#3 120 mid ground 1 crystal tag=work
+   d20#4 90 mid ground 2 tag=plant|d20#5 80 mid ground 2 tag=rubble|d19#3 80 mid ground 1 tag=cart|d18#2 80 mid ground 1 tag=seat|x067#3 100 mid ground 1 tag=work|d20#4 50 front ground 1 tag=plant"""),
+ 'thornwood': _b(('s_022', 's_021'), None, '71_11 71_12', '81_18', '81_14', 'thornwood', 'thornwood',
+  """e04#2 420 back floor 3|e16#0 300 back floor 1|e04#1 240 back floor 1|d33#4 220 back floor 1|x056#2 200 back floor 1 tag=gate|x056#1 180 back floor 1 tag=set|e17#13 170 back floor 1 tag=set
+   e04#11 90 back ground 3 tag=bound|x093#2 120 back ground 2 tag=lone|x056#3 140 mid ground 2 tag=lone|e04#12 172 mid ground 3 amber|d16#4 110 mid ground 2|e04#10 60 mid ground 2|d33#3 80 mid ground 1 amber|x093#3 70 mid ground 2|e03#4 130 mid ground 1|e04#4 55 front ground 2"""),
+ 'saltwind': _b(('s_072', 's_077'), None, '75_17 75_12', '88_13', '83_06', 'saltwind', 'saltwind',
+  """e17#12 220 back floor 1 tag=gate|e15#2 170 back floor 1 tag=set|e17#14 230 back floor 1|e17#5 190 back floor 1|e05#5 200 back floor 1 tag=set|d15#2 90 back ground 1 tag=set|e05#2 150 back ground 1
+   d02#5 80 back ground 2|d07#1 80 back ground 1 tag=bound|x038#3 160 mid ground 2 amber tag=lamp|e05#4 165 mid ground 2 warm head=0.65|e05#0 75 mid ground 3|e05#1 80 mid ground 2|d01#3 55 mid ground 1|e17#1 110 mid ground 1|d15#3 60 mid ground 1|e07#1 60 mid ground 1|x038#2 90 mid ground 1 tag=goods|x091#2 120 mid ground 1|d40#5 40 front ground 1"""),
+ 'mycelium': _b(('s_085', 's_030'), ('mat:85_08', [.5, .42, .56]), '75_14 75_10', '85_04', '85_13', 'mycelium', '',
+  """d16#4 260 back floor 2 tag=set|d16#4 180 back floor 2 tag=set|x058#2 300 back floor 2 tag=set|x058#2 220 back floor 3 tag=set|d34#4 220 back floor 1 tag=set|d33#4 200 back floor 1|e08#1 170 back floor 1|e08#11 200 back floor 1|x058#2 130 mid ground 2 tag=plant
+   d16#3 100 mid ground 2 amber|x055#2 160 mid ground 2 crystal tag=lamp|e08#3 150 mid ground 1 warm|d33#3 70 mid ground 1 amber|d16#4 90 mid ground 2|e04#3 80 mid ground 1|d14#3 80 mid ground 1|x055#3 90 back hang 1|x058#2 55 front ground 1 tag=plant"""),
+ 'tempest': _b(('s_005', 's_013'), None, '73_18 73_09', '83_01', '83_01', 'tempest', '',
+  """e19#14 300 back floor 2 tag=set|e19#12 230 back floor 1 tag=gate|e17#14 240 back floor 1|d30#4 220 back floor 1 tag=gate|e19#13 170 back floor 1 tag=set|d29#2 120 back ground 1 tag=bound|e19#6 90 back ground 2 tag=bound|d31#5 130 back ground 2 tag=bound
+   e19#1 170 mid ground 2 tag=lone|d29#3 160 mid ground 1 tag=lone|d29#4 140 mid ground 2 tag=work|e19#2 130 mid ground 1 tag=work|e19#4 160 mid ground 1 crystal tag=lone|d31#3 160 mid ground 2 crystal tag=lone|x004#3 110 mid ground 1 tag=goods|x004#2 120 mid ground 1|e19#9 130 mid ground 1 tag=work
+   e02#9 165 mid ground 2 warm head=0.6|e10#1 110 mid ground 1 fire|e17#1 100 mid ground 1|e17#0 150 mid ground 1"""),
+ 'cinder': _b(('s_081', 's_029'), ('mat:89_12', [.55, .42, .38]), '78_12 80_05', '89_07', '89_03', 'cinder smithy', 'cinder',
+  """d21#3 330 back floor 2 tag=set fire|d21#4 290 back floor 1 fire tag=set|d22#5 150 back floor 2 fire tag=set|d24#4 170 back floor 1|e16#13 190 back floor 1|e16#12 210 back floor 1|d21#5 120 back hang 2 fire|d24#5 72 back hang 1 amber
+   d22#4 110 mid ground 2 tag=work|x033#1 150 mid floor 2 tag=work|x033#3 150 mid ground 1 tag=work|x036#3 80 mid ground 1 tag=goods|x033#2 100 mid ground 1 tag=goods|d23#4 100 mid ground 3 fire|d23#3 70 mid ground 1|d23#5 150 mid ground 1|d24#3 160 mid ground 1|e16#3 90 mid ground 2|e16#4 160 mid ground 1 fire|e16#3 45 front ground 1"""),
+ 'aqueduct': _b(('s_097', 's_099'), ('mat:86_11', [.5, .55, .5]), '76_12 73_14', '86_08', '86_11', 'aqueduct', 'aqueduct',
+  """d27#4 270 back floor 2 tag=set|d27#5 250 back floor 2 tag=set|x061#3 180 back floor 2|e06#3 280 back floor 1|d11#5 150 back floor 1|e06#4 200 back floor 1 green|x063#2 150 back floor 1 warm tag=set|e13#4 190 back floor 1|d03#5 100 back wall 2 fire|d35#4 72 back hang 1 amber
+   d27#3 80 mid ground 2 tag=goods|x063#3 90 mid ground 2|x061#2 110 mid ground 1 tag=work|x013#2 130 mid ground 1 tag=work|d12#4 150 mid ground 1|d10#3 140 mid ground 1|x062#3 120 mid ground 1|d13#5 150 mid ground 2 warm head=0.72|d03#3 45 mid ground 1|d40#3 50 mid ground 1"""),
+ 'starless': _b(('s_081', 's_029'), ('mat:90_02', [.4, .36, .5]), '80_04 80_07', '90_04', '83_13', 'starless', 'starless',
+  """e19#14 360 back floor 2 tag=set|d30#4 300 back floor 2 tag=set|d32#3 260 back floor 2 tag=set|x080#2 170 back floor 2 tag=set warm|d30#3 180 back floor 1 tag=set warm|e19#3 130 back wall 2|e19#0 110 back wall 2 crystal tag=wall|x080#3 110 back wall 1 pale
+   d30#5 150 mid ground 2 crystal tag=lone|d32#6 150 mid ground 2 violet|e19#1 160 mid ground 1 tag=lone|x081#2 110 mid ground 1 tag=work crystal|x004#2 130 mid ground 1|d18#5 130 mid ground 2 warm tag=fire|e15#1 140 mid ground 1 warm|x049#2 90 mid ground 1 tag=goods|e17#1 100 mid ground 1|x049#3 72 back hang 2 crystal"""),
+ 'velgate': _b(('s_020', 's_013'), None, '73_18', '83_13', '83_13', 'velscour keep', 'velscour.gates', '', tex=dict(floor='floor0 floor5 floor15 floor17', body='wall12', column='wall12')),
+ 'velhall': _b(('s_020', 's_013'), ('s_005', [.5, .5, .5]), '73_18', '83_13', '83_13', 'velscour', 'velscour.hall velscour.pillars', '', tex=dict(wall='panel11', floor='floor8 floor18 floor3', body='wall12', column='wall0'), grand=1),
+ 'velchapel': _b(('s_020', 's_013'), ('s_005', [.5, .5, .5]), '73_18', '83_13', '83_13', 'velscour chapel', 'velscour.chapel velscour.pillars', '', tex=dict(wall='panel8', floor='floor13 floor9 floor2', body='panel0', column='wall12'), grand=1),
+ 'veldungeon': _b(('s_020', 's_013'), ('s_005', [.5, .5, .5]), '73_18', '83_13', '83_13', 'velscour', 'velscour.dungeon', '', tex=dict(wall='panel7', floor='course0 floor15 course2', body='wall5', column='wall8')),
+})
+for _t in ('mycelium', 'cinder', 'aqueduct', 'starless', 'velhall', 'velchapel', 'veldungeon'): THEMES[_t]['bays'] = 430          # how far apart the back wall's tall pieces stand
+THEMES['marsh']['water'] = [0.16, 0.24, 0.17]          # standing water over the lowest ground (scene.js drawWater)
+# The established places' walkways (their ground, walls and dressing stay as they were)
+for _t, _k in {'town': 'village market', 'wilds': 'mill goblin', 'forest': 'thornwood', 'graveyard': 'crypt', 'catacombs': 'charnel crypt', 'sewers': 'aqueduct', 'march': 'river cult', 'castle': 'keep guard',
+               'hall': 'manor', 'arena': 'guard', 'cistern': 'aqueduct', 'ossuary': 'charnel chapel', 'gatehouse': 'keep cult', 'vault': 'necro'}.items(): THEMES[_t]['kits'] = _k
