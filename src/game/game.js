@@ -19,6 +19,7 @@ import { bakeShapes, Particles, SHAPES } from '../gfx/fx.js';
 import { Text } from '../gfx/text.js';
 import { drawActor, drawOverlay, drawShadow, drawDrop } from '../gfx/draw.js';
 import { drawBack, drawTerrain, drawFront, ambient } from '../gfx/scene.js';
+import { drawGeoLines } from '../gfx/geolines.js';
 import { loadNpcMeta, sweepLooks, heroSprite, mobSprite } from '../gfx/sprites.js';
 import { loadHeldIndex } from '../gfx/herolook.js';
 import * as Q from './quests.js';
@@ -332,6 +333,7 @@ export const game = {
     rd.camera(cam.x + sx, cam.y + sy, cam.zoom);
     if (G.bossFight) { for (const a of vis) if (a.boss && !a.dead) drawActor(rd, a, light); if (!G.player.dead) drawActor(rd, G.player, light); }     // the boss, true-coloured, over the party's spells, and you over the boss
     rd.addK = 1;
+    if (G.settings.geoLines) drawGeoLines(rd, M);
     for (const e of G.effects) if (e.over) e.draw(rd);              // boss warnings: over everything, untouched by the light pass
     G._tags = []; G._bub = 0; { const P = G.player; G._fight = G.actors.some(m => m.kind === 'mob' && !m.dead && m.aggro === P); } for (const a of vis) if (a.kind === 'npc') drawOverlay(rd, a); for (const a of vis) if (a.isPlayer) drawOverlay(rd, a); for (const a of vis) if (a.kind !== 'npc' && !a.isPlayer) drawOverlay(rd, a);
     drawFloaters(rd);
