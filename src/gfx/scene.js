@@ -3,6 +3,7 @@
 // Everything is baked once on canvases when the map loads and lives in 'map' atlas pages.
 import { G, clamp } from '../state.js';
 import { THEMES } from '../data/themes.js';
+import { AREA_BANNERS, BANNER_IX, bannerProp } from '../data/banners.js';
 import { rng, hashStr } from '../world/layout.js';
 import { asset } from '../core/paths.js';
 import { SHAPES } from './fx.js';
@@ -198,6 +199,7 @@ export async function buildScene(M) {
   if (town && th.facade) await facades(S, M, th, r);
   // ---- props (their sheets first: pixel-grid art is enlarged onto the atlas as it is placed)
   const sheets = new Map(); for (const src of new Set((th.props || []).filter(d => d.up > 1).map(d => d.src))) sheets.set(src, await page(src));
+  if (housesOf(M).length || M.def.flags) { const src = bannerProp('order', 'wall').src; sheets.set(src, await page(src)); }
   placeProps(S, M, th, r, sheets);
   // ---- portal frames + rune disc
   const doors = th.doors || [];
@@ -397,6 +399,7 @@ const pickW = (list, r) => { let t = 0; for (const p of list) t += p.weight || 1
 // mid pieces on the walk line with the figures, front tufts at its front edge.
 const SOFT = new Set(['wilds', 'forest', 'march', 'caves', 'barrow']);      // earth, roots and rock: plants grow on their ledges
 const LEDGE_BAND = 40;                                  // how far a ledge's art reaches below its walk line
+const housesOf = (M) => (M.def.banners || AREA_BANNERS[M.def.area] || []).filter(id => id in BANNER_IX);
 function placeProps(S, M, th, r, sheets) {
   const geo = M.geo, props = (th.props || []).filter(d => d.tag), cache = new Map(), placed = [], last = new Map();
   const town = M.def.kind === 'town', inside = !!th.backwall, K = th.kit;
@@ -551,6 +554,27 @@ function placeProps(S, M, th, r, sheets) {
     if (below == null || below - B.y2 < 130 || hitsRope(B) || hitsProp(B, 16)) continue;
     if (geo.plats.some(q => q !== p && B.x2 > q.x1 && B.x1 < q.x2 && B.y2 > q.y - 6 && B.y1 < q.y + LEDGE_BAND)) continue;
     put('back', d, x, y, false, B);
+  }
+  // ---- the painted banners (data/banners.js): last, in the room that is left, and on dice of their own, so the rest of
+  // the dressing is the same with or without them. Indoors they hang over floors and galleries between the other
+  // fixtures, above head height; in the open they stand on poles beside portals and doors and, at castles, down the lane.
+  const R = rng(hashStr(M.def.id) ^ 0x51ba77), ids = housesOf(M), defs = new Map(), def = (id, on) => { const q = id + on; if (!defs.has(q)) defs.set(q, bannerProp(id, on)); return defs.get(q); };
+  const hangAt = (id, x, p, up = 226) => { const d = def(id, 'wall'), y = p.y - up, B = boxAt(d, x, y, false);
+    if (B.x1 < p.x1 + 10 || B.x2 > p.x2 - 10 || hitsLedge(B, p) || hitsRope(B) || hitsPortal(B, 70) || hitsProp(B, 26)) return null;
+    return put('back', d, x, y, false, B); };
+  const pole = (id, x, p, dir, reach = 4) => near(def(id, 'pole'), x, p, dir, { portal: true, twin: true, flip: false, gap: 12 }, reach, 22);
+  for (const f of M.def.flags || []) { const x = f.at * geo.w, p = lane(x) || grounds[0]; if (p && f.banner in BANNER_IX) { if (f.on === 'pole') pole(f.banner, x, p, 0); else hangAt(f.banner, x, p, f.up); } }
+  if (!ids.length) return;
+  const off = (R() * ids.length) | 0, house = (n) => ids[(off + n) % ids.length]; let n = 0;
+  if (inside) for (const p of geo.plats) {
+    if (p.small || p.block || p.roof || (!p.ground && (p.x2 - p.x1 < 360 || !['gallery', 'floor', 'slab', 'lane', 'balcony', 'wallwalk'].includes(p.role || 'lane')))) continue;
+    const len = p.x2 - p.x1, c = Math.max(1, Math.round(len / 480));
+    for (let i = 0; i < c; i++) for (const dx of [0, 60, -60, 120, -120]) if (hangAt(house(n), p.x1 + (i + 0.5) * len / c + dx, p)) { n++; break; }
+  } else {
+    for (const a of portals) if (a.p && a.p.ground) { let made = false; for (const s of a.end ? [-a.end] : [-1, 1]) if (pole(house(n), a.x + s * 190, a.p, s)) made = true; if (made) n++; }
+    A.doors.forEach((dr, i) => { const p = i % 2 ? null : lane(dr.x); if (p && pole(house(n), dr.x + (R() < 0.5 ? -100 : 100), p, 0, 2)) n++; });
+    const every = { castle: 900, march: 1500 }[M.area.theme];
+    if (every) for (const p of grounds) { const len = p.x2 - p.x1, c = Math.round(len / every); for (let i = 0; i < c; i++) if (pole(house(n), p.x1 + (i + 0.5) * len / c, p, 0, 3)) n++; }
   }
 }
 
