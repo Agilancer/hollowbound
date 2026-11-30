@@ -44,6 +44,8 @@ draws to a texture and reads it back onto a 2D canvas (`src/gpu/renderer.js`); l
   `drawDkWings` / `drawDoll` / `drawFirebird` are Velscour's signature models by name. Hooks: `gfx/draw.js` drawActor, `game/pet.js`.
   Spell meshes: `spawnMesh({ mesh, x, y, vx, vy, spin, scale, life, tint, glow, layer, ... })` and `drawMesh(rd, mesh, x, y, o)` in
   `fx3d.js` (meteor, boulder, shard, crystal, blade, boomerang, ring, bone, or any model id).
+- `src/gfx/geolines.js` Settings > Platform and wall lines (`G.settings.geoLines`, off by default): the collision geometry over the art
+  (orange footholds / walls / map ends, blue ropes and ladders, purple portals).
 - `src/gfx/lancerbanner.js` the Lancer's war banner (Velscour's cloth: verlet grid in Velscour px, K = 100/60 units each), rasterised on
   the CPU into an atlas slot per Lancer (`SlotPool`) and drawn as a sprite behind the hero from `draw.js`; it unrolls with `sig.n` (Valor).
   Art `assets/fx/lancer/banner_*.png` and `src/gfx/bannergen.js` (custom skins) are Velscour's unchanged. Fortunato sells Lancers a Banner Kit
