@@ -51,7 +51,12 @@ export function titleFatal(title, msg) {
   if (!el.root) return; el.root.classList.remove('hide');
   clear(el.actions).put(h('div.fatal', h('h3', title), h('p', msg)));
 }
-export function titleReady() { ready = true; showMain(); }
+export function titleReady() {
+  ready = true; showMain();
+  // back from a reload after the GPU device was lost (main.js): the hero who was playing steps straight back in
+  let slot = null; try { slot = sessionStorage.getItem('hb_resume'); sessionStorage.removeItem('hb_resume'); } catch (e) { /* no storage */ }
+  if (slot && G.game.heroes().some(i => i.slot === slot)) play(slot);
+}
 
 const screen = (s) => { for (const k of ['main', 'heroes', 'select']) el[k].classList.toggle('hide', k !== s); el.copy.classList.toggle('hide', s !== 'main'); };
 const heroLine = (i) => `Level ${i.lvl} ${CLASSES[i.cls]?.name || ''}`;
