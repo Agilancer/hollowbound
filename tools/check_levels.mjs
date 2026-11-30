@@ -1,7 +1,7 @@
 // Past the last road: heroes of any level on auto-play, where they go, how fast they kill and level. Needs the dev server.
-//   PORT=8240 node tools/check_levels.mjs [levels=60,150,300,495] [seconds=60] [class=paladin]
+//   PORT=8240 node tools/check_levels.mjs [levels=70,150,300,495] [seconds=60] [class=paladin]
 const { launch } = await import('./pw.mjs');
-const [levels = '60,150,300,495', secs = 60, cls = 'paladin'] = process.argv.slice(2);
+const [levels = '70,150,300,495', secs = 60, cls = 'paladin'] = process.argv.slice(2);
 const browser = await launch(); let bad = 0;
 for (const L of levels.split(',')) {
   const page = await browser.newPage({ viewport: { width: 960, height: 540 } }); page.on('pageerror', (e) => { bad++; console.log('FAIL', e.message); });

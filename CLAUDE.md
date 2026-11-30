@@ -91,7 +91,7 @@ draws to a texture and reads it back onto a 2D canvas (`src/gpu/renderer.js`); l
   gem), then radiance (rings, orbs, crown) from the whole outfit. They are overlays: the recoloured gear art itself is untouched. A layer covers
   as well as adds, and a figure has a light budget (`specOf`), so a veteran in full finery never burns out to white: keep it so, check the
   `classes` sheet. Settings > Gear effects: Full / Subtle / Off (`settings.bling`).
-- Levels go to 500 for everyone. The maps end at 40: from 46 on the Director hunts the Eternal Breach (mobs at the hero's level; `mobLife` grows
+- Levels go to 500 for everyone. The maps end at 60 (the Far Road): past 62 the Director hunts the Eternal Breach (mobs at the hero's level; `mobLife` grows
   with the gear past 60). The roster is 170 locals and 80 veterans (41-500); veterans level-sync to the player + 5 in a party.
 - The Hulking Castle Knights (Velscour's `knightsroster.js`; bestiary group `hulking_knights`, ids `phx_hk_WW_NN_*`): 50 knights in
   five liveried wings (WW 01-05) and 50 boss knights in five castles (06-10). `tools/gen_bestiary.mjs` gives each one its size (a knight

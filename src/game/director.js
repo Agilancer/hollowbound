@@ -50,7 +50,7 @@ export function questGuide(q) {
   const po = M.portals.find(p => p.to === path[1]); return po ? { portal: po } : null;
 }
 
-const BEYOND = 46;
+const BEYOND = 62;          // (the Far Road ends at 60: world_far.js)
 export class Director {
   constructor(h) { this.h = h; this.t = 0; this.key = ''; this.idle = 0; }
   set(key, goal) { if (this.key === key) return; this.key = key; this.h.bot.goal = goal; this.h.bot.roamTo = null; }
