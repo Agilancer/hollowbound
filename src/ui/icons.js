@@ -80,6 +80,18 @@ async function drawHeld(c, it, cls) {
   if (d && d.icon) drawFit(c, img, ...d.icon, 2);
 }
 export function atlasIcon(key, size = 48) { const c = h('canvas', { width: size * 2, height: size * 2 }); drawAtlas(c, key); return c; }
+/** The Lancer's Banner Kit (Velscour's bannerKitIcon, game/loot.js). */
+function drawBannerKit(c) {
+  const x = c.getContext('2d'), s = c.width / 48, P = (pts, close = true) => { x.beginPath(); pts.forEach(([a, b], i) => x[i ? 'lineTo' : 'moveTo'](a * s, b * s)); if (close) x.closePath(); };
+  const stroke = (col, w) => { x.strokeStyle = col; x.lineWidth = w * s; x.stroke(); }, fill = (col) => { x.fillStyle = col; x.fill(); };
+  const bg = x.createRadialGradient(24 * s, 24 * s, 3 * s, 24 * s, 24 * s, 24 * s); bg.addColorStop(0, 'rgba(70, 114, 207, 0.45)'); bg.addColorStop(1, 'rgba(0, 0, 0, 0)');
+  x.fillStyle = bg; x.fillRect(0, 0, c.width, c.height); x.lineCap = 'round';
+  P([[24, 6], [24, 44]], false); stroke('#7c5a32', 2.4); P([[8, 11], [40, 11]], false); stroke('#d4af37', 2);
+  P([[24, 3], [27, 8], [21, 8]]); fill('#ffd860');
+  P([[10, 11], [38, 11], [38, 35], [24, 42], [10, 35]]); fill('#224488'); stroke('#e6be44', 1.2);
+  P([[24, 18], [27, 23], [24, 30], [21, 23]]); fill('#edf2fa');
+  P([[17, 30], [31, 18]], false); stroke('#ffdf68', 1);
+}
 /** A framed item icon (rarity-coloured). `it` may be a shop potion entry. */
 export function itemIcon(it, cls) {
   const el = h('div.iticon');
@@ -88,7 +100,8 @@ export function itemIcon(it, cls) {
   el.style.setProperty('--rc', rarityColor(it.rarity));
   if (it.mystery) { el.classList.add('mystery'); el.put(h('span.q', '?')); return el; }
   const c = h('canvas', { width: 96, height: 96 }); el.put(c);
-  if (it.slot === 'weapon' || it.slot === 'offhand') drawHeld(c, it, cls || G.char?.cls);
+  if (it.type === 'banner_kit') drawBannerKit(c);
+  else if (it.slot === 'weapon' || it.slot === 'offhand') drawHeld(c, it, cls || G.char?.cls);
   else drawAtlas(c, it.slot === 'body' ? 'item_armor' : it.slot === 'head' ? 'item_helm' : it.slot === 'ring' ? 'ring_' + (it.id % 3) : GEMS[it.id % GEMS.length]);
   if (it.plus) el.put(h('span.plus', '+' + it.plus));
   return el;

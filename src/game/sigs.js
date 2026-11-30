@@ -427,7 +427,7 @@ const SIG = {
       }
       jolt(a, 9, 0.04);
     },
-    draw(rd, a, s) { const f = s.n / 100, px = a.x - a.face * 16, py = a.y - a.h - 46, w = 8 + 30 * f, wave = Math.sin(G.time * 5) * 3, c = f >= 1 ? [1, 1, 0.85] : [0.75, 0.78, 0.9]; rd.rect(px - 1, py, 2.5, 60, [0.45, 0.36, 0.25, 1]); rd.rect(a.face > 0 ? px - w : px, py + 2, w, 20 + wave * f, [c[0], c[1], c[2], 0.95]); rd.rect(a.face > 0 ? px - w : px, py + 9, w, 4, [0.75, 0.2, 0.2, 0.95]); if (f >= 1) spr(rd, SHAPES.glow, px, py + 12, 70, 50, 0, [1, 0.95, 0.7, 0.4], 1); } },
+    draw() {} },      // (the cloth banner on his back unrolls with his Valor: gfx/lancerbanner.js)
   // ---- Dragon Knight: Dragonheart
   dragon_knight: { max: 100,
     cast(a, s, sk) { if (s.busy || ['buff', 'heal', 'summon'].includes(sk.kind)) return; s.n = Math.min(100, s.n + (sk.m.free ? 2 : 4)); },
