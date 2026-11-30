@@ -5,7 +5,8 @@ import { G, emit, rnd, ri, pick, chance, clamp } from '../state.js';
 import { audio } from '../core/audio.js';
 import { NPCS } from '../data/npcs.js';
 import { SKILLS, CLASS_SKILLS, MAX_SKILL_LEVEL } from '../data/game.js';
-import { makeGear, itemScore, canEquip, POTIONS, SLOTS, bannerKit, BANNER_KIT_PRICE } from './items.js';
+import { makeGear, itemScore, canEquip, POTIONS, SLOTS, bannerKit, BANNER_KIT_PRICE, slotsFor, bestSlot, rivalOf, wornIn, skinOf, SLOT_NAME } from './items.js';
+import { GEMS, GEM_IDS, GEM_TOP, gemKey, gemName, gemValue, SCROLLS, SCROLL_IDS, SCROLL_TOP, ROMAN, PLUS_TOP, PLUS_METAL, plusLook } from '../data/bling.js';
 import * as Q from './quests.js';
 import * as S from './social.js';
 import { levelFx } from './combat.js';
@@ -49,8 +50,10 @@ export const actions = {
     const key = npcId + '|' + G.char.lvl; let s = stock.get(key); if (s && G.time - s.t < 300) return s.items;
     const c = G.char, L = c.lvl, items = [], g = (slot, rarity) => { const it = makeGear({ slot, cls: c.cls, ilvl: Math.max(1, L + ri(-1, 2)), rarity }); it.price = Math.round(it.value * 3.2); return it; };
     if (role === 'shop:weapons') { for (let i = 0; i < 5; i++) items.push(g('weapon', i < 2 ? 0 : i < 4 ? 1 : 2)); for (let i = 0; i < 3; i++) items.push(g('offhand', i)); }
-    else if (role === 'shop:armor') { for (let i = 0; i < 4; i++) items.push(g('body', Math.min(2, i))); for (let i = 0; i < 4; i++) items.push(g('head', Math.min(2, i))); }
-    else if (role === 'shop:gems') { for (let i = 0; i < 4; i++) items.push(g('ring', 1 + (i > 1))); for (let i = 0; i < 4; i++) items.push(g('amulet', 1 + (i > 1))); }
+    else if (role === 'shop:armor') { for (let i = 0; i < 4; i++) items.push(g('body', Math.min(2, i))); for (let i = 0; i < 4; i++) items.push(g('head', Math.min(2, i))); for (let i = 0; i < 3; i++) items.push(g('hands', i)); for (let i = 0; i < 3; i++) items.push(g('feet', i)); }
+    else if (role === 'shop:gems') { const top = Math.min(2, Math.floor(L / 18)), ids = GEM_IDS.slice().sort(() => Math.random() - 0.5); for (let i = 0; i < 6; i++) { const t = Math.max(0, top - (i > 2 ? 1 : 0)); items.push({ type: 'gem', id: 'gem' + i, gem: ids[i], tier: t, name: gemName(ids[i], t), rarity: t + 1, price: Math.round((70 + L * 6) * Math.pow(3.4, t)) }); } for (const k of ['ring', 'ring', 'amulet', 'amulet', 'earring', 'earring', 'bracelet', 'bracelet']) items.push(g(k, 1 + (items.length % 2))); }
+    else if (role === 'enchant') { const ids = SCROLL_IDS.slice().sort(() => Math.random() - 0.5).slice(0, 4); for (const id of ids) items.push({ type: 'scroll', id: 'sc' + id, scroll: id, name: SCROLLS[id].name, rarity: 3, price: Math.round((500 + L * 40) * (SCROLLS[id].weight < 3 ? 1.8 : 1)) }); }
+    else if (role === 'smith') items.push({ type: 'metal', id: 'metal', name: 'Starmetal', rarity: 4, price: 600 + L * 30 });
     else if (role === 'gamble') { for (let i = 0; i < 8; i++) { const it = makeGear({ cls: c.cls, ilvl: L + 1, luck: 3 }); it.price = Math.round((40 + L * 26) * 1.0); it.mystery = true; items.push(it); } if (c.cls === 'lancer') { const k = bannerKit(); k.price = BANNER_KIT_PRICE; items.unshift(k); } }
     if (role === 'shop:potions' || role === 'innkeeper') { items.push({ type: 'potion', pot: 'hp', name: POTIONS.hp.name, price: POTIONS.hp.price + L * 2, id: 'hp' }); items.push({ type: 'potion', pot: 'mp', name: POTIONS.mp.name, price: POTIONS.mp.price + L * 2, id: 'mp' }); }
     stock.set(key, { t: G.time, items }); return items;
@@ -58,6 +61,9 @@ export const actions = {
   buy(entry, n = 1) {
     const c = G.char, cost = entry.price * n; if (c.gold < cost) { emit('toast', { text: 'Not enough gold.' }); audio.sfx('ui_error'); return false; }
     if (entry.type === 'potion') { c.potions[entry.pot] = (c.potions[entry.pot] || 0) + n; }
+    else if (entry.type === 'gem') this.addGem(entry.gem, entry.tier, n);
+    else if (entry.type === 'scroll') this.addScroll(entry.scroll, n);
+    else if (entry.type === 'metal') c.metal = (c.metal || 0) + n;
     else if (entry.type === 'banner_kit') { if (c.bag.length >= c.bagMax) { emit('toast', { text: 'Your bag is full.' }); return false; } c.bag.push(bannerKit()); emit('toast', { text: "Lancer's Banner Kit bought. Open it from your bag." }); }
     else { if (c.bag.length >= c.bagMax) { emit('toast', { text: 'Your bag is full.' }); return false; } entry.mystery = false; delete entry.price; c.bag.push(entry); for (const s of stock.values()) { const i = s.items.indexOf(entry); if (i >= 0) s.items.splice(i, 1); } this.autoEquip(entry); }
     c.gold -= cost; audio.sfx('coin'); emit('bag'); return true;
@@ -76,18 +82,20 @@ export const actions = {
     c.bag.splice(i, 1); c.banner = cfg ? { ...cfg } : null; if (cfg) c.bannerOwn = { ...cfg }; if (G.player._banner) G.player._banner.cloth = null;
     audio.sfx('quest_done'); emit('toast', { text: 'The Order rides under your colours!', kind: 'quest' }); emit('bag'); this.save(); return true;
   },
-  sell(id) { const c = G.char, i = c.bag.findIndex(it => it.id === id); if (i < 0) return; const it = c.bag[i]; c.bag.splice(i, 1); c.gold += it.value; audio.sfx('coin'); emit('bag'); },
+  sell(id) { const c = G.char, i = c.bag.findIndex(it => it.id === id); if (i < 0) return; const it = c.bag[i]; c.bag.splice(i, 1); this.pryAll(it); c.gold += it.value; audio.sfx('coin'); emit('bag'); },
   sellJunk(quiet) {
     const c = G.char; let n = 0, g = 0;
-    for (let i = c.bag.length - 1; i >= 0; i--) { const it = c.bag[i]; if (it.lock || it.type === 'banner_kit') continue; const cur = c.equip[it.slot]; if (it.rarity >= 4) continue; if (!canEquip(it, c.cls) || itemScore(it) <= itemScore(cur)) { c.bag.splice(i, 1); g += it.value; n++; } }
+    for (let i = c.bag.length - 1; i >= 0; i--) { const it = c.bag[i]; if (it.lock || it.type === 'banner_kit' || it.ench || it.plus > 4) continue; const cur = rivalOf(c.equip, it); if (it.rarity >= 4) continue; if (!canEquip(it, c.cls) || itemScore(it) <= itemScore(cur)) { c.bag.splice(i, 1); this.pryAll(it); g += it.value; n++; } }
     c.gold += g; if (n) { audio.sfx('coin'); if (!quiet || n) emit('toast', { text: `Sold ${n} item${n > 1 ? 's' : ''} for ${g} gold.` }); emit('bag'); } return n;
   },
   rest() { const c = G.char, cost = 10 + c.lvl * 3; if (c.gold < cost) return emit('toast', { text: 'Not enough gold.' }); c.gold -= cost; const P = G.player; P.hp = P.maxHp; P.mp = P.cls === 'barbarian' ? P.mp : P.maxMp; levelFx(P); c.kindled = G.time + 600; emit('toast', { text: 'Rested. Kindled: +10% experience for a while.' }); emit('bag'); },
-  upgradeCost(it) { return Math.round((60 + it.ilvl * 22) * Math.pow(1.6, it.plus || 0) * (1 + it.rarity * 0.5)); },
+  upgradeCost(it) { return Math.round((60 + it.ilvl * 22) * Math.pow(1.6, Math.min(10, it.plus || 0)) * Math.pow(1.22, Math.max(0, (it.plus || 0) - 10)) * (1 + it.rarity * 0.5)); },
+  upgradeMetal(it) { return Math.max(0, (it.plus || 0) + 2 - PLUS_METAL); },
   upgrade(id) {
-    const c = G.char, it = [...c.bag, ...Object.values(c.equip)].find(x => x && x.id === id); if (!it || (it.plus || 0) >= 10) return false; const cost = this.upgradeCost(it); if (c.gold < cost) { emit('toast', { text: 'Not enough gold.' }); return false; }
+    const c = G.char, it = [...c.bag, ...Object.values(c.equip)].find(x => x && x.id === id); if (!it || (it.plus || 0) >= PLUS_TOP) return false; const cost = this.upgradeCost(it), metal = this.upgradeMetal(it); if (c.gold < cost) { emit('toast', { text: 'Not enough gold.' }); return false; } if (metal > (c.metal || 0)) { emit('toast', { text: `That takes ${metal} starmetal.` }); return false; }
+    c.metal = (c.metal || 0) - metal; const was = plusLook(it.plus || 0);
     c.gold -= cost; it.plus = (it.plus || 0) + 1; for (const k of ['dmg', 'armor']) if (it.stats[k]) it.stats[k] = Math.round(it.stats[k] * 1.09 + 1); it.value = Math.round(it.value * 1.2);
-    audio.sfx('equip'); G.player.recompute(); emit('bag'); emit('toast', { text: `${it.name} +${it.plus}` }); return true;
+    audio.sfx('equip'); G.player.recompute(); emit('bag'); const now = plusLook(it.plus); emit('toast', { text: `${it.name} +${it.plus}` + (now !== was ? ': ' + now : ''), kind: now !== was ? 'quest' : undefined }); if (now !== was && wornIn(c.equip, it)) levelFx(G.player); this.reglow(); return true;
   },
   enchantCost(it) { return Math.round((90 + it.ilvl * 30) * (1 + it.rarity)); },
   enchant(id) {
@@ -99,15 +107,51 @@ export const actions = {
   unstash(id) { const c = G.char; const i = (c.stash || []).findIndex(x => x.id === id); if (i < 0 || c.bag.length >= c.bagMax) return; c.bag.push(c.stash.splice(i, 1)[0]); emit('bag'); },
 
   // ---------------------------------------------------------------- gear
-  equip(id) {
+  equip(id, into) {
     const c = G.char, i = c.bag.findIndex(it => it.id === id); if (i < 0) return false; const it = c.bag[i];
     if (!canEquip(it, c.cls)) { emit('toast', { text: 'Your class cannot use that.' }); audio.sfx('ui_error'); return false; }
-    const old = c.equip[it.slot]; c.bag.splice(i, 1); if (old) c.bag.push(old); c.equip[it.slot] = it;
-    G.player.recompute(); audio.sfx('equip'); emit('bag'); return true;
+    const slot = into && slotsFor(it).includes(into) ? into : bestSlot(c.equip, it), old = c.equip[slot]; c.bag.splice(i, 1); if (old) c.bag.push(old); c.equip[slot] = it;
+    this.reglow(); G.player.recompute(); audio.sfx('equip'); emit('bag'); return true;
   },
-  unequip(slot) { const c = G.char, it = c.equip[slot]; if (!it || c.bag.length >= c.bagMax || slot === 'weapon' && false) return; delete c.equip[slot]; c.bag.push(it); G.player.recompute(); emit('bag'); },
-  autoEquip(it) { const c = G.char; if (!c.autoGear || !canEquip(it, c.cls)) return; const was = itemScore(c.equip[it.slot]), now = itemScore(it); if (now > was * 1.02) { this.equip(it.id); emit('toast', { text: `Equipped ${it.name}  (+${Math.max(1, Math.round(now - was))} Power)`, kind: 'item', rarity: it.rarity }); audio.sfx('equip', { vol: 0.6 }); } },
-  dropItem(id) { const c = G.char, i = c.bag.findIndex(it => it.id === id); if (i >= 0) { c.bag.splice(i, 1); emit('bag'); } },
+  unequip(slot) { const c = G.char, it = c.equip[slot]; if (!it || c.bag.length >= c.bagMax || slot === 'weapon' && false) return; delete c.equip[slot]; c.bag.push(it); this.reglow(); G.player.recompute(); emit('bag'); },
+  autoEquip(it) { const c = G.char; if (!c.autoGear || !canEquip(it, c.cls)) return; const slot = bestSlot(c.equip, it), old = c.equip[slot], was = itemScore(old), now = itemScore(it); if (now > was * 1.02) { if (old && this.equip(it.id, slot)) this.moveGems(old, it); else if (!old) this.equip(it.id, slot); emit('toast', { text: `Equipped ${it.name}  (+${Math.max(1, Math.round(now - was))} Power)`, kind: 'item', rarity: it.rarity }); audio.sfx('equip', { vol: 0.6 }); } },
+  dropItem(id) { const c = G.char, i = c.bag.findIndex(it => it.id === id); if (i >= 0) { this.pryAll(c.bag[i]); c.bag.splice(i, 1); emit('bag'); } },
+
+  // ---------------------------------------------------------------- gems, scrolls, locked looks (data/bling.js)
+  /** The shine is worked out from the gear now and then (gfx/bling.js): do it at once. */
+  reglow() { if (G.player) G.player._bl = null; },
+  findItem(id) { const c = G.char; return [...c.bag, ...Object.values(c.equip), ...(c.stash || [])].find(x => x && x.id === id) || null; },
+  addGem(g, t, n = 1) { const c = G.char, k = gemKey(g, t); c.gems = c.gems || {}; c.gems[k] = (c.gems[k] || 0) + n; },
+  takeGem(g, t, n = 1) { const c = G.char, k = gemKey(g, t); if (!c.gems || !(c.gems[k] >= n)) return false; c.gems[k] -= n; if (!c.gems[k]) delete c.gems[k]; return true; },
+  addScroll(id, n = 1) { const c = G.char; c.scrolls = c.scrolls || {}; c.scrolls[id] = (c.scrolls[id] || 0) + n; },
+  /** A gem into an item's socket (the first empty one unless told which). What was in it goes back to the pouch. */
+  socket(id, g, t, at) {
+    const it = this.findItem(id); if (!it || !it.sock || !it.sock.length) return false; let i = at ?? it.sock.indexOf(null); if (i < 0) { emit('toast', { text: 'Every socket is filled. Take a gem out first.' }); return false; }
+    if (!this.takeGem(g, t)) return false; const old = it.sock[i]; if (old) this.addGem(old.g, old.t); it.sock[i] = { g, t };
+    audio.sfx('equip'); this.reglow(); G.player.recompute(); emit('bag'); emit('toast', { text: `${gemName(g, t)} set: ${GEMS[g].says}.` }); return true;
+  },
+  unsocket(id, i) { const it = this.findItem(id), s = it && it.sock && it.sock[i]; if (!s) return false; it.sock[i] = null; this.addGem(s.g, s.t); audio.sfx('ui_click'); this.reglow(); G.player.recompute(); emit('bag'); return true; },
+  pryAll(it) { if (it && it.sock) for (let i = 0; i < it.sock.length; i++) if (it.sock[i]) { this.addGem(it.sock[i].g, it.sock[i].t); it.sock[i] = null; } },
+  /** Auto-equip keeps the gems: they move over, best first, and the rest go to the pouch. */
+  moveGems(from, to) { const all = [...(from.sock || []).filter(Boolean)].sort((a, b) => b.t - a.t); if (!all.length) return; from.sock = from.sock.map(() => null); for (const s of all) { const i = to.sock ? to.sock.indexOf(null) : -1; if (i >= 0) to.sock[i] = s; else this.addGem(s.g, s.t); } this.reglow(); G.player.recompute(); },
+  /** Auto-equip on: a found gem goes straight into an empty socket of what is worn. */
+  autoGem(g, t) { const c = G.char; if (!c.autoGear) return; for (const s of SLOTS) { const it = c.equip[s]; if (it && it.sock && it.sock.includes(null)) { this.socket(it.id, g, t); return; } } },
+  combineGems(g, t) { if (t >= GEM_TOP || !this.takeGem(g, t, 3)) return false; this.addGem(g, t + 1); audio.sfx('cast_arcane'); emit('bag'); emit('toast', { text: `Three into one: ${gemName(g, t + 1)}.` }); return true; },
+  sellGem(g, t) { if (!this.takeGem(g, t)) return; G.char.gold += gemValue(t); audio.sfx('coin'); emit('bag'); },
+  readScroll(id, sc) {
+    const c = G.char, it = this.findItem(id); if (!it || it.type !== 'gear' || !SCROLLS[sc] || !(c.scrolls && c.scrolls[sc] > 0)) return false;
+    if (it.ench && it.ench.id === sc && it.ench.lv >= SCROLL_TOP) { emit('toast', { text: 'That enchantment is already at its deepest.' }); return false; }
+    c.scrolls[sc]--; if (!c.scrolls[sc]) delete c.scrolls[sc]; it.ench = it.ench && it.ench.id === sc ? { id: sc, lv: it.ench.lv + 1 } : { id: sc, lv: 1 };
+    audio.sfx('cast_arcane'); if (wornIn(c.equip, it)) levelFx(G.player); this.reglow(); G.player.recompute(); emit('bag'); emit('toast', { text: `${it.name}: ${SCROLLS[sc].name.replace('Scroll of ', '')} ${ROMAN[it.ench.lv]}. ${SCROLLS[sc].says}`, kind: 'quest' }); return true;
+  },
+  /** Lock what a slot shows. it: the piece whose look to keep (worn or in the bag); null unlocks; 'hide' shows nothing there. */
+  lockLook(slot, it) {
+    const c = G.char; c.skins = c.skins || {};
+    if (it === 'hide') c.skins[slot] = { hide: true }; else if (it) { if (!slotsFor(it).includes(slot) || !canEquip(it, c.cls)) return false; c.skins[slot] = skinOf(it); } else delete c.skins[slot];
+    this.reglow(); audio.sfx(it ? 'equip' : 'ui_click'); emit('bag'); emit('toast', { text: it === 'hide' ? `${SLOT_NAME[slot]} hidden.` : it ? `${SLOT_NAME[slot]} now always looks like ${it.name}.` : `${SLOT_NAME[slot]}: appearance unlocked.` }); return true;
+  },
+  lockLive(slot, v) { const k = G.char.skins && G.char.skins[slot]; if (!k || k.hide) return; k.live = !!v; this.reglow(); emit('bag'); },
+  lockAll(on) { const c = G.char; c.skins = c.skins || {}; for (const s of SLOTS) { if (!on) delete c.skins[s]; else if (c.equip[s] && !c.skins[s]) c.skins[s] = skinOf(c.equip[s]); } this.reglow(); audio.sfx('equip'); emit('bag'); emit('toast', { text: on ? 'Your whole appearance is locked.' : 'Your appearance is unlocked.' }); },
 
   // ---------------------------------------------------------------- skills
   canLearn(sk) { const c = G.char; return (c.sp || 0) > 0 && c.lvl >= sk.reqLevel && (c.ranks[sk.id] || 0) < MAX_SKILL_LEVEL && (!sk.prereq || c.ranks[sk.prereq] > 0); },
@@ -117,7 +161,7 @@ export const actions = {
   skillTree() { return CLASS_SKILLS[G.char.cls]; },
 
   // ---------------------------------------------------------------- party
-  inspect(h) { const f = h.fake || {}; return { name: h.name, cls: h.cls, lvl: h.lvl, guild: h.guild, bad: !!f.bad, friend: f.friend || 0, inParty: !!h.inParty, companion: !!f.companion, equip: h.equip, canRecruit: !!G.char.guild && !f.companion && G.roster.filter(x => x.companion).length < 4 }; },
+  inspect(h) { const f = h.fake || {}; return { name: h.name, cls: h.cls, lvl: h.lvl, fame: f.lvl || h.lvl, guild: h.guild, bad: !!f.bad, friend: f.friend || 0, inParty: !!h.inParty, companion: !!f.companion, equip: h.equip, canRecruit: !!G.char.guild && !f.companion && G.roster.filter(x => x.companion).length < 4 }; },
   partyList() { return G.actors.filter(a => a.kind === 'hero' && a.inParty); },
   invite(h) {
     const f = h.fake; if (!f || h.inParty) return;
@@ -125,11 +169,11 @@ export const actions = {
     const ok = !f.bad || f.friend > 2 || chance(0.3);
     if (!ok) { S.say(h, pick(['no thx', 'busy', 'lol no', 'solo only', 'ur gear is bad', 'maybe when ur higher lvl']), 'say'); return; }
     S.say(h, pick(['sure', 'inv', 'ok lets go', 'finally a party', 'where to?', 'ty for inv']), 'party', 'party');
-    h.inParty = true; f.inParty = true; h.brain.goal = { type: 'follow', leader: G.player, slot: this.partyList().length }; f.friend++; emit('party'); audio.sfx('quest_accept');
+    h.inParty = true; f.inParty = true; h.brain.goal = { type: 'follow', leader: G.player, slot: this.partyList().length }; f.friend++; if (h.lvl > G.player.lvl + S.SYNC_OVER && S.syncTo(h, G.player.lvl + S.SYNC_OVER)) emit('toast', { text: `${h.name} is level-synced to ${h.lvl} while you travel together.` }); emit('party'); audio.sfx('quest_accept');
   },
   /** Bring a roster member into the party (dungeon fill, companions). */
   joinParty(f, silent, lvl, temp) {
-    const P = G.player, h = S.spawnFake(f, P.x - 50, P.y - 10, lvl || (f.companion ? Math.max(f.lvl, P.lvl - 1) : f.lvl));
+    const P = G.player, h = S.spawnFake(f, P.x - 50, P.y - 10, lvl || Math.min(P.lvl + S.SYNC_OVER, f.companion ? Math.max(f.lvl, P.lvl - 1) : f.lvl));
     h.inParty = true; f.inParty = true; h.tempParty = !!temp; h.companion = !!f.companion; h.brain.goal = { type: 'follow', leader: P, slot: this.partyList().length };
     G.actors.push(h); emit('party'); return h;
   },
@@ -142,6 +186,7 @@ export const actions = {
     if (!ok) { S.say(h, S.fill(pick(['i already have a guild... kind of', 'whats the pay', 'ask me again after a dungeon', 'party with me first', 'hmm. no.']), h)); f.friend += 0.5; return; }
     S.say(h, S.fill(pick(S.GUILD.companion_join), h), 'guild', 'guild');
     f.companion = true; f.guild = c.guild.name; h.guild = c.guild.name; h.guildColor = '#7ae0a0'; h.companion = true; if (f.data) f.data.guild = c.guild.name;
+    if (h.lvl > G.player.lvl + S.SYNC_OVER) S.syncTo(h, G.player.lvl + S.SYNC_OVER);
     if (!h.inParty) { h.inParty = true; f.inParty = true; h.brain.goal = { type: 'follow', leader: G.player, slot: this.partyList().length }; }
     c.guild.members = (c.guild.members || 0) + 1; emit('party'); audio.sfx('quest_done'); this.save();
   },

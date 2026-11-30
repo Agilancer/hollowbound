@@ -12,7 +12,7 @@ export const AREAS = {
   caves:     { name: "Depth's Edge Caverns", theme: "caves", level: [14, 22], music: "caves", under: "forest" },
   march:     { name: "The Veilscar March", theme: "march", level: [16, 24], music: "march" },
   castle:    { name: "Thornwall", theme: "castle", level: [20, 30], music: "castle" },
-  breach:    { name: "The Eternal Breach", theme: "breach", level: [1, 99], music: "breach" },
+  breach:    { name: "The Eternal Breach", theme: "breach", level: [1, 500], music: "breach" },
   barrow:    { name: "The Hollow Barrow", theme: "barrow", level: [8, 8], music: "dungeon" },
   cistern:   { name: "The Drowned Cistern", theme: "cistern", level: [13, 13], music: "dungeon" },
   ossuary:   { name: "Ossuary of Saint Ivo", theme: "ossuary", level: [17, 17], music: "dungeon" },

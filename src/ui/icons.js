@@ -5,6 +5,7 @@ import { G } from '../state.js';
 import { ELEM } from '../data/velscour/elem.js';
 import { HELD_START, HELD_PER, heldSetOf } from '../data/held.js';
 import { rarityColor } from '../game/items.js';
+import { GEMS, SCROLLS } from '../data/bling.js';
 import { h, A, loadImg, loadJson } from './dom.js';
 
 const SHEET = new Set(['arcane_sorcerer', 'barbarian', 'bard', 'boomerang_knight', 'carrion_witch', 'death_knight', 'dragon_knight', 'dragoon', 'gunner', 'lancer', 'monk', 'necromancer', 'ninja', 'paladin', 'ranger', 'rogue', 'slime_lord', 'totem_master', 'wizard']);
@@ -70,7 +71,7 @@ export const skillIcon = (sk, cls = '') => paintSkill(h('div.skicon' + (cls ? '.
 
 // ------------------------------------------------------------------ items
 const ATLAS = A('sprites/replacements/atlas');
-const GEMS = ['gem_ruby', 'gem_sapphire', 'gem_emerald', 'gem_amethyst', 'gem_topaz', 'gem_onyx', 'gem_opal', 'gem_bloodstone', 'gem_moonstone', 'gem_sunstone'];
+const GEM_ART = ['gem_ruby', 'gem_sapphire', 'gem_emerald', 'gem_amethyst', 'gem_topaz', 'gem_onyx', 'gem_opal', 'gem_bloodstone', 'gem_moonstone', 'gem_sunstone'];
 function drawFit(c, img, x, y, w, hh, pad = 3) { const S = c.width - pad * 2, k = Math.min(S / w, S / hh), g = c.getContext('2d'); g.clearRect(0, 0, c.width, c.height); g.imageSmoothingQuality = 'high'; g.drawImage(img, x, y, w, hh, pad + (S - w * k) / 2, pad + (S - hh * k) / 2, w * k, hh * k); }
 async function drawAtlas(c, key) { const [j, img] = await Promise.all([loadJson(ATLAS + '.json'), loadImg(ATLAS + '.webp')]); const r = j && j[key]; if (r && img) drawFit(c, img, r.x, r.y, r.w, r.h, 6); }
 async function drawHeld(c, it, cls) {
@@ -92,17 +93,50 @@ function drawBannerKit(c) {
   P([[24, 18], [27, 23], [24, 30], [21, 23]]); fill('#edf2fa');
   P([[17, 30], [31, 18]], false); stroke('#ffdf68', 1);
 }
+const css = (c) => `rgb(${c.map((v) => Math.round(v * 255)).join()})`;
+const small = (col) => { const c = h('canvas', { width: 96, height: 96 }), el = h('div.iticon', c); el.style.setProperty('--rc', col); return [el, c]; };
+/** A gem (its grade shown as pips), a scroll of enchantment, a bar of starmetal. */
+export function gemIcon(g, t) { const [el, c] = small(css(GEMS[g].c1)); drawAtlas(c, 'gem_' + g); el.classList.add('gem', 't' + t); el.put(h('span.pips', [...Array(t + 1)].map(() => h('i')))); return el; }
+export function scrollIcon(id, n) {
+  const S = SCROLLS[id], [el, c] = small(css(S.c1)), g = c.getContext('2d'), R = (x, y, w, hh, f) => { g.fillStyle = f; g.fillRect(x * 4, y * 4, w * 4, hh * 4); };
+  const glow = g.createRadialGradient(48, 48, 4, 48, 48, 46); glow.addColorStop(0, css(S.c1)); glow.addColorStop(1, 'transparent'); g.globalAlpha = 0.55; g.fillStyle = glow; g.fillRect(0, 0, 96, 96); g.globalAlpha = 1;
+  R(6, 5, 12, 14, '#2a1c10'); R(7, 5, 10, 14, '#d9c08a'); R(7, 5, 10, 1, '#f3e2b4'); R(15, 6, 2, 12, '#b0925c');
+  for (const y of [3, 18]) { R(4, y, 16, 4, '#2a1c10'); R(5, y, 14, 3, '#c4a468'); R(5, y, 14, 1, '#efdba6'); R(4, y + 1, 1, 2, '#7a4a20'); R(19, y + 1, 1, 2, '#7a4a20'); }
+  let s = 0; for (const ch of id) s = (s * 31 + ch.charCodeAt(0)) >>> 0; for (let y = 0; y < 5; y++) for (let x = 0; x < 3; x++) if ((s >> (y * 3 + x)) & 1 || (x === 1 && y === 2)) { R(9 + x, 9 + y, 1, 1, css(S.c1)); R(14 - x, 9 + y, 1, 1, css(S.c1)); }      // its sigil
+  R(11, 11, 2, 2, css(S.c2)); if (n) el.put(h('span.plus', '×' + n)); return el;
+}
+export function metalIcon() {
+  const [el, c] = small('#9fc4ff'), g = c.getContext('2d'), P = (f, pts) => { g.fillStyle = f; g.beginPath(); pts.forEach(([x, y], i) => g[i ? 'lineTo' : 'moveTo'](x, y)); g.fill(); };
+  P('#1b2338', [[10, 66], [26, 30], [78, 30], [88, 66], [70, 76], [20, 76]]); P('#5f7fb8', [[14, 64], [28, 34], [74, 34], [64, 52]]); P('#a9c8ff', [[28, 34], [74, 34], [66, 46], [34, 46]]); P('#33507f', [[14, 64], [64, 52], [84, 64], [70, 72], [22, 72]]);
+  g.fillStyle = '#fff'; for (const [x, y, r] of [[40, 40, 9], [66, 58, 6], [30, 60, 4]]) { g.fillRect(x - r, y - 1, r * 2, 2); g.fillRect(x - 1, y - r, 2, r * 2); } return el;
+}
+/** Earrings, bracelets and amulets: gold, silver or copper and the piece's own stone, on a 24-pixel grid. */
+function drawJewel(c, it) {
+  const g = c.getContext('2d'), gem = it.sock && it.sock.find(Boolean), col = gem ? css(GEMS[gem.g].c1) : rarityColor(it.rarity), hi = gem ? css(GEMS[gem.g].c2) : '#ffffff', M = it.id % 3 === 1 ? ['#e8eef8', '#8d99ad', '#3c4456'] : it.id % 3 === 2 ? ['#f0b48a', '#a85c34', '#4a2414'] : ['#ffe9a0', '#c89530', '#5a3a10'];
+  const px = (x, y, f, w = 1, hh = 1) => { g.fillStyle = f; g.fillRect(x * 4, y * 4, w * 4, hh * 4); };
+  const ring = (cx, cy, rx, ry, a0 = 0, a1 = 6.3) => { for (const [d, f] of [[1.1, M[2]], [0.5, M[1]], [0, M[0]]]) for (let a = a0; a < a1; a += 0.06) { if (!d && (a > 0.6 && a < 3.4)) continue; px(Math.round(cx + Math.cos(a) * (rx + d * 0.6)), Math.round(cy + Math.sin(a) * (ry + d * 0.6)), f); } };
+  const stone = (x, y, w, hh) => { px(x - 1, y - 1, M[2], w + 2, hh + 2); px(x, y, col, w, hh); px(x, y, hi, Math.max(1, w >> 1), 1); px(x, y + hh - 1, 'rgba(0,0,0,.35)', w, 1); };
+  if (it.slot === 'bracelet') { ring(12, 12, 8, 6); ring(12, 12, 7, 5); stone(10, 16, 4, 3); stone(5, 14, 2, 2); stone(17, 14, 2, 2); }
+  else if (it.slot === 'earring') for (const x of [7, 16]) { ring(x, 5, 2, 2, 2.4, 7); px(x, 8, M[0], 1, 2); stone(x - 1, 11, 3, 5); px(x, 17, M[0], 1, 2); px(x, 19, col); }
+  else { ring(12, 5, 8, 8, 0.1, 3.05); stone(10, 13, 4, 5); px(9, 12, M[0], 6, 1); px(11, 19, M[1], 2, 2); }
+}
 /** A framed item icon (rarity-coloured). `it` may be a shop potion entry. */
 export function itemIcon(it, cls) {
   const el = h('div.iticon');
   if (!it) return el;
   if (it.type === 'potion') { el.put(h('img', { src: A(it.pot === 'hp' ? 'ui/potion_red.png' : 'ui/potion_blue.png'), draggable: false })); return el; }
+  if (it.type === 'gem') return gemIcon(it.gem, it.tier);
+  if (it.type === 'scroll') return scrollIcon(it.scroll);
+  if (it.type === 'metal') return metalIcon();
   el.style.setProperty('--rc', rarityColor(it.rarity));
   if (it.mystery) { el.classList.add('mystery'); el.put(h('span.q', '?')); return el; }
   const c = h('canvas', { width: 96, height: 96 }); el.put(c);
   if (it.type === 'banner_kit') drawBannerKit(c);
   else if (it.slot === 'weapon' || it.slot === 'offhand') drawHeld(c, it, cls || G.char?.cls);
-  else drawAtlas(c, it.slot === 'body' ? 'item_armor' : it.slot === 'head' ? 'item_helm' : it.slot === 'ring' ? 'ring_' + (it.id % 3) : GEMS[it.id % GEMS.length]);
+  else if (it.slot === 'earring' || it.slot === 'bracelet' || it.slot === 'amulet') drawJewel(c, it);
+  else drawAtlas(c, { body: 'item_armor', head: 'item_helm', hands: 'item_gloves', feet: 'item_boots' }[it.slot] || (it.slot === 'ring' ? 'ring_' + (it.id % 3) : GEM_ART[it.id % GEM_ART.length]));
+  if (it.ench && SCROLLS[it.ench.id]) { el.classList.add('ench'); el.style.setProperty('--ec', css(SCROLLS[it.ench.id].c1)); el.style.setProperty('--ec2', css(SCROLLS[it.ench.id].c2)); }
+  if (it.sock && it.sock.length) el.put(h('span.socks', it.sock.map((s) => h('i' + (s ? '' : '.empty'), s ? { style: { '--gc': css(GEMS[s.g].c1), '--gc2': css(GEMS[s.g].c2) } } : null))));
   if (it.plus) el.put(h('span.plus', '+' + it.plus));
   return el;
 }

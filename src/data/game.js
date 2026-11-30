@@ -7,7 +7,8 @@ export { ELEM, elem } from './velscour/elem.js';
 import { CLASSES } from './velscour/classes.js';
 
 export const CLASS_IDS = Object.keys(CLASSES);
-export const MAX_LEVEL = 100;
+export const MAX_LEVEL = 500;          // heroes and the simulated players alike
+export const NPC_MAX_LEVEL = MAX_LEVEL;
 export const TILE = 62;                 // one Velscour tile in world units (skill ranges and radii)
 export const HERO_H = 108;              // hero art crown-to-sole, world units
 
@@ -20,9 +21,10 @@ const lvf = (r) => 1 + 0.12 * (r - 1) + 0.0025 * (r - 1) * (r - 1);
 export const refHit = (L) => (8 * lvf(rankAt(L)) + weaponAvg(L) * 0.8) * (1 + (24 + 3 * (L - 1)) * 0.0028);
 /** A typical hero's life at level L. */
 export const refLife = (L) => 95 + 18 * (L - 1) + 0.45 * (L - 1) * (L - 1) + (24 + 2 * (L - 1)) * 6;
-export const mobLife = (L, hp = 1) => Math.round(refHit(L) * 4.2 * hp);
+// (past the sixties gear outruns the yardstick: four rings, gems, +15; the deep Breach keeps step)
+export const mobLife = (L, hp = 1) => Math.round(refHit(L) * 4.2 * hp * (1 + Math.max(0, L - 60) / 160));
 export const mobDamage = (L, dmg = 1) => Math.max(2, Math.round(refLife(L) / 21 * dmg));
-export const mobXp = (L) => Math.max(3, Math.round(xpToNext(L) / (10 + L * 3.2)));
+export const mobXp = (L) => Math.max(3, Math.round(xpToNext(L) / (10 + Math.min(100, L) * 3.2)));
 export const mobGold = (L) => Math.round(3 + L * 2.2);
 
 // the base each class holds (Velscour's classes.js weapon/offhand; dual-wielders hold a second weapon)
