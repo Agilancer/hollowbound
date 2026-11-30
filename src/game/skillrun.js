@@ -474,6 +474,8 @@ const KIND = {
   },
 };
 
+// the Slime Lord's court slimes are drawn (and collide) at half their bestiary size: little jellies round his feet
+const SLIME_K = 0.5;
 export function spawnSummon(owner, sk, S, dur, i = 0, n = 1) {
   const look = S.look || {}; let art = look.art; if (Array.isArray(art)) art = pick(art);
   let def = art && mobDef(art);
@@ -483,7 +485,7 @@ export function spawnSummon(owner, sk, S, dur, i = 0, n = 1) {
   const s = new Actor('summon', owner.x + owner.face * (50 + i * 34) * (i % 2 ? -1 : 1), owner.y - 4);
   s.team = owner.team; s.owner = owner; s.skId = sk.id; s.name = S.name; s.lvl = owner.lvl; s.S = S; s.sk = sk; s.def = def; s.still = still;
   const hw = clamp(look.h ? look.h * 1.8 : def.hw * 0.9, 44, 150);
-  s.h = hw; s.w = Math.max(30, def.ww * hw / def.hw * 0.6); s.sprite = mobSprite(def, 'map'); if (!def.slime) s.sprite = { ...s.sprite, k: hw / (s.sprite.h || def.h) }; else { s.h = Math.max(40, def.hw); s.w = 40; }
+  s.h = hw; s.w = Math.max(30, def.ww * hw / def.hw * 0.6); s.sprite = mobSprite(def, 'map'); if (!def.slime) s.sprite = { ...s.sprite, k: hw / (s.sprite.h || def.h) }; else { s.scale = SLIME_K; s.h = Math.max(20, def.hw * SLIME_K); s.w = Math.max(20, 40 * SLIME_K); }
   s.maxHp = s.hp = Math.round(owner.maxHp * clamp(S.hp || 0.4, 0.15, 3)); s.life = dur; s.atkT = rnd(0.2, 0.8);
   s.stats.speed = still ? 0 : clamp((S.spd || 3) / 3.2, 0.6, 1.5); s.stats.armor = owner.stats.armor * 0.5;
   s.body.fly = (!!S.fly || /hawk|raven|bird|drone|wraith|wyvern|whelp|cloud|skull|lantern|rune/.test(sk.m.sum || '')) && !still;
