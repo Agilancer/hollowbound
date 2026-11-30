@@ -1,5 +1,6 @@
 // What the player can do through the UI: talk, trade, gear, skills, parties, guilds,
 // duels. Mixed into G.game (methods use `this`).
+import { BANNER_IX } from '../data/banners.js';
 import { G, emit, rnd, ri, pick, chance, clamp } from '../state.js';
 import { audio } from '../core/audio.js';
 import { NPCS } from '../data/npcs.js';
@@ -61,10 +62,18 @@ export const actions = {
     else { if (c.bag.length >= c.bagMax) { emit('toast', { text: 'Your bag is full.' }); return false; } entry.mystery = false; delete entry.price; c.bag.push(entry); for (const s of stock.values()) { const i = s.items.indexOf(entry); if (i >= 0) s.items.splice(i, 1); } this.autoEquip(entry); }
     c.gold -= cost; audio.sfx('coin'); emit('bag'); return true;
   },
+  /** The Hero sheet's banner picker: a painted banner's id, 'order' (the V) or 'own' (the Studio design). Free. */
+  pickBanner(id) {
+    const c = G.char; if (c.cls !== 'lancer' || (id === 'own' ? !c.bannerOwn : !(id in BANNER_IX))) return false;
+    if (c.banner && !c.banner.skin) c.bannerOwn = { ...c.banner };      // (a Studio design is kept to go back to)
+    c.banner = id === 'own' ? { ...c.bannerOwn } : id === 'order' ? null : { skin: id };
+    if (G.player._banner) G.player._banner.cloth = null;
+    audio.sfx('quest_done'); emit('bag'); this.save(); return true;
+  },
   /** The Banner Studio's Apply: fly this design (uses up the kit). */
   setBanner(cfg, kitId) {
     const c = G.char, i = c.bag.findIndex(it => it.id === kitId && it.type === 'banner_kit'); if (c.cls !== 'lancer' || i < 0) return false;
-    c.bag.splice(i, 1); c.banner = cfg ? { ...cfg } : null; if (G.player._banner) G.player._banner.cloth = null;
+    c.bag.splice(i, 1); c.banner = cfg ? { ...cfg } : null; if (cfg) c.bannerOwn = { ...cfg }; if (G.player._banner) G.player._banner.cloth = null;
     audio.sfx('quest_done'); emit('toast', { text: 'The Order rides under your colours!', kind: 'quest' }); emit('bag'); this.save(); return true;
   },
   sell(id) { const c = G.char, i = c.bag.findIndex(it => it.id === id); if (i < 0) return; const it = c.bag[i]; c.bag.splice(i, 1); c.gold += it.value; audio.sfx('coin'); emit('bag'); },

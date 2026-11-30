@@ -50,6 +50,10 @@ draws to a texture and reads it back onto a 2D canvas (`src/gpu/renderer.js`); l
   the CPU into an atlas slot per Lancer (`SlotPool`) and drawn as a sprite behind the hero from `draw.js`; it unrolls with `sig.n` (Valor).
   Art `assets/fx/lancer/banner_*.png` and `src/gfx/bannergen.js` (custom skins) are Velscour's unchanged. Fortunato sells Lancers a Banner Kit
   (bag item `type: 'banner_kit'`, not gear: `canEquip` is false) that opens `src/ui/win_banner.js`; the design is `char.banner`. Strangers' designs come from their names.
+- The 50 painted war banners (and the Order's V): `src/data/banners.js`, written by `tools/banners/import.py` from a ChatGPT return zip. A Lancer
+  picks one free on the Hero sheet (`U.openBannerPicker`, `actions.pickBanner`; `char.banner = { skin: id }`, a Studio design is kept in `char.bannerOwn`);
+  most strangers fly them (`designOf`). They are world art too (`assets/env/px/banners.webp`, `bannerProp(id, 'wall' | 'pole')`): `AREA_BANNERS` gives each
+  area its houses, a map overrides with `banners: [ids]` or places single ones with `flags: [{ banner, on, at: 0..1, up }]` (last pass of `placeProps`).
 - `src/gfx/herolook.js` the hero compositor ported from Velscour (armor recolour by palette, helmet fit,
   held weapons in the fists) — uses Velscour's `assets/sprites/gear` + `held` data unchanged.
   `sprites.js` sprite sources, `draw.js` the transform "animation" (bob, squash, lunge, cast, topple),

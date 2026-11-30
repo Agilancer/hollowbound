@@ -4,10 +4,12 @@
 // what differs is the projection (side view) and the drawing: the grid is rasterised on the CPU as textured triangles
 // into an atlas slot, so it is an ordinary sprite (light tint, outline, alpha, draw order) and works without 3D too.
 // Art: assets/fx/lancer/banner_skin.png (48x96) and banner_pole.png (64x200), Velscour's, as they are. A Lancer who has
-// been to the Banner Studio (ui/win_banner.js, hero.data.banner) flies a skin from gfx/bannergen.js (Velscour's, copied).
+// been to the Banner Studio (ui/win_banner.js, hero.data.banner) flies a skin from gfx/bannergen.js (Velscour's, copied);
+// `banner = { skin: id }` is one of the painted banners (data/banners.js), chosen on the Hero sheet.
 // Physics frame, in Velscour px (a hero is 60 tall): a = screen right, b = toward the viewer, h = up. Screen y = b / 2 - h.
 import { G, clamp } from '../state.js';
 import { asset } from '../core/paths.js';
+import { BANNERS, BANNER_IX, BANNER_SHEET, BANNER_COLS } from '../data/banners.js';
 import { SlotPool } from '../gpu/atlas.js';
 import { SHAPES } from './fx.js';
 import { outlineOf } from './beasts3d.js';
@@ -39,12 +41,21 @@ function rollOf(im) { let r = 0, g = 0, b = 0, n = 0; const d = im.px; for (let 
 export function preloadBanner() {
   if (art.loading) return art; art.loading = true;
   for (const k of ['skin', 'pole']) G.rd.atlas.bitmap(asset(`fx/lancer/banner_${k}.png`)).then((bm) => { const im = pixels(bm, bm.width, bm.height); if (k === 'skin') im.roll = rollOf(im); art[k] = im; }).catch((e) => console.warn('lancer banner', e.message));
+  G.rd.atlas.bitmap(asset(BANNER_SHEET)).then((bm) => { art.sheet = bm; }).catch((e) => console.warn('lancer banners', e.message));
   return art;
+}
+const cuts = new Map();
+/** One painted banner off the sheet (the Order's V until it has loaded). */
+function painted(id) {
+  const i = BANNER_IX[id]; if (!i || !art.sheet) return art.skin;
+  let s = cuts.get(i);
+  if (!s) { const { w, h } = BANNER.skin, c = new OffscreenCanvas(w, h); c.getContext('2d').drawImage(art.sheet, (i % BANNER_COLS) * w, Math.floor(i / BANNER_COLS) * h, w, h, 0, 0, w, h); s = pixels(c, w, h); s.roll = rollOf(s); cuts.set(i, s); }
+  return s;
 }
 const made = new Map();
 /** The skin of a design from the Banner Studio. */
 function skinOf(cfg) {
-  if (!cfg) return art.skin;
+  if (!cfg) return art.skin; if (cfg.skin) return painted(cfg.skin);
   const k = bannerKey(cfg); let s = made.get(k);
   if (!s) {
     const c = getBannerSkin(cfg), hex = getBannerRoll(cfg);
@@ -53,13 +64,14 @@ function skinOf(cfg) {
   }
   return s;
 }
-/** Your own design; a stranger's comes from the name (a third of them ride under the Order's own colours). */
+/** Your own design; a stranger's comes from the name (most fly a painted banner, some the Order's V or a design of their own). */
 export function designOf(a) {
   if (a.isPlayer || a.data.banner) return a.data.banner || null;
   if (a._ban !== undefined) return a._ban;
   let s = 7; for (const ch of a.name || '') s = (s * 31 + ch.charCodeAt(0)) >>> 0;
   const r = () => { s = (Math.imul(s, 1664525) + 1013904223) >>> 0; return s / 4294967296; }, of = (o) => { const k = Object.keys(o); return k[(r() * k.length) | 0]; };
-  if (r() < 0.34) return (a._ban = null);
+  const t = r(); if (t < 0.1) return (a._ban = null);
+  if (t < 0.82) return (a._ban = { skin: BANNERS[1 + ((r() * (BANNERS.length - 1)) | 0)].id });
   const d = { shape: of(BANNER_SHAPES), color: of(BANNER_COLORS), pattern: of(BANNER_PATTERNS), patternColor: of(PATTERN_COLORS), emblem: of(BANNER_EMBLEMS), emblemColor: of(EMBLEM_COLORS) };
   if (d.color === 'obsidian' && d.emblemColor === 'obsidian') d.emblemColor = 'gold';
   return (a._ban = d);

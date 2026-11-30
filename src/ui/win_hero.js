@@ -1,4 +1,6 @@
 // Windows about the hero: bag + equipment paper-doll, the hero sheet, the skill trees.
+import { bannerThumb, bannerName } from './win_banner.js';
+import { BANNER_IX } from '../data/banners.js';
 import { G } from '../state.js';
 import { SKILLS, CLASSES, xpToNext, cooldown, describe, skillBaseDamage, weaponCoef, MAX_SKILL_LEVEL, ROW_LEVELS, ELEM } from '../data/game.js';
 import { rarityColor, rarityName, STAT_LABEL, SLOT_NAME, SLOTS, itemScore, canEquip } from '../game/items.js';
@@ -109,9 +111,15 @@ const stat = (k, v, cls) => h('div.stat' + (cls ? '.' + cls : ''), h('span', k),
 let hero = {};
 defineWin('char', {
   title: 'Hero', icon: 'view3', pos: [0.24, 0.42], on: ['bag', 'skills', 'levelUp', 'started'],
-  build(body) { hero.body = body; },
+  build(body) {      // (the sheet is rebuilt every tick: the banner row stays put beside it, so a click is never lost)
+    hero.body = h('div'); hero.ban = h('div.sheet-ban'); hero.banArt = h('span'); hero.banName = h('b');
+    hero.ban.put(hero.banArt, h('div', h('small', 'War banner'), hero.banName), h('span.grow'), btn('Change banner', () => U.openBannerPicker(), 'primary'));
+    body.put(hero.ban, hero.body);
+  },
   tick() { this.refresh(); },
   refresh() {
+    hero.ban.style.display = G.char.cls === 'lancer' ? '' : 'none';
+    if (G.char.cls === 'lancer') { const b = G.char.banner, n = bannerName(G.char); if (hero.banName.textContent !== n) { hero.banName.textContent = n; clear(hero.banArt).put(b && !b.skin ? null : bannerThumb(BANNER_IX[b?.skin] ?? 0, 0.5)); } }
     const c = G.char, P = G.player, C = CLASSES[c.cls], st = P.stats, a = P.attr, rage = c.cls === 'barbarian';
     const need = xpToNext(c.lvl), t = Math.round((c.playT || 0) + (G.time - (c._t0 || G.time)));
     const AT = { str: ['Strength', 'Armour, and the weight behind a blow'], dex: ['Dexterity', 'Attack speed and critical strikes'], vit: ['Vitality', '+6 life a point, and life regeneration'], int: ['Intellect', '+2 mana a point'] };
