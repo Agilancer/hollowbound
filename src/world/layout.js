@@ -177,7 +177,9 @@ const PIECES = {
   // A knoll: the ground rises in three walked terraces to a hilltop; a lane lies over each slope and a crown over
   // the top, each one hop from the last (no rope needed: the hill itself is the way up).
   knoll: { sym: 1, f(b, x1, x2, e, o) {
-    const m = 130, run = x2 - x1 > 1400 ? 200 : 150, xs = b.gstairs(x1 + m, e, e + HOP, run), xe = x2 - m - 2 * run; /* terraces wide enough to read as ground, not as boxes */
+    // (a knoll needs room: its hilltop is at least a pack's length; in a short bay it is plain lanes, never a sliver with a post on it)
+    if (x2 - x1 < 1080) return PIECES.lanes.f(b, x1, x2, e, o);
+    const m = 130, run = x2 - x1 > 1400 ? 200 : x2 - x1 >= 1280 ? 150 : 100, xs = b.gstairs(x1 + m, e, e + HOP, run), xe = x2 - m - 2 * run;
     b.ground(x1, x1 + m, e); b.ground(xs, xe, e + HOP); b.gstairs(xe, e + HOP, e, run); b.ground(x2 - m, x2, e);
     const La = b.ledge(x1 + GAP / 2, xs - 12, e + TIER, 1, 'lane'), Lb = b.ledge(xe + 12, x2 - GAP / 2, e + TIER, 1, 'lane');
     b.rope(x1 + GAP / 2 + 90, La);
@@ -216,8 +218,9 @@ const PIECES = {
   // A grand stair in the ground: a walked flight a whole tier high joining two floors of the room.
   stairUp: { f(b, x1, x2, e, o) {
     const xa = Math.round((x1 + x2) / 2 - 140), xs = b.gstairs(xa, e, e + TIER, 70); b.ground(x1, xa, e); b.ground(xs, x2, e + TIER);
-    const L = b.ledge(x1 + GAP / 2, xa - 70, e + TIER, 1, o.role || 'gallery'); b.rope(x1 + GAP / 2 + 90, L);
-    const U = b.ledge(xs + 170, x2 - GAP / 2, e + 2 * TIER, 1, o.role || 'gallery'); b.rope(xs + 260, U); o.top(U); return e + TIER; } },
+    if (xa - 70 - (x1 + GAP / 2) >= 260) { const L = b.ledge(x1 + GAP / 2, xa - 70, e + TIER, 1, o.role || 'gallery'); b.rope(x1 + GAP / 2 + 90, L); }
+    if (x2 - GAP / 2 - (xs + 170) >= 260) { const U = b.ledge(xs + 170, x2 - GAP / 2, e + 2 * TIER, 1, o.role || 'gallery'); b.rope(xs + 260, U); o.top(U); }
+    return e + TIER; } },
   stairDown: { f(b, x1, x2, e, o) { b.mx = x1 + x2; PIECES.stairUp.f(b, x1, x2, e - TIER, o); b.mx = null; return e - TIER; } },
   // A boss court: one clean floor, galleries at its sides only (S6).
   court: { sym: 1, w: 1.75, f(b, x1, x2, e, o) {
@@ -258,7 +261,7 @@ const PIECES = {
   // A shaft of alternating ledges up to an alcove (the reward at the top of a climb), galleries running to it.
   shaft: { sym: 1, f(b, x1, x2, e, o) {
     b.ground(x1, x2, e); const c = Math.round((x1 + x2) / 2), a = x1 + GAP / 2, z = x2 - GAP / 2;
-    const A = b.ledge(a, c - 350, e + TIER, 1, 'gallery'); b.rope(a + 90, A, { ladder: true });
+    if (c - 350 - a >= 260) { const A = b.ledge(a, c - 350, e + TIER, 1, 'gallery'); b.rope(a + 90, A, { ladder: true }); }          // (a gallery, or nothing: never a stub)
     b.block(c - 260, c - 90, e + HOP); b.ledge(c - 40, c + 200, e + TIER, 1, 'landing'); b.ledge(c - 270, c - 20, e + TIER + HOP, 1.4, 'step');
     const alc = b.ledge(c - 40, Math.min(c + 440, z), e + 2 * TIER, 2, 'alcove');
     if (z - (c + 290) > 260) { const Z = b.ledge(c + 290, z, e + TIER, 1, 'gallery'); b.rope(z - 90, Z, { ladder: true }); }
