@@ -15,6 +15,7 @@
 //   drawDkWings / drawDoll / drawFirebird   Velscour's signature models by name, for game/sigs.js and the spells.
 //   preloadBeasts(...ids)          start loading models ('id' or 'id:skin') ahead of their first draw.
 //   defineModel(id, model)         a model made elsewhere drawn by id (held weapons: gfx/weapons3d.js).
+//   modelPath(id, rel)             a GLB that lives elsewhere under assets/models (gfx/machines3d.js).
 // Effects built on this (spells): gfx/fx3d.js.
 import { G, clamp } from '../state.js';
 import { asset } from '../core/paths.js';
@@ -23,8 +24,10 @@ import { meshModel } from './meshes3d.js';
 import { SHAPES } from './fx.js';
 import { pixelShapes } from './light.js';
 
-const BASE = asset('models/beasts/');
-const models = new Map(), skins = new Map();
+const BASE = asset('models/beasts/'), ROOT_DIR = asset('models/');
+const models = new Map(), skins = new Map(), paths = new Map();
+/** A model kept outside models/beasts: `rel` under assets/models, without .glb (gfx/machines3d.js: 'gunner/turret'). */
+export function modelPath(id, rel) { paths.set(id, rel); }
 const ease = (u) => u * u * (3 - 2 * u), TAU = Math.PI * 2;
 /** The side view's camera: how far a beast is turned toward the viewer out of pure profile, and the downward tilt. */
 export const VIEW = { quarter: 0.5, tilt: 0.2 };
@@ -57,7 +60,7 @@ export function beast(id) {
   models.set(id, (B = { id, ready: false, failed: false, model: null, poser: null, gpu: null, fat: 0, clips: {} }));
   const proc = meshModel(id);
   if (proc) finish(B, proc);
-  else loadGLB(BASE + id + '.glb').then((m) => finish(B, m)).catch((e) => { B.failed = true; console.warn('beast model unavailable:', id, e.message || e); });
+  else loadGLB(paths.has(id) ? ROOT_DIR + paths.get(id) + '.glb' : BASE + id + '.glb').then((m) => finish(B, m)).catch((e) => { B.failed = true; console.warn('beast model unavailable:', id, e.message || e); });
   return B;
 }
 export const beastReady = (id) => beast(id).ready;
