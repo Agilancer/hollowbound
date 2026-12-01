@@ -19,6 +19,7 @@ PORT=8240 node tools/check_bling.mjs OUT [sheets]  # gear rules (15 slots, socke
 PORT=8240 node tools/check_levels.mjs [levels] [s] # heroes past the last road on auto-play: kills, deaths, pace (the Breach)
 PORT=8200 node tools/check_hires.mjs OUT [classes|all] [noshots|shots]  # high-res heroes: every armor and helmet lines up with the pixel art; line-ups in both arts
 node tools/heldhd/bake.mjs /path/to/velscour [sets]   # held gear at 4x for the high-res heroes (about 2 min for all; a fresh checkout of Velscour's tools/, src/, materials)
+python3 tools/icon/make_icon.py         # app icon, favicons and the link-preview card (assets/ui/icon*.png, favicon.ico, og.jpg) from the title logo
 python3 tools/extract_newgfx.py          # cut assets/newgfx sheets into assets/env/new (sprites.json, tiles.json); needs numpy, scipy, Pillow
 python3 tools/themes_new/gen.py          # spec.py + base.json -> assets/env/px/*.webp + src/data/themes.js (~2 min; needs numpy, Pillow)
 python3 tools/themes_new/lineup.py OUT [themes]   # every prop/ledge/ladder of a theme at its in-game height beside a 100-unit hero bar
