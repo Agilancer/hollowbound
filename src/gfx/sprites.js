@@ -146,6 +146,33 @@ export function heroSprite(hero) {
   if (e.ready || !hero.sprite) hero.sprite = e;
   return hero.sprite;
 }
+/** A hero's look as a picture for the DOM (the title's hero select): composed from `equip` (what it shows) like the
+ *  sprite, trimmed to the figure. Resolves to an object URL (cached by look), or null when it cannot be drawn. */
+const pictures = new Map();
+let picChain = Promise.resolve();
+export function heroPicture(cls, equip) {
+  const hi = hiResOn(), key0 = (hi ? 'H' : '') + cls + JSON.stringify(equip || {});
+  let p = pictures.get(key0);
+  if (p) return p;
+  p = (async () => {
+    const shown = equip || {}, d0 = designsFor(cls), look = lookOf(cls, shown, d0.helms.length || Object.keys(d0.armor).length ? d0 : null);
+    await loadLook(cls, { ...look, helm: look.helm || (shown.head ? [1, 0] : null) });
+    const l2 = lookOf(cls, shown, designsFor(cls)), art = hi ? await loadHiRes(cls, l2) : null;
+    // one at a time, a frame apart, so the screen stays responsive
+    const job = picChain.then(() => new Promise((res) => setTimeout(() => { try { res(composeHero(cls, l2, art ? HD4 : 2, art)); } catch (e) { console.warn('hero picture', e.message); res(null); } }, 16)));
+    picChain = job.catch(() => null);
+    const c = await job; if (!c) return null;
+    const cv = c.canvas, W = cv.width, H = cv.height, px = cv.getContext('2d').getImageData(0, 0, W, H).data;
+    let x0 = W, y0 = H, x1 = -1, y1 = -1;
+    for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) if (px[(y * W + x) * 4 + 3] > 8) { if (x < x0) x0 = x; if (x > x1) x1 = x; if (y < y0) y0 = y; if (y > y1) y1 = y; }
+    if (x1 < 0) return null;
+    const pad = 2 * c.hd, w = x1 - x0 + 1 + pad * 2, h = y1 - y0 + 1 + pad * 2, out = new OffscreenCanvas(w, h), o = out.getContext('2d');
+    o.drawImage(cv, x0 - pad, y0 - pad, w, h, 0, 0, w, h);
+    return URL.createObjectURL(await out.convertToBlob({ type: 'image/png' }));
+  })().catch((e) => { console.warn('hero picture', e.message); return null; });
+  pictures.set(key0, p);
+  return p;
+}
 export function sweepLooks() {
   if (looks.size < 70) return;
   for (const [k, e] of looks) if (e.ready && G.frame - e.used > 600) { e.pool.give(e.r); if (e.maskSlot) maskPool.give(e.maskSlot); e.ready = false; looks.delete(k); }

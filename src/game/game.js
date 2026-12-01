@@ -24,7 +24,7 @@ import { loadNpcMeta, sweepLooks, heroSprite, mobSprite } from '../gfx/sprites.j
 import { loadHeldIndex } from '../gfx/herolook.js';
 import * as Q from './quests.js';
 import * as S from './social.js';
-import { kitFor, makeGear, itemScore, canEquip, POTIONS, setNextItemId, normItem } from './items.js';
+import { kitFor, makeGear, itemScore, canEquip, POTIONS, setNextItemId, normItem, shownEquip } from './items.js';
 import { GEM_IDS, SCROLL_IDS } from '../data/bling.js';
 import { TAUNTS, MILESTONES } from '../data/velscour/taunts.js';
 import { actions } from './actions.js';
@@ -60,7 +60,7 @@ export const game = {
       migrateSave();
       for (let i = 0; i < localStorage.length; i++) {
         const k = localStorage.key(i); if (!k || !k.startsWith(SLOT_PREFIX)) continue;
-        try { const c = JSON.parse(localStorage.getItem(k)); if (c && c.cls) out.push({ slot: k.slice(SLOT_PREFIX.length), name: c.name, cls: c.cls, lvl: c.lvl, map: MAP_BY_ID.get(c.map)?.name, guild: c.guild?.name || '', playT: c.playT || 0, last: c.last || 0, kills: c.kills || 0, quests: Object.keys(c.quests?.done || {}).length }); } catch {}
+        try { const c = JSON.parse(localStorage.getItem(k)); if (c && c.cls) out.push({ slot: k.slice(SLOT_PREFIX.length), name: c.name, cls: c.cls, lvl: c.lvl, map: MAP_BY_ID.get(c.map)?.name, guild: c.guild?.name || '', playT: c.playT || 0, last: c.last || 0, kills: c.kills || 0, quests: Object.keys(c.quests?.done || {}).length, equip: c.equip ? shownEquip(c) : {} }); } catch {}
       }
     } catch {}
     return out.sort((a, b) => b.last - a.last || b.lvl - a.lvl);
