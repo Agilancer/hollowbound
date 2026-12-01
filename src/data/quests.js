@@ -4,6 +4,7 @@
 // Validate with: node tools/check_content.mjs
 
 import { farMain, farSide } from './quests_far.js';
+import { actMain, actSide } from './quests_act.js';
 export const xpToNext = (L) => Math.round((45 * L * L + 35 * L) * (1 + Math.pow(L / 25, 1.25)));
 
 // reward helper: xp = mult × xpToNext(level) (kept within 0.6-1.2), gold scales with level.
@@ -424,6 +425,7 @@ export const QUESTS = [
     reward: rw(40, 1.2, gear("weapon", 3), 2) },
 
   ...farMain(rw, gear),          // the Far Road (41-60): quests_far.js
+  ...actMain(rw, gear),          // Acts II and III (61-100): quests_act.js
 
   // ═════════════════════════════ THE FORSAKEN WILDS ═════════════════════════════
   { id: "q_w_bells", name: "Left in a Neat Row", giver: "rowena", turnin: "rowena", level: 2, after: null, area: "wilds",
@@ -1449,4 +1451,5 @@ export const QUESTS = [
     steps: [ { t: "collect", item: "Minor Relic", from: { area: "catacombs" }, n: 3, chance: 0.12 } ],
     reward: rw(12, 0.9, gear("ring", 2)) },
   ...farSide(rw, gear),
+  ...actSide(rw, gear),
 ];

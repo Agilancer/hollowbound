@@ -64,7 +64,13 @@ defineWin('quests', {
 // ------------------------------------------------------------------ world map
 // Where each area's cluster sits on the chart (column, row); anything new flows in after.
 const AT = { wilds: [0, 1], hollow: [1, 1], forest: [2, 1], graveyard: [3, 1], march: [4, 0], castle: [4, 1], sewers: [1, 2], caves: [2, 2], catacombs: [3, 2], breach: [0, 0], guildhall: [1, 0], pit: [2, 0],
-  drowned: [0, 4], thornreach: [1, 4], aqueduct: [2, 4], saltwind: [3, 4], stormcrown: [4, 4], underbloom: [1, 5], hoarfrost: [4, 5], ashwaste: [3, 5], starless: [2, 5], cinderworks: [3, 6], velgate: [0, 5], velhall: [0, 6], velchapel: [1, 6], veldungeon: [2, 6] };
+  drowned: [0, 4], thornreach: [1, 4], aqueduct: [2, 4], saltwind: [3, 4], stormcrown: [4, 4], underbloom: [1, 5], hoarfrost: [4, 5], ashwaste: [3, 5], starless: [2, 5], cinderworks: [3, 6], velgate: [0, 5], velhall: [0, 6], velchapel: [1, 6], veldungeon: [2, 6],
+  // Act II: the Sunscorch
+  sunscorch: [0, 8], oasis: [1, 8], caravan: [2, 8], dunes: [3, 8], rederg: [4, 8], saltglass: [2, 9], necropolis: [3, 9], pyramid: [3, 10], starvault: [4, 10],
+  // Act III: Bellmourn and the high places, Phobos west to east, Castle Velscour wing by wing
+  skydock: [1, 11], firmament: [2, 11], bellmourn: [0, 12], peaks: [1, 12], sill: [2, 12], barbican: [3, 12], cinderq: [4, 12],
+  boneyards: [0, 13], wharf: [1, 13], chainmarket: [2, 13], rookeries: [3, 13], haven: [4, 13], mages: [0, 14], dukes: [1, 14], approach: [2, 14], barracks: [3, 14], undercroft: [4, 14],
+  cv_ward: [0, 15], cv_crypt: [1, 15], cv_forge: [2, 15], cv_hall: [3, 15], cv_library: [4, 15], cv_garden: [0, 16], cv_nave: [1, 16], cv_storm: [2, 16], cv_blood: [3, 16], cv_keep: [4, 16] };
 let wm = {};
 defineWin('map', {
   title: 'World Map', icon: 'map', pos: [0.5, 0.45], on: ['mapChanged', 'started'],

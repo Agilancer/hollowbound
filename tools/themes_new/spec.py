@@ -278,3 +278,11 @@ THEMES['marsh']['water'] = [0.16, 0.24, 0.17]          # standing water over the
 # The established places' walkways (their ground, walls and dressing stay as they were)
 for _t, _k in {'town': 'village market', 'wilds': 'mill goblin', 'forest': 'thornwood', 'graveyard': 'crypt', 'catacombs': 'charnel crypt', 'sewers': 'aqueduct', 'march': 'river cult', 'castle': 'keep guard',
                'hall': 'manor', 'arena': 'guard', 'cistern': 'aqueduct', 'ossuary': 'charnel chapel', 'gatehouse': 'keep cult', 'vault': 'necro'}.items(): THEMES[_t]['kits'] = _k
+
+
+# ---- Acts II and III (tools/gen_acts.mjs): the Sunscorch, Bellmourn and the high places, City State Phobos. Their themes are kept
+# one file an act in tools/themes_new/acts/ (NEW_THEMES = {...}); they use the topper kits, strips, materials and prop sheets the
+# older lands left unused (check sheets: contact.py, matsheet.py).
+import os as _os
+for _f in ('desert', 'north', 'phobos'):
+    _ns = {'_b': _b}; exec(open(_os.path.join(_os.path.dirname(_os.path.abspath(__file__)), 'acts', _f + '.py')).read(), _ns); THEMES.update(_ns['NEW_THEMES'])
