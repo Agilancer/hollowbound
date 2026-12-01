@@ -308,7 +308,7 @@ export function drawBeastActor(rd, a, light) {
   const L = lookOfSummon(a);
   if (!L) return false;
   const S = a._b3 || (a._b3 = {}), b = a.body, P = G.player;
-  const I = IN; I.x = b.x; I.y = b.y; I.face = b.face; I.moving = Math.abs(b.vx) > 20 || (b.fly && Math.abs(b.vy) > 30); I.atk = a.lunge; I.hp = a.hp; I.maxHp = a.maxHp; I.dead = a.dead; I.deadT = a.deadT;
+  const I = IN; I.x = b.x; I.y = b.y + (b.sy || 0); I.face = b.face; I.moving = Math.abs(b.vx) > 20 || (b.fly && Math.abs(b.vy) > 30); I.atk = a.lunge; I.hp = a.hp; I.maxHp = a.maxHp; I.dead = a.dead; I.deadT = a.deadT;
   I.born = S.age = (S.age || 0) + Math.min(0.1, G.time - (S.last ?? G.time)); I.alpha = a.alpha; I.lit = light; I.flash = a.flash; I.flashCol = a.flashCol; I.scale = a.scale || 1; I.frozen = a.status.freeze > 0;
   I.ring = null; I.rim = null; if (G.settings.outlines && !a.dead) { const O = outlineOf(a); I.ring = RINK; RINK[0] = O.ink[0]; RINK[1] = O.ink[1]; RINK[2] = O.ink[2]; I.rim = O.rim; I.rimA = O.rimA; }
   if (L.fly) {                                 // fliers of one owner hold a loose formation instead of piling onto one spot

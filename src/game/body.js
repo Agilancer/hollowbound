@@ -12,6 +12,7 @@ export class Body {
     this.plat = null; this.rope = null; this.dropFrom = null; this.dropT = 0;
     this.face = 1; this.ropeLock = 0; this.fly = false; this.speed = 1; this.jumpMul = 1;
     this.airT = 0;
+    this.sy = 0;        // a stair step just taken, still to be eased out: the body is DRAWN at y + sy (tickStep; gfx/draw.js, pet.js)
   }
   get grounded() { return !!this.plat; }
 
@@ -67,10 +68,10 @@ export class Body {
       this.x = nx; this.airT = 0;
       if (nx < this.plat.x1 || nx > this.plat.x2) {
         const n = walkNext(map, this.plat, nx);      // a neighbour at the same height, or one stair step up or down
-        if (n) { this.plat = n; this.y = n.y; } else this.plat = null;
+        if (n) { this.stepTo(n); } else this.plat = null;
       }
       // an open flight of stairs is mounted by walking into its foot while holding up (or by hopping onto any tread)
-      else if (want.up && move && map.stairs) { const f = stairFoot(map, this.plat, this.x - this.vx * dt, nx, move > 0 ? 1 : -1); if (f) { this.plat = f; this.y = f.y; } }
+      else if (want.up && move && map.stairs) { const f = stairFoot(map, this.plat, this.x - this.vx * dt, nx, move > 0 ? 1 : -1); if (f) this.stepTo(f); }
     } else {
       this.airT += dt;
       this.vy = Math.min(PHYS.fall, this.vy + PHYS.gravity * dt);
@@ -88,6 +89,15 @@ export class Body {
     }
     return ev;
   }
+  /** Walk onto foothold n (a neighbour, a stair tread): the feet are there at once, the eye follows over the tread. */
+  stepTo(n) { this.sy = Math.max(-70, Math.min(70, this.sy + this.y - n.y)); this.plat = n; this.y = n.y; }
+  /** Ease the stair offset out at the flight's own slope (RISE / RUN = 0.66 of the walking speed), so a walk up or
+   *  down a flight is one even ramp; standing still it settles in a moment, and it never lags more than a step. */
+  tickStep(dt) {
+    const s = this.sy; if (!s) return;
+    const v = Math.abs(this.vx), m = Math.abs(s), d = ((v > 60 ? v * 0.68 : 60 + m * 6) + Math.max(0, m - 40) * 8) * dt;
+    this.sy = Math.abs(s) <= d ? 0 : s - Math.sign(s) * d;
+  }
   _fly(map, dt, move, want) {
     const top = PHYS.walk * this.speed;
     this.vx += (move * top - this.vx) * Math.min(1, dt * 4);
@@ -99,7 +109,7 @@ export class Body {
     return null;
   }
   knock(dir, k = 1) { if (this.rope) return; this.vx = dir * PHYS.kbx * k; this.vy = -PHYS.kby * k; this.plat = null; }
-  place(map, x, y) { this.x = x; this.vx = this.vy = 0; this.rope = null; const p = y == null ? lowest(map, x) : (dropTo(map, x, y) || lowest(map, x)); this.plat = p; this.y = p.y; }
+  place(map, x, y) { this.sy = 0; this.x = x; this.vx = this.vy = 0; this.rope = null; const p = y == null ? lowest(map, x) : (dropTo(map, x, y) || lowest(map, x)); this.plat = p; this.y = p.y; }
 }
 
 export function platAt(map, x, y) { for (const p of map.plats) if (Math.abs(p.y - y) < 3 && x >= p.x1 && x <= p.x2) return p; return null; }
@@ -112,7 +122,7 @@ function ropeTop(map, x, y, tol) { for (const r of map.ropes) if (Math.abs((r.tx
 export function walkNext(map, p, nx) {
   const n = nx < p.x1 ? p.nl : p.nr;
   if (n !== undefined) return n && nx >= n.x1 - 1 && nx <= n.x2 + 1 ? n : platAt(map, nx, p.y);
-  let best = null; for (const q of map.plats) { if (q === p || nx < q.x1 || nx > q.x2) continue; const dy = Math.abs(q.y - p.y); if (dy <= STAIR && (!best || dy < Math.abs(best.y - p.y))) best = q; }
+  let best = null; for (const q of map.plats) { if (q === p || nx < q.x1 || nx > q.x2) continue; const dy = Math.abs(q.y - p.y), bd = best ? Math.abs(best.y - p.y) : 1e9; if (dy <= STAIR && (dy < bd - 0.5 || (dy < bd + 0.5 && q.y < best.y))) best = q; }
   return best;
 }
 /** The first tread of an open flight whose foot lies between x0 and x1 on foothold p, walking in direction dir. */

@@ -68,6 +68,12 @@ draws to a texture and reads it back onto a 2D canvas (`src/gpu/renderer.js`); l
   from `assets/fx/lancer/spinning_<round|diamond|kite|tower>.png` (front/back caps textured, rim from the edge-on frames), `shield_<variant>`;
   his orbiting shields face out from the ring (`ORB_LOOK.tshield`, variant by skill: `LANCER_SHIELD`), Shield Throw turns upright as it flies,
   the Paladin's Blessed Shield is the round one thrown flat like a discus.
+- `src/gfx/doll.js` Settings > Paper dolls (`G.settings.paperDoll`, ON by default; `dollOn()`): painted figures (heroes, monsters, NPCs, sprite pets)
+  are cards that swing about their upright axis when they turn (`dollTurn`: a spring on the angle, kept in `a._an`; the x scale is its cosine, the
+  skew `PITCH` of a card seen from above its sine), all inside the one affine of `drawActor`, so outlines, afterimages and gear effects follow.
+  `draw.js` poses: `lean` is a shear (feet planted, head goes), `rot` turns about the feet; `f` = facing, `art` = the way the picture was painted (`faceL`).
+  Stairs: `Body.stepTo` puts the feet on the next tread at once and keeps the difference in `body.sy`, eased out at the flight's slope (`tickStep`);
+  everything DRAWN uses `y + sy` (actors, shadows, tags, 3D summons, the pet's trail). Of a step up and a step down equally near, `nl` / `nr` take the one up.
 - `src/gfx/geolines.js` Settings > Platform and wall lines (`G.settings.geoLines`, off by default): the collision geometry over the art
   (orange footholds / walls / map ends, blue ropes and ladders, purple portals).
 - `src/gfx/lancerbanner.js` the Lancer's war banner (Velscour's cloth: verlet grid in Velscour px, K = 100/60 units each), rasterised on

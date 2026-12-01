@@ -52,7 +52,8 @@
 //   attach   'left' | 'right' (its end is built into a wall or cliff there) | 'back' (the wall behind) | undefined
 //   piece    the set piece it belongs to ('gully', 'knoll', 'ruin', ...); tier (storey above its local floor);
 //   small    stepping blocks and stair treads (no spawns, no props, not a raid ledge)
-//   nl / nr  the foothold you step onto walking off its left / right end (same level or one stair step), or null
+//   nl / nr  the foothold you step onto walking off its left / right end (same level or one stair step; of a step up
+//            and a step down equally near, the one up: the first tread of an open flight leads on to the second), or null
 // geo also carries: stairs [{ treads, dir, x1, x2, yTop, yBot }] (open flights), pads { left, right, top }, groundY
 // (the main floor), lowY (the lowest floor), theme flags { inside, earthy }.
 import { AREAS } from '../data/world.js';
@@ -433,7 +434,7 @@ function finish(b, tiers, shape, th) {
   }
   P.sort((a, c) => c.y - a.y || a.x1 - c.x1);
   // walk neighbours: what you step onto walking off an end (same level, or one stair step up or down)
-  for (const p of P) for (const [k, x] of [['nl', p.x1 - 1], ['nr', p.x2 + 1]]) { let best = null; for (const q of P) { if (q === p || x < q.x1 || x > q.x2) continue; const dy = Math.abs(q.y - p.y); if (dy <= STAIR && (!best || dy < Math.abs(best.y - p.y))) best = q; } p[k] = best; }
+  for (const p of P) for (const [k, x] of [['nl', p.x1 - 1], ['nr', p.x2 + 1]]) { let best = null; for (const q of P) { if (q === p || x < q.x1 || x > q.x2) continue; const dy = Math.abs(q.y - p.y), bd = best ? Math.abs(best.y - p.y) : 1e9; if (dy <= STAIR && (dy < bd - 0.5 || (dy < bd + 0.5 && q.y < best.y))) best = q; } p[k] = best; }
   const stairs = b.S.map(s => { const t = s.treads; return { treads: t, dir: t[0].x1 < t[t.length - 1].x1 ? 1 : -1, x1: Math.min(...t.map(p => p.x1)), x2: Math.max(...t.map(p => p.x2)), yTop: y0 - s.eT, yBot: y0 - s.eF }; });
   const geo = { w, h, groundY, lowY, plats: P, ropes, stairs, tiers, shape, inside: th.inside, earthy: th.earthy };
   // the top of the climb: where a 'top' exit stands
