@@ -7,7 +7,7 @@ import { NPCS } from '../data/npcs.js';
 import { mobDef } from '../game/bestiary.js';
 import { rarityColor, rarityName, SLOT_NAME, SLOTS } from '../game/items.js';
 import { guildOf } from '../game/social.js';
-import { h, U, clear, esc, fmt, sfx, btn } from './dom.js';
+import { h, U, portrait, clear, esc, fmt, sfx, btn } from './dom.js';
 import { defineWin } from './windows.js';
 import { itemIcon } from './icons.js';
 import { itemTip } from './win_hero.js';
@@ -147,7 +147,7 @@ export function playerMenu(hero, infoIn) {
     if (info.canRecruit) acts.put(btn('Recruit to guild', () => { close(); g.recruit(hero); }));
   }
   acts.put(btn('Close', () => close()));
-  close = U.modal(h('div.panel.pmenu', h('div.pm-head', h('img', { src: new URL(`../../assets/sprites/select/${info.cls}.webp`, import.meta.url).href, draggable: false }),
+  close = U.modal(h('div.panel.pmenu', h('div.pm-head', h('img', { src: portrait(info.cls), draggable: false }),
     h('div', h('h3', info.name), guildTag(info.guild), h('div', { style: { color: C.color } }, `Level ${info.lvl} ${C.name || ''}`), h('small.note', info.companion ? 'Your sworn companion' : info.inParty ? 'In your party' : info.friend >= 2 ? 'Thinks well of you' : info.bad ? 'Has a sour look' : 'A stranger'))),
     h('div.sec-h', 'Gear'), gear, acts), { cls: 'light', id: 'pmenu', block: false });
 }

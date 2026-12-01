@@ -5,7 +5,7 @@ import { G } from '../state.js';
 import { SKILLS, CLASSES, xpToNext, cooldown, describe, skillBaseDamage, weaponCoef, MAX_SKILL_LEVEL, ROW_LEVELS, ELEM } from '../data/game.js';
 import { rarityColor, rarityName, STAT_LABEL, SLOT_NAME, SLOTS, itemScore, canEquip, rivalOf, wornIn } from '../game/items.js';
 import { GEMS, SCROLLS, gemName, ROMAN, plusLook } from '../data/bling.js';
-import { h, U, A, ICON, clear, esc, fmt, sfx, btn, toggle, titleCase } from './dom.js';
+import { h, U, A, portrait, ICON, clear, esc, fmt, sfx, btn, toggle, titleCase } from './dom.js';
 import { defineWin } from './windows.js';
 import { itemIcon, skillIcon } from './icons.js';
 import { skillCost } from './hud.js';
@@ -93,7 +93,7 @@ defineWin('inv', {
   },
   refresh() {
     const c = G.char, g = G.game, P = G.player;
-    clear(bag.doll).put(h('img.doll-art', { src: A('sprites/select/' + c.cls + '.webp'), draggable: false }));
+    clear(bag.doll).put(h('img.doll-art', { src: portrait(c.cls), draggable: false }));
     for (const s of SLOTS) {
       const it = c.equip[s], el = itemSlot(it, { ph: PH[s], label: SLOT_NAME[s], compare: false, hint: 'Click: unequip · Right-click: gems, upgrades, appearance', onUse: (x) => { if (c.bag.length >= c.bagMax) U.toast('Your bag is full.'); else g.unequip(s); }, onMore: (x) => itemCard(x, 'equip') });
       bag.doll.put(h('div.doll-slot.s-' + s, el, c.skins && c.skins[s] ? h('span.lockm', { title: 'Appearance locked' }, c.skins[s].hide ? '∅' : '🔒') : null, h('small', SLOT_NAME[s])));
@@ -134,7 +134,7 @@ defineWin('char', {
     const need = xpToNext(c.lvl), t = Math.round((c.playT || 0) + (G.time - (c._t0 || G.time)));
     const AT = { str: ['Strength', 'Armour, and the weight behind a blow'], dex: ['Dexterity', 'Attack speed and critical strikes'], vit: ['Vitality', '+6 life a point, and life regeneration'], int: ['Intellect', '+2 mana a point'] };
     clear(hero.body).put(h('div.sheet',
-      h('div.sheet-top', h('img.sheet-art', { src: A('sprites/select/' + c.cls + '.webp'), draggable: false }),
+      h('div.sheet-top', h('img.sheet-art', { src: portrait(c.cls), draggable: false }),
         h('div', h('div.sheet-name', c.name), h('div.sheet-cls', { style: { color: C.color } }, `Level ${c.lvl} ${C.name}`), c.guild ? h('div.sheet-guild', `<${c.guild.name}>`) : null,
           h('div.gbar.xpb', h('i', { style: { '--w': Math.min(100, c.xp / need * 100) + '%' } }), h('span.bt', `${fmt(c.xp)} / ${fmt(need)} xp`)),
           h('p.blurb', C.desc))),

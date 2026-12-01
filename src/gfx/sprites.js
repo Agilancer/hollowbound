@@ -2,7 +2,7 @@
 // in recycled atlas slots (a hero image is redrawn only when its gear changes).
 import { G } from '../state.js';
 import { SlotPool } from '../gpu/atlas.js';
-import { loadLook, composeHero, designsFor, FEET } from './herolook.js';
+import { loadLook, loadHiRes, composeHero, designsFor, FEET, HD4 } from './herolook.js';
 import { lookOf, lookKey, shownEquip } from '../game/items.js';
 import { MW, MH } from './blingmask.js';
 import { asset } from '../core/paths.js';
@@ -96,7 +96,17 @@ export function slimeFrame(sp, anim, t) {
 
 // ------------------------------------------------------------------ heroes
 const HD = 2;
-let pool = null, bigPool = null, maskPool = null;
+let pool = null, bigPool = null, midPool = null, maskPool = null;
+// Composing takes a few milliseconds (more in high resolution): one look at a time, a frame apart, yours first.
+const jobs = []; let working = false;
+function queueCompose(fn, first) {
+  if (first) jobs.unshift(fn); else jobs.push(fn);
+  if (working) return; working = true;
+  const step = () => { const f = jobs.shift(); if (!f) { working = false; return; } try { f(); } catch (err) { console.warn('hero look', err.message); } setTimeout(step, 12); };
+  step();
+}
+/** Settings > High-resolution heroes: smooth painted heroes, armor and helmets (off: the pixel art). */
+export const hiResOn = () => G.settings.hiResHero !== false;
 /** What a hero shows (locked appearances over worn gear). */
 export const shownOf = (hero) => (hero.data ? shownEquip(hero.data) : hero.equip);
 /** Upload a look's effect mask (raw values, so not through a canvas) and cut it into one region per piece. */
@@ -110,22 +120,25 @@ export function heroSprite(hero) {
   const cls = hero.cls, big = hero.isPlayer;
   const designs = designsFor(cls);
   const shown = shownOf(hero), look = lookOf(cls, shown, designs.helms.length || Object.keys(designs.armor).length ? designs : null);
-  const key = (big ? 'B' : '') + lookKey(cls, look);
+  const hi = hiResOn(), fine = hi && G.settings.quality >= 1, pre = (big ? 'B' : '') + (fine ? 'H' : hi ? 'h' : ''), key = pre + lookKey(cls, look);
   if (hero.sprite && hero.sprite.ready && (hero.sprite.key === key || hero.sprite.final === key)) { hero.sprite.used = G.frame; return hero.sprite; }
   let e = looks.get(key);
   if (!e) {
-    e = { key, r: null, hd: big ? 4 : HD, ready: false, used: G.frame, w: 128, h: 192, ax: 64, ay: FEET, k: 1, hero: true };
+    e = { key, r: null, hd: big ? HD4 : fine ? 3 : HD, ready: false, used: G.frame, w: 128, h: 192, ax: 64, ay: FEET, k: 1, hero: true };
     looks.set(key, e);
     // always fetch the helmet set when a helm is worn: its designs are not known until it has loaded
-    loadLook(cls, { ...look, helm: look.helm || (shown && shown.head ? [1, 0] : null) }).then(() => {
+    loadLook(cls, { ...look, helm: look.helm || (shown && shown.head ? [1, 0] : null) }).then(async () => {
       // the class art may only now be known: resolve designs again and compose
-      const l2 = lookOf(cls, shown, designsFor(cls)), c = composeHero(cls, l2, e.hd);
-      if (!c) return;
-      pool = pool || new SlotPool(G.rd.atlas, 128 * HD, 192 * HD, 21); bigPool = bigPool || new SlotPool(G.rd.atlas, 512, 768, 3);
-      const slot = (big ? bigPool : pool).take(); if (!slot) return;
+      const l2 = lookOf(cls, shown, designsFor(cls)), art = hi ? await loadHiRes(cls, l2) : null;
+      queueCompose(() => {
+      const c = composeHero(cls, l2, e.hd, art); if (!c) return;
+      pool = pool || new SlotPool(G.rd.atlas, 128 * HD, 192 * HD, 21); bigPool = bigPool || new SlotPool(G.rd.atlas, 512, 768, 3); midPool = midPool || new SlotPool(G.rd.atlas, 384, 576, 15);
+      const from = e.hd === HD4 ? bigPool : e.hd === 3 ? midPool : pool, slot = from.take(); if (!slot) return;
+      slot.smooth = !!art;      // (renderer.js: smooth art is filtered, pixel art kept crisp)
       G.rd.atlas.update(slot, c.canvas);
       { const f = feetOfCell(c.canvas, 0, 0, c.canvas.width, c.canvas.height, 1 / e.hd); if (f) e.ay = f.ay / e.hd; }      // (soles measured on the composed image)
-      e.r = slot; e.pool = big ? bigPool : pool; e.tip = c.tip; e.hand = c.hand; e.spots = c.spots; if (c.mask) uploadMask(e, c.mask); e.ready = true; e.key2 = lookKey(cls, l2); e.final = (big ? 'B' : '') + e.key2;
+      e.r = slot; e.pool = from; e.tip = c.tip; e.hand = c.hand; e.spots = c.spots; if (c.mask) uploadMask(e, c.mask); e.ready = true; e.key2 = lookKey(cls, l2); e.final = pre + e.key2;
+      }, big);
     }).catch((err) => console.warn('hero look', err.message));
   }
   e.used = G.frame;

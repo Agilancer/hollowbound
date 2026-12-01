@@ -33,6 +33,7 @@ struct VOut {
   @location(2) @interpolate(flat) tint: vec4f,
   @location(3) @interpolate(flat) flash: vec4f,
   @location(4) @interpolate(flat) add: f32,
+  @location(5) @interpolate(flat) smth: f32,
 };
 @vertex fn vs(@builtin(vertex_index) vi: u32, i: Inst) -> VOut {
   var c = array<vec2f, 4>(vec2f(0, 0), vec2f(1, 0), vec2f(0, 1), vec2f(1, 1));
@@ -45,16 +46,29 @@ struct VOut {
   o.tint = i.tint;
   o.flash = i.flash;
   o.add = i.tl.w;
+  o.smth = fract(i.tl.z);      // a region marked smooth (high-res heroes) sits a quarter past its layer
   return o;
 }
 @fragment fn fs(v: VOut) -> @location(0) vec4f {
   // "sharp bilinear": crisp texels when magnified, plain bilinear when minified
   let px = v.uv * 2048.0;
   let fw = max(fwidth(px), vec2f(0.0001));
+  let gx = dpdx(px); let gy = dpdy(px);
   let seam = floor(px + 0.5);
   let sp = seam + clamp((px - seam) / fw, vec2f(-0.5), vec2f(0.5));
   if (v.add > 1.5) { return bling(px, v.layer, v.tint, v.flash, v.add); }      // a gear effect (blingshader.js)
-  var c = textureSampleLevel(tex, samp, sp / 2048.0, v.layer, 0.0);   // premultiplied
+  var c: vec4f;                                                       // premultiplied
+  if (v.smth < 0.1) { c = textureSampleLevel(tex, samp, sp / 2048.0, v.layer, 0.0); }
+  else {
+    // smooth painted art: plain bilinear, and when drawn smaller than it is, four taps over the pixel it covers
+    let k = clamp(max(fw.x, fw.y) - 1.0, 0.0, 1.0);
+    if (k <= 0.0 || v.flash.a >= 1.0) { c = textureSampleLevel(tex, samp, v.uv, v.layer, 0.0); }
+    else {
+      let a = (gx * 0.125 + gy * 0.375) * k / 2048.0; let b = (gx * 0.375 - gy * 0.125) * k / 2048.0;
+      c = (textureSampleLevel(tex, samp, v.uv + a, v.layer, 0.0) + textureSampleLevel(tex, samp, v.uv - a, v.layer, 0.0)
+        + textureSampleLevel(tex, samp, v.uv + b, v.layer, 0.0) + textureSampleLevel(tex, samp, v.uv - b, v.layer, 0.0)) * 0.25;
+    }
+  }
   let rgb = mix(c.rgb * v.tint.rgb, v.flash.rgb * c.a, v.flash.a) * v.tint.a;
   return vec4f(rgb, c.a * v.tint.a * (1.0 - v.add));
 }
@@ -280,7 +294,7 @@ export class Renderer {
     if (!r || this.count >= MAX_SPRITES) return;
     const o = this.count++ * FLOATS, f = this.data;
     f[o] = w; f[o + 1] = 0; f[o + 2] = 0; f[o + 3] = h;
-    f[o + 4] = x; f[o + 5] = y; f[o + 6] = r.layer; f[o + 7] = add || 0;
+    f[o + 4] = x; f[o + 5] = y; f[o + 6] = r.smooth ? r.layer + 0.25 : r.layer; f[o + 7] = add || 0;
     f[o + 8] = r.u0; f[o + 9] = r.v0; f[o + 10] = r.u1; f[o + 11] = r.v1;
     if (tint) { f[o + 12] = tint[0]; f[o + 13] = tint[1]; f[o + 14] = tint[2]; f[o + 15] = tint[3]; }
     else { f[o + 12] = 1; f[o + 13] = 1; f[o + 14] = 1; f[o + 15] = 1; }
@@ -296,7 +310,7 @@ export class Renderer {
     const o = this.count++ * FLOATS, f = this.data;
     f[o] = m[0] * w; f[o + 1] = m[1] * w; f[o + 2] = m[2] * h; f[o + 3] = m[3] * h;
     f[o + 4] = m[0] * lx + m[2] * ly + m[4]; f[o + 5] = m[1] * lx + m[3] * ly + m[5];
-    f[o + 6] = r.layer; f[o + 7] = add || 0;
+    f[o + 6] = r.smooth ? r.layer + 0.25 : r.layer; f[o + 7] = add || 0;
     if (flipU) { f[o + 8] = r.u1; f[o + 10] = r.u0; } else { f[o + 8] = r.u0; f[o + 10] = r.u1; }
     f[o + 9] = r.v0; f[o + 11] = r.v1;
     if (tint) { f[o + 12] = tint[0]; f[o + 13] = tint[1]; f[o + 14] = tint[2]; f[o + 15] = tint[3]; }

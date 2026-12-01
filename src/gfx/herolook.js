@@ -10,6 +10,8 @@ import { ASSETS } from '../core/paths.js';
 import { GEMS } from '../data/bling.js';
 import { CH, buildMask, brightSpots } from './blingmask.js';
 const BASE = ASSETS + 'sprites/gear/', HELD = ASSETS + 'sprites/held/';
+// Bumped with every rebuild of the gear art, so a cached gear.json never meets another atlas.
+const V = '?v=nocturne-10';
 const MARTIAL = new Set(['monk', 'rogue', 'ninja']);
 const FINISH_K = { ninja: 0.35, rogue: 0.5 };
 export const FW = 128, FH = 192, FEET = 183, HEAD_TOP = 75;
@@ -51,7 +53,7 @@ const loadHelms = (kind) => once('helm:' + kind, async () => {
   const atlas = pixels(im);
   helmSets[kind] = { meta, atlas, placements, boxes: atlasBoxes(atlas, meta) };
 });
-export const loadHeldIndex = () => once('heldindex', async () => { heldIndex = await json(HELD + 'index.json'); });
+export const loadHeldIndex = () => once('heldindex', async () => { heldIndex = await json(HELD + 'index.json' + V); });
 const loadHeldSet = (set) => once('held:' + set, async () => {
   const [meta, im] = await Promise.all([json(HELD + set + '.json'), img(HELD + set + '.webp')]);
   heldSets.set(set, { meta, img: im, data: pixels(im) });
@@ -61,7 +63,7 @@ const loadHeldSet = (set) => once('held:' + set, async () => {
 export function loadLook(cls, look) {
   const jobs = [once('cls:' + cls, async () => {
     const dir = BASE + cls + '/';
-    const [meta, armor, mask] = await Promise.all([json(dir + 'gear.json'), img(dir + 'armor.webp'), img(dir + 'armor_mask.png')]);
+    const [meta, armor, mask] = await Promise.all([json(dir + 'gear.json' + V), img(dir + 'armor.webp' + V), img(dir + 'armor_mask.png' + V)]);
     const md = pixels(mask).data, amask = new Uint8Array(md.length / 4);
     for (let i = 0; i < amask.length; i++) amask[i] = md[i * 4];
     classes.set(cls, { cls, meta, armor: pixels(armor), amask });
@@ -72,6 +74,42 @@ export function loadLook(cls, look) {
     if (set) jobs.push(loadHeldSet(set));
   }
   return Promise.all(jobs);
+}
+// ---------------------------------------------------------------- high-resolution art (Settings, G.settings.hiResHero)
+// Velscour's smooth 512x768 frames (gear/<class>/hd/NN.webp) and helmet atlases (atlas_hd.webp): the painted artwork the
+// pixel art was cut from, on the same grid at HD4 x its size, so fists, helmet fits, masks and palettes are shared.
+export const HD4 = 4;
+const armorArt = new Map(), helmArt = {};       // (a few armor frames are kept; a helmet atlas stays)
+/** The high-res images of what `look` wears: { armor, helm }, or null when any is missing (then the pixel art is drawn). */
+export async function loadHiRes(cls, look) {
+  const src = classes.get(cls); if (!src) return null;
+  const id = clamp(look.armor[0] | 0, 1, src.meta.armor.n), key = cls + '/hd/' + String(id).padStart(2, '0') + '.webp', kind = helmKind(cls);
+  let a = armorArt.get(key); if (a) armorArt.delete(key); else a = img(BASE + key);
+  armorArt.set(key, a); a.catch(() => armorArt.delete(key));
+  if (armorArt.size > 12) armorArt.delete(armorArt.keys().next().value);
+  if (look.helm && !helmArt[kind]) (helmArt[kind] = img(BASE + (kind === 'martial' ? 'helmets_martial/' : 'helmets/') + 'atlas_hd.webp')).catch(() => { helmArt[kind] = null; });
+  try { const [armor, helm] = await Promise.all([a, look.helm ? helmArt[kind] : null]); return { armor, helm }; } catch (e) { console.warn('high-res hero art', e.message); return null; }
+}
+/** A high-res armor frame in palette `pi`, drawn at hd x the hero frame; the skin mask is the pixel art's, smoothed up to it. */
+function hiResBody(im, src, id, pi, hd) {
+  const { meta, armor, amask } = src, [fw, fh] = meta.frame, w = fw * hd, h = fh * hd, pal = PALETTES[pi] || PALETTES[0];
+  const c = mk(w, h), x = c.getContext('2d', { willReadFrequently: true });
+  x.imageSmoothingEnabled = true; x.imageSmoothingQuality = 'high'; x.drawImage(im, 0, 0, w, h);
+  if (!pal.k) return c;
+  const px = x.getImageData(0, 0, w, h), d = px.data, L = luts(pi), k = pal.k * (FINISH_K[src.cls] ?? 1);
+  id = clamp(id | 0, 1, meta.armor.n);
+  const ox = ((id - 1) % meta.cols) * fw, oy = Math.floor((id - 1) / meta.cols) * fh, aw = armor.width;
+  const m = (u, v) => amask[(oy + clamp(v, 0, fh - 1)) * aw + ox + clamp(u, 0, fw - 1)] / 255;
+  for (let y = 0; y < h; y++) {
+    const v = (y + 0.5) / hd - 0.5, v0 = Math.floor(v), fv = v - v0;
+    for (let i = 0; i < w; i++) {
+      const o = (y * w + i) * 4; if (!d[o + 3]) continue;
+      const u = (i + 0.5) / hd - 0.5, u0 = Math.floor(u), fu = u - u0;
+      const skin = (m(u0, v0) * (1 - fu) + m(u0 + 1, v0) * fu) * (1 - fv) + (m(u0, v0 + 1) * (1 - fu) + m(u0 + 1, v0 + 1) * fu) * fv;
+      if (skin < 0.99) recolorPx(d, o, L, k * (1 - skin));
+    }
+  }
+  x.putImageData(px, 0, 0); return c;
 }
 export const gearMeta = (cls) => classes.get(cls)?.meta || null;
 export const helmMeta = (cls) => helmSets[helmKind(cls)]?.meta || null;
@@ -150,15 +188,20 @@ function armorPixels(src, id, pi) {
   }
   return out;
 }
-function helmetPixels(cls, id, pi) {
+function helmetPixels(cls, id, pi, art = null) {
   const data = helmSets[helmKind(cls)], [cw, ch] = data.meta.frame;
   const hc = data.meta.classes.includes(cls) ? cls : 'barbarian', col = data.meta.classes.indexOf(hc);
   const sx = col * cw, sy = (id - 1) * ch, aw = data.atlas.width;
   const out = new Uint8ClampedArray(cw * ch * 4), pal = PALETTES[pi] || PALETTES[0], L = pal.k ? luts(pi) : null;
+  let D = data.atlas.data, W = aw, x0 = sx, y0 = sy;
+  if (art) {       // the same cell of the high-res atlas
+    const t = mk(cw, ch).getContext('2d', { willReadFrequently: true });
+    t.drawImage(art, sx, sy, cw, ch, 0, 0, cw, ch); D = t.getImageData(0, 0, cw, ch).data; W = cw; x0 = y0 = 0;
+  }
   for (let y = 0; y < ch; y++) for (let x = 0; x < cw; x++) {
-    const si = (sy + y) * aw + sx + x, o = (y * cw + x) * 4;
-    if (!data.atlas.data[si * 4 + 3]) continue;
-    out[o] = data.atlas.data[si * 4]; out[o + 1] = data.atlas.data[si * 4 + 1]; out[o + 2] = data.atlas.data[si * 4 + 2]; out[o + 3] = data.atlas.data[si * 4 + 3];
+    const si = (y0 + y) * W + x0 + x, o = (y * cw + x) * 4;
+    if (!D[si * 4 + 3]) continue;
+    out[o] = D[si * 4]; out[o + 1] = D[si * 4 + 1]; out[o + 2] = D[si * 4 + 2]; out[o + 3] = D[si * 4 + 3];
     if (L) recolorPx(out, o, L, pal.k * (FINISH_K[cls] ?? 1));
   }
   return { px: out, box: data.boxes[(id - 1) * data.meta.cols + col] || [0, 0, cw, ch], hc };
@@ -195,14 +238,39 @@ function heldSprite(S, d, finish, element) {
   }
   return toCanvas(out, w, h);
 }
+/** Held gear has no high-res art: its pixel sprite enlarged for a smooth figure. Edges are traced (Scale2x, with a
+ *  tolerance, as the bakes are shaded), the rest is smoothed, and the outline drawn firm again. */
+function smoothHeld(spr, hd) {
+  const w = spr.width, h = spr.height, s = new Int32Array(spr.getContext('2d').getImageData(0, 0, w, h).data.buffer), o = new Int32Array(w * h * 4), W = w * 2;
+  const near = (a, b) => a === b || (((a >>> 24) > 127) === ((b >>> 24) > 127) && ((a >>> 24) < 128 || Math.abs((a & 255) - (b & 255)) + Math.abs((a >> 8 & 255) - (b >> 8 & 255)) + Math.abs((a >> 16 & 255) - (b >> 16 & 255)) < 48));
+  const at = (x, y) => (x < 0 || y < 0 || x >= w || y >= h ? 0 : s[y * w + x]);
+  for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
+    const p = at(x, y), a = at(x, y - 1), b = at(x + 1, y), c = at(x - 1, y), d = at(x, y + 1), i = y * 2 * W + x * 2, cut = !near(b, c) && !near(a, d);
+    o[i] = cut && near(c, a) ? a : p; o[i + 1] = cut && near(a, b) ? b : p; o[i + W] = cut && near(d, c) ? c : p; o[i + W + 1] = cut && near(b, d) ? d : p;
+  }
+  // (room round the edge, so the filter does not clip it)
+  const t = mk(W + 4, h * 2 + 4); t.getContext('2d').putImageData(new ImageData(new Uint8ClampedArray(o.buffer), W, h * 2), 2, 2);
+  const c = mk((w + 2) * hd, (h + 2) * hd), x = c.getContext('2d', { willReadFrequently: true }); x.imageSmoothingEnabled = true; x.imageSmoothingQuality = 'high';
+  x.filter = `blur(${hd * 0.55}px)`; x.drawImage(t, 0, 0, c.width, c.height);      // the silhouette from a blur (it rounds the steps off), the colours over it
+  x.filter = 'none'; x.globalCompositeOperation = 'source-atop'; x.drawImage(t, 0, 0, c.width, c.height);
+  const im = x.getImageData(0, 0, c.width, c.height), px = im.data;
+  for (let i = 3; i < px.length; i += 4) if (px[i]) px[i] = ss(0.28, 0.58, px[i] / 255) * 255;
+  x.putImageData(im, 0, 0); return c;
+}
 /** A held design's bag icon (48x48 canvas), recolour-free. */
 export function heldIconRect(set, idx) { const S = heldSets.get(set); const d = S?.meta.designs[idx]; return d ? { img: S.img, rect: d.icon } : null; }
 
 // ---------------------------------------------------------------- gems and the effects' mask
 /** A set stone, on the heroes' pixel grid: dark setting, the gem's colour, one lit facet. */
-function setGem(x, hd, gx, gy, code) {
+function setGem(x, hd, gx, gy, code, smooth) {
   const g = GEMS[code.slice(0, -1)], t = +code.slice(-1); if (!g) return; gx = Math.floor(gx); gy = Math.floor(gy);
   const css = (c, k) => `rgb(${c.map(v => Math.round(clamp(v * k, 0, 1) * 255)).join(',')})`, px = (a, b, col, w = 1, h = 1) => { x.fillStyle = col; x.fillRect((gx + a) * hd, (gy + b) * hd, w * hd, h * hd); };
+  if (smooth) {      // a cut stone in its setting, for the high-res figure: the same size, drawn as a shape
+    const poly = (r, col, pts) => { x.fillStyle = col; x.beginPath(); for (const [a, b] of pts) x.lineTo((gx + 0.5 + a * r) * hd, (gy + 0.5 + b * r) * hd); x.closePath(); x.fill(); }, r = t >= 3 ? 1.9 : 1.6;
+    poly(r + 0.75, '#140c10', [[0, -1], [0.8, 0], [0, 1], [-0.8, 0]]); poly(r, css(g.c1, 0.75), [[0, -1], [0.8, 0], [0, 1], [-0.8, 0]]);
+    poly(r, css(g.c1, 1.15), [[0, -1], [0.8, 0], [0, 0.1], [-0.8, 0]]); poly(r * 0.62, css(g.c2, 1), [[0, -1], [0, 0], [-0.8, 0]]); if (t >= 2) poly(r * 0.3, '#ffffff', [[-0.5, -1.6], [0.3, -0.9], [-0.5, -0.2], [-1.2, -0.9]]);
+    return;
+  }
   px(-1, -2, '#140c10', 3, 5); px(-2, -1, '#140c10', 5, 3);
   if (t >= 3) px(-1, -1, css(g.c1, 0.75), 3, 3); else { px(0, -1, css(g.c1, 0.8), 1, 3); px(-1, 0, css(g.c1, 0.8), 3, 1); }
   px(0, 0, css(g.c1, 1.15)); px(0, -1, css(g.c2, 1)); px(-1, 0, css(g.c2, 0.9)); if (t >= 2) px(-1, -1, '#ffffff');
@@ -254,9 +322,10 @@ const CAST_FROM_TIP = new Set(['firestaves', 'totemstaves', 'crooks', 'bonewands
  * Compose a hero. look = { armor:[design,finish], helm:[design,finish]|null,
  *   weapon:{base,rarity,idx,finish,element}|null, offhand:{...}|null }.
  * Returns { canvas, hd, tip:[x,y]|null (a casting / shooting weapon's tip, art px), hand:[x,y] (the weapon's fist) } — canvas is FW*hd x FH*hd.
+ * `art` (loadHiRes) draws the high-res art, smooth; without it the pixel art, enlarged as it is.
  * Everything must have been loaded with loadLook first.
  */
-export function composeHero(cls, look, hd = 2) {
+export function composeHero(cls, look, hd = 2, art = null) {
   const src = classes.get(cls); if (!src) return null;
   const { meta } = src, [fw, fh] = meta.frame;
   const a = look.armor || [1, 0];
@@ -275,13 +344,14 @@ export function composeHero(cls, look, hd = 2) {
       spr: heldSprite(S, d, it.finish | 0, it.element || d.element), slot });
   }
   x.imageSmoothingEnabled = false;
-  const drawPiece = (p) => x.drawImage(p.spr, p.x * hd, p.y * hd, p.spr.width * hd, p.spr.height * hd);
+  if (art) for (const p of pcs) p.big = smoothHeld(p.spr, hd);
+  const drawPiece = (p) => (p.big ? x.drawImage(p.big, (p.x - 1) * hd, (p.y - 1) * hd) : x.drawImage(p.spr, p.x * hd, p.y * hd, p.spr.width * hd, p.spr.height * hd));
   for (const p of pcs) if (p.behind) drawPiece(p);
-  x.drawImage(body, 0, 0, fw * hd, fh * hd);
+  x.drawImage(art ? hiResBody(art.armor, src, a[0], a[1] | 0, hd) : body, 0, 0, fw * hd, fh * hd);
   let helmDraw = null;
   if (look.helm && helmSets[helmKind(cls)]) {
     const H = helmSets[helmKind(cls)], id = clamp(look.helm[0] | 0, 1, H.meta.designs.length);
-    const { px, box, hc } = helmetPixels(cls, id, look.helm[1] | 0);
+    const { px, box, hc } = helmetPixels(cls, id, look.helm[1] | 0, art && art.helm);
     const f = resolveHelmetFit(H.meta, H.placements, hc, id, meta.headTop ?? 75);
     const [x0, y0, x1, y1] = box, cx = (x0 + x1) / 2, cy = (y0 + y1) / 2;
     const [hdx, hdy] = meta.armor?.head?.[a[0] - 1] || [0, 0];
@@ -292,10 +362,10 @@ export function composeHero(cls, look, hd = 2) {
   }
   for (const p of pcs) {           // contact shadow, darkening only the hero under the piece
     const sh = p.shadow; if (!sh || p.behind) continue;
-    const t = mk(p.spr.width, p.spr.height), tx = t.getContext('2d');
-    tx.drawImage(p.spr, 0, 0); tx.globalCompositeOperation = 'source-in'; tx.fillStyle = '#0c0806'; tx.fillRect(0, 0, t.width, t.height);
+    const from = p.big || p.spr, t = mk(from.width, from.height), tx = t.getContext('2d');
+    tx.drawImage(from, 0, 0); tx.globalCompositeOperation = 'source-in'; tx.fillStyle = '#0c0806'; tx.fillRect(0, 0, t.width, t.height);
     x.globalAlpha = sh[2]; x.globalCompositeOperation = 'source-atop';
-    x.drawImage(t, (p.x + sh[0]) * hd, (p.y + sh[1]) * hd, t.width * hd, t.height * hd);
+    if (p.big) x.drawImage(t, (p.x - 1 + sh[0]) * hd, (p.y - 1 + sh[1]) * hd); else x.drawImage(t, (p.x + sh[0]) * hd, (p.y + sh[1]) * hd, t.width * hd, t.height * hd);
     x.globalAlpha = 1; x.globalCompositeOperation = 'source-over';
   }
   for (const p of pcs) if (!p.behind) drawPiece(p);
@@ -306,10 +376,10 @@ export function composeHero(cls, look, hd = 2) {
   // the effects' mask and spots (gfx/bling.js), and the stones set into the art
   let mask = null, spots = null;
   const fz = F || { R: [48, 133], L: [88, 133] }, feetY = meta.feet || FEET;
-  { const one = mk(FW, FH), ox = one.getContext('2d', { willReadFrequently: true }); ox.imageSmoothingEnabled = false; ox.drawImage(c, 0, 0, FW, FH);
+  { const one = mk(FW, FH), ox = one.getContext('2d', { willReadFrequently: true }); ox.imageSmoothingEnabled = !!art; ox.imageSmoothingQuality = 'high'; ox.drawImage(c, 0, 0, FW, FH);
     const label = labelsOf(cls, a[0], body, helmDraw, pcs, src); mask = buildMask(label, ox.getImageData(0, 0, FW, FH).data, fz, feetY);
     spots = spotsOf(mask, pcs, fz, feetY, !!helmDraw);
-    const setAll = (code, at) => { if (code && at) code.split(',').forEach((g, i) => { if (at[i]) setGem(x, hd, at[i][0], at[i][1], g); }); };
+    const setAll = (code, at) => { if (code && at) code.split(',').forEach((g, i) => { if (at[i]) setGem(x, hd, at[i][0], at[i][1], g, !!art); }); };
     if (look.gems) { setAll(look.gems.body, spots.body.sock); if (helmDraw) setAll(look.gems.helm, spots.head.sock); }
     for (const p of pcs) if (look[p.slot] && look[p.slot].gems) setAll(look[p.slot].gems, spots[p.slot].sock); }
   return { canvas: c, hd, tip, hand: w ? w.f : F ? F.R : [48, 133], mask, spots };
@@ -318,5 +388,5 @@ export function composeHero(cls, look, hd = 2) {
 /** Design choices available to a class: armor bands by rarity name and helmet ids by rarity. */
 export function designsFor(cls) {
   const m = gearMeta(cls), h = helmMeta(cls);
-  return { armor: m?.armor.bands || {}, helms: h ? h.designs.map(d => ({ id: d.id, rarity: d.rarity })) : [] };
+  return { n: m?.armor.n || 0, armor: m?.armor.bands || {}, helms: h ? h.designs.map(d => ({ id: d.id, rarity: d.rarity })) : [] };
 }

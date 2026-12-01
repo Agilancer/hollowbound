@@ -1,5 +1,5 @@
 // Items: rolled gear (Velscour's rarities, bases and looks), potions, and bag handling.
-// A gear item's `look` is [design seed, finish, fx, 2]: the hero compositor turns it into
+// A gear item's `look` is [design seed, finish, fx, generation (3: rolled since the Magitek armors, 2: before)]: the hero compositor turns it into
 // one of the class's armor/helmet designs or one of the 50 held designs of its rarity.
 import { RARITY } from '../data/items.js';
 import { PALETTES, GEAR_FX, FX_CHANCE } from '../data/gear.js';
@@ -78,7 +78,7 @@ export function makeGear(opts) {
   const name = rarity === 0 ? bn : rarity === 1 ? `${pick(PREFIX)} ${bn}` : `${pick(PREFIX)} ${bn} ${pick(SUFFIX)}`;
   const visual = slot === 'weapon' || slot === 'offhand' || slot === 'head' || slot === 'body';
   const it = { id: nextId++, type: 'gear', slot, base, cls: slot === 'weapon' || slot === 'offhand' ? cls : null, name, rarity, ilvl, stats,
-    look: visual ? [ri(0, 999), finishFor(rarity, slot === 'head'), slot === 'body' ? bodyFx(rarity) : -1, 2] : null, value: Math.round((8 + ilvl * 4) * (1 + rarity * 1.4)) };
+    look: visual ? [ri(0, 999), finishFor(rarity, slot === 'head'), slot === 'body' ? bodyFx(rarity) : -1, 3] : null, value: Math.round((8 + ilvl * 4) * (1 + rarity * 1.4)) };
   it.sock = new Array(socketsOf(it)).fill(null);
   if (rarity >= 2 && Math.random() < 0.2) it.sock[0] = { g: pick(GEM_IDS), t: Math.min(2, Math.floor(ilvl / 18)) };
   return it;
@@ -127,7 +127,9 @@ export function lookOf(cls, equip, designs) {
   const body = equip.body, head = equip.head, RN = ['common', 'uncommon', 'rare', 'epic', 'legendary', 'mythic'];
   const look = { armor: [1, 0], helm: null, weapon: null, offhand: null };
   if (designs) {
-    const band = body ? (designs.armor[RN[Math.min(5, body.rarity)]] || designs.armor.common || [1]) : (designs.armor.common || [1]);
+    let band = body ? (designs.armor[RN[Math.min(5, body.rarity)]] || designs.armor.common || [1]) : (designs.armor.common || [1]);
+    // armor rolled before Magitek (27-34) keeps the look it has always had
+    if (body && !((body.look[3] | 0) >= 3) && designs.n === 34) band = band.filter(i => i < 27);
     look.armor = body ? [band[body.look[0] % band.length], body.look[1]] : [band[0], 0];
     if (head && designs.helms.length) {
       const top = Math.max(...designs.helms.map(d => d.rarity)), r = Math.min(head.rarity, top);
