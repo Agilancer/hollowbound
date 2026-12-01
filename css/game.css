@@ -851,3 +851,8 @@ body.bossfight:not(.touch) #menu{opacity:0;transition:opacity .25s}body.bossfigh
 .fg-rad .bt{color:#fff;text-shadow:0 0 2px #000,0 1px 2px #000,0 0 4px #000}
 @media (max-width:760px){.fg-l{min-width:0}.forge{grid-template-columns:minmax(0,1fr);gap:8px}.fg-list{display:flex;overflow-x:auto;overflow-y:hidden;flex:none;max-height:none;gap:4px;padding-bottom:4px}.fg-it{width:auto!important;flex:none}.fg-it>span{display:none}.fg-r .tabs{flex-wrap:nowrap}.fg-r .tab{padding:6px 8px!important;font-size:12px;flex:1}.fg-head{margin-bottom:4px}.fg-socks{flex-wrap:wrap;justify-content:space-around}.fg-sock{width:80px}
 .inv-l{grid-template-columns:228px minmax(0,1fr);gap:8px}.doll{padding:10px 2px;gap:8px 2px}.forge-b .btn,.forge-b button{width:100%}}
+/* the title's hero select: the hero in their gear (gfx/sprites.js heroPicture), and the class beside the name */
+.cs-card.hc img.hero-look{bottom:24%;height:70%;max-width:94%;object-fit:contain;image-rendering:auto}
+.cs-art.hero-look{max-height:340px}
+.cs-info h3 .hc-cls{display:block;margin-top:2px;font:600 .55em var(--head);letter-spacing:.06em;text-transform:uppercase;color:var(--parch);opacity:.85}
+.hero-look.px{image-rendering:pixelated}

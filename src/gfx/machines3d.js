@@ -63,7 +63,7 @@ export function drawTurretActor(rd, a, light) {
   O.hide = key === 'rocketturret' && !firing ? HIDE_ROCKET : key === 'cryoturret' && !firing ? HIDE_CRYO : null;
   if (G.settings.outlines && !a.dead) { const L = outlineOf(a); RINK[0] = L.ink[0]; RINK[1] = L.ink[1]; RINK[2] = L.ink[2]; O.ring = RINK; O.rim = L.rim; O.rimA = L.rimA; }
   if (a.flash > 0) { const c = a.flashCol; FLASH[0] = c ? c[0] : 1; FLASH[1] = c ? c[1] : 1; FLASH[2] = c ? c[2] : 1; FLASH[3] = Math.min(c ? 0.5 : 0.8, a.flash * (c ? 1.1 : 1.9)); O.flash = FLASH; }
-  const y = b.y - drop - 3 * sc;
+  const y = b.y + (b.sy || 0) - drop - 3 * sc;
   if (land < 1 && land > 0.6) { const r = 34 * sc; rd.quad(SHAPES.glow, b.x - r, b.y - r * 0.4, r * 2, r * 0.8, [0.75, 0.63, 0.5, (1 - land) * 1.6 * (a.alpha ?? 1)], null, 1); }      // dust where it lands
   S.ok = drawBeast(rd, key, b.x, y, O);
   if (!S.ok) return false;

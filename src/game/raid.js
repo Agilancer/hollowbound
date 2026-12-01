@@ -32,6 +32,7 @@ import { mobDef, BEST } from './bestiary.js';
 import { mobSprite } from '../gfx/sprites.js';
 import { MAPS } from '../data/world.js';
 import { FAR_SCRIPTS } from './raid_far.js';
+import { ACT_SCRIPTS, actScript } from './raid_act.js';
 import { fxFoe, fxRaid } from '../gfx/spellfx/spellfx.js';
 // looks: gfx/spellfx/foe.js draws the mechanics when the spell effects are on; the plain pictures below when they are off
 const foeFx = (kind, m, o) => { if (!fxFoe(kind, m, o)) flashFx(o); };
@@ -415,7 +416,7 @@ const live = new Set();
 const tierOf = () => (G.map && G.map.instance ? (G.map.instance.raid ? 'raid' : 'dungeon') : 'field');
 export function encounterFor(m) {
   if (m.raid) return m.raid;
-  const sc = SCRIPTS[m.def && m.def.id] || fieldScript(m);
+  const sc = SCRIPTS[m.def && m.def.id] || ACT_SCRIPTS[m.def && m.def.id] || actScript(m) || fieldScript(m);
   return (m.raid = new Encounter(m, sc, tierOf()));
 }
 let liveF = -1;
@@ -492,6 +493,8 @@ class Encounter {
       sfxAt('boss_roar', m, 0.9); G.cam.shake = Math.max(G.cam.shake, 9); m.inv = 1.2;
       flashFx({ shape: 'ring', follow: m, ox: 0, oy: 0, w: m.w + 80, h: m.h, col: elemRgb(this.S.el), dur: 0.8, grow: 3 });
       if (this.cast && !this.cast.kick) this.cast = null;
+      // a boss of several forms (Lord Velscour) becomes the next: its art and its name, at the size it stood
+      const nx = this.S.morph && this.S.morph[i], d = nx && mobDef(nx); if (d) { const k = m.h / (m.def.hw || m.h); m.def = d; m.name = d.name; m.sprite = mobSprite(d, 'map'); m.h = d.hw * k; m.w = Math.max(34, Math.min(d.ww * k * 0.62, m.h * 1.5)); emit('bossSpawn', { name: d.name }); }
     }
   }
   expose(t, why) { this.exposed = Math.max(this.exposed, t); this.boss.takeMul = 1.5; this.boss.aura = [1, 0.85, 0.3]; this.say(why || 'EXPOSED', `${this.S.title} takes +50% damage for ${t} s: burn now!`, 'quest'); sfxAt('gate', this.boss, 0.8); }

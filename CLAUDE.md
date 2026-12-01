@@ -19,11 +19,15 @@ PORT=8240 node tools/check_bling.mjs OUT [sheets]  # gear rules (15 slots, socke
 PORT=8240 node tools/check_levels.mjs [levels] [s] # heroes past the last road on auto-play: kills, deaths, pace (the Breach)
 PORT=8200 node tools/check_hires.mjs OUT [classes|all] [noshots|shots]  # high-res heroes: every armor and helmet lines up with the pixel art; line-ups in both arts
 node tools/heldhd/bake.mjs /path/to/velscour [sets]   # held gear at 4x for the high-res heroes (about 2 min for all; a fresh checkout of Velscour's tools/, src/, materials)
+python3 tools/icon/make_icon.py         # app icon, favicons and the link-preview card (assets/ui/icon*.png, favicon.ico, og.jpg) from the title logo
 python3 tools/extract_newgfx.py          # cut assets/newgfx sheets into assets/env/new (sprites.json, tiles.json); needs numpy, scipy, Pillow
 python3 tools/themes_new/gen.py          # spec.py + base.json -> assets/env/px/*.webp + src/data/themes.js (~2 min; needs numpy, Pillow)
 python3 tools/themes_new/lineup.py OUT [themes]   # every prop/ledge/ladder of a theme at its in-game height beside a 100-unit hero bar
 py -3.12 tools/kits/import.py SRC; contact.py OUT; rails.py OUT   # cut the platform packs into kits, check sheets, walk lines (tools/kits/README.md)
 node tools/shots/shoot.mjs OUT map1,map2 [0.2,0.7] [w] [h] ['&ui']   # headless map screenshots (hero placed at those fractions of the width)
+node tools/gen_acts.mjs [ids.json]        # Acts II and III (61-100) from the plan in the tool + assets/bestiary.json -> src/data/world_act.js; prints the census (homeless must be 0)
+python3 tools/kits/walk.py OUT           # walk lines of the kits' uneven pieces (sags, stairs, ramps, lifts, nets) -> src/data/kitwalk.js + a check sheet; after a kit re-bake
+python3 tools/themes_new/matsheet.py OUT [nums]   # check sheets of the 071-090 materials and 041-070 topper kits with the ids spec.py uses
 node tools/gen_bestiary.mjs /path/to/velscour   # rebuild assets/bestiary.json from Velscour's data modules (and the knights' sizes, temperaments and kits: KNIGHT_* in the tool)
 node tools/shots/beasts.mjs OUT [looks=all] [zoom=2]   # contact sheets of the 3D beasts: every clip, both facings, beside a hero; lineup, wings, meshes
 cd tools/weapons3d && npm i --no-save three@0.170.0 && node bake.mjs /path/to/velscour   # re-bake the 3D weapons (texavg.py first if textures changed)
@@ -79,6 +83,12 @@ draws to a texture and reads it back onto a 2D canvas (`src/gpu/renderer.js`); l
   `src/gfx/totem3d.js` the Totem Master's great totem (Velscour's mesh built in code per face order, top face first; wings are two hinged nodes, it rises by being
   drawn sunk with `floor`), drawn by his signature in sigs.js. `src/gfx/runeblade3d.js` the Death Knight's five Runeblade skins built at load time from Velscour's
   painted views (`assets/fx/runeblade/`), worn by his Rune Weapon summons (`runeweapon`; skin by his level / 10, palette every 50). `chakram` is a mesh in meshes3d.js.
+- `src/gfx/doll.js` Settings > Paper dolls (`G.settings.paperDoll`, ON by default; `dollOn()`): painted figures (heroes, monsters, NPCs, sprite pets)
+  are cards that swing about their upright axis when they turn (`dollTurn`: a spring on the angle, kept in `a._an`; the x scale is its cosine, the
+  skew `PITCH` of a card seen from above its sine), all inside the one affine of `drawActor`, so outlines, afterimages and gear effects follow.
+  `draw.js` poses: `lean` is a shear (feet planted, head goes), `rot` turns about the feet; `f` = facing, `art` = the way the picture was painted (`faceL`).
+  Stairs: `Body.stepTo` puts the feet on the next tread at once and keeps the difference in `body.sy`, eased out at the flight's slope (`tickStep`);
+  everything DRAWN uses `y + sy` (actors, shadows, tags, 3D summons, the pet's trail). Of a step up and a step down equally near, `nl` / `nr` take the one up.
 - `src/gfx/geolines.js` Settings > Platform and wall lines (`G.settings.geoLines`, off by default): the collision geometry over the art
   (orange footholds / walls / map ends, blue ropes and ladders, purple portals).
 - `src/gfx/lancerbanner.js` the Lancer's war banner (Velscour's cloth: verlet grid in Velscour px, K = 100/60 units each), rasterised on
@@ -126,7 +136,7 @@ draws to a texture and reads it back onto a 2D canvas (`src/gpu/renderer.js`); l
   gem), then radiance (rings, orbs, crown) from the whole outfit. They are overlays: the recoloured gear art itself is untouched. A layer covers
   as well as adds, and a figure has a light budget (`specOf`), so a veteran in full finery never burns out to white: keep it so, check the
   `classes` sheet. Settings > Gear effects: Full / Subtle / Off (`settings.bling`).
-- Levels go to 500 for everyone. The maps end at 60 (the Far Road): past 62 the Director hunts the Eternal Breach (mobs at the hero's level; `mobLife` grows
+- Levels go to 500 for everyone. The maps end at 100 (the Throne Above): past 102 the Director hunts the Eternal Breach (mobs at the hero's level; `mobLife` grows
   with the gear past 60). The roster is 170 locals and 80 veterans (41-500); veterans level-sync to the player + 5 in a party.
 - The Hulking Castle Knights (Velscour's `knightsroster.js`; bestiary group `hulking_knights`, ids `phx_hk_WW_NN_*`): 50 knights in
   five liveried wings (WW 01-05) and 50 boss knights in five castles (06-10). `tools/gen_bestiary.mjs` gives each one its size (a knight
@@ -153,6 +163,25 @@ draws to a texture and reads it back onto a 2D canvas (`src/gpu/renderer.js`); l
   in tiers on a hall's high walls), `bays` (spacing of the tall back-wall pieces), `water` (standing water, `drawWater`), particles `storm`. Map fields:
   `theme` (overrides the area's), `stage` (props set by hand, see `thr_boss`), `open` (an arena without its centre block). In `kits.js`, GROWN / SHELVED /
   FEET hold what the cutter cannot know; `known` facts about a piece go there. No prop that looks walkable (arcades with a railed top, wall walks) goes into PROPS.
+- Art-built set pieces (`src/data/kitwalk.js`, written by `tools/kits/walk.py`; `layout.js` ART pieces): a kit's sagging bridges, stairs, ramps and
+  lifts are not level, so a layout that uses one is built to the art's own measure and lays short level treads along its measured deck
+  (`Builder.walkArt`, `lift`): `ravine` (a pit cut to a rope bridge's length, two with a rock stack where there is room), `overpass` (the kit's
+  stairs up each lip to a deck over a sunken lane; the deck is as high as the art climbs), lifts as the hanging landings of a `well` tower
+  (chains to what is above), nets as every other rope (`netCanvas`). They fall back to `chasm` / `gully` / plain landings where a map's kits have
+  no such piece. `geo.arts` is what the scene draws (`p.art` footholds are not drawn or propped). One kit a map: `kits` on a map or an area
+  overrides the theme's (`kitsFor`), so a place is one carpenter's timber or one mason's stone (`KIT_OF` in world.js for the old lands).
+- Acts II and III (`src/data/world_act.js`, GENERATED by `tools/gen_acts.mjs`: edit the plan there; `npcs_act.js`, `quests_act.js`, `game/raid_act.js`):
+  the Sunscorch (61-76: Sunscorch Oasis by packet boat from Lanternless Quay, the oasis, caravan roads, salt and glass, dunes, the Red Erg, the
+  Necropolis of Kings, the Great Pyramid, the Star Vaults), then Bellmourn (77, a town in snow, by caravan and by the Hoarfrost road), the Frozen
+  Peaks, the Sky Docks and the Firmament, the Sill, City State Phobos district by district west to east (83-90; the Pennyless `ph_haven` is its
+  hidden town) and Castle Velscour's ten wings to the Throne Above (91-100). Every field map keeps the ten creatures of one bestiary sheet (nine
+  walk it, one is the elite) and `boss.rota`: the lords who hold its court in turn (map.js `spawnAt`), so the whole bestiary has a home (the tool
+  prints the census). 21 strongholds and 7 raids; `ACT_BOSSES` are their captains and bosses: the signature fights are written in `raid_act.js`
+  (`ACT_SCRIPTS`), the rest are built from the creature's element and name (`actScript`). A script's `morph: [null, id, id, id]` turns the boss into
+  another creature at each phase (Lord Velscour's four forms in each of his three battles). Their themes are `tools/themes_new/acts/*.py`
+  (26 of them, on the topper kits, strips, materials and prop sheets the older lands left unused) and base.json; towns have `facade.style`
+  (`timber` Herrington, `adobe` Sunscorch, `alpine` Bellmourn, `tenement` Phobos: scene.js `facades`). Far layers gained `dunes`, `pyramids`, `city`,
+  `peaks`, `clouds`, `palms`, `masts`, lit windows in the distance (`glow`) and a cloud bank behind every open-air skyline.
 - `src/core/loop.js` the frame loop: fixed 1/120 steps on requestAnimationFrame; a Web Worker ticker keeps stepping
   (without drawing) when the tab is hidden or minimised, and time the page spent frozen (mobile background, sleep)
   is replayed fast with sfx hushed (`G.clock.away`, HUD "Catching up" with Skip, capped at 30 min).

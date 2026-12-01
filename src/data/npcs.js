@@ -3,6 +3,7 @@
 // greet = said when you talk to them; idle = unprompted bubble barks.
 
 import { FAR_NPCS } from './npcs_far.js';
+import { ACT_NPCS } from './npcs_act.js';
 export const NPCS = {
   // ───────────────────────────── Market Square ─────────────────────────────
   tobin: { name: "Old Tobin", title: "Retired Veteran", sprite: { va: "npc_tobin" }, role: "quest",
@@ -1102,4 +1103,5 @@ export const NPCS = {
       "When this is done I'll lie down in the chapel and let somebody else stand the watch. Any volunteers? No. Thought not.",
     ] },
   ...FAR_NPCS,
+  ...ACT_NPCS,
 };

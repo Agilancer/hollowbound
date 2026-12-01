@@ -39,7 +39,7 @@ export class Actor {
   speak(text, kind = 'say', t = 4.2) { this.say = text; this.sayT = t; this.sayKind = kind; }
 
   tickBase(dt) {
-    this.animT += dt;
+    this.animT += dt; this.body.tickStep(dt);
     if (this.lunge > 0) this.lunge = Math.max(0, this.lunge - dt * 4.5);
     if (this.castT > 0) this.castT = Math.max(0, this.castT - dt * 2.6);
     if (this.hurtT > 0) this.hurtT = Math.max(0, this.hurtT - dt * 3.2);

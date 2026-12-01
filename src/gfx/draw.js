@@ -12,6 +12,7 @@ import { drawTurretActor } from './machines3d.js';
 import { drawRuneWeaponActor } from './runeblade3d.js';
 import { drawLancerBanner } from './lancerbanner.js';
 import { blingBack, blingFront } from './bling.js';
+import { dollTurn, dollCos, PITCH } from './doll.js';
 
 const M = [1, 0, 0, 1, 0, 0], TINT = [1, 1, 1, 1], FL = [1, 1, 1, 0];
 const sstep = (t) => t * t * (3 - 2 * t);
@@ -31,7 +32,7 @@ function ghosts(rd, a, r, sp) {
 }
 
 export function drawShadow(rd, a) {
-  const b = a.body; let gy = b.y;
+  const b = a.body; let gy = b.y + b.sy;
   if (!b.plat) { const p = dropTo(G.map.geo, b.x, b.y); if (!p) return; gy = p.y; }
   // a hard two-tone ellipse centred on the walk line, where it runs between the near and the far foot (gfx/light.js pixelShapes)
   const d = Math.min(1, (gy - b.y) / 260), w = Math.max(30, a.w * 1.3) * (1 - d * 0.5), h = Math.max(8, w * 0.24);
@@ -50,34 +51,59 @@ export function drawActor(rd, a, light) {
   else if (sp.people) r = peopleFrame(sp, a.dead ? 'dead' : a.emote && a.emoteT > 0 ? a.emote : 'idle');
   else if (sp.sheet) r = sheetPose(sp, a.emote && a.emoteT > 0 ? a.emote : sp.idle[Math.floor(Math.abs(t / 7 + (a.x || 0) * 0.01)) % sp.idle.length]);   // painted poses: what he's saying, else a slow idle cycle
   if (!r || r.layer < 0) return;
-  let dir = b.face < 0 ? -1 : 1; if (sp.faceL) dir = -dir;
-  let k = sp.k * (a.scale || 1), sx = 1, sy = 1, rot = 0, lift = 0, ox = 0;
-  const run = 11 * Math.min(1.5, Math.abs(b.vx) / 215 + 0.35);
-  if (b.rope) { rot = Math.sin(t * 9) * (Math.abs(b.vy) + 1 > 0 ? 0.05 : 0); sx = 0.94; const cl = Math.sin(a.y * 0.09); rot = cl * 0.07; lift = Math.abs(cl) * 2; }
-  else if (b.fly) { lift = Math.sin(t * 3) * 5; sy = 1 + Math.sin(t * 6) * 0.03; rot = clamp(b.vx / 900, -0.12, 0.12) * dir; }
-  else if (!b.plat) { const v = clamp(b.vy / 900, -1, 1); sy = 1 + Math.abs(v) * 0.09; sx = 1 - Math.abs(v) * 0.06; rot = (v < 0 ? 0.08 : -0.05) * dir * (Math.abs(b.vx) > 30 ? 1 : 0.3); }
+  // f = the way it faces (leans, lunges and recoils go by it), art = the way its picture was painted
+  const f = b.face < 0 ? -1 : 1, art = sp.faceL ? -1 : 1, hero = a.kind === 'hero', S = a._an || (a._an = { lean: 0, wd: 0 });
+  const dtA = clamp(G.time - (S.last ?? G.time), 0, 0.05), phi = dollTurn(S, f, G.time), fc = dollCos(phi), fs = Math.sin(phi);
+  // lean (a shear: the feet stay where they stand, the head goes) is in world terms, + = toward +x; rot turns the whole figure about its feet
+  let k = sp.k * (a.scale || 1), sx = 1, sy = 1, rot = 0, lift = 0, ox = 0, lean = 0;
+  const v01 = Math.min(1.5, Math.abs(b.vx) / 215), run = 11 * Math.min(1.5, v01 + 0.35), hop = a.def && a.def.hop;
+  // the body leans into its walk and straightens as it stops, a beat behind the feet
+  S.lean += ((moving && !hop ? 0.085 * Math.min(1.3, v01) * Math.sign(b.vx) : 0) - S.lean) * Math.min(1, dtA * 13);
+  S.wd += ((a.windup > 0 ? 1 : 0) - S.wd) * Math.min(1, dtA * (a.windup > 0 ? 16 : 30));
+  if (b.rope) {
+    // hand over hand: the pose goes by the height climbed, so it holds still when the climber does
+    const ph = a.y * 0.085, cl = Math.sin(ph), pull = Math.abs(cl);
+    rot = cl * 0.05 + Math.sin(t * 1.7) * 0.012; lean = cl * 0.055; lift = pull * 3.5;
+    sy = 0.985 + pull * 0.05; sx = 0.955 - pull * 0.02;
+  }
+  else if (b.fly) { lift = Math.sin(t * 3) * 5; sy = 1 + Math.sin(t * 6) * 0.03; sx = 1 - Math.sin(t * 6) * 0.015; rot = clamp(b.vx / 900, -0.1, 0.1); lean = clamp(b.vx / 1400, -0.07, 0.07); }
+  else if (!b.plat) {
+    // a jump: long and thin on the way up, gathered at the top, long again coming down with the legs leading
+    const v = clamp(b.vy / 900, -1, 1), av = Math.abs(v), top = 1 - av, hm = clamp(b.vx / 260, -1, 1);
+    sy = 1 + av * 0.115 - top * 0.04; sx = 1 - av * 0.075 + top * 0.035;
+    rot = (v < 0 ? 0.075 : -0.05) * hm; lean = (v < 0 ? 0.1 : -0.075) * hm * (0.35 + 0.65 * av);
+  }
   else if (moving) {
-    if (a.def && a.def.hop) { const h = Math.abs(Math.sin(t * 7)); lift = h * 10; sy = 1 + (h - 0.5) * 0.24; sx = 1 - (h - 0.5) * 0.18; }
-    else { lift = Math.abs(Math.sin(t * run)) * (a.kind === 'hero' ? 4.6 : 3); const s = Math.sin(t * run * 2) * 0.045; sy = 1 + s; sx = 1 - 0.6 * s; rot = Math.sin(t * run) * 0.05 * dir + 0.06 * dir; }
-  } else { const br = Math.sin(t * 2.1); sy = 1 + 0.014 * br; sx = 1 - 0.007 * br; }
+    if (hop) { const h = Math.abs(Math.sin(t * 7)); lift = h * 10; sy = 1 + (h - 0.5) * 0.24; sx = 1 - (h - 0.5) * 0.18; }
+    else { const st = Math.sin(t * run * 2) * 0.045; lift = Math.abs(Math.sin(t * run)) * (hero ? 4.6 : 3); sy = 1 + st; sx = 1 - 0.6 * st; rot = Math.sin(t * run) * 0.035 * f + 0.015 * Math.sign(b.vx); }
+  } else { const br = Math.sin(t * 2.1); sy = 1 + 0.014 * br; sx = 1 - 0.007 * br; lean = Math.sin(t * 1.15) * 0.008; }
+  if (b.plat) lean += S.lean;
   if (a.squash) { sy *= 1 + a.squash; sx *= 1 - a.squash * 0.7; }
-  if (a.lunge > 0) { const L = a.lunge; ox += dir * Math.sin(Math.min(1, L) * Math.PI * 0.5) * 16; rot += dir * L * 0.2; sy *= 1 - L * 0.05; sx *= 1 + L * 0.05; }
-  if (a.castT > 0) { const c = a.castT; lift += Math.sin(c * Math.PI) * 9; rot -= dir * c * 0.11; sy *= 1 + c * 0.05; }
-  if (a.hurtT > 0) { rot -= dir * a.hurtT * 0.22; ox -= dir * a.hurtT * 7; }
-  if (a.status.stun > 0) rot += Math.sin(t * 22) * 0.06;
+  if (S.wd > 0.01 && a.kind === 'mob') { const w = S.wd; lean -= f * w * 0.11; ox -= f * w * 5; sy *= 1 + w * 0.045; sx *= 1 - w * 0.02; }      // rearing back before the blow
+  if (a.lunge > 0) {      // the blow: thrown forward from planted feet, then a small settle back past upright
+    const L = Math.min(1, a.lunge), st = Math.pow(L, 1.5) * Math.cos((1 - L) * 2.83);
+    ox += f * st * 17; lean += f * st * 0.2; rot += f * st * 0.06; sx *= 1 + st * 0.07; sy *= 1 - st * 0.06;
+  }
+  if (a.castT > 0) { const c = a.castT, up = Math.sin(c * Math.PI); lift += up * 9; lean -= f * c * 0.1; rot -= f * c * 0.04; ox -= f * c * c * 5; sy *= 1 + up * 0.06; sx *= 1 - up * 0.03; }      // the kick of a spell let go: back, up, and down again
+  if (a.hurtT > 0) { const h = a.hurtT; rot -= f * h * 0.1; lean -= f * h * 0.16; ox -= f * h * 7; sy *= 1 - h * 0.05; sx *= 1 + h * 0.04; }
+  if (a.status.stun > 0) { rot += Math.sin(t * 22) * 0.04; lean += Math.sin(t * 22 + 1) * 0.03; }
   if (a.spin) sx *= Math.cos(a.spin * 9);
-  if (a.spawnT > 0) k *= sstep(1 - a.spawnT / 0.3);
+  if (a.spawnT > 0) { const u = 1 - a.spawnT / 0.3, q = u - 1; k *= Math.max(0, 1 + 2.4 * q * q * q + 1.4 * q * q); }      // pops in a touch too big, then settles
   let alpha = a.alpha;
   if (a.dead) {
-    const u = Math.min(1, a.deadT * 2.4);
-    if (a.kind === 'hero') { rot = -dir * sstep(u) * 1.45; lift = 6 * u; alpha *= a.deadT > 4 ? Math.max(0, 1 - (a.deadT - 4)) : 1; }
-    else if (!sp.slime) { rot = -dir * sstep(u) * 1.3; sy *= 1 - u * 0.25; alpha *= Math.max(0, 1 - Math.max(0, a.deadT - 0.5) * 1.8); }
+    const u = Math.min(1, a.deadT * 2.4); lean *= 1 - u;
+    if (hero) { rot = -f * sstep(u) * 1.45; lift = 6 * u; alpha *= a.deadT > 4 ? Math.max(0, 1 - (a.deadT - 4)) : 1; }
+    else if (!sp.slime) { rot = -f * sstep(u) * 1.3; sy *= 1 - u * 0.25; alpha *= Math.max(0, 1 - Math.max(0, a.deadT - 0.5) * 1.8); }
     else alpha *= Math.max(0, 1 - Math.max(0, a.deadT - 0.4) * 2.5);
   }
-  const blink = a.inv > 0 && a.kind === 'hero' && !a.dead && a.hurtInv && Math.floor(t * 10) % 2 === 0;      // hurt: a white blink at 10 Hz, never see-through
-  const c = Math.cos(rot), s = Math.sin(rot), kx = dir * sx * k, ky = sy * k;
-  M[0] = c * kx; M[1] = s * kx; M[2] = -s * ky; M[3] = c * ky; M[4] = b.x + ox; M[5] = b.y - lift;
-  const fz = a.status.freeze > 0, dk = a.dead && a.kind === 'mob' ? 0.55 : 1;
+  if (b.plat && !a.dead) lift += fs * fs * 3;          // a card turning on its foot lifts a hair
+  lift -= b.sy;                                        // a stair step still being eased out (game/body.js)
+  const blink = a.inv > 0 && hero && !a.dead && a.hurtInv && Math.floor(t * 10) % 2 === 0;      // hurt: a white blink at 10 Hz, never see-through
+  // scale (the card's turn in its x), the skew of a card seen from above mid-turn, the lean, then the rotation
+  const c = Math.cos(rot), s = Math.sin(rot), kx = art * fc * sx * k, ky = sy * k, sk = fs * PITCH * sx * k;
+  const a11 = kx - lean * sk, a12 = -lean * ky;
+  M[0] = c * a11 - s * sk; M[1] = s * a11 + c * sk; M[2] = c * a12 - s * ky; M[3] = s * a12 + c * ky; M[4] = b.x + ox; M[5] = b.y - lift;
+  const fz = a.status.freeze > 0, dk = (a.dead && a.kind === 'mob' ? 0.55 : 1) * (1 - 0.2 * fs * fs);      // (a card turning away from the light dims)
   TINT[0] = light[0] * dk * (fz ? 0.6 : 1); TINT[1] = light[1] * dk * (fz ? 0.85 : 1); TINT[2] = light[2] * dk * (fz ? 1.3 : 1); TINT[3] = alpha;
   if (a.aura) {   // transform buffs and elites wear a soft glow behind them
     const g = a.aura, gs = a.h * 1.7 * (1 + Math.sin(t * 4) * 0.05);
@@ -87,6 +113,7 @@ export function drawActor(rd, a, light) {
   if (a.flash > 0) { const hero = a.kind === 'hero', fc = hero ? null : a.flashCol;          // heroes flash a brief white, never a colour wash
     FL[0] = fc ? fc[0] : 1; FL[1] = fc ? fc[1] : 1; FL[2] = fc ? fc[2] : 1; FL[3] = hero ? Math.min(0.22, a.flash * 1.1) : a.boss ? Math.min(0.14, a.flash) : Math.min(fc ? 0.5 : 0.8, a.flash * (fc ? 1.1 : 1.9)); flash = FL; }
   if (blink && (!flash || FL[3] < 0.25)) { FL[0] = FL[1] = FL[2] = 1; FL[3] = 0.25; flash = FL; }
+  if (!flash && fs * fs > 0.5) { FL[0] = 1; FL[1] = 0.97; FL[2] = 0.9; FL[3] = (fs * fs - 0.5) * 0.5; flash = FL; }      // edge-on: the pale of the card itself
   // outline: the same sprite as a flat silhouette, nudged eight ways behind the real one
   // monsters are outlined only once they matter: hunting you, or close by (grey: far beneath you; gold: elites and bosses)
   const P = G.player, mobOn = a.kind !== 'mob' || a.aggro || a.boss || (P && Math.abs(a.x - P.x) < 560 && Math.abs(a.y - P.y) < 400);
@@ -150,7 +177,7 @@ export function drawOverlay(rd, a) {
     const P = G.player, dx = P ? Math.abs(b.x - P.x) : 0, mine = a.isPlayer || a.inParty || a.team === 2;
     if (!mine && dx > 420 || G.bossFight && !a.isPlayer) return overlaySay(rd, a, top);
     const e = T.tag((a.fake && a.fake.lvl >= 100 ? 'Lv.' + a.fake.lvl + ' ' : '') + a.name, col, mine && a.guild ? '<' + a.guild + '>' : '', a.guildColor || '#c9b27a'), na = mine ? 1 : Math.min(1, (420 - dx) / 120);
-    let ty = b.y + 11; if (e) { const tags = G._tags || (G._tags = []); for (let k = 0; k < 3; k++) { if (tags.some(q => Math.abs(q[0] - b.x) < (q[2] + e.w) / 2 && Math.abs(q[1] - ty) < 20)) ty += 22; else break; } tags.push([b.x, ty, e.w]); }
+    let ty = b.y + b.sy + 11; if (e) { const tags = G._tags || (G._tags = []); for (let k = 0; k < 3; k++) { if (tags.some(q => Math.abs(q[0] - b.x) < (q[2] + e.w) / 2 && Math.abs(q[1] - ty) < 20)) ty += 22; else break; } tags.push([b.x, ty, e.w]); }
     T.draw(rd, e, b.x, ty, a.alpha * na);
     if (a.isPlayer) rd.quad(SHAPES.shard, b.x - 5, (a.cls === 'lancer' && a._banner && a._banner.slot && !a.dead ? b.y - 206 : a._top ?? b.y - a.h) - 20 + Math.sin(G.time * 4) * 2, 10, 14, [1, 0.85, 0.3, 0.9]);
     if (!a.isPlayer && (a.inParty || a.barT > 0 || a.team === 2) && !a.dead) {

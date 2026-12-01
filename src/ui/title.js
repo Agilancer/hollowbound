@@ -4,6 +4,7 @@ import { CLASSES, CLASS_IDS } from '../data/game.js';
 import { ATTRS } from '../data/velscour/classes.js';
 import { h, U, A, portrait, clear, sfx, btn, fmt } from './dom.js';
 import { titleFx } from './titlefx.js';
+import { heroPicture } from '../gfx/sprites.js';
 
 // how each calling plays, for someone choosing their first: [role, range, difficulty 1-3]
 const ROLE = { paladin: ['Tank · Healer', 'Melee', 1], ranger: ['Damage', 'Ranged', 1], wizard: ['Damage', 'Ranged', 1], necromancer: ['Summoner', 'Ranged', 2], barbarian: ['Damage', 'Melee', 1],
@@ -84,7 +85,7 @@ function showHeroes() {
     el.hgrid.put(h('button.cs-card.hc' + (i.slot === hsel ? '.on' : ''), { type: 'button', data: { slot: i.slot }, style: { '--cc': C.color || '#888' },
       onclick: () => { if (hsel === i.slot) return; hsel = i.slot; sfx('ui_click'); for (const c of el.hgrid.children) c.classList.toggle('on', c.dataset.slot === hsel); heroDetail(list); },
       ondblclick: () => play(i.slot) },
-    h('img', { src: portrait(i.cls), alt: '', draggable: false, loading: 'lazy' }), h('em.hc-lv', 'Lv ' + i.lvl), h('span', h('b', i.name), h('small', C.name || i.cls))));
+    dressed(h('img', { src: portrait(i.cls), alt: '', draggable: false }), i), h('em.hc-lv', 'Lv ' + i.lvl), h('span', h('b', i.name), h('small', C.name || i.cls))));
   }
   el.hgrid.put(h('button.cs-card.hc.hc-new', { type: 'button', onclick: () => { sfx('ui_open'); showSelect(showHeroes); } }, h('i', '+'), h('span', h('b', 'New hero'), h('small', 'Choose a calling'))));
   heroDetail(list);
@@ -94,12 +95,17 @@ function heroDetail(list) {
   const del = () => U.confirm({ title: `Delete ${i.name}?`, text: `${i.name}, ${heroLine(i).toLowerCase()}, will be erased from this device for good.`, yes: 'Delete forever', danger: true }, () => { G.game.deleteSave(i.slot); sfx('ui_close'); hsel = null; showHeroes(); });
   const row = (k, v) => v ? [h('dt', k), h('dd', v)] : null;
   clear(el.hdet).put(
-    h('img.cs-art', { src: portrait(i.cls), alt: C.name, draggable: false }),
+    dressed(h('img.cs-art', { src: portrait(i.cls), alt: `${i.name}, ${C.name || i.cls}`, draggable: false }), i),
     h('div.cs-info',
-      h('h3', { style: { color: C.color } }, i.name), h('div.cs-prim', heroLine(i)),
+      h('h3', { style: { color: C.color } }, i.name, h('small.hc-cls', C.name || i.cls)), h('div.cs-prim', 'Level ' + i.lvl),
       h('dl.hc-stats', row('Resting at', i.map || '—'), row('Guild', i.guild ? `<${i.guild}>` : ''), row('Time played', playTime(i.playT)), row('Last played', ago(i.last)), row('Quests done', i.quests ? fmt(i.quests) : ''), row('Foes slain', i.kills ? fmt(i.kills) : '')),
       h('div.cs-go', btn('Play', () => play(i.slot), 'primary big')),
       h('div.row', btn('‹ Back', () => showMain(), 'sm'), btn('Delete…', del, 'sm danger'))));
+}
+// the hero as they stand now (their shown gear), over the class portrait once it is composed
+function dressed(img, i) {
+  heroPicture(i.cls, i.equip).then((url) => { if (url) { img.src = url; img.classList.add('hero-look'); img.classList.toggle('px', G.settings.hiResHero === false); } });
+  return img;
 }
 function playTime(s) { const m = Math.floor((s || 0) / 60); return m < 1 ? 'a few moments' : m < 60 ? m + 'm' : Math.floor(m / 60) + 'h ' + (m % 60) + 'm'; }
 function ago(t) {

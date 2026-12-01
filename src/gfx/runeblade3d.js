@@ -112,7 +112,7 @@ export function drawRuneWeaponActor(rd, a, light) {
   let ang = Math.PI / 2 - S.lean, ox = 0, oy = Math.sin(S.t * 2.2) * 4;
   if (S.sw > 0) { const e = Math.sin(u * Math.PI); if (kind === 0) ang = Math.PI / 2 - f * (2.2 * u - 1.1) * (S.n & 2 ? -1 : 1) - f * 0.6 * e; else if (kind === 1) { ang = f > 0 ? 0 : Math.PI; ox = f * 46 * e; } else ang = -Math.PI / 2 + f * (0.4 + 2.2 * u * u); }
   const born = Math.min(1, S.age / 0.35), dead = a.dead ? Math.min(1, (a.deadT || 0) / 0.6) : 0, alpha = (a.alpha ?? 1) * born * (1 - dead), len = 74 * (a.scale || 1) * (0.5 + 0.5 * born);
-  const x = b.x + ox - Math.cos(ang) * len * 0.45, y = b.y - 52 + oy - Math.sin(ang) * len * 0.45;      // (held by its middle: the guard sits back along the blade)
+  const x = b.x + ox - Math.cos(ang) * len * 0.45, y = b.y + (b.sy || 0) - 52 + oy - Math.sin(ang) * len * 0.45;      // (held by its middle: the guard sits back along the blade)
   let ring = null, rim = null, rimA = 0; if (G.settings.outlines && !a.dead) { const Q = outlineOf(a); RINK[0] = Q.ink[0]; RINK[1] = Q.ink[1]; RINK[2] = Q.ink[2]; ring = RINK; rim = Q.rim; rimA = Q.rimA; }
   if (!drawRuneblade3D(rd, x, y, { skin: L.skin, palette: L.palette, len, ang, yaw: S.sw > 0 ? 0.3 : S.t * 1.4, lit: light, alpha, ring, rim, rimA, flash: a.flash > 0 ? [1, 1, 1, Math.min(0.8, a.flash * 1.9)] : null })) return false;
   const g = pal.glow, r = len * 0.8, cx = x + Math.cos(ang) * len * 0.5, cy = y + Math.sin(ang) * len * 0.5;

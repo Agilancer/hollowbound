@@ -1,25 +1,25 @@
 // The Far Road's encounters (world_far.js): seven stronghold bosses and their captains, and the Empty Throne's three.
 // Same shapes as raid.js SCRIPTS, which takes these in; W builds a warned ability in one line.
-const W = (name, kind, cd, first, cast, more, rest) => ({ name, kind, cd, first, cast, ...more, warn: [name.toUpperCase(), rest] });
-const front = (name, el, rest = 'out of the front', more = {}) => W(name, 'frontal', 12, 3, 1.7, { len: 460, pct: 0.57, kb: 1.6, el, ...more }, rest);
-const wave = (name, el, count = 2, rest = 'jump the wave') => W(name, 'wave', 15, 6, 1.5, { speed: 415, h: 58, pct: 0.35, el, count }, rest);
-const nova = (name, el, rest = 'get away from it') => W(name, 'nova', 18, 8, 2.2, { r: 310, pct: 0.5, kb: 1.6, el }, rest);
-const rain = (name, el, n = 5, rest = 'step out of the rings') => W(name, 'rain', 12, 5, 1.4, { n, r: 92, pct: 0.35, el }, rest);
-const soak = (name, el, need = 3, rest = 'stand in the gold together') => W(name, 'soak', 23, 9, 4.4, { need, r: need > 4 ? 160 : 130, pct: 0.5, miss: 0.45, el }, rest);
-const spread = (name, el, n = 2, rest = 'marked: spread out!') => W(name, 'spread', 20, 6, 5, { n, r: 190, pct: 0.18, splash: 0.4, el }, rest);
-const drop = (name, el, n, col, rest = 'take your pool to the edge') => W(name, 'drop', 25, 8, 5, { n, rx: 130, life: 30, dps: 0.08, el, ...(col ? { col } : {}) }, rest);
-const beam = (name, el, rest = 'behind it, up on a ledge, or out of reach') => W(name, 'beam', 19, 10, 2.8, { chan: 2.1, pct: 0.15, el }, rest);
-const pull = (name, el, rest = 'walk away from it') => W(name, 'pull', 27, 12, 3.6, { speed: 118, r: 210, pct: 0.7, el }, rest);
-const flood = (name, el, style, rest = 'climb to a ledge!') => W(name, 'flood', 34, 5, 5.5, { dur: 9, dps: 0.13, el, style }, rest);
-const fall = (name, style, rest = 'keep off the broken ground', more = {}) => W(name, 'collapse', 24, 5, 3.4, { n: 2, w: 340, life: 12, dps: 0.19, style, ...more }, rest);
-const adds = (name, n, rest = 'kill the adds') => W(name, 'adds', 38, 14, 2, { n }, rest);
-const ward = (name, n, rest) => W(name, 'adds', 60, 8, 2.6, { n, shield: true }, rest);
-const kick = (name, el, rest, more = {}) => W(name, 'kick', 42, 14, 6, { brk: 0.058, fail: 0.65, el, ...more }, rest);
+export const W = (name, kind, cd, first, cast, more, rest) => ({ name, kind, cd, first, cast, ...more, warn: [name.toUpperCase(), rest] });
+export const front = (name, el, rest = 'out of the front', more = {}) => W(name, 'frontal', 12, 3, 1.7, { len: 460, pct: 0.57, kb: 1.6, el, ...more }, rest);
+export const wave = (name, el, count = 2, rest = 'jump the wave') => W(name, 'wave', 15, 6, 1.5, { speed: 415, h: 58, pct: 0.35, el, count }, rest);
+export const nova = (name, el, rest = 'get away from it') => W(name, 'nova', 18, 8, 2.2, { r: 310, pct: 0.5, kb: 1.6, el }, rest);
+export const rain = (name, el, n = 5, rest = 'step out of the rings') => W(name, 'rain', 12, 5, 1.4, { n, r: 92, pct: 0.35, el }, rest);
+export const soak = (name, el, need = 3, rest = 'stand in the gold together') => W(name, 'soak', 23, 9, 4.4, { need, r: need > 4 ? 160 : 130, pct: 0.5, miss: 0.45, el }, rest);
+export const spread = (name, el, n = 2, rest = 'marked: spread out!') => W(name, 'spread', 20, 6, 5, { n, r: 190, pct: 0.18, splash: 0.4, el }, rest);
+export const drop = (name, el, n, col, rest = 'take your pool to the edge') => W(name, 'drop', 25, 8, 5, { n, rx: 130, life: 30, dps: 0.08, el, ...(col ? { col } : {}) }, rest);
+export const beam = (name, el, rest = 'behind it, up on a ledge, or out of reach') => W(name, 'beam', 19, 10, 2.8, { chan: 2.1, pct: 0.15, el }, rest);
+export const pull = (name, el, rest = 'walk away from it') => W(name, 'pull', 27, 12, 3.6, { speed: 118, r: 210, pct: 0.7, el }, rest);
+export const flood = (name, el, style, rest = 'climb to a ledge!') => W(name, 'flood', 34, 5, 5.5, { dur: 9, dps: 0.13, el, style }, rest);
+export const fall = (name, style, rest = 'keep off the broken ground', more = {}) => W(name, 'collapse', 24, 5, 3.4, { n: 2, w: 340, life: 12, dps: 0.19, style, ...more }, rest);
+export const adds = (name, n, rest = 'kill the adds') => W(name, 'adds', 38, 14, 2, { n }, rest);
+export const ward = (name, n, rest) => W(name, 'adds', 60, 8, 2.6, { n, shield: true }, rest);
+export const kick = (name, el, rest, more = {}) => W(name, 'kick', 42, 14, 6, { brk: 0.058, fail: 0.65, el, ...more }, rest);
 
 /** A stronghold's boss: three phases. ph = [[hp, name, say, abilities, open, pace]...] */
-const boss = (title, el, stack, addIds, abilities, ph, more = {}) => ({ title, el, enrage: { dungeon: 340, raid: 340, field: 0 }, stacks: { name: stack, max: 4, per: 0.15, dur: 14 }, adds: addIds, abilities, phases: ph.map(([hp, name, say, ab, open, pace]) => ({ hp, name, ...(say ? { say } : {}), abilities: ab, ...(open ? { open } : {}), ...(pace ? { pace } : {}) })), ...more });
+export const boss = (title, el, stack, addIds, abilities, ph, more = {}) => ({ title, el, enrage: { dungeon: 340, raid: 340, field: 0 }, stacks: { name: stack, max: 4, per: 0.15, dur: 14 }, adds: addIds, abilities, phases: ph.map(([hp, name, say, ab, open, pace]) => ({ hp, name, ...(say ? { say } : {}), abilities: ab, ...(open ? { open } : {}), ...(pace ? { pace } : {}) })), ...more });
 /** A captain: two phases and a shorter life. */
-const captain = (title, el, hp, abilities, [n1, a1], [n2, say, a2, open], addIds) => ({ title, el, enrage: { dungeon: 0, raid: 0, field: 0 }, hp, ...(addIds ? { adds: addIds } : {}), abilities, phases: [{ hp: 1, name: n1, abilities: a1 }, { hp: 0.5, name: n2, say, abilities: a2, pace: 0.88, open }] });
+export const captain = (title, el, hp, abilities, [n1, a1], [n2, say, a2, open], addIds) => ({ title, el, enrage: { dungeon: 0, raid: 0, field: 0 }, hp, ...(addIds ? { adds: addIds } : {}), abilities, phases: [{ hp: 1, name: n1, abilities: a1 }, { hp: 0.5, name: n2, say, abilities: a2, pace: 0.88, open }] });
 const D = { dungeon: 0.45, raid: 0.3 };
 
 export const FAR_SCRIPTS = {
