@@ -93,6 +93,32 @@ function supports(S, M, th, r, tex, tsc0) {
       for (const x0 of len < 300 ? [(p.x1 + p.x2) / 2] : [p.x1 + 40, p.x2 - 40]) { const x = Math.round(x0), a = above(x, p.y); if (a && p.y - a.y < 520 && clear(x, a.y + 20, p.y)) S.chains.push({ x, y1: a.y + LEDGE_BAND - 12, y2: p.y + 4 }); }
     }
   }
+  // ---- nothing hangs in the air. Whatever the pass above left unheld (earth and rock clods, timber with no legs of its own, a ledge
+  // whose columns had no clear place to stand, a bracket piece away from any wall) is held now, by the first of these that makes
+  // sense: its end built into a wall or cliff (a brace under it), posts to whatever lies beneath wherever there is a clear place
+  // for one, chains from the ledge above or (indoors) the ceiling, and failing all of those a post under its middle regardless.
+  const held = (p) => (p.kitFeet && p.kitFeet.length) || S.sup.cols.some(c => !c.own && c.x > p.x1 - 2 && c.x < p.x2 + 2 && Math.abs(c.y0 - (p.y + LEDGE_BAND - 10)) < 16)
+    || S.chains.some(c => c.x > p.x1 - 2 && c.x < p.x2 + 2 && Math.abs(c.y2 - p.y) < 8) || S.sup.braces.some(b => b.x > p.x1 - 30 && b.x < p.x2 + 30 && Math.abs(b.y - (p.y + LEDGE_BAND - 10)) < 4);
+  const cliff = (p, x, side) => geo.plats.some(q => q.ground && q.y <= p.y + 6 && (side < 0 ? Math.abs(q.x2 - x) < 14 : Math.abs(q.x1 - x) < 14));          // a ground mass that rises to it at that end
+  const post = (p, x, b) => { const yU = p.y + LEDGE_BAND - 10, col = S.kit && S.kit.column(Math.round(b.y + 4 - yU + 12)); S.sup.cols.push(col ? { x, y0: yU - 12, y1: b.y + 4, art: col } : { x, y0: yU, y1: b.y + 4 }); };
+  S.sup.unheld = 0;
+  for (const p of geo.plats) {
+    if (p.ground || p.roof || p.block || p.art || held(p)) continue;
+    const len = p.x2 - p.x1, yU = p.y + LEDGE_BAND - 10; let ok = false;
+    // (a deck whose two ends rest on the ground at its own level is a span: the banks hold it)
+    if (cliff(p, p.x1, -1) && cliff(p, p.x2, 1) && geo.plats.some(q => q.ground && Math.abs(q.y - p.y) < 8 && Math.abs(q.x2 - p.x1) < 14)) continue;
+    if (p.attach === 'left' || p.x1 < 100 || cliff(p, p.x1, -1)) { S.sup.braces.push({ x: p.x1 + 4, y: yU, f: 1 }); ok = len < 420; }
+    if (p.attach === 'right' || p.x2 > geo.w - 100 || cliff(p, p.x2, 1)) { S.sup.braces.push({ x: p.x2 - 4, y: yU, f: -1 }); ok = ok || len < 420; }
+    if (!ok) {          // posts: at the ends (and the middle of a long one) where they are clear, else anywhere along it that is
+      const want = len < 260 ? [(p.x1 + p.x2) / 2] : len < 700 ? [p.x1 + 44, p.x2 - 44] : [p.x1 + 44, (p.x1 + p.x2) / 2, p.x2 - 44], put = [];
+      const free = (x) => { const b = below(x, p.y); return b && b.y - p.y < 900 && clear(x, p.y, b.y) && !put.some(q => Math.abs(q - x) < 120) ? b : null; };
+      for (const x0 of want) { let x = Math.round(x0 / AP) * AP, b = free(x); for (let d = 40; !b && d <= Math.min(240, len / 2); d += 40) for (const s of [-1, 1]) { const xx = x + s * d; if (xx > p.x1 + 20 && xx < p.x2 - 20 && (b = free(xx))) { x = xx; break; } } if (b) { post(p, x, b); put.push(x); } }
+      ok = put.length > 0;
+    }
+    if (!ok) { const xs = len < 300 ? [(p.x1 + p.x2) / 2] : [p.x1 + 40, p.x2 - 40]; for (const x0 of xs) { const x = Math.round(x0), a = above(x, p.y); if (a || inside) { S.chains.push({ x, y1: a ? a.y + LEDGE_BAND - 12 : 0, y2: p.y + 4 }); ok = true; } } }
+    if (!ok) for (const x0 of [(p.x1 + p.x2) / 2, p.x1 + 20, p.x2 - 20]) { const x = Math.round(x0 / AP) * AP, b = below(x, p.y) || geo.plats.filter(q => q !== p && x >= q.x1 && x <= q.x2 && q.y > p.y + 20).sort((u, v) => u.y - v.y)[0]; if (b) { post(p, x, b); ok = true; break; } }
+    if (!ok) S.sup.unheld++;
+  }
 }
 function drawSupports(rd, S, vx0, vx1, LT) {
   const U = S.sup; if (!U || U.shaft.layer < 0) return;
@@ -224,10 +250,10 @@ export async function buildScene(M) {
   // ---- ladders: every rope flagged as a ladder (and every climbable in a ladder-themed map) gets one seamless ladder
   { const Ld = KS && KS.ladders.length ? KS.any(KS.ladders) : th.ladders && th.ladders.length ? th.ladders[Math.floor(r() * th.ladders.length)] : null, bm = Ld ? await page(Ld.src) : null;
     S.ladders = new Map();
-    if (bm) for (const rp of geo.ropes) if (rp.ladder || String(th.rope).startsWith('ladder')) S.ladders.set(rp, ladderCanvas(at, bm, Ld, rp.y1 - 18, rp.y2 + 6));
-    // climbing nets: where the map's kits have one, every other rope is a net hung from the ledge's edge
-    const nets = KS ? KS.kits.flatMap(k => k.nets || []).filter(n => KITWALK[n.id]) : []; let ni = 0;
-    for (const rp of geo.ropes) { if (!nets.length || S.ladders.has(rp) || rp.side || (ni++ & 1)) continue; const n = nets[(ni >> 1) % nets.length], nb = await page(n.src); if (nb) S.ladders.set(rp, netCanvas(at, nb, n, KITWALK[n.id].mesh, rp.y2 + 30 - (rp.y1 - 18))); } }
+    // one kind of climb a map (layout.js th.climb): every climbable is a ladder standing to the floor, or every one a rope, or every one a net
+    if (bm && geo.climb === 'ladder') for (const rp of geo.ropes) S.ladders.set(rp, ladderCanvas(at, bm, Ld, rp.y1 - 18, rp.y2 + 6));
+    const nets = KS ? KS.kits.flatMap(k => k.nets || []).filter(n => KITWALK[n.id]) : [];
+    if (geo.climb === 'net' && nets.length) { const n = nets[Math.floor(r() * nets.length)], nb = await page(n.src); if (nb) for (const rp of geo.ropes) S.ladders.set(rp, netCanvas(at, nb, n, KITWALK[n.id].mesh, rp.y2 + 30 - (rp.y1 - 18))); } }
   // ---- town facades under the rooftops
   if (town && th.facade) await facades(S, M, th, r);
   // ---- props (their sheets first: pixel-grid art is enlarged onto the atlas as it is placed)

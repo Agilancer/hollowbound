@@ -59,6 +59,7 @@
 import { AREAS } from '../data/world.js';
 import { THEMES } from '../data/themes.js';
 import { KITWALK, WALK_STEP } from '../data/kitwalk.js';
+import { KITS } from '../data/kits.js';
 import { STAIR } from '../game/body.js';
 
 export function rng(seed) {
@@ -137,7 +138,7 @@ class Builder {
   block(a, b, e, tier = 1) { return this.ledge(a, b, e, tier - 0.6, 'block', { small: true }); }
   /** A rope or ladder hanging from `top` at x; it runs down to the first surface under it (finish). side: the rope
    *  hangs just off the end of a solid mass (a ladder against a cliff) and you step off sideways at the top. */
-  rope(x, top, o = {}) { if (!top) return; const q = { x: Math.round(this.X(x)), top, ladder: o.ladder ?? (this.ladders || this.r.chance(0.4)), side: !!o.side }; this.R.push(q); return q; }
+  rope(x, top, o = {}) { if (!top) return; const q = { x: Math.round(this.X(x)), top, ladder: this.ladders /* one kind of climb a map: th.climb */, side: !!o.side }; this.R.push(q); return q; }
   /** Solid stairs in the ground from elevation e0 at x to e1, going right; returns the x where the far level begins. */
   gstairs(x, e0, e1, run = RUN) { const n = Math.max(1, Math.ceil(Math.abs(e1 - e0) / RISE - 0.01)), d = (e1 - e0) / n; for (let i = 1; i < n; i++) this.ground(x + (i - 1) * run, x + i * run, e0 + d * i, { role: 'stair' }); return x + (n - 1) * run; }
   /** An open flight of stairs standing on the floor at eF and leading to the end (at xTop) of a ledge at eT.
@@ -463,6 +464,11 @@ function town(b, desc) {
 export function build(desc) {
   const r = rng(desc.seed || hashStr(desc.id || 'map')), shape = desc.shape || 'field', theme = desc.theme || 'wilds';
   const th = { inside: INSIDE.has(theme) || !!(THEMES[theme] || {}).backwall, earthy: EARTHY.has(theme) || !!(THEMES[theme] || {}).earthy, ladders: false, kits: desc.kits || (THEMES[theme] || {}).kits || [] };
+  // One kind of climb a map, never ropes and ladders side by side: ladders where the place has ladder art (always in towns, towers and
+  // interiors), ropes on one open-air map in three (climbing nets on half of those whose kit has one), ropes where there is no ladder art.
+  { const T = THEMES[theme] || {}, ks = th.kits.map(k => KITS[k]).filter(Boolean), hasLad = ks.some(k => (k.ladders || []).length) || (T.ladders || []).length > 0 || String(T.rope || '').startsWith('ladder'), hasNet = ks.some(k => (k.nets || []).some(n => KITWALK[n.id]));
+    const h = hashStr((desc.id || 'map') + ':climb'), open = !th.inside && shape !== 'town' && shape !== 'tower';
+    th.climb = String(T.rope || '').startsWith('ladder') || (hasLad && !(open && h % 3 === 0)) ? 'ladder' : hasNet && (h >> 4) % 2 === 0 ? 'net' : 'rope'; th.ladders = th.climb === 'ladder'; }
   const tiers = desc.tiers ?? ({ town: 1, field: 2, tiers: 3, tower: 6, cavern: 2, arena: 1, hall: 1 }[shape] ?? 2);
   const w = desc.w || ({ town: 4600, field: 5200, tiers: 4400, tower: 2000, cavern: 4800, arena: 2600, hall: 3000 }[shape] || 4800);
   const b = new Builder(r, w, th), d = { ...desc, tiers, flip: r.int(0, 1) };
@@ -505,7 +511,7 @@ function finish(b, tiers, shape, th) {
   // walk neighbours: what you step onto walking off an end (same level, or one stair step up or down)
   for (const p of P) for (const [k, x] of [['nl', p.x1 - 1], ['nr', p.x2 + 1]]) { let best = null; for (const q of P) { if (q === p || x < q.x1 || x > q.x2) continue; const dy = Math.abs(q.y - p.y), bd = best ? Math.abs(best.y - p.y) : 1e9; if (dy <= STAIR && (dy < bd - 0.5 || (dy < bd + 0.5 && q.y < best.y))) best = q; } p[k] = best; }
   const stairs = b.S.map(s => { const t = s.treads; return { treads: t, dir: t[0].x1 < t[t.length - 1].x1 ? 1 : -1, x1: Math.min(...t.map(p => p.x1)), x2: Math.max(...t.map(p => p.x2)), yTop: y0 - s.eT, yBot: y0 - s.eF }; });
-  const geo = { w, h, groundY, lowY, plats: P, ropes, stairs, tiers, shape, inside: th.inside, earthy: th.earthy, arts: b.A.map(a => ({ ...a, y: y0 - a.eTop, cut: a.cut == null ? null : y0 - a.cut })) };
+  const geo = { w, h, groundY, lowY, plats: P, ropes, stairs, tiers, shape, inside: th.inside, earthy: th.earthy, climb: th.climb, arts: b.A.map(a => ({ ...a, y: y0 - a.eTop, cut: a.cut == null ? null : y0 - a.cut })) };
   // the top of the climb: where a 'top' exit stands
   const ledges = P.filter(p => !p.ground && !p.small && p.x2 - p.x1 >= 200);
   let top = b.top && P.includes(b.top) ? b.top : null; if (!top) top = ledges.sort((a, c) => a.y - c.y || Math.abs((a.x1 + a.x2) / 2 - w / 2) - Math.abs((c.x1 + c.x2) / 2 - w / 2))[0] || null;

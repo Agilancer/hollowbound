@@ -25,6 +25,7 @@ python3 tools/themes_new/gen.py          # spec.py + base.json -> assets/env/px/
 python3 tools/themes_new/lineup.py OUT [themes]   # every prop/ledge/ladder of a theme at its in-game height beside a 100-unit hero bar
 py -3.12 tools/kits/import.py SRC; contact.py OUT; rails.py OUT   # cut the platform packs into kits, check sheets, walk lines (tools/kits/README.md)
 node tools/shots/shoot.mjs OUT map1,map2 [0.2,0.7] [w] [h] ['&ui']   # headless map screenshots (hero placed at those fractions of the width)
+node tools/check_supports.mjs [mapIds]    # every ledge of every map held up (piers, posts, chains, a wall brace, a span) and one kind of climb a map (needs the server; ~8 min for all)
 node tools/gen_acts.mjs [ids.json]        # Acts II and III (61-100) from the plan in the tool + assets/bestiary.json -> src/data/world_act.js; prints the census (homeless must be 0)
 python3 tools/kits/walk.py OUT           # walk lines of the kits' uneven pieces (sags, stairs, ramps, lifts, nets) -> src/data/kitwalk.js + a check sheet; after a kit re-bake
 python3 tools/themes_new/matsheet.py OUT [nums]   # check sheets of the 071-090 materials and 041-070 topper kits with the ids spec.py uses
@@ -171,6 +172,10 @@ draws to a texture and reads it back onto a 2D canvas (`src/gpu/renderer.js`); l
   (26 of them, on the topper kits, strips, materials and prop sheets the older lands left unused) and base.json; towns have `facade.style`
   (`timber` Herrington, `adobe` Sunscorch, `alpine` Bellmourn, `tenement` Phobos: scene.js `facades`). Far layers gained `dunes`, `pyramids`, `city`,
   `peaks`, `clouds`, `palms`, `masts`, lit windows in the distance (`glow`) and a cloud bank behind every open-air skyline.
+- Nothing hangs in the air (`scene.js supports`, last pass): a ledge the layout's own support left unheld (earth and rock clods included) gets,
+  in order, a brace where its end is built into a wall or cliff, posts to what lies beneath wherever one stands clear, chains from the ledge
+  above or an interior's ceiling, and failing those a post under its middle; a deck between two banks at its own level is a span.
+  One kind of climb a map (`layout.js th.climb`, `geo.climb`): all ladders, all ropes or all nets, never mixed. `check_supports.mjs` proves both.
 - `src/core/loop.js` the frame loop: fixed 1/120 steps on requestAnimationFrame; a Web Worker ticker keeps stepping
   (without drawing) when the tab is hidden or minimised, and time the page spent frozen (mobile background, sleep)
   is replayed fast with sfx hushed (`G.clock.away`, HUD "Catching up" with Skip, capped at 30 min).
