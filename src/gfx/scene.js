@@ -210,7 +210,7 @@ export async function buildScene(M) {
     S.wall = { r: at.sub(at.addCanvas(c, 'map'), 1, 1, WW - 2, WH - 2), w: WW, h: WH, alpha: th.backwall.alpha ?? 1 }; }
   // ---- far silhouettes
   // (open air: a faint bank of cloud rides behind everything, so the sky has depth before the first ridge)
-  const farList = th.backwall || !th.far || !th.far.length || th.far.some(f => f.kind === 'clouds') ? th.far || [] : [{ kind: 'cloudbank', color: th.sky.mid.map((v, k) => v * 0.8 + th.sky.bot[k] * 0.35 + 0.02), parallax: 0.04, height: 0.7, sky: true }, ...th.far];
+  const farList = th.backwall || !th.far || !th.far.length || th.far.some(f => f.kind === 'clouds') ? th.far || [] : [{ kind: 'cloudbank', color: th.sky.mid.map((v, k) => v * 1.05 + th.sky.bot[k] * 0.3 + 0.035), parallax: 0.04, height: 0.7, sky: true }, ...th.far];
   for (const f of farList) { const [c0, g0] = mk(1016, 420), lit = []; silhouette(g0, f.kind, 1016, 420, r, lit);
     // (a hard edge at the figures' own pixel size, the haze inside in flat bands: no blocks coarser than the heroes, no airbrush)
     { const d = g0.getImageData(0, 0, 1016, 420), a = d.data; for (let i = 0; i < a.length; i += 4) { a[i + 3] = a[i + 3] > 110 ? 255 : 0; a[i] = a[i + 1] = a[i + 2] = Math.min(255, Math.round(a[i] / 21) * 21); } g0.putImageData(d, 0, 0); }
@@ -422,7 +422,7 @@ function silhouette(g, kind, W, H, r, lit = []) {
     const rr = rng(977 + Math.floor(r() * 99));
     for (const [y0, y2, n, shade] of [[H * 0.08, H * 0.3, 5, 120], [H * 0.3, H * 0.55, 6, 170], [H * 0.55, H * 0.8, 5, 230]]) {
       g.fillStyle = `rgb(${shade},${shade},${shade})`;
-      for (let k = 0; k < n; k++) { const cx = (k + rr() * 0.9) * W / n, cy = y0 + rr() * (y2 - y0), rx = 90 + rr() * 170, ry = 5 + rr() * 9; wrap(() => { g.beginPath(); g.ellipse(cx, cy, rx, ry, 0, 0, 7); g.fill(); g.beginPath(); g.ellipse(cx + rx * 0.5, cy + ry * 1.3, rx * 0.6, ry * 0.7, 0, 0, 7); g.fill(); g.beginPath(); g.ellipse(cx - rx * 0.45, cy - ry * 1.2, rx * 0.5, ry * 0.6, 0, 0, 7); g.fill(); }); }
+      for (let k = 0; k < n; k++) { const cx = (k + rr() * 0.9) * W / n, cy = y0 + rr() * (y2 - y0), rx = 90 + rr() * 170, ry = 3 + rr() * 6; wrap(() => { g.beginPath(); g.ellipse(cx, cy, rx, ry, 0, 0, 7); g.fill(); g.beginPath(); g.ellipse(cx + rx * 0.5, cy + ry * 1.3, rx * 0.6, ry * 0.7, 0, 0, 7); g.fill(); g.beginPath(); g.ellipse(cx - rx * 0.45, cy - ry * 1.2, rx * 0.5, ry * 0.6, 0, 0, 7); g.fill(); }); }
     }
     return;
   }
