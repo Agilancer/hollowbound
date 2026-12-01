@@ -156,7 +156,7 @@ export async function buildScene(M) {
   const [top, fill, ledge, wall] = await Promise.all([bitmap(th.ground.top), bitmap(th.ground.fill), bitmap(th.ledge.tex), th.backwall ? bitmap(th.backwall.tex) : null]);
   const pages = new Map(); const page = (src) => { if (!pages.has(src)) pages.set(src, bitmapFile(src)); return pages.get(src); };
   // the platform-topper kit and the pixel materials (tools/themes_new/refs.py: kit, strip, mat)
-  const K = th.kit, kbm = K ? await page(K.flat_turf_or_paving.src) : null;
+  const K = th.kit, kbm = K ? await page(K.flat_turf_or_paving.src) : null, seamBm = K && K.seam ? await bitmap(K.seam) : null;          // (the topper's own seamless stone: its blocks and columns are cut from it)
   const KS = await KitSet.make(at, th, page, hashStr(M.def.id) ^ 0x51ab); S.kit = KS;          // (the biome's own walkways: gfx/kits.js)
   const gmat = th.gmat ? await bitmap(th.gmat) : null, cmat = th.cmat ? await bitmap(th.cmat) : null;
   const GS = th.gstrips || [], gstrip = GS.length ? GS[Math.floor(r() * GS.length)] : null, gsbm = gstrip ? await page(gstrip.src) : null;
@@ -214,7 +214,7 @@ export async function buildScene(M) {
     if (K && kbm) {
       let below = null; if (p.small) for (const q of geo.plats) if (q !== p && q.x1 <= p.x1 + 10 && q.x2 >= p.x2 - 10 && q.y > p.y && (!below || q.y < below.y)) below = q;
       if (below && below.y - p.y < 300) p.block = below.y;
-      S.chunks.push(kitLedge(at, kbm, K, p, r, p.block ? { bm: cmat || gmat || fill, sc: tsc(cmat ? th.cmat : gmat ? th.gmat : th.ground.fill), h: p.block - p.y } : null)); continue;
+      S.chunks.push(kitLedge(at, kbm, K, p, r, p.block ? { bm: seamBm || cmat || gmat || fill, sc: seamBm ? 1 : tsc(cmat ? th.cmat : gmat ? th.gmat : th.ground.fill), h: p.block - p.y, own: !!seamBm } : null)); continue;
     }
     if (p.small) { let below = null; for (const q of geo.plats) if (q !== p && q.x1 <= p.x1 + 10 && q.x2 >= p.x2 - 10 && q.y > p.y && (!below || q.y < below.y)) below = q;
       if (below && below.y - p.y < 300) { p.block = below.y; const bw = Math.ceil((len + 8) / AP), bh = Math.ceil((below.y - p.y + 14) / AP), [c, g] = mkGrid(bw, bh);
@@ -258,7 +258,7 @@ export async function buildScene(M) {
   // ---- what holds a stone ledge up: columns down to whatever lies beneath, or chains from above where
   // nothing does (earth, roots and rock clods float as the genre allows; pieces with legs carry their own)
   // (a topper kit's ledges stand on columns of the topper's own seamless stone: same hue, same light)
-  { const seam = !KS && K && K.seam ? await bitmap(K.seam) : null; if (!town) supports(S, M, th, r, seam || cmat || ledge || fill, seam ? 1 : cmat ? tsc(th.cmat) : tsc(th.ledge.tex), !!seam); }
+  { const seam = !KS ? seamBm : null; if (!town) supports(S, M, th, r, seam || cmat || ledge || fill, seam ? 1 : cmat ? tsc(th.cmat) : tsc(th.ledge.tex), !!seam); }
   // ---- backwall (interiors)
   if (wall) { const sc = tsc(th.backwall.tex), N = (n) => Math.max(1, Math.round(512 / (n * sc))) * n * sc, WW = N(wall.width), WH = N(wall.height), [c, g] = mk(WW, WH); tile(g, wall, 0, 0, WW, WH, tsc(th.backwall.tex), 0); const t = th.backwall.tint; g.globalCompositeOperation = 'multiply'; g.fillStyle = rgb(t); g.fillRect(0, 0, WW, WH); g.globalCompositeOperation = 'source-over'; g.fillStyle = `rgba(0,0,0,${th.backwall.dim ?? 0.42})`; g.fillRect(0, 0, WW, WH);
     // big soft stains and damp patches (wrapping at the edges) so the wall repeats every 512 units, not every tile
@@ -331,9 +331,9 @@ function kitLedge(at, bm, K, p, r, block) {
   const H = Math.max(K.flat_turf_or_paving.rect[3], K.suspended_ledge.rect[3]) + bodyH, [c, g] = mk(W, H); g.imageSmoothingEnabled = false;
   const put = (q, sx, sw, dx, dy = 0) => { const [rx, ry, , rh] = q.rect; if (sw > 0) g.drawImage(bm, rx + sx, ry, sw, rh, dx, dy, sw, rh); };
   if (block) {    // body first: the material, banded dark toward the floor, lit left edge and shadowed right
-    const mh = bodyH; tile(g, block.bm, 0, 16, W, mh, block.sc, p.x1); for (const [y0, a] of [[16, 0.16], [40, 0.14], [80, 0.14]]) { g.fillStyle = `rgba(0,0,0,${a})`; g.fillRect(0, y0, W, mh + 16 - y0); }
+    const mh = bodyH; tile(g, block.bm, 0, 16, W, mh, block.sc, p.x1); if (!block.own) for (const [y0, a] of [[16, 0.16], [40, 0.14], [80, 0.14]]) { g.fillStyle = `rgba(0,0,0,${a})`; g.fillRect(0, y0, W, mh + 16 - y0); }
     for (let i = 0; i < 3; i++) { g.fillStyle = `rgba(0,0,0,${0.5 - i * 0.14})`; g.fillRect(W - (i + 1) * 3, 16, 3, mh); } g.fillStyle = 'rgba(255,240,210,0.1)'; g.fillRect(0, 16, 2, mh);
-    g.fillStyle = 'rgba(8,6,14,0.3)'; g.fillRect(0, 16, W, mh);
+    if (!block.own) { g.fillStyle = 'rgba(8,6,14,0.3)'; g.fillRect(0, 16, W, mh); }          // (own: the topper's own stone keeps the ledges' light, so the block matches them)
     for (let k = 0; k < W * mh / 900; k++) { const cx = Math.floor(r() * W / AP) * AP, cy = 18 + Math.floor(r() * (mh - 4) / AP) * AP; g.fillStyle = r() < 0.75 ? 'rgba(0,0,0,0.45)' : 'rgba(255,240,210,0.12)'; g.fillRect(cx, cy, AP * (1 + (r() * 3 | 0)), AP); }      // chips and cracks
   }
   const cl = K.left_end_cap.rect[2], cr = K.right_end_cap.rect[2];
