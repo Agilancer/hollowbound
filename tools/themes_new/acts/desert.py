@@ -48,7 +48,7 @@ NEW_THEMES = {
    e16#3 90 mid ground 3 tag=rubble|x093#3 80 mid ground 2 tag=rubble|x040#2 100 mid ground 1 tag=rubble|a04#4 70 mid ground 2 tag=plant|e16#3 45 front ground 1 tag=rubble"""),
  # 7. necropolis of kings, temple roads, sunken monuments: an open-air avenue of ruined temples
  'necropolis': _k('066', ('s_072', 's_077'), None, '79_02 79_17', '84_15', '83_09', '', '',
-  """d25#4 340 back floor 3 tag=tree|x100#2 310 back floor 2 tag=tree|e18#13 300 back floor 2 tag=tree|d25#5 230 back floor 1 tag=gate|d26#4 210 back floor 3 tag=set|x059#2 215 back floor 1 tag=set
+  """d25#4 340 back floor 3 tag=tree|x100#2 310 back floor 2 tag=tree|d25#5 230 back floor 1 tag=gate|d26#4 210 back floor 3 tag=set|x059#2 215 back floor 1 tag=set
    x051#2 200 back floor 1 tag=set|d25#4 240 back floor 2 tag=set|d28#4 235 back floor 2 tag=lone|x084#3 185 back floor 1 tag=lone|x076#2 150 back ground 1 tag=set|x074#2 95 mid floor 2 tag=lone
    e18#14 125 back ground 2 tag=bound|e18#9 85 back ground 1 tag=bound|d25#3 150 mid ground 3 crystal tag=fire|x100#3 150 mid ground 1 fire tag=fire|x054#2 160 mid ground 1 amber tag=lamp
    d26#3 105 mid ground 2 tag=grave|x074#3 130 mid ground 1 tag=work|d26#5 80 mid ground 2 tag=goods|x051#3 90 mid ground 1 tag=goods

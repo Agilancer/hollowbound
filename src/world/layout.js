@@ -264,7 +264,7 @@ const PIECES = {
   // A chasm: a pit a tier and a half deep under a rope bridge, ladders down both walls, a rope from the bridge.
   chasm: { sym: 1, f(b, x1, x2, e, o) {
     const lip = Math.max(200, Math.round((x2 - x1 - 900) / 2)), xa = x1 + lip, xb = x2 - lip, d = TIER + HOP;
-    const L = b.ground(x1, xa, e); b.ground(xa, xb, e - d); const R = b.ground(xb, x2, e);
+    const L = b.ground(x1, xa, e); b.ground(xa, xb, e - d, { pit: true }); const R = b.ground(xb, x2, e);
     const br = b.ledge(xa, xb, e, 0.4, 'bridge'); b.rope(xa + 16, L, { ladder: true, side: true }); b.rope(xb - 16, R, { ladder: true, side: true }); b.rope((xa + xb) / 2, br);
     if (lip > 330) { const A = b.ledge(x1 + GAP / 2, xa - 60, e + TIER, 1, 'outcrop'); b.rope(x1 + GAP / 2 + 90, A); const Z = b.ledge(xb + 60, x2 - GAP / 2, e + TIER, 1, 'outcrop'); b.rope(x2 - GAP / 2 - 90, Z); o.top(A); }
     return e; } },
@@ -293,7 +293,7 @@ const PIECES = {
     const d = TIER + HOP, stack = two ? 150 : 0, pit = (q) => q.w - 2 * q.post, tot = pit(A) + (two ? pit(B) + stack : 0), xa = Math.round((x1 + x2 - tot) / 2), xb = xa + tot;
     const L = b.ground(x1, xa, e); let x = xa;
     for (const q of two ? [A, B] : [A]) {
-      const z = x + pit(q); b.ground(x, z, e - d); const t = b.walkArt(q, x - q.post, e + q.top, { xa: x, xb: z, role: 'bridge', tier: 0.4 });
+      const z = x + pit(q); b.ground(x, z, e - d, { pit: true }); const t = b.walkArt(q, x - q.post, e + q.top, { xa: x, xb: z, role: 'bridge', tier: 0.4 });
       if (q === A && two) { b.ground(z, z + stack, e); x = z + stack; } else x = z; void t;
     }
     const R = b.ground(xb, x2, e); b.rope(xa + 16, L, { ladder: true, side: true }); b.rope(xb - 16, R, { ladder: true, side: true });

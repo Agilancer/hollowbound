@@ -52,7 +52,8 @@ def piers_of(a, top, rgb=None, stone=False):
             tip = rgb[max(top, yb - 14):yb, l:r + 1][a[max(top, yb - 14):yb, l:r + 1]]
             if len(tip) and deck is not None:
                 t = tip.mean(0); lum = t @ [0.3, 0.59, 0.11]; dl = deck @ [0.3, 0.59, 0.11]
-                if (t[0] / max(1, t[1]) > 1.3 and t[0] / max(1, t[1]) > 1.25 * deck[0] / max(1, deck[1])) or lum > dl * 1.6 + 12: continue
+                dsat = (deck.max() - deck.min()) / max(1, deck.max())
+                if t[0] / max(1, t[1]) > 1.3 and t[0] / max(1, t[1]) > 1.25 * deck[0] / max(1, deck[1]): continue
         # a strip at least 16 wide that is solid above yb: climb until the piece is that wide there
         y = yb - 1; x1, x2 = l, r
         while y > top + 2:
@@ -85,11 +86,20 @@ def piers_of(a, top, rgb=None, stone=False):
         if all(abs(m[0] - k[0]) > 46 for k in keep): keep.append(m)
     mounts = [m for m in mounts if not m[3]] + keep
     out.sort(); mounts.sort(); return out, int(slab), mounts
-P = {}; M = {}; POST = {}; sheet = []
+P = {}; M = {}; MAT = {}; POST = {}; sheet = []
 for b, k in K.items():
     cands = []
     def one(r, ty):
-        im0 = px(r); a = im0[..., 3] > 110; ps, slab, ms = piers_of(a, r.get('top', 0), im0[..., :3].astype(float), ty == 'stones'); P[r['id']] = ps; M[r['id']] = ms; sheet.append((b, ty, r, ps, slab, ms))
+        im0 = px(r); a = im0[..., 3] > 110
+        R_, G_, B_ = (im0[..., k].astype(float) for k in range(3))
+        t0 = r.get('top', 0) + 8; dkm = im0[t0:][a[t0:]][:, :3].astype(float)          # the body under the walk: what it is built of
+        dk = dkm.mean(0) if len(dkm) else np.array([90., 90., 90.]); sat = (dk.max() - dk.min()) / max(1, dk.max())
+        MAT[r['id']] = 'w' if sat >= 0.3 and dk[0] > dk[2] * 1.45 else 's'
+        cloth = (R_ > 1.4 * G_) & (R_ > 70) & (R_ / np.maximum(1, G_) > 1.25 * dk[0] / max(1, dk[1]))          # banners and pennants
+        water = (B_ > R_ * 1.25) & (B_ >= G_ * 0.98) & (R_ * 0.3 + G_ * 0.59 + B_ * 0.11 > 95)                    # a spout's falling water
+        lum_ = R_ * 0.3 + G_ * 0.59 + B_ * 0.11; mx_ = np.maximum(np.maximum(R_, G_), B_); mn_ = np.minimum(np.minimum(R_, G_), B_)
+        rag = (lum_ > 150) & ((mx_ - mn_) / np.maximum(1, mx_) < 0.3) if MAT[r['id']] == 'w' else np.zeros_like(a)          # pale rags on timber
+        a = a & ~cloth & ~water & ~rag; ps, slab, ms = piers_of(a, r.get('top', 0), im0[..., :3].astype(float), ty == 'stones'); P[r['id']] = ps; M[r['id']] = ms; sheet.append((b, ty, r, ps, slab, ms))
         if ty in ('spans', 'plats'):
             for x, w, yb, sh in ps:
                 if 16 <= w <= 60 and sh >= 14: cands.append(((40 if ty == 'spans' else 0) + min(sh, 40) - abs(w - 28) * 0.5, r['id'], x, w, yb - min(sh, 64), yb))
@@ -108,7 +118,7 @@ with open(os.path.join(ROOT, 'src/data/kitpiers.js'), 'w') as f:
     f.write('};\n// MOUNTS: where a pillar belongs under a piece, [x, yb, w, kind]: 0 = a corbel or bracket (the pillar stands under it, behind), 1 = an end that\n// finishes in a pendant (the pillar stands under the body above the point and covers it).\nexport const MOUNTS = {\n')
     for i, p in M.items():
         if p: f.write('  %s: %s,\n' % (json.dumps(i), json.dumps(p, separators=(', ', ': '))))
-    f.write('};\nexport const POST = {\n')
+    f.write('};\n// MAT: what a piece is built of, by its deck: w = timber, s = stone. A map keeps to one (gfx/kits.js), so stone never stands on timber.\nexport const MAT = ' + json.dumps(MAT, separators=(', ', ': ')) + ';\nexport const POST = {\n')
     for b, p in POST.items(): f.write('  %s: %s,\n' % (b, json.dumps(p, separators=(', ', ': '))))
     f.write('};\n')
 print(len(P), 'pieces,', sum(1 for p in P.values() if p), 'with piers;', len(POST), 'kits with a post; none:', [b for b in K if b not in POST])
