@@ -8,6 +8,8 @@ import { heroSprite, slimeFrame, peopleFrame, sheetPose } from './sprites.js';
 import { dropTo } from '../game/body.js';
 import { rarityColor } from '../game/items.js';
 import { drawBeastActor, drawHeroBack, outlineOf } from './beasts3d.js';
+import { drawTurretActor } from './machines3d.js';
+import { drawRuneWeaponActor } from './runeblade3d.js';
 import { drawLancerBanner } from './lancerbanner.js';
 import { blingBack, blingFront } from './bling.js';
 
@@ -37,7 +39,7 @@ export function drawShadow(rd, a) {
 }
 
 export function drawActor(rd, a, light) {
-  if (a.kind === 'summon' && drawBeastActor(rd, a, light)) return;      // a live 3D model (gfx/beasts3d.js); false = its painted sprite, below
+  if (a.kind === 'summon' && (drawBeastActor(rd, a, light) || drawTurretActor(rd, a, light) || drawRuneWeaponActor(rd, a, light))) return;      // a live 3D model (gfx/beasts3d.js); false = its painted sprite, below
   let sp = a.sprite;
   if (a.kind === 'hero') sp = heroSprite(a);
   if (!sp) return;

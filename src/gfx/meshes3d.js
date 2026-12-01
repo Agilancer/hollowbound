@@ -6,6 +6,7 @@
 //   shard     a long crystal / icicle, point along +z               crystal   a cluster of spikes 1 unit tall, standing on
 //                                                                           its origin (grow `scale` and it erupts from the floor)
 //   blade     a crescent glaive in the xy plane (spins about z)     boomerang a two-armed thrown blade in the xy plane
+//   chakram   a toothed war ring in the xy plane
 //   ring      a torus lying in the xz plane (axis y)                bone      a long bone along z
 //   hammer    the Paladin's hammer (head along x, haft down -y)     hammer_light  Judgement's hammer of light
 // MESHES[name]() builds one; meshModel(name) returns it in gfx/glb.js's model shape (built once).
@@ -155,6 +156,15 @@ export const MESHES = {
     const pts = [[-0.98, -0.62], [-0.86, -0.82], [0.0, -0.18], [0.86, -0.82], [0.98, -0.62], [0.16, 0.42], [0, 0.5], [-0.16, 0.42]];
     const mid = [[-0.86, -0.66], [-0.82, -0.7], [0, 0.08], [0.82, -0.7], [0.86, -0.66], [0.1, 0.2], [0, 0.24], [-0.1, 0.2]];
     return plate(pts, mid, 0.09, [0.7, 0.62, 0.5], [0.98, 0.95, 0.85]).model('boomerang');
+  },
+  chakram: () => {     // a war ring: a flat hoop with eight swept teeth on its rim, a ridge between two bevels (Velscour's boomerang3d.js chakram)
+    const S = new Soup(), N = 48, th = 0.07, e = [0.97, 0.98, 1, 0.9], f = [0.66, 0.7, 0.76, 0.1], bk = [0.46, 0.5, 0.58, 0];
+    const ro = (i) => { const u = ((i / N) * 8) % 1; return 0.8 + 0.2 * Math.pow(1 - u, 2.2); }, P = (i, r, z) => { const a = i / N * TAU; return [Math.cos(a) * r, Math.sin(a) * r, z]; };
+    for (let i = 0; i < N; i++) for (const z of [th, -th]) {
+      const a = [P(i, ro(i), 0), P(i + 1, ro(i + 1) < ro(i) ? ro(i + 1) : ro(i + 1), 0)], m = [P(i, 0.68, z), P(i + 1, 0.68, z)], c = [P(i, 0.52, 0), P(i + 1, 0.52, 0)];
+      if (z > 0) { S.quad(a[0], a[1], m[1], m[0], e, e, f, f); S.quad(m[0], m[1], c[1], c[0], f, f, bk, bk); } else { S.quad(a[1], a[0], m[0], m[1], e, e, f, f); S.quad(m[1], m[0], c[0], c[1], f, f, bk, bk); }
+    }
+    return S.model('chakram');
   },
   ring: () => {
     const S = new Soup(), N = 20, M = 6, R = 0.86, r = 0.13;

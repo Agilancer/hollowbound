@@ -15,6 +15,8 @@ import { dropTo } from './body.js';
 import { heroSprite, shownOf } from '../gfx/sprites.js';
 import { drawWeapon3D, preloadWeapon3D } from '../gfx/weapons3d.js';
 import { drawMesh } from '../gfx/fx3d.js';
+import { drawBiplane, preloadGunner3D } from '../gfx/machines3d.js';
+import { drawTotem3D, totemFaceY, totemHeight } from '../gfx/totem3d.js';
 import { light, flashLight, pulse } from '../gfx/light.js';
 import { spawnSummon } from './skillrun.js';
 
@@ -278,8 +280,9 @@ const SIG = {
     fire(a, s) {
       const faces = s.faces.splice(0); s.n = 0; s.casts = 0; s.busy = 1.2; word(a, 'GREAT TOTEM', '#5ac8a0');
       const c = crowd(a, 6), x = clamp(c ? c.x : a.x + a.face * 2 * TILE, a.x - 3 * TILE, a.x + 3 * TILE), y = floorY(x, a.y), T = tag('Great Totem'), e = { t: 0, next: faces.map((_, i) => 1.4 + 0.3 * i) }, DUR = 9.4, teal = hex('#5ac8a0');
+      const top1 = faces.slice().reverse(), f0 = a.face < 0 ? -1 : 1;      // (the model's faces run top first; ours stack from the bottom)
       const act = (f, i) => {
-        const fy = y - 60 - i * 48, L = near(a, x, y, f === 'wolf' ? 4.5 : f === 'eagle' ? 7 : f === 'serpent' ? 6 : 2.5).sort((p, q) => Math.abs(p.x - x) - Math.abs(q.x - x));
+        const fy = y - totemFaceY(faces.length - 1 - i, faces.length), L = near(a, x, y, f === 'wolf' ? 4.5 : f === 'eagle' ? 7 : f === 'serpent' ? 6 : 2.5).sort((p, q) => Math.abs(p.x - x) - Math.abs(q.x - x));
         if (f === 'bear') { if (Math.abs(a.x - x) < 8 * TILE) heal(a, a.maxHp * 0.025, true); blast({ owner: a, x, y: y - 30, r: 2.5 * TILE, ry: 100, dmg: sd(a, 0.6), el: 'phys', hopts: { sig: true, kb: 1 }, quiet: true, ...T, fx: 'earth' }); }
         else if (f === 'wolf') { for (const o of L) shit(a, o, 0.5, 'cold', { slow: 2, silent: true }); soundRing(x, fy, 4.5 * TILE, FACEC.wolf, { n: 2, asp: 0.5 }); }
         else if (f === 'eagle') { const o = L.length ? pick(L.slice(0, 3)) : null; if (o) { shit(a, o, 1.2, 'light'); chainFx([[x, fy], [o.x, o.cy]], 'light'); } }
@@ -289,9 +292,15 @@ const SIG = {
       e.draw = (rd) => {
         const up = e.t < 1.1 ? e.t / 1.1 : e.t > 8.7 ? 1 - (e.t - 8.7) / 0.7 : 1, H = (faces.length * 48 + 40) * up, sh = e.t < 1.1 ? Math.sin(e.t * 60) * 2 : 0;
         spr(rd, SHAPES.glow, x, y - 6, 220, 40, 0, [teal[0], teal[1], teal[2], 0.5 * up], 1); spr(rd, SHAPES.crack, x, y - 3, 180, 34, 0, [teal[0], teal[1], teal[2], 0.8 * up], 1);
-        rd.rect(x - 22 + sh, y - H, 44, H, [0.3, 0.2, 0.13, 1]);
-        faces.forEach((f, i) => { const fy = y - H + 62 + (faces.length - 1 - i) * 48; if (fy > y - 20) return; const c = FACEC[f], hot = e.next[i] - e.t > 1.0 ? 1 : 0; spr(rd, SHAPES.face, x + sh, fy, 56, 46, 0, [c[0], c[1], c[2], 1], 0); if (hot) spr(rd, SHAPES.glow, x, fy, 110, 80, 0, [c[0], c[1], c[2], 0.5], 1); });
-        if (up >= 1) { const fl = 0.8 + 0.2 * Math.sin(e.t * 9); spr(rd, SHAPES.bird, x, y - H - 12, 150 * fl, 60, 0, [1, 0.9, 0.5, 0.95], 0.3); }
+        // Velscour's great totem in 3D (gfx/totem3d.js): it bursts out of the ground with its wings folded up, snaps them open as it lands, sinks again
+        const n = faces.length, fold = e.t < 1.1 ? 1 : e.t > 8.7 ? Math.min(1, (e.t - 8.7) / 0.3) : Math.max(0, 1 - (e.t - 1.1) / 0.22), sink = (1 - up) * totemHeight(n);
+        if (drawTotem3D(rd, x + sh, y, top1, { rise: up, fold, rune: 0.55 + 0.45 * Math.sin(e.t * 6), face: f0, flash: e.t > 1.1 && e.t < 1.35 ? [0.85, 1, 0.95, (1.35 - e.t) * 3] : null })) {
+          faces.forEach((f, i) => { const fy = y + sink - totemFaceY(n - 1 - i, n); if (fy > y - 10 || e.next[i] - e.t <= 1.0) return; const c = FACEC[f]; spr(rd, SHAPES.glow, x + f0 * 18, fy, 110, 80, 0, [c[0], c[1], c[2], 0.5], 1); });
+        } else {
+          rd.rect(x - 22 + sh, y - H, 44, H, [0.3, 0.2, 0.13, 1]);
+          faces.forEach((f, i) => { const fy = y - H + 62 + (faces.length - 1 - i) * 48; if (fy > y - 20) return; const c = FACEC[f], hot = e.next[i] - e.t > 1.0 ? 1 : 0; spr(rd, SHAPES.face, x + sh, fy, 56, 46, 0, [c[0], c[1], c[2], 1], 0); if (hot) spr(rd, SHAPES.glow, x, fy, 110, 80, 0, [c[0], c[1], c[2], 0.5], 1); });
+          if (up >= 1) { const fl = 0.8 + 0.2 * Math.sin(e.t * 9); spr(rd, SHAPES.bird, x, y - H - 12, 150 * fl, 60, 0, [1, 0.9, 0.5, 0.95], 0.3); }
+        }
         light(x, y - H * 0.5, 260, teal, 0.4 * up);
       };
       G.effects.push(e);
@@ -454,7 +463,7 @@ const SIG = {
     },
     draw(rd, a, s) { const f = s.n / 100, open = 0.14 + 0.86 * f, bx = a.x - a.face * 10, by = a.cy - 20, c = [1, 0.35 + 0.3 * f, 0.1]; for (const side of [-1, 1]) spr(rd, SHAPES.slash, bx - a.face * 22 * open + side * 4, by - 14 * open, 70 * open, 90 * open, a.face > 0 ? Math.PI - 0.5 * side * open : 0.5 * side * open, [c[0], c[1], c[2], 0.35 + 0.4 * f], 1); if (f > 0.25 && G.frame % 9 === 0 && seen(a)) G.parts.add({ shape: 'dot', x: bx + rnd(-20, 20), y: by - rnd(0, 40), vy: -rnd(30, 80), life: 0.6, size: 3, col: [1, 0.6, 0.2], flick: 0.5 }); spr(rd, SHAPES.glow, a.x, a.cy - 6, 24 + 20 * f, 24 + 20 * f, 0, [1, 0.3, 0.1, 0.3 + 0.4 * f * (0.7 + 0.3 * Math.sin(G.time * 6))], 1); } },
   // ---- Gunner: Bombing Run
-  gunner: { max: 10, init: () => ({ locks: [] }),
+  gunner: { max: 10, init: () => { preloadGunner3D(); return { locks: [] }; },
     hit(a, s, t) { if (s.busy || s.locks.includes(t) || s.n >= 10) return; s.locks.push(t); s.n++; },
     upd(a, s) { for (let i = s.locks.length - 1; i >= 0; i--) { const l = s.locks[i]; if (l.dead || Math.abs(l.x - a.x) > 13 * TILE) s.locks.splice(i, 1); } if (s.n >= 10 && !s.busy && s.poll <= 0) { s.poll = 0.3; if (s.locks.length || near(a, a.x, a.cy, 9).length) this.fire(a, s); } },
     fire(a, s) {
@@ -462,8 +471,12 @@ const SIG = {
       if (!tg.length) return; s.n = 0; s.locks.length = 0; s.busy = 2.6; word(a, 'BOMBING RUN', '#ff9040'); const T = tag('Bombing Run');
       const cx = tg.reduce((q, o) => q + o.x, 0) / tg.length, f = a.face, x0 = cx - f * 14 * TILE, sp = 16 * TILE, e = { t: 0, x: x0, dropped: new Set() }, top = () => G.cam.y + 90;
       e.upd = (dt) => { e.t += dt; e.x = x0 + f * sp * e.t; for (const o of tg) { if (e.dropped.has(o) || (o.x - e.x) * f > 0) continue; e.dropped.add(o); const bx = o.x, by = floorY(o.x, o.y); drop({ owner: a, shape: 'bomb', x: bx, y: by - 26, dx: f * 60, h: Math.max(160, by - top() - 40), dur: 0.5, w: 30, hh: 36, spin: 6, onLand: () => { blast({ owner: a, x: o.dead ? bx : o.x, y: by - 30, r: 1.6 * TILE, dmg: sd(a, 4.5), el: 'fire', hopts: { sig: true, burn: true, kb: 0.8 }, big: true, ...T, fx: 'bomb' }); jolt(a, 9, 0.03); } }); } return e.t < 28 * TILE / sp; };
-      e.draw = (rd) => { const u = e.t / (28 * TILE / sp), y = top() + 70 * (2 * u - 1) * (2 * u - 1); spr(rd, SHAPES.plane, e.x, y, 190, 95, 0, [1, 1, 1, 1], 0); if (f < 0) { /* the art faces right */ } spr(rd, SHAPES.shadow, e.x, floorY(e.x, a.y) - 2, 150, 20, 0, [1, 1, 1, 0.5], 0); };
-      if (f < 0) e.draw = (rd) => { const u = e.t / (28 * TILE / sp), y = top() + 70 * (2 * u - 1) * (2 * u - 1); rd.affine(SHAPES.plane, [-1, 0, 0, 1, e.x, y], -95, -47, 190, 95, [1, 1, 1, 1], null, 0); spr(rd, SHAPES.shadow, e.x, floorY(e.x, a.y) - 2, 150, 20, 0, [1, 1, 1, 0.5], 0); };
+      e.draw = (rd) => {      // Velscour's biplane in 3D (gfx/machines3d.js): it swoops in, levels out over the targets and climbs away rocking its wings
+        const u = e.t / (28 * TILE / sp), y = top() + 70 * (2 * u - 1) * (2 * u - 1), pitch = -Math.atan(280 * (2 * u - 1) / (28 * TILE)) * 1.6, roll = Math.sin(e.t * 5) * 0.16 + (u > 0.7 ? (u - 0.7) * 1.6 : 0);
+        spr(rd, SHAPES.shadow, e.x, floorY(e.x, a.y) - 2, 150, 20, 0, [1, 1, 1, 0.5], 0);
+        if (drawBiplane(rd, e.x, y, { face: f, pitch, roll, t: e.t, k: 1.15 })) return;
+        if (f < 0) rd.affine(SHAPES.plane, [-1, 0, 0, 1, e.x, y], -95, -47, 190, 95, [1, 1, 1, 1], null, 0); else spr(rd, SHAPES.plane, e.x, y, 190, 95, 0, [1, 1, 1, 1], 0);
+      };
       G.effects.push(e);
     },
     draw(rd, a, s) { const t = G.time, [cx, cy] = head(a); for (const l of s.locks) if (!l.dead) spr(rd, SHAPES.reticle, l.x, l.cy, 46, 46, t * 2, [1, 0.25, 0.2, 0.85], 1); spr(rd, SHAPES.ring, cx, cy, 34, 34, 0, [0.3, 1, 0.4, 0.6], 1); seg(rd, cx, cy, cx + Math.cos(t * 4) * 14, cy + Math.sin(t * 4) * 14, 3, [0.4, 1, 0.5], 0.9); for (let i = 0; i < 10; i++) rd.rect(cx - 20 + i * 4, cy + 20, 3, 3, i < s.n ? [1, 0.3, 0.25, 1] : [0.2, 0.3, 0.22, 0.7]); } },

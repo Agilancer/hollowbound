@@ -20,6 +20,7 @@ import { Actor } from './actor.js';
 import { dropTo, platAt } from './body.js';
 import { mobDef, BEST } from './bestiary.js';
 import { mobSprite } from '../gfx/sprites.js';
+import { turretMuzzle } from '../gfx/machines3d.js';
 
 const MELEE_KINDS = new Set(['melee', 'whirl', 'leap', 'dash']);
 export const rageCost = (sk) => (sk.m.free || sk.idx === 0 ? 0 : sk.kind === 'whirl' ? 20 : 12 + sk.row * 9);
@@ -570,9 +571,10 @@ export function tickSummon(s, dt) {
   if (s.atkT <= 0 && adx <= range && ady < (ranged ? 300 : 130)) {
     s.atkT = (A.cd || 1) * rnd(0.9, 1.15) * cdK; s.lunge = 1;
     if (A.type === 'heal' || A.type === 'buff') { for (const f of friends(s, 500)) if (f.kind === 'hero') heal(f, f.maxHp * 0.04, true); puff(s.x, s.cy, [0.4, 1, 0.5], 8); }
-    else if (ranged && A.type !== 'nova') { const ang = Math.atan2(tg.cy - s.cy, tg.x - s.x), sp = 680; if (A.type === 'chain' || A.type === 'beam' || A.type === 'strike') { const d = dmgf(); hit(o, tg, d.amount, { ...ho, el, crit: d.crit }); if (A.type === 'strike') blast({ owner: o, x: tg.x, y: tg.cy, r: 60, dmg: () => ({ amount: 0 }), pillar: true, quiet: true, ...T }); else chainFx([[s.x, s.cy], [tg.x, tg.cy]], el); }
+    else if (ranged && A.type !== 'nova') { const ang = Math.atan2(tg.cy - s.cy, tg.x - s.x), sp = 680, mz = turretMuzzle(s, ang), ox = mz ? mz[0] : s.x, oy = mz ? mz[1] : s.cy;      // (a 3D turret shoots from its barrel: gfx/machines3d.js)
+      if (A.type === 'chain' || A.type === 'beam' || A.type === 'strike') { const d = dmgf(); hit(o, tg, d.amount, { ...ho, el, crit: d.crit }); if (A.type === 'strike') blast({ owner: o, x: tg.x, y: tg.cy, r: 60, dmg: () => ({ amount: 0 }), pillar: true, quiet: true, ...T }); else chainFx([[ox, oy], [tg.x, tg.cy]], el); }
       else if (/^n_/.test(A.fx || '')) noteProj({ owner: s, x: s.x, y: s.cy - 10, vx: Math.cos(ang) * sp, vy: Math.sin(ang) * sp, dmg: dmgf, hopts: ho, range: range + TILE, home: A.home ? 5 : 0, target: tg, glyph: A.fx.slice(2), ...T, el })
-      else spawnProj({ owner: s, x: s.x, y: s.cy, vx: Math.cos(ang) * sp, vy: Math.sin(ang) * sp, dmg: dmgf, hopts: ho, range: range + TILE, pierce: !!A.pierce, home: !!A.home, ...T, fx: A.fx || 'orb' }); }
+      else { const a2 = mz ? Math.atan2(tg.cy - oy, tg.x - ox) : ang; spawnProj({ owner: s, x: ox, y: oy, vx: Math.cos(a2) * sp, vy: Math.sin(a2) * sp, dmg: dmgf, hopts: ho, range: range + TILE, pierce: !!A.pierce, home: !!A.home, ...T, fx: A.fx || 'orb' }); } }
     else if (A.type === 'nova') blast({ owner: s, x: s.x, y: s.cy, r: 2 * TILE, dmg: dmgf, hopts: ho, ...T });
     else { const d = dmgf(); const dealt = hit(s, tg, d.amount, { ...ho, el: s.grubKind ? el : 'phys', crit: d.crit }); if (s.grubKind === 'brown' && dealt) heal(o, dealt * 0.2, true); if (s.grubKind === 'pink') for (const q of o.summons) if (!q.dead && q.grubKind) heal(q, q.maxHp * 0.03, true); }
   }

@@ -27,6 +27,8 @@ node tools/shots/shoot.mjs OUT map1,map2 [0.2,0.7] [w] [h] ['&ui']   # headless 
 node tools/gen_bestiary.mjs /path/to/velscour   # rebuild assets/bestiary.json from Velscour's data modules (and the knights' sizes, temperaments and kits: KNIGHT_* in the tool)
 node tools/shots/beasts.mjs OUT [looks=all] [zoom=2]   # contact sheets of the 3D beasts: every clip, both facings, beside a hero; lineup, wings, meshes
 cd tools/weapons3d && npm i --no-save three@0.170.0 && node bake.mjs /path/to/velscour   # re-bake the 3D weapons (texavg.py first if textures changed)
+cd tools/models3d && npm i --no-save three@0.170.0 && node bake.mjs /path/to/velscour [gunner,blades]   # re-bake the Gunner's turrets + biplane and the Rogue/Ninja steel (texavg.py first if the airship textures changed)
+node tools/shots/machines.mjs OUT [zoom] [w] [h]   # sheet: turrets (idle / aimed / firing), biplane, great totem, thrown steel, chakram, Runeblades (needs the server)
 ```
 3D: `HOLLOWBOUND.game.demo3d()` plays the spell-mesh showcase round the player (`demo3d(true)` repeats, `demo3d(false)` stops);
 `?no3d` forces the painted-sprite fallback, `?b3aa=1` turns the cells' multisampling off; `G.rd.mesh3d.stats` has last frame's cells / triangles / posing ms.
@@ -68,6 +70,15 @@ draws to a texture and reads it back onto a 2D canvas (`src/gpu/renderer.js`); l
   from `assets/fx/lancer/spinning_<round|diamond|kite|tower>.png` (front/back caps textured, rim from the edge-on frames), `shield_<variant>`;
   his orbiting shields face out from the ring (`ORB_LOOK.tshield`, variant by skill: `LANCER_SHIELD`), Shield Throw turns upright as it flies,
   the Paladin's Blessed Shield is the round one thrown flat like a discus.
+  Velscour's other class models (every one falls back to its painted piece; `settings.machines3d = false` turns the first three off):
+  `src/gfx/machines3d.js` the Gunner's four turrets (summon keys `turret`, `flameturret`, `rocketturret`, `cryoturret`: `drawTurretActor` from draw.js; a stand and a
+  head node turned by bone tweaks toward its target, barrels that spin, glowing parts as nodes named `<part>:<material>`; `turretMuzzle` is where its shots leave,
+  skillrun.js), his Bombing Run biplane (`drawBiplane`, sigs.js) and the Rogue's / Ninja's steel (`drawSteel`: dagger, kunai, shuriken, caltrop, hook; hooked into
+  spellfx/missile.js). Their GLBs (`assets/models/gunner`, `assets/models/blades`; `modelPath` in beasts3d.js) are baked from Velscour's three.js sources by
+  `tools/models3d/bake.mjs`: paint in vertex colours (textures folded to their average), int16 positions in 1/1024 tile, a node per moving part.
+  `src/gfx/totem3d.js` the Totem Master's great totem (Velscour's mesh built in code per face order, top face first; wings are two hinged nodes, it rises by being
+  drawn sunk with `floor`), drawn by his signature in sigs.js. `src/gfx/runeblade3d.js` the Death Knight's five Runeblade skins built at load time from Velscour's
+  painted views (`assets/fx/runeblade/`), worn by his Rune Weapon summons (`runeweapon`; skin by his level / 10, palette every 50). `chakram` is a mesh in meshes3d.js.
 - `src/gfx/geolines.js` Settings > Platform and wall lines (`G.settings.geoLines`, off by default): the collision geometry over the art
   (orange footholds / walls / map ends, blue ropes and ladders, purple portals).
 - `src/gfx/lancerbanner.js` the Lancer's war banner (Velscour's cloth: verlet grid in Velscour px, K = 100/60 units each), rasterised on
