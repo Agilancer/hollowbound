@@ -190,7 +190,7 @@ export async function buildScene(M) {
   { const [c, g] = mk(512, 512); tile(g, gmat || fill, 0, 0, 512, 512, gmat ? tsc(th.gmat) : tsc(th.ground.fill), 0); /* the deep earth is the ground's own body, darker */ strata(g, 512, 512, 0, rng(hashStr(M.def.id) ^ 77)); g.fillStyle = 'rgba(2,2,5,0.86)'; g.fillRect(0, 0, 512, 512); S.deep = { r: at.sub(at.addCanvas(c, 'map'), 1, 1, 510, 510), grounds }; }
 
   // a pit is backed by the dark of the earth, not by the sky (the banks are thick)
-  S.pits = grounds.map((p, gi) => (p.pit && grounds[gi - 1] && grounds[gi + 1] ? { x1: p.x1 - 2, x2: p.x2 + 2, y1: Math.max(grounds[gi - 1].y, grounds[gi + 1].y) + 8, y2: p.y + 8 } : null)).filter(Boolean);
+  S.pits = grounds.filter(p => p.pit).map(p => { const L = grounds.find(q => Math.abs(q.x2 - p.x1) < 3 && q.y < p.y), R = grounds.find(q => Math.abs(q.x1 - p.x2) < 3 && q.y < p.y); return L && R ? { x1: p.x1 - 2, x2: p.x2 + 2, y1: Math.max(L.y, R.y) + 8, y2: p.y + 8 } : null; }).filter(Boolean);
   // ---- ledges: every ledge is built from the theme's own ledge art as a 3-slice (end cap, a repeating middle, end
   // cap), so a ledge of any length reads as one solid piece of the set and never as a texture strip with teeth.
   // One main style per map (a second for the little stepping stones), bridges now and then on long spans.
