@@ -83,7 +83,7 @@ function supports(S, M, th, r, tex, tsc0) {
       if (len < 300) xs.push((p.x1 + p.x2) / 2); else for (let k = 0; k <= n; k++) xs.push(p.x1 + 48 + (len - 96) * k / n);
       for (const x0 of xs) { const x = Math.round(x0 / AP) * AP, b = below(x, p.y);
         if (!(b && b.y - p.y < 620 && clear(x, p.y, b.y))) continue;
-        const col = S.kit && S.kit.column(Math.round(b.y + 4 - yU + 12)); if (col) { S.sup.cols.push({ x, y0: yU - 12, y1: b.y + 4, art: col }); continue; }
+        const col = S.kit && S.kit.column(Math.round(b.y + 4 - p.y - 8)); if (col) { S.sup.cols.push({ x, y0: p.y + 8, y1: b.y + 4, art: col }); continue; }          // (from just under the walk line: the ledge's own art covers its head)
         S.sup.cols.push({ x, y0: yU, y1: b.y + 4 });
         if (sup === 'arches' && b.y - p.y > 130) S.sup.braces.push({ x: x + 22, y: yU, f: 1 }, { x: x - 22, y: yU, f: -1 }); }
     } else if (sup === 'brackets' && !p.kit) {
@@ -97,18 +97,20 @@ function supports(S, M, th, r, tex, tsc0) {
   // whose columns had no clear place to stand, a bracket piece away from any wall) is held now, by the first of these that makes
   // sense: its end built into a wall or cliff (a brace under it), posts to whatever lies beneath wherever there is a clear place
   // for one, chains from the ledge above or (indoors) the ceiling, and failing all of those a post under its middle regardless.
-  const held = (p) => (p.kitFeet && p.kitFeet.length) || S.sup.cols.some(c => !c.own && c.x > p.x1 - 2 && c.x < p.x2 + 2 && Math.abs(c.y0 - (p.y + LEDGE_BAND - 10)) < 16)
+  const held = (p) => (p.kitFeet && p.kitFeet.length) || S.sup.cols.some(c => !c.own && c.x > p.x1 - 2 && c.x < p.x2 + 2 && c.y0 > p.y - 2 && c.y0 < p.y + 44)
     || S.chains.some(c => c.x > p.x1 - 2 && c.x < p.x2 + 2 && Math.abs(c.y2 - p.y) < 8) || S.sup.braces.some(b => b.x > p.x1 - 30 && b.x < p.x2 + 30 && Math.abs(b.y - (p.y + LEDGE_BAND - 10)) < 4);
   const cliff = (p, x, side) => geo.plats.some(q => q.ground && q.y <= p.y + 6 && (side < 0 ? Math.abs(q.x2 - x) < 14 : Math.abs(q.x1 - x) < 14));          // a ground mass that rises to it at that end
-  const post = (p, x, b) => { const yU = p.y + LEDGE_BAND - 10, col = S.kit && S.kit.column(Math.round(b.y + 4 - yU + 12)); S.sup.cols.push(col ? { x, y0: yU - 12, y1: b.y + 4, art: col } : { x, y0: yU, y1: b.y + 4 }); };
+  const post = (p, x, b) => { const yU = p.y + LEDGE_BAND - 10, col = S.kit && S.kit.column(Math.round(b.y + 4 - p.y - 8)); S.sup.cols.push(col ? { x, y0: p.y + 8, y1: b.y + 4, art: col } : { x, y0: yU, y1: b.y + 4 }); };
   S.sup.unheld = 0;
   for (const p of geo.plats) {
     if (p.ground || p.roof || p.block || p.art || held(p)) continue;
     const len = p.x2 - p.x1, yU = p.y + LEDGE_BAND - 10; let ok = false;
     // (a deck whose two ends rest on the ground at its own level is a span: the banks hold it)
     if (cliff(p, p.x1, -1) && cliff(p, p.x2, 1) && geo.plats.some(q => q.ground && Math.abs(q.y - p.y) < 8 && Math.abs(q.x2 - p.x1) < 14)) continue;
-    if (p.attach === 'left' || p.x1 < 100 || cliff(p, p.x1, -1)) { S.sup.braces.push({ x: p.x1 + 4, y: yU, f: 1 }); ok = len < 420; }
-    if (p.attach === 'right' || p.x2 > geo.w - 100 || cliff(p, p.x2, 1)) { S.sup.braces.push({ x: p.x2 - 4, y: yU, f: -1 }); ok = ok || len < 420; }
+    if (!S.kit) {          // (a kit's ledge stands on the kit's own posts: a brace of other stone would not belong to it)
+      if (p.attach === 'left' || p.x1 < 100 || cliff(p, p.x1, -1)) { S.sup.braces.push({ x: p.x1 + 4, y: yU, f: 1 }); ok = len < 420; }
+      if (p.attach === 'right' || p.x2 > geo.w - 100 || cliff(p, p.x2, 1)) { S.sup.braces.push({ x: p.x2 - 4, y: yU, f: -1 }); ok = ok || len < 420; }
+    }
     if (!ok) {          // posts: at the ends (and the middle of a long one) where they are clear, else anywhere along it that is
       const want = len < 260 ? [(p.x1 + p.x2) / 2] : len < 700 ? [p.x1 + 44, p.x2 - 44] : [p.x1 + 44, (p.x1 + p.x2) / 2, p.x2 - 44], put = [];
       const free = (x) => { const b = below(x, p.y); return b && b.y - p.y < 900 && clear(x, p.y, b.y) && !put.some(q => Math.abs(q - x) < 120) ? b : null; };
@@ -179,16 +181,18 @@ export async function buildScene(M) {
   // One main style per map (a second for the little stepping stones), bridges now and then on long spans.
   const LS = th.ledgeSprites || [], BR = th.bridges || [];
   const mainL = LS.length ? LS[Math.floor(r() * LS.length)] : null, stepL = LS.length ? LS[Math.floor(r() * LS.length)] : null;
+  const blocks = [];
   for (const p of geo.plats) {
     if (p.ground || p.art) continue;
     if (town && !p.small) { p.roof = true; continue; }               // town ledges are rooftops (drawn with the building)
     const len = p.x2 - p.x1;
     if (KS) {
       let under = null, room = 400; for (const q of geo.plats) if (q !== p && q.x1 < p.x2 - 10 && q.x2 > p.x1 + 10) { if (q.y > p.y && q.x1 <= p.x1 + 10 && q.x2 >= p.x2 - 10 && (!under || q.y < under.y)) under = q; if (q.y < p.y) room = Math.min(room, p.y - q.y); }
-      if (p.small && under && under.y - p.y < 300) { p.block = under.y; S.chunks.push(kitBlock(at, KS, p, r, { bm: cmat || gmat || fill, sc: tsc(cmat ? th.cmat : gmat ? th.gmat : th.ground.fill), h: p.block - p.y })); continue; }
-      const legs = p.support === 'columns' || p.support === 'arches' || p.support === 'none' && p.role !== 'bridge',          // (timber and stone stand on legs even where earth would float)
-        clear = (x) => !geo.ropes.some(o => Math.abs(o.x - x) < 44 && o.y2 > p.y && under && o.y1 < under.y) && !M.portals.some(po => Math.abs(po.x - x) < 110 && po.y > p.y && under && po.y <= under.y + 4);
-      const cs = KS.ledge(p, under, legs, clear, room); if (cs) { p.kit = true; S.chunks.push(...cs); continue; }
+      if (p.small && under && under.y - p.y < 300) { p.block = under.y; blocks.push(p); continue; }          // (after the ledges: a block keeps clear of what stands beside it)
+      // what a pier of it would stand on at x (the nearest foothold under it), and whether an exit stands there
+      const env = { full: under, room, under: (x) => { let b = null; for (const q of geo.plats) if (q !== p && !q.art && x >= q.x1 - 2 && x <= q.x2 + 2 && q.y > p.y + 30 && (!b || q.y < b.y)) b = q; return b; },
+        portal: (x) => M.portals.some(po => Math.abs(po.x - x) < 96 && po.y > p.y && po.y - p.y < 640) };
+      const cs = KS.ledge(p, env); if (cs) { p.kit = true; S.chunks.push(...cs); continue; }
     }
     // a stepping stone half-way up is built as a solid block rising from the floor under it (it reads as something
     // you can stand on, never as a plank hanging in the air)
@@ -214,6 +218,14 @@ export async function buildScene(M) {
       S.chunks.push({ r: at.addCanvas(c, 'map'), x, y: p.y - 6, w, h: H, x2: x + w, ledge: true });
     }
   }
+  // ---- the stepping blocks and stair treads, in the kit's own stone or timber. A block gives way to a structure whose art reaches
+  // into it (an arcade's end tower, a bridge's abutment): its face stops short of that, so the two never run into one another.
+  for (const p of blocks) {
+    let x1 = p.x1 - 5, x2 = p.x2 + 5; const cx = (p.x1 + p.x2) / 2;
+    if (p.role !== 'stair') for (const c of S.chunks) { if (!c.ledge || c.block || c.y > p.block || c.y + c.h < p.y - 4 || c.x2 < x1 - 8 || c.x > x2 + 8) continue;          // (a stair's treads are one flight: they are not trimmed)
+      if ((c.x + c.x2) / 2 < cx) x1 = Math.max(x1, Math.min(c.x2 + 8, p.x1 + 44)); else x2 = Math.min(x2, Math.max(c.x - 8, p.x2 - 44)); }
+    const ch = kitBlock(at, KS, p, r, { bm: cmat || gmat || fill, sc: tsc(cmat ? th.cmat : gmat ? th.gmat : th.ground.fill), h: p.block - p.y, x1, x2 }); ch.block = true; S.chunks.push(ch);
+  }
   // ---- the uneven kit art the layout placed by name (sagging bridges, stairs and ramps, lifts): drawn as it is, where
   // its footholds were laid; a stair's foot is sunk to the ground it stands on, a lift hangs by chains from what is over it
   for (const a of geo.arts || []) {
@@ -236,7 +248,7 @@ export async function buildScene(M) {
     S.wall = { r: at.sub(at.addCanvas(c, 'map'), 1, 1, WW - 2, WH - 2), w: WW, h: WH, alpha: th.backwall.alpha ?? 1 }; }
   // ---- far silhouettes
   // (open air: a faint bank of cloud rides behind everything, so the sky has depth before the first ridge)
-  const farList = th.backwall || !th.far || !th.far.length || th.far.some(f => f.kind === 'clouds') ? th.far || [] : [{ kind: 'cloudbank', color: th.sky.mid.map((v, k) => v * 1.05 + th.sky.bot[k] * 0.3 + 0.035), parallax: 0.04, height: 0.7, sky: true }, ...th.far];
+  const farList = th.backwall || !th.far || !th.far.length || th.far.some(f => f.kind === 'clouds') ? th.far || [] : [{ kind: 'cloudbank', color: th.sky.mid.map((v, k) => Math.max(v * 1.35, th.sky.bot[k] * 0.62) + 0.035), parallax: 0.04, height: 0.7, sky: true }, ...th.far];
   for (const f of farList) { const [c0, g0] = mk(1016, 420), lit = []; silhouette(g0, f.kind, 1016, 420, r, lit);
     // (a hard edge at the figures' own pixel size, the haze inside in flat bands: no blocks coarser than the heroes, no airbrush)
     { const d = g0.getImageData(0, 0, 1016, 420), a = d.data; for (let i = 0; i < a.length; i += 4) { a[i + 3] = a[i + 3] > 110 ? 255 : 0; a[i] = a[i + 1] = a[i + 2] = Math.min(255, Math.round(a[i] / 21) * 21); } g0.putImageData(d, 0, 0); }
@@ -314,11 +326,13 @@ function kitLedge(at, bm, K, p, r, block) {
 }
 /** A solid stepping block or stair tread in a kit's own deck: the theme's material down to the floor, the deck's top across it. */
 function kitBlock(at, KS, p, r, b) {
-  const over = 5, W = Math.ceil(p.x2 - p.x1 + over * 2), H = Math.ceil(b.h + 12), wk = 4, [c, g] = mk(W, H + wk); g.imageSmoothingEnabled = false;
-  tile(g, b.bm, 3, wk, W - 6, H, b.sc, p.x1); for (const [y0, a] of [[wk, 0.3], [wk + 34, 0.12], [wk + 80, 0.14]]) { g.fillStyle = `rgba(6,5,12,${a})`; g.fillRect(3, y0, W - 6, H); }
+  const X1 = b.x1 ?? p.x1 - 5, X2 = b.x2 ?? p.x2 + 5, W = Math.ceil(X2 - X1), H = Math.ceil(b.h + 12), wk = 4, [c, g] = mk(W, H + wk); g.imageSmoothingEnabled = false;
+  // the body: the kit's own stone or timber (its pier, course on course), so a block belongs to the walks beside it; the theme's material where a kit has none
+  if (KS.mass(g, 3, wk, W - 6, H, X1)) { g.fillStyle = 'rgba(6,5,12,0.16)'; g.fillRect(3, wk, W - 6, H); }
+  else { tile(g, b.bm, 3, wk, W - 6, H, b.sc, p.x1); for (const [y0, a] of [[wk, 0.3], [wk + 34, 0.12], [wk + 80, 0.14]]) { g.fillStyle = `rgba(6,5,12,${a})`; g.fillRect(3, y0, W - 6, H); } }
   for (let i = 0; i < 3; i++) { g.fillStyle = `rgba(0,0,0,${0.5 - i * 0.14})`; g.fillRect(W - 3 - (i + 1) * 3, wk, 3, H); } g.fillStyle = 'rgba(255,240,210,0.1)'; g.fillRect(3, wk, 2, H);
   KS.deckTop(g, W, wk, 20); g.fillStyle = 'rgba(0,0,0,0.4)'; g.fillRect(3, wk + 17, W - 6, 4);
-  return { r: at.addCanvas(c, 'map'), x: p.x1 - over, y: p.y - wk, w: W, h: H + wk, x2: p.x2 + over, ledge: true };
+  return { r: at.addCanvas(c, 'map'), x: X1, y: p.y - wk, w: W, h: H + wk, x2: X2, ledge: true };
 }
 /** A run of ground with a themed walk surface (an 071-080 topper repeated along it) over a body of the theme's
  * material, at one world unit per pixel, in chunks; cliff faces shaded where it drops to lower ground. */
@@ -446,9 +460,9 @@ function silhouette(g, kind, W, H, r, lit = []) {
   if (kind === 'cloudbank') {
     // high thin cloud: long streaks in three ranks, the sky showing between them (drawn behind every open-air skyline)
     const rr = rng(977 + Math.floor(r() * 99));
-    for (const [y0, y2, n, shade] of [[H * 0.08, H * 0.3, 5, 120], [H * 0.3, H * 0.55, 6, 170], [H * 0.55, H * 0.8, 5, 230]]) {
+    for (const [y0, y2, n, shade] of [[H * 0.08, H * 0.3, 4, 215], [H * 0.3, H * 0.55, 5, 235], [H * 0.55, H * 0.8, 4, 255]]) {
       g.fillStyle = `rgb(${shade},${shade},${shade})`;
-      for (let k = 0; k < n; k++) { const cx = (k + rr() * 0.9) * W / n, cy = y0 + rr() * (y2 - y0), rx = 90 + rr() * 170, ry = 3 + rr() * 6; wrap(() => { g.beginPath(); g.ellipse(cx, cy, rx, ry, 0, 0, 7); g.fill(); g.beginPath(); g.ellipse(cx + rx * 0.5, cy + ry * 1.3, rx * 0.6, ry * 0.7, 0, 0, 7); g.fill(); g.beginPath(); g.ellipse(cx - rx * 0.45, cy - ry * 1.2, rx * 0.5, ry * 0.6, 0, 0, 7); g.fill(); }); }
+      for (let k = 0; k < n; k++) { const cx = (k + rr() * 0.9) * W / n, cy = y0 + rr() * (y2 - y0), rx = 80 + rr() * 150, ry = 2 + rr() * 4; wrap(() => { g.beginPath(); g.ellipse(cx, cy, rx, ry, 0, 0, 7); g.fill(); g.beginPath(); g.ellipse(cx + rx * 0.5, cy + ry * 1.3, rx * 0.6, ry * 0.7, 0, 0, 7); g.fill(); g.beginPath(); g.ellipse(cx - rx * 0.45, cy - ry * 1.2, rx * 0.5, ry * 0.6, 0, 0, 7); g.fill(); }); }
     }
     return;
   }
