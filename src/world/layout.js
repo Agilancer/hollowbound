@@ -81,7 +81,9 @@ const INSIDE = new Set(['catacombs', 'sewers', 'caves', 'hall', 'arena', 'barrow
 const EARTHY = new Set(['wilds', 'forest', 'march', 'caves', 'barrow']);
 const clampN = (v, a, b) => Math.max(a, Math.min(b, v));
 /** The biome kits a map's walkways come from: its own `kits`, else its area's, else its theme's (data/kits.js). */
-export const kitsFor = (def) => def.kits || (AREAS[def.area] || {}).kits || (THEMES[def.theme || (AREAS[def.area] || {}).theme] || {}).kits || [];
+export const kitsFor = (def) => { if (def.kits) return def.kits; const A = AREAS[def.area] || {}; if (A.kits) return A.kits; const T = THEMES[def.theme || A.theme] || {}, ks = T.kits || [];
+  // one builder a map: where a theme names two kits each map takes one of them (the first where the theme's textures are that kit's own)
+  return ks.length > 1 && !T.tex && !def.special ? [ks[hashStr((def.id || '') + ':kit') % ks.length]] : ks; };
 // The uneven pieces of those kits (data/kitwalk.js): sagging bridges, stairs and ramps, lifts. A layout that uses one is built
 // to the art's own measure (ART pieces below), so the feet follow the boards and nothing is stretched to fit.
 function artLib(kits) {
@@ -175,7 +177,7 @@ const PIECES = {
   // A knoll: the ground rises in three walked terraces to a hilltop; a lane lies over each slope and a crown over
   // the top, each one hop from the last (no rope needed: the hill itself is the way up).
   knoll: { sym: 1, f(b, x1, x2, e, o) {
-    const m = 130, run = 150, xs = b.gstairs(x1 + m, e, e + HOP, run), xe = x2 - m - 2 * run;
+    const m = 130, run = x2 - x1 > 1400 ? 200 : 150, xs = b.gstairs(x1 + m, e, e + HOP, run), xe = x2 - m - 2 * run; /* terraces wide enough to read as ground, not as boxes */
     b.ground(x1, x1 + m, e); b.ground(xs, xe, e + HOP); b.gstairs(xe, e + HOP, e, run); b.ground(x2 - m, x2, e);
     const La = b.ledge(x1 + GAP / 2, xs - 12, e + TIER, 1, 'lane'), Lb = b.ledge(xe + 12, x2 - GAP / 2, e + TIER, 1, 'lane');
     b.rope(x1 + GAP / 2 + 90, La);
@@ -450,8 +452,9 @@ function town(b, desc) {
   }
   const mid = rows.length ? rows.reduce((a, q) => (Math.abs((q[0][0] + q[q.length - 1][1]) / 2 - w * 0.45) < Math.abs((a[0][0] + a[a.length - 1][1]) / 2 - w * 0.45) ? q : a)) : null;
   rows.forEach((row, ri) => {
+    // (a desert town's flat roofs step: one, two and three storeys, each a hop from the next)
     const base = 285, roofs = row.map(([a, z], i) => {
-      return b.ledge(a, z, base + ((i + ri) % 2 ? RISE : 0), 1, 'roof'); });
+      return b.ledge(a, z, desc.stepped ? [304, 209, 304, 399][(i + ri * 2) % 4] : base + ((i + ri) % 2 ? RISE : 0), 1, 'roof'); });
     b.rope(row[0][0] + 45, roofs[0], { ladder: true }); if (row.length > 1) b.rope(row[row.length - 1][1] - 45, roofs[roofs.length - 1], { ladder: true });
   });
 }
@@ -471,7 +474,7 @@ export function build(desc) {
     th.climb = String(T.rope || '').startsWith('ladder') || (hasLad && !(open && h % 3 === 0)) ? 'ladder' : hasNet && (h >> 4) % 2 === 0 ? 'net' : 'rope'; th.ladders = th.climb === 'ladder'; }
   const tiers = desc.tiers ?? ({ town: 1, field: 2, tiers: 3, tower: 6, cavern: 2, arena: 1, hall: 1 }[shape] ?? 2);
   const w = desc.w || ({ town: 4600, field: 5200, tiers: 4400, tower: 2000, cavern: 4800, arena: 2600, hall: 3000 }[shape] || 4800);
-  const b = new Builder(r, w, th), d = { ...desc, tiers, flip: r.int(0, 1) };
+  const b = new Builder(r, w, th), d = { ...desc, tiers, flip: r.int(0, 1), stepped: ((THEMES[theme] || {}).facade || {}).style === 'adobe' };
   const plan = desc.plan || PLANS[desc.id];
   if (plan) sideways(b, d, plan);
   else if (shape === 'town') town(b, d);
@@ -551,7 +554,7 @@ export function anchor(geo, at, tier, o = {}) {
     for (let x = a; x <= z; x += 20) {
       let s = Math.abs(x - x0) + Math.abs(p.y - geo.groundY) * 0.15;
       for (const q of geo.ropes) if (Math.abs(q.x - x) < 130 && (q.top === p || q.bot === p)) s += 900;
-      for (const q of geo.plats) { if (q === p || q.ground || x < q.x1 - 70 || x > q.x2 + 70 || q.y >= p.y) continue; const up = p.y - q.y; if (q.small && up < 230) s += 900; else if (up < clear) s += 420; }
+      for (const q of geo.plats) { if (q === p || q.ground || x < q.x1 - 70 || x > q.x2 + 70 || q.y >= p.y) continue; const up = p.y - q.y; if (q.small && up < 230) s += 900; else if (up < clear) s += o.over ?? 420; }
       for (const q of geo.plats) if (q.ground && q !== p && q.y < p.y - 60 && x > q.x1 - 150 && x < q.x2 + 150) s += 500;      // not hard against a cliff
       for (const t of taken) if (Math.abs(t.x - x) < apart && Math.abs(t.y - p.y) < 120) s += 700;
       if (s < bs) { bs = s; best = { x, y: p.y, plat: p }; }
@@ -563,7 +566,7 @@ export function anchor(geo, at, tier, o = {}) {
 /** Where every exit and NPC of a map stands. */
 export function anchorsFor(geo, def) {
   const taken = [], portals = [], npcs = [];
-  for (const po of def.portals || []) { const pos = anchor(geo, po.at, po.tier, { taken, clear: 300, apart: 320 }); taken.push(pos); portals.push(pos); }
+  for (const po of def.portals || []) { const pos = anchor(geo, po.at, po.tier, { taken, clear: 300, apart: 320, over: 1300 }); /* an exit stands in the open, never under a ledge */ taken.push(pos); portals.push(pos); }
   for (const n of def.npcs || []) { const pos = anchor(geo, n.at, def.kind === 'town' ? 0 : n.tier, { taken, clear: 140, apart: 90, margin: 70 }); taken.push(pos); npcs.push(pos); }
   return { portals, npcs };
 }

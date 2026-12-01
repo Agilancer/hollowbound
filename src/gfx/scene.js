@@ -100,39 +100,46 @@ function supports(S, M, th, r, tex, tsc0, own = false) {
   const held = (p) => (p.kitFeet && p.kitFeet.length) || S.sup.cols.some(c => !c.own && c.x > p.x1 - 2 && c.x < p.x2 + 2 && c.y0 > p.y - 2 && c.y0 < p.y + 44)
     || S.chains.some(c => c.x > p.x1 - 2 && c.x < p.x2 + 2 && Math.abs(c.y2 - p.y) < 8) || S.sup.braces.some(b => b.x > p.x1 - 30 && b.x < p.x2 + 30 && Math.abs(b.y - (p.y + LEDGE_BAND - 10)) < 4);
   const cliff = (p, x, side) => geo.plats.some(q => q.ground && q.y <= p.y + 6 && (side < 0 ? Math.abs(q.x2 - x) < 14 : Math.abs(q.x1 - x) < 14));          // a ground mass that rises to it at that end
-  const post = (p, x, b) => { const yU = p.y + LEDGE_BAND - 10, col = S.kit && S.kit.column(Math.round(b.y + 4 - p.y - 8)); S.sup.cols.push(col ? { x, y0: p.y + 8, y1: b.y + 4, art: col } : { x, y0: yU, y1: b.y + 4 }); };
+  // (a post is cut from the pier of the ledge it holds; a stone one goes on down behind a timber deck to stone or the ground)
+  const post = (p, x, b) => { const ref = p.kitRef, stone = S.kit && ref && S.kit.stoneRef(ref); while (stone && b && !b.ground && b.kitDeck === 'w') { const n = below(x, b.y); if (!n) break; b = n; }
+    const yU = p.y + LEDGE_BAND - 10, H = Math.round(b.y + 4 - p.y - 8), col = S.kit && (ref ? S.kit.post(H, ref) : S.kit.column(H)); S.sup.cols.push(col ? { x, y0: p.y + 8, y1: b.y + 4, art: col } : { x, y0: yU, y1: b.y + 4 }); };
   // The rule (both critics, and the owner's mark-ups): a ledge has a support within a stride of each end, and no stretch of it
   // runs more than about 380 between supports. Posts stand over a post of the tier below where one is near.
   S.sup.unheld = 0;
   const colXs = () => S.sup.cols.map(c => c.x);
-  for (const p of geo.plats) {
-    if (p.ground || p.roof || p.block || p.art) continue;
-    const len = p.x2 - p.x1, yU = p.y + LEDGE_BAND - 10;
-    if (cliff(p, p.x1, -1) && cliff(p, p.x2, 1) && geo.plats.some(q => q.ground && Math.abs(q.y - p.y) < 8 && Math.abs(q.x2 - p.x1) < 14)) continue;          // (a deck between two banks at its own level: a span)
-    const have = [...(p.kitFeet || []).map(f => f.x), ...S.sup.cols.filter(c => !c.own && c.x > p.x1 - 2 && c.x < p.x2 + 2 && c.y0 > p.y - 2 && c.y0 < p.y + 44).map(c => c.x), ...S.chains.filter(c => c.x > p.x1 - 2 && c.x < p.x2 + 2 && Math.abs(c.y2 - p.y) < 8).map(c => c.x)].sort((a, b) => a - b);
-    const want = [], END = len < 220 ? len / 2 : 46;
+  const supOf = (p) => [...(p.kitFeet || []).map(f => f.x), ...S.sup.cols.filter(c => !c.own && c.x > p.x1 - 2 && c.x < p.x2 + 2 && c.y0 > p.y - 2 && c.y0 < p.y + 44).map(c => c.x), ...S.chains.filter(c => c.x > p.x1 - 2 && c.x < p.x2 + 2 && Math.abs(c.y2 - p.y) < 8).map(c => c.x)].sort((a, b) => a - b);
+  const span = (p) => cliff(p, p.x1, -1) && cliff(p, p.x2, 1) && geo.plats.some(q => q.ground && Math.abs(q.y - p.y) < 8 && Math.abs(q.x2 - p.x1) < 14) && p.x2 - p.x1 < 520;          // (a deck between two banks at its own level; a long one still wants piers)
+  const wants = (p) => { const len = p.x2 - p.x1, have = supOf(p), want = [], END = len < 220 ? len / 2 : 46;
     if (!have.length) { if (len < 220) want.push((p.x1 + p.x2) / 2); else { const n = Math.max(1, Math.ceil((len - 92) / 380)); for (let k = 0; k <= n; k++) want.push(p.x1 + 46 + (len - 92) * k / n); } }
     else {
       if (have[0] - p.x1 > 120 && !(p.attach === 'left' || cliff(p, p.x1, -1))) want.push(p.x1 + END);
       if (p.x2 - have[have.length - 1] > 120 && !(p.attach === 'right' || cliff(p, p.x2, 1))) want.push(p.x2 - END);
       for (let k = 0; k < have.length - 1; k++) { const gap = have[k + 1] - have[k]; if (gap > 430) { const n = Math.ceil(gap / 380); for (let q = 1; q < n; q++) want.push(have[k] + gap * q / n); } }
     }
-    if (!S.kit && !have.length) {          // (no kit: a brace where its end is built into a wall or a cliff)
+    return { have, want, len }; };
+  const ledges = geo.plats.filter(p => !(p.ground || p.roof || p.block || p.art));
+  // pass 1: posts, wherever one can stand clear (a rope or an exit in the way moves it along the ledge)
+  const softClear = (x, y0, y1) => !M.portals.some(po => Math.abs(po.x - x) < 64 && po.y > y0 && po.y - 220 < y1);
+  for (const strict of [true, false]) for (const p of strict ? ledges : ledges.slice().sort((u, v) => u.y - v.y)) { /* the second pass runs from the top down: what a chain hangs from is settled first */
+    if (span(p)) continue; const { have, want, len } = wants(p), put = have.slice(), yU = p.y + LEDGE_BAND - 10;
+    if (strict && !S.kit && !have.length) {          // (no kit: a brace where its end is built into a wall or a cliff)
       if (p.attach === 'left' || p.x1 < 100 || cliff(p, p.x1, -1)) S.sup.braces.push({ x: p.x1 + 4, y: yU, f: 1 });
       if (p.attach === 'right' || p.x2 > geo.w - 100 || cliff(p, p.x2, 1)) S.sup.braces.push({ x: p.x2 - 4, y: yU, f: -1 });
     }
-    const put = have.slice(); let placed = have.length;
-    const free = (x) => { if (x < p.x1 + 16 || x > p.x2 - 16) return null; const b = below(x, p.y); return b && b.y - p.y < 900 && clear(x, p.y, b.y) && !put.some(q => Math.abs(q - x) < 90) ? b : null; };
+    const free = (x) => { if (x < p.x1 + 14 || x > p.x2 - 14) return null; const b = below(x, p.y); return b && b.y - p.y < 900 && (strict ? clear(x, p.y, b.y) : softClear(x, p.y, b.y) && !geo.ropes.some(o => Math.abs(o.x - x) < 26 && o.y2 > p.y - 20 && o.y1 < b.y + 20)) && !put.some(q => Math.abs(q - x) < 80) ? b : null; };
     for (const x0 of want) {
       let x = Math.round(x0 / AP) * AP, b = null;
-      const near = colXs().filter(cx => Math.abs(cx - x) < 56 && !put.includes(cx)).sort((u, v) => Math.abs(u - x) - Math.abs(v - x))[0];          // (over a post of the tier below)
+      const near = strict ? colXs().filter(cx => Math.abs(cx - x) < 56 && !put.includes(cx)).sort((u, v) => Math.abs(u - x) - Math.abs(v - x))[0] : null;          // (over a post of the tier below)
       if (near != null && (b = free(near))) x = near;
-      for (let d = 0; !b && d <= Math.min(200, len / 2); d += 34) for (const s of d ? [-1, 1] : [1]) { const xx = x + s * d; if ((b = free(xx))) { x = xx; break; } }
-      if (b) { post(p, x, b); put.push(x); placed++; continue; }
-      const a = above(x, p.y); if (a || inside) { S.chains.push({ x: Math.round(x), y1: a ? a.y + LEDGE_BAND - 12 : 0, y2: p.y + 4 }); put.push(x); placed++; }
+      for (let d = 0; !b && d <= (strict ? Math.min(160, len / 2) : len / 2); d += 18) for (const sg of d ? [-1, 1] : [1]) { const xx = x + sg * d; if ((b = free(xx))) { x = xx; break; } }
+      if (b) { post(p, x, b); put.push(x); continue; }
+      // pass 2 only: a chain UP to a ledge that is itself held near there (a chain holds what hangs at its lower end), or an interior's ceiling
+      if (!strict) { const a = above(x, p.y), aOk = a && supOf(a).some(sx => Math.abs(sx - x) < 200); if (aOk || (inside && !a)) { S.chains.push({ x: Math.round(x), y1: aOk ? a.y + LEDGE_BAND - 12 : 0, y2: p.y + 4 }); put.push(x); } }
     }
-    if (!placed) for (const x0 of [(p.x1 + p.x2) / 2, p.x1 + 20, p.x2 - 20]) { const x = Math.round(x0 / AP) * AP, b = below(x, p.y) || geo.plats.filter(q => q !== p && x >= q.x1 && x <= q.x2 && q.y > p.y + 20).sort((u, v) => u.y - v.y)[0]; if (b) { post(p, x, b); placed++; break; } }
-    if (!placed && !S.sup.braces.some(b => b.x > p.x1 - 30 && b.x < p.x2 + 30 && Math.abs(b.y - yU) < 4)) S.sup.unheld++;
+  }
+  for (const p of ledges) { if (span(p) || supOf(p).length) continue;
+    let ok = false; for (const x0 of [(p.x1 + p.x2) / 2, p.x1 + 20, p.x2 - 20]) { const x = Math.round(x0 / AP) * AP, b = below(x, p.y) || geo.plats.filter(q => q !== p && x >= q.x1 && x <= q.x2 && q.y > p.y + 20).sort((u, v) => u.y - v.y)[0]; if (b) { post(p, x, b); ok = true; break; } }
+    if (!ok && !S.sup.braces.some(b => b.x > p.x1 - 30 && b.x < p.x2 + 30 && Math.abs(b.y - (p.y + LEDGE_BAND - 10)) < 4)) S.sup.unheld++;
   }
 }
 function drawSupports(rd, S, vx0, vx1, LT) {
@@ -196,7 +203,7 @@ export async function buildScene(M) {
   // One main style per map (a second for the little stepping stones), bridges now and then on long spans.
   const LS = th.ledgeSprites || [], BR = th.bridges || [];
   const mainL = LS.length ? LS[Math.floor(r() * LS.length)] : null, stepL = LS.length ? LS[Math.floor(r() * LS.length)] : null;
-  const blocks = [];
+  const blocks = [], blockChunks = [];
   for (const p of geo.plats) {
     if (p.ground || p.art) continue;
     if (town && !p.small) { p.roof = true; continue; }               // town ledges are rooftops (drawn with the building)
@@ -205,8 +212,9 @@ export async function buildScene(M) {
       let under = null, room = 400; for (const q of geo.plats) if (q !== p && q.x1 < p.x2 - 10 && q.x2 > p.x1 + 10) { if (q.y > p.y && q.x1 <= p.x1 + 10 && q.x2 >= p.x2 - 10 && (!under || q.y < under.y)) under = q; if (q.y < p.y) room = Math.min(room, p.y - q.y); }
       if (p.small && under && under.y - p.y < 300) { p.block = under.y; blocks.push(p); continue; }          // (after the ledges: a block keeps clear of what stands beside it)
       // what a pier of it would stand on at x (the nearest foothold under it), and whether an exit stands there
-      const env = { full: under, room, under: (x) => { let b = null; for (const q of geo.plats) if (q !== p && !q.art && x >= q.x1 - 2 && x <= q.x2 + 2 && q.y > p.y + 30 && (!b || q.y < b.y)) b = q; return b; },
-        portal: (x) => M.portals.some(po => Math.abs(po.x - x) < 96 && po.y > p.y && po.y - p.y < 640) };
+      // (stone: a stone pier does not stop on a timber deck: it goes on down behind it to stone or to the ground)
+      const env = { full: under, room, under: (x, stone) => { let b = null; for (const q of geo.plats) if (q !== p && !q.art && x >= q.x1 - 2 && x <= q.x2 + 2 && q.y > p.y + 30 && !(stone && !q.ground && q.kitDeck === 'w') && (!b || q.y < b.y)) b = q; return b; },
+        portal: (x) => M.portals.some(po => Math.abs(po.x - x) < 74 && po.y > p.y && po.y - p.y < 640) };
       const cs = KS.ledge(p, env); if (cs) { p.kit = true; S.chunks.push(...cs); continue; }
     }
     // a stepping stone half-way up is built as a solid block rising from the floor under it (it reads as something
@@ -214,7 +222,7 @@ export async function buildScene(M) {
     if (K && kbm) {
       let below = null; if (p.small) for (const q of geo.plats) if (q !== p && q.x1 <= p.x1 + 10 && q.x2 >= p.x2 - 10 && q.y > p.y && (!below || q.y < below.y)) below = q;
       if (below && below.y - p.y < 300) p.block = below.y;
-      S.chunks.push(kitLedge(at, kbm, K, p, r, p.block ? { bm: seamBm || cmat || gmat || fill, sc: seamBm ? 1 : tsc(cmat ? th.cmat : gmat ? th.gmat : th.ground.fill), h: p.block - p.y, own: !!seamBm } : null)); continue;
+      (p.block ? blockChunks : S.chunks).push(kitLedge(at, kbm, K, p, r, p.block ? { bm: seamBm || cmat || gmat || fill, sc: seamBm ? 1 : tsc(cmat ? th.cmat : gmat ? th.gmat : th.ground.fill), h: p.block - p.y, own: !!seamBm } : null)); continue;
     }
     if (p.small) { let below = null; for (const q of geo.plats) if (q !== p && q.x1 <= p.x1 + 10 && q.x2 >= p.x2 - 10 && q.y > p.y && (!below || q.y < below.y)) below = q;
       if (below && below.y - p.y < 300) { p.block = below.y; const bw = Math.ceil((len + 8) / AP), bh = Math.ceil((below.y - p.y + 14) / AP), [c, g] = mkGrid(bw, bh);
@@ -235,7 +243,6 @@ export async function buildScene(M) {
   }
   // ---- the stepping blocks and stair treads, in the kit's own stone or timber. A block gives way to a structure whose art reaches
   // into it (an arcade's end tower, a bridge's abutment): its face stops short of that, so the two never run into one another.
-  const blockChunks = [];
   for (const p of blocks) {
     let x1 = p.x1 - 5, x2 = p.x2 + 5;
     // its body goes down to the GROUND under it (through a deck it seems to stand on: stone and crib-work bear on the earth)
@@ -365,7 +372,7 @@ function groundStrip(at, p, L, R, bm, st, body, th, r) {
     tile(g, body, 0, wk + 10, w, H - wk - 10, tsc(th.gmat || th.ground.fill), x);
     for (const [y0, a] of [[wk + 30, 0.12], [wk + 56, 0.16], [wk + 84, 0.2], [wk + 112, 0.24], [wk + 140, 0.3], [wk + 170, 0.36]]) { g.fillStyle = `rgba(4,3,8,${a})`; g.fillRect(0, y0, w, H - y0); }          // (the earth falls into the dark under the walk: the play surface is what reads)
     strata(g, w, H, wk + 40, rng(hashStr('strata') ^ (x * 31 + p.y)));
-    for (let sx = -(((x % rw) + rw) % rw); sx < w; sx += rw) g.drawImage(bm, rx, ry, rw, rh, sx, 0, rw, rh);
+    { const sh0 = p.role === 'stair' ? Math.min(rh, (st.lip ?? wk + FACE_DOWN) + 2) : rh; for (let sx = -(((x % rw) + rw) % rw); sx < w; sx += rw) g.drawImage(bm, rx, ry, rw, sh0, sx, 0, rw, sh0); }          // (a stair tread shows its walk surface only: a frieze under every tread would read as a row of boxes)
     { const lip = st.lip ?? wk + FACE_DOWN; g.fillStyle = 'rgba(8,6,14,0.34)'; g.fillRect(0, lip, w, H - lip); g.fillStyle = 'rgba(0,0,0,0.35)'; g.fillRect(0, lip, w, 2); }      // the walk lip bright, everything under it a step down (the floor never competes with the play surface)
     const edge = (left) => { for (let i = 0; i < 4; i++) { g.fillStyle = `rgba(0,0,0,${0.6 - i * 0.13})`; g.fillRect(left ? i * 5 : w - (i + 1) * 5, wk + 2, 5, H); } };
     if (x === p.x1 && (!L || L.y > p.y + 60)) edge(true);          // (a cliff's face is shaded; the treads of a stair are one slope, not a row of boxes)
@@ -482,6 +489,8 @@ function silhouette(g, kind, W, H, r, lit = []) {
   if (kind === 'cloudbank') {
     // high thin cloud: long streaks in three ranks, the sky showing between them (drawn behind every open-air skyline)
     const rr = rng(977 + Math.floor(r() * 99));
+    for (let k = 0; k < 3; k++) { const cx = (k + rr() * 0.8) * W / 3, yb = H * (0.74 + rr() * 0.14), big = 26 + rr() * 16, lobes = 5 + Math.floor(rr() * 3), wid = big * (3 + rr() * 2.5); g.fillStyle = 'rgb(225,225,225)';
+      wrap(() => { for (let q = 0; q < lobes; q++) { const u = q / (lobes - 1) - 0.5, rad = big * (0.45 + (1 - Math.abs(u) * 1.7) * 0.6 + rr() * 0.15); g.beginPath(); g.arc(cx + u * wid, yb - rad * 0.5, Math.max(6, rad), Math.PI, 0); g.fill(); } g.fillRect(cx - wid / 2 - big * 0.4, yb - big * 0.3, wid + big * 0.8, big * 0.36); }); }          // towering banks low in the sky
     for (const [y0, y2, n, shade] of [[H * 0.08, H * 0.3, 4, 215], [H * 0.3, H * 0.55, 5, 235], [H * 0.55, H * 0.8, 4, 255]]) {
       g.fillStyle = `rgb(${shade},${shade},${shade})`;
       for (let k = 0; k < n; k++) { const cx = (k + rr() * 0.9) * W / n, cy = y0 + rr() * (y2 - y0), rx = 80 + rr() * 150, ry = 2 + rr() * 4; wrap(() => { g.beginPath(); g.ellipse(cx, cy, rx, ry, 0, 0, 7); g.fill(); g.beginPath(); g.ellipse(cx + rx * 0.5, cy + ry * 1.3, rx * 0.6, ry * 0.7, 0, 0, 7); g.fill(); g.beginPath(); g.ellipse(cx - rx * 0.45, cy - ry * 1.2, rx * 0.5, ry * 0.6, 0, 0, 7); g.fill(); }); }
@@ -499,12 +508,25 @@ function silhouette(g, kind, W, H, r, lit = []) {
   }
   fillPts(base(H * 0.86, kind === 'city' ? 4 : 14, 60)); g.fillStyle = haze;
   const items = [];
-  const n = { town: 9, ruins: 8, deadtrees: 12, forest: 26, spires: 7, graves: 20, pillars: 7, cave: 16, pipes: 6, castle: 3, pyramids: 4, city: 13, palms: 9, masts: 7 }[kind] || 8;
+  const n = { town: 9, ruins: 8, deadtrees: 12, forest: 26, spires: 7, graves: 20, pillars: 7, cave: 16, pipes: 6, castle: 3, pyramids: 4, city: 13, palms: 9, masts: 7, farm: 6, briar: 9 }[kind] || 8;
   for (let i = 0; i < n; i++) items.push((i + r() * 0.7) * W / n);
   wrap(() => { const rr = rng(1234 + kind.length * 77);
     for (const x of items) {
       const y = H * 0.87;
-      if (kind === 'pyramids') { const t = rr();
+      if (kind === 'farm') {          // hedgerows and windbreaks, a barn, a windmill on the rise
+        const t = rr(); g.strokeStyle = '#fff'; g.lineCap = 'round';
+        for (let k = 0; k < 7; k++) { const hx = x + k * 26 - 40, hh = 16 + rr() * 16; g.beginPath(); g.arc(hx, y - hh * 0.4, hh, Math.PI, 0); g.fill(); }
+        if (t < 0.3) { const mx = x + 30, mh = 150 + rr() * 50; g.beginPath(); g.moveTo(mx - 26, y + 8); g.lineTo(mx - 15, y - mh); g.lineTo(mx + 15, y - mh); g.lineTo(mx + 26, y + 8); g.fill(); g.beginPath(); g.moveTo(mx - 20, y - mh); g.lineTo(mx, y - mh - 26); g.lineTo(mx + 20, y - mh); g.fill();
+          g.lineWidth = 4; const a0 = rr() * 1.5; for (let k = 0; k < 4; k++) { const a = a0 + k * Math.PI / 2, ex = mx + Math.cos(a) * 88, ey = y - mh + 4 + Math.sin(a) * 88; g.beginPath(); g.moveTo(mx, y - mh + 4); g.lineTo(ex, ey); g.stroke(); g.save(); g.translate(mx, y - mh + 4); g.rotate(a); g.fillRect(26, 2, 60, 15); g.restore(); } }
+        else if (t < 0.62) { const w = 90 + rr() * 60, h = 46 + rr() * 22; g.fillRect(x, y - h, w, h + 10); g.beginPath(); g.moveTo(x - 10, y - h); g.lineTo(x + w * 0.5, y - h - 44); g.lineTo(x + w + 10, y - h); g.fill(); if (rr() < 0.5) lit.push([x + w * 0.5 - 3, y - h + 12, 6, 9]); }
+        else { for (let k = 0; k < 3; k++) { const tx = x + k * 34, th2 = 80 + rr() * 70; g.fillRect(tx - 2, y - th2 * 0.5, 5, th2 * 0.5 + 10); g.beginPath(); g.ellipse(tx, y - th2 * 0.62, 17 + rr() * 9, th2 * 0.4, 0, 0, 7); g.fill(); } }
+        for (let k = 0; k < 5; k++) g.fillRect(x + 60 + k * 22, y - 18, 3, 26); g.fillRect(x + 56, y - 14, 100, 3); }
+      else if (kind === 'briar') {          // a wall of thorn: great arching canes, a gap now and then, spines along them
+        const hh = 120 + rr() * 150, span = 90 + rr() * 80; g.strokeStyle = '#fff'; g.lineCap = 'round';
+        for (let k = 0; k < 3; k++) { const o = k * 22, lw = 11 - k * 3; g.lineWidth = lw; g.beginPath(); g.moveTo(x - o, y + 10); g.bezierCurveTo(x - o + 8, y - hh * (1 - k * 0.12), x + span + o - 8, y - hh * (1 - k * 0.12), x + span + o, y + 10); g.stroke();
+          for (let q = 0.1; q < 0.95; q += 0.11) { const tq = q, bxq = Math.pow(1 - tq, 3) * (x - o) + 3 * Math.pow(1 - tq, 2) * tq * (x - o + 8) + 3 * (1 - tq) * tq * tq * (x + span + o - 8) + Math.pow(tq, 3) * (x + span + o), byq = Math.pow(1 - tq, 3) * (y + 10) + 3 * (1 - tq) * tq * (y - hh * (1 - k * 0.12)) + Math.pow(tq, 3) * (y + 10); g.beginPath(); g.moveTo(bxq - 3, byq); g.lineTo(bxq + (rr() - 0.5) * 6, byq - 12 - rr() * 8); g.lineTo(bxq + 3, byq); g.fill(); } }
+        g.fillRect(x - 30, y - 30, span + 60, 44); }
+      else if (kind === 'pyramids') { const t = rr();
         if (t < 0.6) { const hw = 110 + rr() * 150, h = hw * (0.62 + rr() * 0.1); g.beginPath(); g.moveTo(x - hw, y + 8); g.lineTo(x, y - h); g.lineTo(x + hw, y + 8); g.fill(); const f = g.fillStyle; g.fillStyle = 'rgba(0,0,0,0.2)'; g.beginPath(); g.moveTo(x, y - h); g.lineTo(x + hw, y + 8); g.lineTo(x + hw * 0.18, y + 8); g.fill(); if (rr() < 0.5) { g.fillStyle = '#fff'; g.beginPath(); g.moveTo(x, y - h); g.lineTo(x + hw * 0.12, y - h * 0.88); g.lineTo(x - hw * 0.12, y - h * 0.88); g.fill(); } g.fillStyle = f; }
         else if (t < 0.85) { const h = 120 + rr() * 110, w = 13 + rr() * 6; g.beginPath(); g.moveTo(x - w, y + 8); g.lineTo(x - w * 0.6, y - h); g.lineTo(x, y - h - 20); g.lineTo(x + w * 0.6, y - h); g.lineTo(x + w, y + 8); g.fill(); }
         else { const w = 150 + rr() * 80, h = 70 + rr() * 30; for (let k = 0; k * 26 < w; k++) g.fillRect(x + k * 26, y - h, 11, h + 10); g.fillRect(x - 8, y - h - 12, w + 12, 14); g.fillRect(x - 12, y - 8, w + 20, 18); } }
@@ -612,7 +634,10 @@ function placeProps(S, M, th, r, sheets) {
     if (d.tag === 'lamp' && M.portals.some(po => Math.abs(po.x - x) < 175 && Math.abs(po.y - p.y) < 60)) return null;          // never right behind an arriving hero
     const layer = d.layer === 'front' ? 'mid' : d.layer, flip = o.flip ?? r() < 0.5, y = p.y + (layer === 'back' ? -3 : 2), B = boxAt(d, x, y, flip);
     if (B.x1 < p.x1 + 6 || B.x2 > p.x2 - 6) return null;                                    // wholly on its own foothold
-    if (hitsLedge(B, p) && !(layer === 'back' && tucked(B, p))) return null;
+    if (hitsLedge(B, p)) return null;
+    // (a tall piece under a ledge reads as something holding it up, in the wrong stone: nothing over a hero's height and a fifth stands under one)
+    if (d.h > 120 && d.on !== 'wall' && d.on !== 'hang' && geo.plats.some(q => q !== p && !q.ground && !q.roof && q.y < p.y - 20 && p.y - q.y < 700 && B.x2 > q.x1 - 10 && B.x1 < q.x2 + 10)) return null;
+    void tucked;
     if (hitsRope(B) || (!o.portal && hitsPortal(B, o.pm ?? 150)) || (!o.npc && hitsNpc(B)) || hitsProp(B, o.gap ?? 22) || hitsDoor(B)) return null;
     if (layer === 'back' && d.h > 150 && hitsBuilding(B)) return null;                     // big back pieces stand between houses, not in them
     if (p.ground && d.h > 90 && hitsStairs(B)) return null;
@@ -716,7 +741,7 @@ function placeProps(S, M, th, r, sheets) {
   // ---- open air: the tall set pieces (trees, towers, mausoleums) also stand in a hazy band behind the play space,
   // moving slower than the world (parallax), so the skyline is full even where the ledges leave no room on the ground
   if (!inside) { const tall = props.filter(d => d.on === 'floor' && d.h >= 170 && d.h < 500 && (d.tag === 'tree' || d.tag === 'set'));
-    if (tall.length) for (let x = 150 + r() * 300; x < geo.w + 400; x += 330 + r() * 420) { const d = pickW(tall, r); S.props.far.push({ s: sp(d), x, flip: r() < 0.5, d, sc: 0.9 + r() * 0.15, pf: 0.72 + r() * 0.1 }); } }
+    if (tall.length) for (let x = 150 + r() * 300; x < geo.w + 400; x += 330 + r() * 420) { const d = pickW(tall, r); S.props.far.push({ s: sp(d), x, flip: r() < 0.5, d, sc: 0.5 + r() * 0.12, pf: 0.46 + r() * 0.08 }); } } /* half size and well back: skyline, never something that could be mistaken for a pillar */
   // ---- wall fixtures: interiors only, at one mount height, a steady rhythm of light, ornament, light
   const wallP = props.filter(q => q.on === 'wall'), wLit = wallP.filter(q => q.light), wDec = wallP.filter(q => !q.light);
   if (wallP.length && inside) for (const p of grounds) { const len = p.x2 - p.x1, n = Math.max(1, Math.round(len / 430));
@@ -767,7 +792,7 @@ function placeProps(S, M, th, r, sheets) {
 // chimney), 'alpine' (the same under deep snow, icicles at the eaves), 'adobe' (flat-roofed mud brick: a parapet, beam ends,
 // arched niches, a striped awning over the door), 'tenement' (three brick storeys of small windows under a mansard, chimney
 // pots, a washing line). The ridge (or the parapet) is the foothold: everything that rises above it is thin and stands at the back.
-const TOPPAD = 60;
+const TOPPAD = 120;
 async function facades(S, M, th, r) {
   const F = th.facade, at = G.rd.atlas, geo = M.geo, roofs = geo.plats.filter(p => p.roof), style = F.style || 'timber', snow = style === 'alpine';
   const recipes = F.recipes || [];
@@ -780,7 +805,7 @@ async function facades(S, M, th, r) {
     const w = p.x2 - p.x1 - 8, x = (p.x1 + p.x2) / 2 - w / 2, full = g0.y - p.y + 9, rec = recipes.length ? recipes[i % recipes.length] : null; i++;
     const X = 30, CW = w + 60, T = TOPPAD, H = full;
     const roofH = style === 'adobe' ? 24 : style === 'tenement' ? 54 : Math.round(Math.min((snow ? 96 : 80) + r() * 22, full * 0.4)), bodyH = H - roofH;
-    const floors = style === 'tenement' ? 3 : 2, gh = style === 'tenement' ? Math.round(bodyH / 3) : Math.round(Math.min(150, bodyH * 0.56)), y1 = roofH, yG = H - gh;          // (yG: where the ground floor begins)
+    const floors = style === 'tenement' ? 3 : style === 'adobe' ? (full > 360 ? 3 : full > 250 ? 2 : 1) : 2, gh = style === 'tenement' || (style === 'adobe' && floors === 3) ? Math.round(bodyH / 3) : floors === 1 ? bodyH : Math.round(Math.min(150, bodyH * 0.56)), y1 = roofH, yG = H - gh;          // (yG: where the ground floor begins)
     const [c, g] = mk(CW, H + T); g.imageSmoothingEnabled = false; g.translate(0, T);
     const wallT = await bitmap(rec?.wall || F.wall[i % F.wall.length]), roofT = await bitmap(rec?.roof || F.roof[i % F.roof.length]), found = await bitmap(rec?.base || F.foundation[i % F.foundation.length]);
     const jet = style === 'timber' || snow ? 8 : 0;
@@ -804,6 +829,9 @@ async function facades(S, M, th, r) {
       for (let bx = X - jet + 6; bx < X + w + jet - 8; bx += 26) { px(g, DK, bx, yG - 2, 9, 9); px(g, MD, bx + 1, yG - 1, 7, 6); }
       for (const cx of [X, X + w - 12]) { px(g, 'rgba(0,0,0,0.5)', cx, yG, 12, gh); for (let qy = yG + 4; qy < H - 6; qy += 22) px(g, 'rgba(255,236,200,0.09)', cx + 1, qy, 10, 10); }          // corner stones
     } else if (style === 'adobe') {
+      // crisp courses over the soft plaster: bed joints a hand apart, perpends staggered, in the props' own pixel grain
+      for (let by = y1 + 8, k = 0; by < H - 4; by += 12, k++) { px(g, 'rgba(40,24,12,0.22)', X, by, w, 1); for (let bx = X + (k & 1 ? 14 : 0); bx < X + w; bx += 28) px(g, 'rgba(40,24,12,0.2)', bx, by + 1, 1, 11); }
+      for (const [dy, a] of [[0, 0.5], [6, 0.3], [14, 0.16], [24, 0.08]]) px(g, `rgba(0,0,0,${a})`, X, y1 + dy, w, 10);          // the parapet's deep shadow
       for (let bx = X + 22; bx < X + w - 22; bx += 46) { px(g, '#1d130a', bx, y1 + 12, 12, 12); px(g, '#4a3420', bx + 2, y1 + 14, 8, 8); px(g, 'rgba(0,0,0,0.35)', bx + 2, y1 + 24, 12, 16); }          // roof beam ends and their shadows
       px(g, 'rgba(0,0,0,0.28)', X, yG - 3, w, 5); px(g, 'rgba(255,236,200,0.1)', X, yG - 5, w, 2);                                                                                                  // a string course
       for (let k = 0; k < 5; k++) px(g, `rgba(255,220,170,${0.05 + r() * 0.05})`, X + r() * (w - 60), y1 + 30 + r() * (bodyH - 60), 30 + r() * 50, 10 + r() * 18);                                     // patched plaster
@@ -837,9 +865,9 @@ async function facades(S, M, th, r) {
       if (style === 'timber' || snow) for (const sx of [wx - ww / 2 - 15, wx + ww / 2 + 5]) { px(g, '#1b130b', sx, wy - 3, 10, wh + 6); px(g, ['#3d5a44', '#5a3030', '#3a4a66', '#4a3a22'][i % 4], sx + 1, wy - 2, 8, wh + 4); px(g, 'rgba(0,0,0,0.3)', sx + 1, wy + wh * 0.5, 8, 2); }
       if (lit) for (const [gw, gh2, ga] of [[ww * 0.5 + 22, wh * 0.5 + 22, 0.08], [ww * 0.5 + 12, wh * 0.5 + 12, 0.1]]) px(g, `rgba(255,170,70,${ga})`, wx - gw, wy + wh / 2 - gh2, gw * 2, gh2 * 2);
     };
-    const nW = Math.max(1, Math.floor(w / (style === 'tenement' ? 120 : 175)));
+    const nW = Math.max(1, Math.floor(w / (style === 'tenement' ? 120 : style === 'adobe' ? 150 + (i % 3) * 30 : 175)));
     for (let f = 0; f < floors; f++) {
-      const top = f === floors - 1, fy = top ? yG : y1 + Math.round(bodyH * f / floors), fh = top ? gh : (style === 'tenement' ? Math.round(bodyH / floors) : yG - y1), ww = style === 'tenement' ? 30 : style === 'adobe' ? 34 : 42, wh = Math.min(style === 'tenement' ? 46 : 58, fh - 44);
+      const top = f === floors - 1, fy = top ? yG : y1 + Math.round((yG - y1) * f / Math.max(1, floors - 1)), fh = top ? gh : (yG - y1) / Math.max(1, floors - 1), ww = style === 'tenement' ? 30 : style === 'adobe' ? 34 : 42, wh = Math.min(style === 'tenement' ? 46 : 58, fh - 44);
       for (let k = 0; k < nW; k++) { const wx = X + (k + 0.5) * w / nW, wy = fy + Math.round((fh - wh) * (top ? 0.3 : 0.42));
         if (top && wx > doorX - dw / 2 - 46 && wx < doorX + dw / 2 + 46) continue; if (wh < 24) continue;
         const lit = r() < (top ? 0.75 : 0.55); win(wx, wy, ww, wh, lit, style === 'adobe');
@@ -860,8 +888,8 @@ async function facades(S, M, th, r) {
       // what rises behind the parapet, a different thing on each house (all of it thin and at the back: the parapet is the walk)
       const v = (i + Math.floor(x / 97)) % 4, bx = Math.round(X + w * (i & 1 ? 0.3 : 0.68));
       const lump = (fn) => { g.save(); g.beginPath(); fn(); g.clip(); tile(g, wallT, 0, -T, CW, T + 4, WS, i * 11); px(g, 'rgba(8,6,14,0.34)', 0, -T, CW, T + 4); g.restore(); };
-      if (v === 0) { lump(() => g.arc(bx, 2, 46, Math.PI, 0)); g.fillStyle = 'rgba(255,236,200,0.16)'; g.beginPath(); g.arc(bx - 10, -6, 30, Math.PI * 1.05, Math.PI * 1.5); g.arc(bx - 10, -2, 30, Math.PI * 1.5, Math.PI * 1.05, true); g.fill(); px(g, '#1a120b', bx - 1, -58, 3, 14); px(g, '#c9a24a', bx - 3, -60, 7, 5); }          // a dome and its finial
-      else if (v === 1) { lump(() => g.rect(bx - 24, -56, 48, 60)); for (const sx of [-14, -3, 8]) px(g, '#120c08', bx + sx, -46, 6, 30); px(g, 'rgba(255,236,200,0.2)', bx - 24, -56, 48, 2); px(g, 'rgba(0,0,0,0.4)', bx + 18, -56, 6, 60); px(g, '#2a1c10', bx - 28, -58, 56, 4); }          // a wind tower, slotted to the breeze
+      if (v === 0) { lump(() => { g.arc(bx, 2, 66, Math.PI, 0); g.rect(bx - 70, -10, 140, 14); }); g.fillStyle = 'rgba(255,236,200,0.16)'; g.beginPath(); g.arc(bx - 14, -8, 44, Math.PI * 1.05, Math.PI * 1.5); g.arc(bx - 14, -3, 44, Math.PI * 1.5, Math.PI * 1.05, true); g.fill(); px(g, '#1a120b', bx - 1, -82, 3, 18); px(g, '#c9a24a', bx - 4, -86, 9, 6); }          // a dome and its finial
+      else if (v === 1) { lump(() => g.rect(bx - 30, -108, 60, 112)); for (const sx of [-19, -6, 7]) { px(g, '#120c08', bx + sx, -96, 9, 34); px(g, '#120c08', bx + sx, -50, 9, 20); } px(g, 'rgba(255,236,200,0.2)', bx - 30, -108, 60, 2); px(g, 'rgba(0,0,0,0.4)', bx + 22, -108, 8, 112); px(g, '#2a1c10', bx - 35, -112, 70, 5); px(g, 'rgba(0,0,0,0.3)', bx - 30, -56, 60, 3); }          // a wind tower, slotted to the breeze
       else if (v === 2) { for (const [dx, hh] of [[-60, 14], [-36, 28], [-12, 42], [12, 28], [36, 14]]) { lump(() => g.rect(bx + dx, -hh, 24, hh + 4)); px(g, 'rgba(255,236,200,0.2)', bx + dx, -hh, 24, 2); } }          // a stepped pediment
       else { for (const dx of [-54, -18, 18, 54]) { px(g, '#1d130a', bx + dx - 2, -44, 5, 46); } const cols = [['#7a2d22', '#c9b48a'], ['#2f4f6a', '#c9b48a']][i & 1]; for (let k = -58; k < 58; k += 12) { const dip = Math.round(Math.sin((k + 58) / 116 * Math.PI) * 5); px(g, cols[((k + 58) / 12) & 1], bx + k, -50 + dip, 12, 9); px(g, 'rgba(0,0,0,0.3)', bx + k, -43 + dip, 12, 2); } }          // a roof loggia under a striped shade
       // a screened balcony under one upper window, and pale bands round the storey
@@ -910,7 +938,8 @@ export function drawBack(rd, M) {
     if (f.glow && f.glow.layer >= 0) { const k = 0.55 + f.parallax; T4[0] = 1 * k; T4[1] = 0.72 * k; T4[2] = 0.36 * k; T4[3] = 1; for (let x = cam.x + off - w; x < vx1; x += w - 1) rd.quad(f.glow, x, y, w, h, T4); }          // lit windows in the distance
   }
   if (S.props.far.length) { const f = S.theme.sky.fog, L = S.light, gy = geo.groundY, hz = cam.y + cam.viewH * 0.82;
-    const T = [Math.min(1, f[0] * 0.9 + L[0] * 0.16), Math.min(1, f[1] * 0.9 + L[1] * 0.16), Math.min(1, f[2] * 0.95 + L[2] * 0.18), 1];
+    const nf = S.far.filter(q => !q.sky).pop(), nc = nf ? nf.color : f;          // (in the haze of the nearest skyline layer, a shade lighter: one more silhouette)
+    const T = [Math.min(1, nc[0] * 1.5 + 0.03), Math.min(1, nc[1] * 1.5 + 0.03), Math.min(1, nc[2] * 1.5 + 0.035), 1];
     for (const q of S.props.far) { const x = q.x + cam.x * (1 - q.pf), y = q.mark ? gy - 2 : gy + 36 + (hz - gy) * (1 - q.pf); if (x < vx0 - 500 || x > vx1 + 500) continue;
       const sp = q.s, r = sp.r; if (!r || r.layer < 0) continue; const k = sp.k * q.sc; rd.affine(r, [k * (q.flip ? -1 : 1), 0, 0, k, x, y], -sp.ax, -sp.ay, sp.w, sp.h, T); } }
   if (S.deep && S.deep.r.layer >= 0) for (const q of S.pits || []) { if (q.x2 < vx0 || q.x1 > vx1) continue; const r0 = S.deep.r;

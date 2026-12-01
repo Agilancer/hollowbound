@@ -363,6 +363,16 @@
      "height": 0.36
     },
     {
+     "kind": "farm",
+     "color": [
+      0.045,
+      0.041,
+      0.045
+     ],
+     "parallax": 0.44,
+     "height": 0.3
+    },
+    {
      "kind": "deadtrees",
      "color": [
       0.05,
@@ -2300,6 +2310,16 @@
      "height": 0.42
     },
     {
+     "kind": "briar",
+     "color": [
+      0.037,
+      0.031,
+      0.031
+     ],
+     "parallax": 0.26,
+     "height": 0.5
+    },
+    {
      "kind": "deadtrees",
      "color": [
       0.055,
@@ -2318,6 +2338,16 @@
      ],
      "parallax": 0.55,
      "height": 0.5
+    },
+    {
+     "kind": "briar",
+     "color": [
+      0.024,
+      0.02,
+      0.02
+     ],
+     "parallax": 0.52,
+     "height": 0.32
     }
    ],
    "rope": "vine",
@@ -3643,6 +3673,16 @@
      ],
      "parallax": 0.26,
      "height": 0.38
+    },
+    {
+     "kind": "palms",
+     "color": [
+      0.043,
+      0.021,
+      0.025
+     ],
+     "parallax": 0.5,
+     "height": 0.3
     },
     {
      "kind": "deadtrees",
