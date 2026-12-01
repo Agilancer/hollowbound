@@ -27,6 +27,7 @@ py -3.12 tools/kits/import.py SRC; contact.py OUT; rails.py OUT   # cut the plat
 node tools/shots/shoot.mjs OUT map1,map2 [0.2,0.7] [w] [h] ['&ui']   # headless map screenshots (hero placed at those fractions of the width)
 node tools/check_supports.mjs [mapIds]    # every ledge of every map held up (piers, posts, chains, a wall brace, a span) and one kind of climb a map (needs the server; ~8 min for all)
 node tools/gen_acts.mjs [ids.json]        # Acts II and III (61-100) from the plan in the tool + assets/bestiary.json -> src/data/world_act.js; prints the census (homeless must be 0)
+python3 tools/kits/piers.py OUT          # what every kit piece stands on, its pillar seats and each kit's own post -> src/data/kitpiers.js + check sheets
 python3 tools/kits/walk.py OUT           # walk lines of the kits' uneven pieces (sags, stairs, ramps, lifts, nets) -> src/data/kitwalk.js + a check sheet; after a kit re-bake
 python3 tools/themes_new/matsheet.py OUT [nums]   # check sheets of the 071-090 materials and 041-070 topper kits with the ids spec.py uses
 node tools/gen_bestiary.mjs /path/to/velscour   # rebuild assets/bestiary.json from Velscour's data modules (and the knights' sizes, temperaments and kits: KNIGHT_* in the tool)
@@ -172,6 +173,15 @@ draws to a texture and reads it back onto a 2D canvas (`src/gpu/renderer.js`); l
   (26 of them, on the topper kits, strips, materials and prop sheets the older lands left unused) and base.json; towns have `facade.style`
   (`timber` Herrington, `adobe` Sunscorch, `alpine` Bellmourn, `tenement` Phobos: scene.js `facades`). Far layers gained `dunes`, `pyramids`, `city`,
   `peaks`, `clouds`, `palms`, `masts`, lit windows in the distance (`glow`) and a cloud bank behind every open-air skyline.
+- What holds a platform is cut from the platform's own art (`src/data/kitpiers.js`, written by `tools/kits/piers.py OUT`; `gfx/kits.js`). The owner's rule,
+  from their mark-ups: a pillar stands under every corbel, bracket, pendant end and statue pier, and it MATCHES the platform in style and colour.
+  `PIERS[id]` = what a piece stands on ([x, w, yb, sh]); `MOUNTS[id]` = where a pillar belongs ([x, yb, w, kind]: 0 a corbel or bracket, the pillar
+  behind it; 1 an end that finishes in a pendant, the pillar over it); `POST[kit]` = the kit's cleanest pier shaft. `sliced` / `modular` carry every
+  plain pier down to what lies under it and stand a pillar of the piece's own pier shaft (`refOf`) under every other terminal; nothing of a piece
+  shows below the surface under it (`clip`). Separate posts, stepping blocks and stair masses are built from the pier of the piece the map is
+  mostly made of (`postRef`, `post`, `mass`), in the ledge's own light, so timber stands on timber and gothic stone on gothic stone. `GROUNDED`
+  pieces (the mill's waterwheel deck) are used standing on the ground only. A block stops short of a structure whose art reaches into it.
+  After a kit re-bake: `piers.py OUT` and look at the sheets (green = piers, blue = pillar seats, yellow = the kit's post).
 - Nothing hangs in the air (`scene.js supports`, last pass): a ledge the layout's own support left unheld (earth and rock clods included) gets,
   in order, a brace where its end is built into a wall or cliff, posts to what lies beneath wherever one stands clear, chains from the ledge
   above or an interior's ceiling, and failing those a post under its middle; a deck between two banks at its own level is a span.
