@@ -2,7 +2,7 @@
 import { G } from '../state.js';
 import { CLASSES, CLASS_IDS } from '../data/game.js';
 import { ATTRS } from '../data/velscour/classes.js';
-import { h, U, A, clear, sfx, btn, fmt } from './dom.js';
+import { h, U, A, portrait, clear, sfx, btn, fmt } from './dom.js';
 import { titleFx } from './titlefx.js';
 
 // how each calling plays, for someone choosing their first: [role, range, difficulty 1-3]
@@ -84,7 +84,7 @@ function showHeroes() {
     el.hgrid.put(h('button.cs-card.hc' + (i.slot === hsel ? '.on' : ''), { type: 'button', data: { slot: i.slot }, style: { '--cc': C.color || '#888' },
       onclick: () => { if (hsel === i.slot) return; hsel = i.slot; sfx('ui_click'); for (const c of el.hgrid.children) c.classList.toggle('on', c.dataset.slot === hsel); heroDetail(list); },
       ondblclick: () => play(i.slot) },
-    h('img', { src: A('sprites/select/' + i.cls + '.webp'), alt: '', draggable: false, loading: 'lazy' }), h('em.hc-lv', 'Lv ' + i.lvl), h('span', h('b', i.name), h('small', C.name || i.cls))));
+    h('img', { src: portrait(i.cls), alt: '', draggable: false, loading: 'lazy' }), h('em.hc-lv', 'Lv ' + i.lvl), h('span', h('b', i.name), h('small', C.name || i.cls))));
   }
   el.hgrid.put(h('button.cs-card.hc.hc-new', { type: 'button', onclick: () => { sfx('ui_open'); showSelect(showHeroes); } }, h('i', '+'), h('span', h('b', 'New hero'), h('small', 'Choose a calling'))));
   heroDetail(list);
@@ -94,7 +94,7 @@ function heroDetail(list) {
   const del = () => U.confirm({ title: `Delete ${i.name}?`, text: `${i.name}, ${heroLine(i).toLowerCase()}, will be erased from this device for good.`, yes: 'Delete forever', danger: true }, () => { G.game.deleteSave(i.slot); sfx('ui_close'); hsel = null; showHeroes(); });
   const row = (k, v) => v ? [h('dt', k), h('dd', v)] : null;
   clear(el.hdet).put(
-    h('img.cs-art', { src: A('sprites/select/' + i.cls + '.webp'), alt: C.name, draggable: false }),
+    h('img.cs-art', { src: portrait(i.cls), alt: C.name, draggable: false }),
     h('div.cs-info',
       h('h3', { style: { color: C.color } }, i.name), h('div.cs-prim', heroLine(i)),
       h('dl.hc-stats', row('Resting at', i.map || '—'), row('Guild', i.guild ? `<${i.guild}>` : ''), row('Time played', playTime(i.playT)), row('Last played', ago(i.last)), row('Quests done', i.quests ? fmt(i.quests) : ''), row('Foes slain', i.kills ? fmt(i.kills) : '')),
@@ -112,7 +112,7 @@ function ago(t) {
 function showSelect(back) {
   selBack = back || showMain; screen('select'); clear(el.grid);
   const best = {}; for (const i of G.game.heroes()) best[i.cls] = Math.max(best[i.cls] || 0, i.lvl);
-  for (const id of CLASS_IDS) { const C = CLASSES[id]; el.grid.put(h('button.cs-card' + (id === pick ? '.on' : ''), { type: 'button', data: { id }, style: { '--cc': C.color }, onclick: () => { pick = id; sfx('ui_click'); for (const c of el.grid.children) c.classList.toggle('on', c.dataset.id === id); detail(); } }, h('img', { src: A('sprites/select/' + id + '.webp'), alt: '', draggable: false, loading: 'lazy' }), FIRST.includes(id) && !best[id] ? h('em.cs-first', { title: 'A good first hero' }, '★ Starter') : null, best[id] ? h('em.hc-lv', { title: 'You already have a hero of this calling' }, 'Lv ' + best[id]) : null, h('span', C.name))); }
+  for (const id of CLASS_IDS) { const C = CLASSES[id]; el.grid.put(h('button.cs-card' + (id === pick ? '.on' : ''), { type: 'button', data: { id }, style: { '--cc': C.color }, onclick: () => { pick = id; sfx('ui_click'); for (const c of el.grid.children) c.classList.toggle('on', c.dataset.id === id); detail(); } }, h('img', { src: portrait(id), alt: '', draggable: false, loading: 'lazy' }), FIRST.includes(id) && !best[id] ? h('em.cs-first', { title: 'A good first hero' }, '★ Starter') : null, best[id] ? h('em.hc-lv', { title: 'You already have a hero of this calling' }, 'Lv ' + best[id]) : null, h('span', C.name))); }
   if (!el.name) el.name = h('input.inp.cs-name', { type: 'text', maxLength: 14, placeholder: 'Name your hero', spellcheck: false, autocomplete: 'off', value: NAMES[Math.floor(Math.random() * NAMES.length)] });
   detail();
 }
@@ -121,7 +121,7 @@ function detail() {
   const begin = () => { const name = el.name.value.trim().replace(/\s+/g, ' ').slice(0, 14) || 'Hero'; start(() => g.newGame({ name, cls: pick })); };
   el.name.onkeydown = (e) => { e.stopPropagation(); if (e.key === 'Enter') begin(); };
   clear(el.det).put(
-    h('img.cs-art', { src: A('sprites/select/' + pick + '.webp'), alt: C.name, draggable: false }),
+    h('img.cs-art', { src: portrait(pick), alt: C.name, draggable: false }),
     h('div.cs-info',
       h('h3', { style: { color: C.color } }, C.name), h('div.cs-prim', `Primary attribute: ${ATTRS[C.primary]?.name || C.primary}  ·  ${C.weapon ? C.weapon[0].toUpperCase() + C.weapon.slice(1) : ''}${C.offhand ? ' & ' + C.offhand : ''}`),
       h('div.cs-role', ROLE[pick] ? [h('span', ROLE[pick][0]), h('span', ROLE[pick][1]), h('span.cs-diff', { title: 'How hard it is to play well' }, 'Difficulty ', h('b', '◆'.repeat(ROLE[pick][2]) + '◇'.repeat(3 - ROLE[pick][2])))] : null),

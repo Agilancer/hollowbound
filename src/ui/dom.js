@@ -3,9 +3,12 @@
 // each other in circles.
 import { audio } from '../core/audio.js';
 import { asset } from '../core/paths.js';
+import { G } from '../state.js';
 
 export const U = { shop: null, storage: false };
 export const A = asset;
+/** A class's portrait: the high-res one (Settings > High-resolution heroes) or the old. */
+export const portrait = (cls) => A('sprites/select/' + (G.settings.hiResHero !== false ? 'hd/' : '') + cls + '.webp');
 export const KIT = (p) => asset('ui/kit/' + p);
 export const ICON = (n) => asset('ui/kit/icons/' + n + '.webp');
 
