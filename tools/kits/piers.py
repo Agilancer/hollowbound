@@ -45,7 +45,7 @@ def piers_of(a, top, rgb=None, stone=False):
             if not stone and pk - slab >= 8 and r - l + 1 >= 8:
                 tip = rgb[max(top, int(pk) - 8):int(pk) + 1, l:r + 1][a[max(top, int(pk) - 8):int(pk) + 1, l:r + 1]] if rgb is not None else []
                 red = len(tip) and deck is not None and tip.mean(0)[0] / max(1, tip.mean(0)[1]) > 1.3 and tip.mean(0)[0] / max(1, tip.mean(0)[1]) > 1.25 * deck[0] / max(1, deck[1])
-                if not red: mounts.append([int((l + r) // 2), int(pk) + 1, int(r - l + 1)])
+                if not red: mounts.append([int((l + r) // 2), int(pk) + 1, int(r - l + 1), 0])
             continue
         cx = (l + r) // 2; yb = int(pk) + 1
         if rgb is not None:          # what hangs is not what holds: banners, rags and pale cloth are told from the deck by their colour
@@ -69,7 +69,8 @@ def piers_of(a, top, rgb=None, stone=False):
             y -= 1
         if x2 - x1 + 1 < 16: continue
         if not stone and r - l + 1 < 9 and (yb - 1 - y) > 22: continue          # a strand (a vine, a chain, a lantern), not a leg
-        if not stone and (r - l + 1) < 0.5 * min(x2 - x1 + 1, 44): continue          # a ragged or pointed end (a banner's tails): nothing stands on that
+        if not stone and (r - l + 1) < 0.5 * min(x2 - x1 + 1, 44):          # it ends in a point (a pendant, a finial): a pillar stands under the body above the point, over it
+            mounts.append([int((x1 + x2) // 2), int(y) + 1, int(x2 - x1 + 1), 1]); continue
         if x2 - x1 + 1 > 56: c = min(max(cx, x1 + 22), x2 - 22); x1, x2 = c - 22, c + 22          # (a mass, not a leg: a 45-wide root of it)
         # down again: the lowest row at which that whole strip is still solid
         yy = y
@@ -78,6 +79,11 @@ def piers_of(a, top, rgb=None, stone=False):
         while up > top and a[up - 1, x1:x2 + 1].all(): up -= 1
         if yy - up < 6: continue
         out.append([int(x1), int(x2 - x1 + 1), int(yy + 1), int(yy - up)])
+    # one pillar a terminal: of the pendant seats that crowd one another, the widest body wins
+    fr = sorted([m for m in mounts if m[3]], key=lambda m: -m[2]); keep = []
+    for m in fr:
+        if all(abs(m[0] - k[0]) > 46 for k in keep): keep.append(m)
+    mounts = [m for m in mounts if not m[3]] + keep
     out.sort(); mounts.sort(); return out, int(slab), mounts
 P = {}; M = {}; POST = {}; sheet = []
 for b, k in K.items():
@@ -99,7 +105,7 @@ with open(os.path.join(ROOT, 'src/data/kitpiers.js'), 'w') as f:
     f.write('export const PIERS = {\n')
     for i, p in P.items():
         if p: f.write('  %s: %s,\n' % (json.dumps(i), json.dumps(p, separators=(', ', ': '))))
-    f.write('};\n// MOUNTS: the corbels and brackets under a piece, [x, yb, w]: the seat of a pillar (the kit\'s post stands under each).\nexport const MOUNTS = {\n')
+    f.write('};\n// MOUNTS: where a pillar belongs under a piece, [x, yb, w, kind]: 0 = a corbel or bracket (the pillar stands under it, behind), 1 = an end that\n// finishes in a pendant (the pillar stands under the body above the point and covers it).\nexport const MOUNTS = {\n')
     for i, p in M.items():
         if p: f.write('  %s: %s,\n' % (json.dumps(i), json.dumps(p, separators=(', ', ': '))))
     f.write('};\nexport const POST = {\n')
@@ -118,7 +124,7 @@ if len(sys.argv) > 1:
         if y + h + 30 > 4000: continue
         s = Image.fromarray(px(r)); im.paste(s, (x, y), s); d.line((x, y + r.get('top', 0), x + w, y + r.get('top', 0)), fill=(255, 60, 60))
         for X, W, yb, sh in ps: d.rectangle((x + X, y + yb, x + X + W - 1, y + yb + 5), fill=(80, 255, 80)); d.line((x + X, y + yb - sh, x + X, y + yb), fill=(80, 255, 80))
-        for cx, yb, mw in ms: d.rectangle((x + cx - 6, y + yb, x + cx + 6, y + yb + 4), fill=(90, 160, 255))
+        for cx, yb, mw, fr in ms: d.rectangle((x + cx - 6, y + yb, x + cx + 6, y + yb + 4), fill=(90, 160, 255))
         pp = POST.get(b)
         if pp and pp['id'] == r['id']: d.rectangle((x + pp['x'], y + pp['y0'], x + pp['x'] + pp['w'] - 1, y + pp['yb']), outline=(255, 255, 0))
         d.text((x, y + h + 8), f"{ty[:2]} {r['id']}", fill=(255, 255, 160)); x += w + 16; rh = max(rh, h + 12)

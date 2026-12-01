@@ -118,25 +118,29 @@ export class KitSet {
       for (let x = s; x < end;) { const w = Math.min(e - s, end - x); runs.push([s, w, x]); x += w; }
       runs.push([e, tail, end]);
     }
-    const legs = []; let H = q.h;
+    // What holds it. A pier of the piece's own plain kind is carried down as it is; under every other terminal (a statue pier, a tower
+    // that ends in a pendant, a corbel, a bracket) a PILLAR stands, cut from the piece's own pier shaft, so it matches in style and colour.
+    const PR = this.refOf(q) || this.post0, PW = PR ? PR.w : 0, legs = [], pil = [], held = []; let H = q.h;
+    const plain = (fw, sh) => !PR || PR.q !== q ? sh >= 12 : sh >= 12 && Math.abs(fw - PR.w) <= 6;
     for (const [sx, w, dx] of runs) for (const [fx, fw, yb, sh] of q.feet || []) {
-      if (fx < sx || fx + fw > sx + w + 2) continue;
-      const X = dx + fx - sx, s = env.under(x0 + X + fw / 2); if (!s) continue;
-      const ext = s.y - p.y - (yb - q.top) + 4; legs.push([X, fx, fw, yb, sh, ext, x0 + X + fw / 2]); if (ext > 0) H = Math.max(H, yb + ext);
+      if (fx + fw / 2 < sx || fx + fw / 2 > sx + w) continue;
+      const X = dx + fx - sx, wx = x0 + X + fw / 2, s = env.under(wx); if (!s) continue; const ext = s.y - p.y - (yb - q.top) + 4;
+      if (plain(fw, sh) && fx >= sx && fx + fw <= sx + w + 2) { legs.push([X, fx, fw, yb, sh, ext]); held.push(wx); if (ext > 0) H = Math.max(H, yb + ext); }
+      else if (PW && ext > 6) { pil.push([X + fw / 2, yb, ext, 0]); held.push(wx); H = Math.max(H, yb + ext); }
     }
-    // pillars under its corbels: not nearer than a stride to a pier or to one another, never in an exit
-    const PR = this.refOf(q) || this.post0, pil = [], PW = PR ? PR.w : 0, taken = legs.map(l => l[6]);
-    if (PW) for (const [sx, w, dx] of runs) for (const [mx, myb] of q.mounts || []) {
-      if (mx < sx || mx > sx + w) continue; const X = dx + mx - sx, wx = x0 + X, s = env.under(wx); if (!s || env.portal(wx) || taken.some(t => Math.abs(t - wx) < STRIDE - 20)) continue;
-      const ext = s.y - p.y - (myb - q.top) + 4; if (ext < 10 || ext > 620) continue; taken.push(wx); pil.push([X, myb, ext, wx]); H = Math.max(H, myb + ext);
+    if (PW) for (const [sx, w, dx] of runs) for (const [mx, myb, , front] of q.mounts || []) {
+      if (mx < sx || mx > sx + w) continue; const X = dx + mx - sx, wx = x0 + X, s = env.under(wx); if (!s || env.portal(wx)) continue;
+      if (!front && held.some(t => Math.abs(t - wx) < STRIDE - 20)) continue;          // (corbels in a close row: a pillar every stride, not a cage)
+      if (front && held.some(t => Math.abs(t - wx) < PW)) continue;
+      const ext = s.y - p.y - (myb - q.top) + 4; if (ext < 10 || ext > 620) continue; held.push(wx); pil.push([X, myb, ext, front]); H = Math.max(H, myb + ext);
     }
     const [c, g] = mk(W, H); g.imageSmoothingEnabled = false;
-    for (const [X, myb, ext] of pil) this.postInto(g, X, myb - 3, ext + 3, PR);          // (behind the corbel that seats it)
+    for (const [X, myb, ext, front] of pil) if (!front) this.postInto(g, X, myb - 3, ext + 3, PR);          // (behind the corbel that seats it)
     for (const [sx, w, dx] of runs) this.put(g, q, dx, 0, sx, w, 0, q.h);
     for (const [X, fx, fw, yb, sh, ext] of legs) if (ext > 0) this.leg(g, q, X, fx, fw, ext, 0, yb, sh);
-    for (const m of pil) legs.push([0, 0, PW, 0, 0, 0, m[3]]);
+    for (const [X, myb, ext, front] of pil) if (front) { g.clearRect(Math.round(X - PW / 2), myb, PW, H - myb); this.postInto(g, X, myb, ext, PR); }          // (over the pendant it replaces)
     this.clip(g, W, H, x0, (s) => s.y - p.y + q.top + (s.ground ? 6 : 2), env);
-    if (legs.length) p.kitFeet = legs.map(l => ({ x: l[6], w: l[2] }));
+    if (held.length) p.kitFeet = held.map(x => ({ x, w: PW || 20 }));
     return { r: this.at.addCanvas(c, 'map'), x: x0, y: p.y - q.top, w: W, h: H, x2: x0 + W, ledge: true, rise: q.top };
   }
   /** A pier or post carried on down to the floor: the stretch above its base (mirrored every other time, so it never steps), then the base. */

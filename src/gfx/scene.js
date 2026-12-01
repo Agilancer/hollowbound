@@ -127,7 +127,7 @@ function drawSupports(rd, S, vx0, vx1, LT) {
   const D = [LT[0] * 0.82, LT[1] * 0.82, LT[2] * 0.85, 1], r = U.shaft;
   for (const c of U.cols) {
     if (c.own || c.x < vx0 - 60 || c.x > vx1 + 60 || c.y1 - c.y0 < 8) continue;
-    if (c.art) { if (c.art.r.layer >= 0) rd.quad(c.art.r, c.x - c.art.w / 2, c.y0, c.art.w, c.art.h, D); continue; }
+    if (c.art) { if (c.art.r.layer >= 0) rd.quad(c.art.r, c.x - c.art.w / 2, c.y0, c.art.w, c.art.h); continue; }          // (a kit's own post: lit as the ledge it holds, so the two match)
     for (let y = c.y0; y < c.y1; y += 512) { const hgt = Math.min(512, c.y1 - y); rd.quad({ layer: r.layer, u0: r.u0, u1: r.u1, v0: r.v0, v1: r.v0 + (r.v1 - r.v0) * hgt / 512 }, c.x - 22, y, 44, hgt, D); }
     rd.quad(U.cap, c.x - 30, c.y1 - 16, 60, 16, D);
   }
@@ -328,7 +328,7 @@ function kitLedge(at, bm, K, p, r, block) {
 function kitBlock(at, KS, p, r, b) {
   const X1 = b.x1 ?? p.x1 - 5, X2 = b.x2 ?? p.x2 + 5, W = Math.ceil(X2 - X1), H = Math.ceil(b.h + 12), wk = 4, [c, g] = mk(W, H + wk); g.imageSmoothingEnabled = false;
   // the body: the kit's own stone or timber (its pier, course on course), so a block belongs to the walks beside it; the theme's material where a kit has none
-  if (KS.mass(g, 3, wk, W - 6, H, X1)) { g.fillStyle = 'rgba(6,5,12,0.16)'; g.fillRect(3, wk, W - 6, H); }
+  if (KS.mass(g, 3, wk, W - 6, H, X1)) { /* the kit's own stone, in its own light */ }
   else { tile(g, b.bm, 3, wk, W - 6, H, b.sc, p.x1); for (const [y0, a] of [[wk, 0.3], [wk + 34, 0.12], [wk + 80, 0.14]]) { g.fillStyle = `rgba(6,5,12,${a})`; g.fillRect(3, y0, W - 6, H); } }
   for (let i = 0; i < 3; i++) { g.fillStyle = `rgba(0,0,0,${0.5 - i * 0.14})`; g.fillRect(W - 3 - (i + 1) * 3, wk, 3, H); } g.fillStyle = 'rgba(255,240,210,0.1)'; g.fillRect(3, wk, 2, H);
   KS.deckTop(g, W, wk, 20); g.fillStyle = 'rgba(0,0,0,0.4)'; g.fillRect(3, wk + 17, W - 6, 4);
