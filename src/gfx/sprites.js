@@ -2,7 +2,7 @@
 // in recycled atlas slots (a hero image is redrawn only when its gear changes).
 import { G } from '../state.js';
 import { SlotPool } from '../gpu/atlas.js';
-import { loadLook, loadHiRes, composeHero, designsFor, FEET, HD4 } from './herolook.js';
+import { loadLook, loadHiRes, composeHero, designsFor, FH, FHX, FEET, HD4 } from './herolook.js';
 import { lookOf, lookKey, shownEquip } from '../game/items.js';
 import { MW, MH } from './blingmask.js';
 import { asset } from '../core/paths.js';
@@ -124,7 +124,7 @@ export function heroSprite(hero) {
   if (hero.sprite && hero.sprite.ready && (hero.sprite.key === key || hero.sprite.final === key)) { hero.sprite.used = G.frame; return hero.sprite; }
   let e = looks.get(key);
   if (!e) {
-    e = { key, r: null, hd: big ? HD4 : fine ? 3 : HD, ready: false, used: G.frame, w: 128, h: 192, ax: 64, ay: FEET, k: 1, hero: true };
+    e = { key, r: null, hd: big ? HD4 : fine ? 3 : HD, ready: false, used: G.frame, w: 128, h: FHX, ax: 64, ay: FEET, k: 1, hero: true };
     looks.set(key, e);
     // always fetch the helmet set when a helm is worn: its designs are not known until it has loaded
     loadLook(cls, { ...look, helm: look.helm || (shown && shown.head ? [1, 0] : null) }).then(async () => {
@@ -132,11 +132,11 @@ export function heroSprite(hero) {
       const l2 = lookOf(cls, shown, designsFor(cls)), art = hi ? await loadHiRes(cls, l2) : null;
       queueCompose(() => {
       const c = composeHero(cls, l2, e.hd, art); if (!c) return;
-      pool = pool || new SlotPool(G.rd.atlas, 128 * HD, 192 * HD, 21); bigPool = bigPool || new SlotPool(G.rd.atlas, 512, 768, 3); midPool = midPool || new SlotPool(G.rd.atlas, 384, 576, 15);
+      pool = pool || new SlotPool(G.rd.atlas, 128 * HD, FHX * HD, 21); bigPool = bigPool || new SlotPool(G.rd.atlas, 512, FHX * HD4, 3); midPool = midPool || new SlotPool(G.rd.atlas, 384, FHX * 3, 15);
       const from = e.hd === HD4 ? bigPool : e.hd === 3 ? midPool : pool, slot = from.take(); if (!slot) return;
       slot.smooth = !!art;      // (renderer.js: smooth art is filtered, pixel art kept crisp)
       G.rd.atlas.update(slot, c.canvas);
-      { const f = feetOfCell(c.canvas, 0, 0, c.canvas.width, c.canvas.height, 1 / e.hd); if (f) e.ay = f.ay / e.hd; }      // (soles measured on the composed image)
+      { const f = feetOfCell(c.canvas, 0, 0, c.canvas.width, FH * e.hd, 1 / e.hd); if (f) e.ay = f.ay / e.hd; }      // (soles measured on the composed image)
       e.r = slot; e.pool = from; e.tip = c.tip; e.hand = c.hand; e.spots = c.spots; if (c.mask) uploadMask(e, c.mask); e.ready = true; e.key2 = lookKey(cls, l2); e.final = pre + e.key2;
       }, big);
     }).catch((err) => console.warn('hero look', err.message));

@@ -18,6 +18,7 @@ node tools/check_banner.mjs OUT [map]             # the Lancer's cloth banner: a
 PORT=8240 node tools/check_bling.mjs OUT [sheets]  # gear rules (15 slots, sockets, scrolls, +15, locked looks, cap) and sheets: scrolls,gems,plus,rank,classes,street,ui; BLING=0 for a 'before'
 PORT=8240 node tools/check_levels.mjs [levels] [s] # heroes past the last road on auto-play: kills, deaths, pace (the Breach)
 PORT=8200 node tools/check_hires.mjs OUT [classes|all] [noshots|shots]  # high-res heroes: every armor and helmet lines up with the pixel art; line-ups in both arts
+node tools/heldhd/bake.mjs /path/to/velscour [sets]   # held gear at 4x for the high-res heroes (about 2 min for all; a fresh checkout of Velscour's tools/, src/, materials)
 python3 tools/extract_newgfx.py          # cut assets/newgfx sheets into assets/env/new (sprites.json, tiles.json); needs numpy, scipy, Pillow
 python3 tools/themes_new/gen.py          # spec.py + base.json -> assets/env/px/*.webp + src/data/themes.js (~2 min; needs numpy, Pillow)
 python3 tools/themes_new/lineup.py OUT [themes]   # every prop/ledge/ladder of a theme at its in-game height beside a 100-unit hero bar
@@ -81,7 +82,8 @@ draws to a texture and reads it back onto a 2D canvas (`src/gpu/renderer.js`); l
   held weapons in the fists) — uses Velscour's `assets/sprites/gear` + `held` data unchanged.
   Settings > High-resolution heroes (`G.settings.hiResHero`, ON by default; `hiResOn()`): `composeHero(..., art)` with Velscour's smooth 4x frames
   (`gear/<class>/hd/NN.webp`, `helmets*/atlas_hd.webp`, portraits `select/hd/`), on the pixel art's own grid, so fists, helmet fits, masks, feet,
-  finishes and the grade are shared; a missing file falls back to pixel art. You at 4x, others 3x (2x on Low). Held gear has no high-res art: `smoothHeld`.
+  finishes and the grade are shared; a missing file falls back to pixel art. You at 4x, others 3x (2x on Low). Held gear (`held/hd/<set>_<rarity>.webp` + mask, `bigHeld`) is Velscour's
+  own three.js designs rendered at 4x by `tools/heldhd/bake.mjs` (39 sets x 50, same pose, light and frame as the pixel bake); `smoothHeld` only when a sheet is missing.
   Their atlas slots are `smooth` (renderer.js filters them, minified with four taps; everything else stays sharp-bilinear). Looks compose one a frame (`queueCompose`).
   Armors 27-34 are Magitek (`look[3] >= 3`: gear rolled before keeps its old design). After re-copying gear from Velscour bump `V` in `herolook.js`.
   `sprites.js` sprite sources, `draw.js` the transform "animation" (bob, squash, lunge, cast, topple),

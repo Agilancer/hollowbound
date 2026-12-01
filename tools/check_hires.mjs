@@ -1,5 +1,5 @@
 // High-resolution heroes (Settings, G.settings.hiResHero): every class's every armor and helmet in both arts must line up
-// (silhouettes at one pixel per unit), finishes must not eat pixels; then shots of line-ups in both. Needs the dev server.
+// (silhouettes at one pixel per unit), and every held piece (assets/sprites/held/hd), finishes must not eat pixels; then shots of line-ups in both. Needs the dev server.
 //   PORT=8200 node tools/check_hires.mjs OUT [classes|all] [noshots]
 import fs from 'fs';
 const { launch } = await import('./pw.mjs');
@@ -19,7 +19,7 @@ const list = cls === 'all' ? all : cls.split(','), MARTIAL = ['monk', 'rogue', '
 if (no !== 'shots') for (const c of list) {
   const r = await page.evaluate(async (cls) => {
     const L = await import('/src/gfx/herolook.js'), W = 128, H = 192, g = new OffscreenCanvas(W, H).getContext('2d', { willReadFrequently: true }), bad = []; g.imageSmoothingQuality = 'high';
-    const sil = (c) => { g.clearRect(0, 0, W, H); g.drawImage(c, 0, 0, W, H); const d = g.getImageData(0, 0, W, H).data; return Array.from({ length: W * H }, (_, i) => d[i * 4 + 3] > 127); };
+    const sil = (c) => { g.clearRect(0, 0, W, H); g.drawImage(c, 0, 0, W, c.height * W / c.width); const d = g.getImageData(0, 0, W, H).data; return Array.from({ length: W * H }, (_, i) => d[i * 4 + 3] > 127); };
     const iou = (a, b) => { let i = 0, u = 0; for (let k = 0; k < a.length; k++) { if (a[k] && b[k]) i++; if (a[k] || b[k]) u++; } return i / u; };
     await L.loadLook(cls, { helm: [1, 0] }); const D = L.designsFor(cls); let wa = 1, wh = 1, ms = 0, n = 0;
     const one = async (look, hd) => { const art = hd ? await L.loadHiRes(cls, look) : null; if (hd && !art) bad.push('no art ' + JSON.stringify(look)); const t = performance.now(), c = L.composeHero(cls, look, 4, art).canvas; if (hd) { ms += performance.now() - t; n++; } return sil(c); };
@@ -33,6 +33,26 @@ if (no !== 'shots') for (const c of list) {
   }, c);
   console.log(c.padEnd(18), r.n, 'armors', r.h, 'helms', 'worst overlap', r.wa.toFixed(3), r.wh.toFixed(3), r.ms.toFixed(1) + ' ms', r.bad.length ? '' : 'ok');
   for (const b of r.bad.slice(0, 6)) fail(c + ': ' + b);
+}
+if (no !== 'shots') {
+  const r = await page.evaluate(async () => {
+    const B = '/assets/sprites/held/', idx = await (await fetch(B + 'hd/index.json')).json(), names = Object.keys((await (await fetch(B + 'index.json')).json()).sets || {}), bad = [], out = [], bmp = async (u) => createImageBitmap(await (await fetch(u)).blob());
+    for (const n of names) if (!idx.sets[n]) bad.push(n + ': no high-res sheets');
+    for (const [set, at] of Object.entries(idx.sets)) {
+      const meta = await (await fetch(B + set + '.json')).json(), lo = await bmp(B + set + '.webp'), sheets = [], masks = []; let sum = 0, worst = 1, wi = 0;
+      for (let k = 0; k < 6; k++) { sheets.push(await bmp(`${B}hd/${set}_${k}.webp`)); masks.push(await bmp(`${B}hd/${set}_${k}.png`)); if (masks[k].width !== sheets[k].width || masks[k].height !== sheets[k].height) bad.push(`${set}_${k}: mask size`); }
+      for (let i = 0; i < meta.designs.length; i++) {
+        const d = meta.designs[i], [x, y, w, h, ox, oy] = at[i], W = d.size[0] + 2, H = d.size[1] + 2, g = new OffscreenCanvas(W, H).getContext('2d', { willReadFrequently: true }); g.imageSmoothingQuality = 'high';
+        const al = (f, min) => { g.clearRect(0, 0, W, H); f(); const p = g.getImageData(0, 0, W, H).data; return Array.from({ length: W * H }, (_, k) => p[k * 4 + 3] > min); };
+        const a = al(() => g.drawImage(lo, ...d.held, 1, 1, d.size[0], d.size[1]), 127), b = al(() => g.drawImage(sheets[d.rarity], x, y, w, h, 1 + ox, 1 + oy, w / 4, h / 4), 60);
+        let n = 0, u = 0; for (let k = 0; k < a.length; k++) { if (a[k] && b[k]) n++; if (a[k] || b[k]) u++; } const v = n / u; sum += v; if (v < worst) { worst = v; wi = i; } if (v < 0.6 && set + i !== 'holyshields27') bad.push(       // (that buckler's quarters fly off it in the pixel art: tools/heldhd cuts them to the rim)
+          `${set} ${i} ${d.name}: ${v.toFixed(2)}`);
+      }
+      out.push(`${set} ${(sum / meta.designs.length).toFixed(2)} (${worst.toFixed(2)} #${wi})`);
+    }
+    return { out, bad };
+  });
+  console.log('held pieces, overlap with the pixel art: mean (worst)\n  ' + r.out.join(', ')); for (const b of r.bad) fail('held ' + b);
 }
 if (no !== 'noshots') {
   await page.evaluate(() => { const { G } = window.HOLLOWBOUND; G.godMode = true; document.getElementById('ui').style.visibility = 'hidden'; G.settings.names = false; G.settings.bling = 0;
