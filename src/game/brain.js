@@ -268,7 +268,7 @@ export function buildNav(geo) {
   const ix = new Map(P.map((p, i) => [p, i]));
   const add = (a, b, l) => { if (a != null && b != null && a !== b && a >= 0 && b >= 0) links[a].push({ to: b, ...l }); };
   const under = (x, y, not) => { let q = null; for (const o of P) if (o !== not && x >= o.x1 && x <= o.x2 && o.y > y + 10 && (!q || o.y < q.y)) q = o; return q; };
-  const next = (p, dir) => { const n = dir < 0 ? p.nl : p.nr; if (n !== undefined) return n; const x = dir < 0 ? p.x1 - 1 : p.x2 + 1; let best = null; for (const q of P) { if (q === p || x < q.x1 || x > q.x2) continue; const dy = Math.abs(q.y - p.y); if (dy <= STAIR && (!best || dy < Math.abs(best.y - p.y))) best = q; } return best; };
+  const next = (p, dir) => { const n = dir < 0 ? p.nl : p.nr; if (n !== undefined) return n; const x = dir < 0 ? p.x1 - 1 : p.x2 + 1; let best = null; for (const q of P) { if (q === p || x < q.x1 || x > q.x2) continue; const dy = Math.abs(q.y - p.y), bd = best ? Math.abs(best.y - p.y) : 1e9; if (dy <= STAIR && (dy < bd - 0.5 || (dy < bd + 0.5 && q.y < best.y))) best = q; } return best; };
   for (const r of geo.ropes) {
     const tp = r.top || P.find(p => Math.abs(p.y - r.y1) < 3 && r.x >= p.x1 && r.x <= p.x2), bp = r.bot || dropTo(geo, r.x, r.y2), top = tp ? ix.get(tp) : -1, bot = bp ? ix.get(bp) : -1, len = (r.y2 - r.y1) * 1.15 + 40;
     add(bot, top, { type: 'rope', x: r.x, tx: r.tx ?? r.x, up: true, rope: r, cost: len }); add(top, bot, { type: 'rope', x: r.tx ?? r.x, tx: r.x, up: false, rope: r, cost: len });
