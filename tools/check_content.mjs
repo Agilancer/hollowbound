@@ -29,12 +29,13 @@ const NOT_MONSTER = new Set(["familiars", "minions"]);
 
 const mobOk = (id) => typeof id === "string" && (id.startsWith("slime:") ? id.slice(6) in SLIMES : BEAST.has(id));
 const isBoss = (id) => BEAST.has(id) && (BEAST.get(id).flags & 1) === 1;
+const CUR = { lvl: 0 };
 const checkMob = (id, where, { boss = false } = {}) => {
   if (!mobOk(id)) return err(`${where}: unknown mob "${id}"`);
   if (id.startsWith("slime:")) { if (boss) err(`${where}: slime used as boss`); return; }
   const b = BEAST.get(id);
   if (NOT_MONSTER.has(b.grp) || (b.grp === "va" && !/^va_velscour/.test(id))) err(`${where}: "${id}" (${b.grp}) is not a monster`);
-  if (LATE.has(b.grp)) err(`${where}: "${id}" belongs to later-act group ${b.grp}`);
+  if (LATE.has(b.grp) && !(CUR.lvl >= 61) && b.grp !== "breach") err(`${where}: "${id}" belongs to later-act group ${b.grp}`);          // (Acts II and III, levels 61-100: world_act.js)
   if (boss && !isBoss(id)) warn(`${where}: boss "${id}" lacks the boss flag`);
   if (!boss && isBoss(id)) err(`${where}: boss-flagged "${id}" used as a regular mob/elite`);
 };
@@ -51,6 +52,7 @@ const npcPlaced = new Map();
 const addAreaMob = (area, id) => { if (!areaMobs.has(area)) areaMobs.set(area, new Set()); areaMobs.get(area).add(id); };
 
 for (const m of MAPS) {
+  CUR.lvl = m.level || 0;
   const W = `map ${m.id}`;
   if (!AREAS[m.area]) err(`${W}: unknown area ${m.area}`);
   if (!KINDS.has(m.kind)) err(`${W}: bad kind ${m.kind}`);
@@ -67,7 +69,7 @@ for (const m of MAPS) {
   else if (m.kind === "field") {
     if (!Array.isArray(m.mobs)) err(`${W}: field without mobs`);
     else {
-      if (m.mobs.length < 3 || m.mobs.length > 5) err(`${W}: ${m.mobs.length} mob kinds (want 3-5)`);
+      { const hi = m.level >= 61 ? 13 : 5; if (m.mobs.length < 3 || m.mobs.length > hi) err(`${W}: ${m.mobs.length} mob kinds (want 3-${hi})`); }          // (an Act II/III map keeps a whole bestiary sheet)
       const tot = m.mobs.reduce((s, x) => s + x[1], 0);
       if (tot < 14 || tot > 26) err(`${W}: ${tot} spawn points (want 14-26)`);
     }
@@ -80,7 +82,7 @@ for (const m of MAPS) {
     addAreaMob(m.area, id);
   }
   if (m.elite) { checkMob(m.elite, `${W} elite`); seen.add(m.elite); addAreaMob(m.area, m.elite); }
-  if (m.boss) { checkMob(m.boss.id, `${W} boss`, { boss: true }); seen.add(m.boss.id); addAreaMob(m.area, m.boss.id); if (!m.boss.name) err(`${W}: boss without name`); }
+  if (m.boss) { checkMob(m.boss.id, `${W} boss`, { boss: true }); for (const b of m.boss.rota || []) { checkMob(b.id, `${W} rota`, { boss: true }); seen.add(b.id); } seen.add(m.boss.id); addAreaMob(m.area, m.boss.id); if (!m.boss.name) err(`${W}: boss without name`); }
   for (const id of seen) { if (!mobMaps.has(id)) mobMaps.set(id, new Set()); mobMaps.get(id).add(m.id); }
   // portals
   const targets = new Set();
@@ -133,7 +135,7 @@ for (const d of DUNGEONS) {
     if (last && (m.shape !== "arena" || m.boss?.id !== d.boss.id)) err(`${W}: last room must be the boss arena`);
     if (!last && !adj(m).includes(d.rooms[i + 1])) err(`${W}: room ${r} does not lead to ${d.rooms[i + 1]}`);
   });
-  checkMob(d.boss.id, `${W} boss`, { boss: true });
+  CUR.lvl = d.level || 0; checkMob(d.boss.id, `${W} boss`, { boss: true });
   if (!byId.get(d.entrance)?.portals.some((p) => p.dungeon === d.id)) err(`${W}: entrance map ${d.entrance} has no dungeon portal`);
   if (d.keeper && (NPCS[d.keeper]?.role !== `dungeon:${d.id}` || npcPlaced.get(d.keeper) !== d.entrance)) err(`${W}: keeper ${d.keeper} role/placement wrong`);
 }

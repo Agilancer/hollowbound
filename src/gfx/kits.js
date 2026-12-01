@@ -6,6 +6,9 @@ import { rng } from '../world/layout.js';
 
 const mk = (w, h) => { const c = new OffscreenCanvas(Math.max(1, Math.ceil(w)), Math.max(1, Math.ceil(h))); return [c, c.getContext('2d')]; };
 export const kitsOf = (th) => (th.kits || []).map(id => KITS[id]).filter(Boolean);
+let IDX = null;
+/** Any walked piece of any kit by its id (the art the layouts place by name: data/kitwalk.js). */
+export const pieceById = (id) => { if (!IDX) { IDX = new Map(); for (const k of Object.values(KITS)) for (const v of Object.values(k)) if (Array.isArray(v)) for (const q of v) if (q && q.id) IDX.set(q.id, q); } return IDX.get(id); };
 /** A kit's set dressing: `dress: ['marsh', 'velscour.hall']` on a theme adds it to the theme's own props. */
 export const dressOf = (th) => (th.dress || []).flatMap(q => { const [k, set = 'biome'] = q.split('.');
   if (set === 'pillars') return (KITS[k]?.pillars || []).filter(p => p.h >= 260 && p.w < 150).map(p => ({ tag: 'set', weight: 1, layer: 'back', on: 'floor', h: p.h, anchor: [p.w / 2, p.h - 2], box: [0, 0, p.w, p.h], up: 2, light: null, src: p.src, rect: p.rect }));

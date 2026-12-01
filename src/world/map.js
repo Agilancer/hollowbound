@@ -46,7 +46,8 @@ export async function loadMap(id, from, inst) {
   const place = (mobId, opts = {}) => { const q = plan.find(k => k.elite) || plan[0]; if (!q) return null; const s = { mob: mobId, x: q.x, y: q.y, plat: q.plat, alive: false, t: 0, respawn: inst ? Infinity : 0, ...opts }; M.spawns.push(s); return s; };
   if (def.special === 'breach') { M.breachPool = BEST.list.filter(d => isEnemy(d) && !d.boss && !d.slime); M.breachBosses = BEST.list.filter(d => isEnemy(d) && d.boss); }
   if (def.elite && mobDef(def.elite)) { const s = place(def.elite, { elite: true }); if (s) { s.respawn = 75; if (!inst && chance(0.55)) s.t = rnd(15, 60); } }
-  if (def.boss && mobDef(def.boss.id)) { const g0 = geo.plats.filter(p => p.ground).sort((a, b) => (b.x2 - b.x1) - (a.x2 - a.x1))[0]; M.spawns.push({ mob: def.boss.id, x: inst ? geo.w * 0.62 : (g0.x1 + g0.x2) / 2, y: g0.y, plat: g0, alive: false, t: 0, boss: true, name: def.boss.name, respawn: inst ? Infinity : def.boss.respawn || 180 }); }
+  if (def.boss && mobDef(def.boss.id)) { const g0 = geo.plats.filter(p => p.ground).sort((a, b) => (b.x2 - b.x1) - (a.x2 - a.x1))[0]; M.spawns.push({ mob: def.boss.id, x: inst ? geo.w * 0.62 : (g0.x1 + g0.x2) / 2, y: g0.y, plat: g0, alive: false, t: 0, boss: true, name: def.boss.name, respawn: inst ? Infinity : def.boss.respawn || 180,
+    ...(def.boss.rota && !inst ? { rota: def.boss.rota.filter(b => mobDef(b.id)), ri: Math.floor(Date.now() / 3600000) } : {}) }); }          // (rota: the lords of a court hold it in turn, a new one each time it is won, and a different first one by the hour)
   G.map = M;
   G.actors = G.actors.filter(a => a === G.player || (a.kind === 'hero' && a.inParty)); G.drops.length = 0; G.effects.length = 0; G.floaters.length = 0;
   for (const h of G.actors) { h.summons.length = 0; h.target = null; }
@@ -66,6 +67,7 @@ export async function loadMap(id, from, inst) {
 
 export function spawnAt(M, s) {
   let def = s.mob ? mobDef(s.mob) : null, lvl = M.level, opts = { spawn: s, elite: !!s.elite, boss: !!s.boss, name: s.name };
+  if (s.rota && s.rota.length) { const b = s.rota[s.ri++ % s.rota.length]; def = mobDef(b.id); opts.name = b.name; s.mob = b.id; s.name = b.name; }
   if (s.breach) { def = pick(M.breachPool); lvl = Math.max(1, G.player.lvl + ri(-1, 1)); if (chance(0.06)) opts.elite = true; }
   if (!def) return null;
   if (M.instance) { opts.dungeon = !M.instance.raid; opts.raid = !!M.instance.raid; opts.hpMul = s.boss ? 1 : (M.instance.raid ? 13 : 5); lvl = M.instance.level || lvl; }

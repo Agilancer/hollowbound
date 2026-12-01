@@ -279,7 +279,8 @@
       "door": "stable_pine",
       "sign": "stables"
      }
-    ]
+    ],
+    "style": "timber"
    }
   },
   "wilds": {
@@ -1949,8 +1950,4149 @@
    ],
    "rope": "chain",
    "particles": "ash"
+  },
+  "marsh": {
+   "name": "The Drowned Bell Marsh",
+   "sky": {
+    "top": [
+     0.016,
+     0.03,
+     0.03
+    ],
+    "mid": [
+     0.07,
+     0.1,
+     0.085
+    ],
+    "bot": [
+     0.17,
+     0.18,
+     0.12
+    ],
+    "fog": [
+     0.11,
+     0.15,
+     0.11,
+     0.6
+    ],
+    "orb": [
+     0.3,
+     0.28,
+     0.06,
+     0.5
+    ],
+    "orbCol": [
+     0.8,
+     0.95,
+     0.7
+    ],
+    "stars": 0.15,
+    "vignette": 0.6
+   },
+   "light": [
+    0.92,
+    1,
+    0.88
+   ],
+   "ground": {
+    "top": "",
+    "fill": "",
+    "lip": "moss",
+    "lipColor": [
+     0.2,
+     0.3,
+     0.14
+    ]
+   },
+   "ledge": {
+    "tex": "",
+    "style": "stone"
+   },
+   "backwall": null,
+   "far": [
+    {
+     "kind": "mountains",
+     "color": [
+      0.06,
+      0.08,
+      0.07
+     ],
+     "parallax": 0.15,
+     "height": 0.4
+    },
+    {
+     "kind": "ruins",
+     "color": [
+      0.045,
+      0.062,
+      0.05
+     ],
+     "parallax": 0.32,
+     "height": 0.34
+    },
+    {
+     "kind": "deadtrees",
+     "color": [
+      0.025,
+      0.035,
+      0.027
+     ],
+     "parallax": 0.56,
+     "height": 0.42
+    }
+   ],
+   "rope": "rope",
+   "particles": "firefly"
+  },
+  "ashen": {
+   "name": "The Ashen Monastery",
+   "sky": {
+    "top": [
+     0.035,
+     0.03,
+     0.032
+    ],
+    "mid": [
+     0.12,
+     0.1,
+     0.1
+    ],
+    "bot": [
+     0.28,
+     0.18,
+     0.13
+    ],
+    "fog": [
+     0.2,
+     0.16,
+     0.15,
+     0.5
+    ],
+    "orb": [
+     0.7,
+     0.3,
+     0.07,
+     0.45
+    ],
+    "orbCol": [
+     1,
+     0.6,
+     0.38
+    ],
+    "stars": 0.05,
+    "vignette": 0.6
+   },
+   "light": [
+    1,
+    0.93,
+    0.88
+   ],
+   "ground": {
+    "top": "",
+    "fill": "",
+    "lip": "ash",
+    "lipColor": [
+     0.45,
+     0.42,
+     0.4
+    ]
+   },
+   "ledge": {
+    "tex": "",
+    "style": "stone"
+   },
+   "backwall": null,
+   "far": [
+    {
+     "kind": "mountains",
+     "color": [
+      0.1,
+      0.085,
+      0.085
+     ],
+     "parallax": 0.15,
+     "height": 0.5
+    },
+    {
+     "kind": "spires",
+     "color": [
+      0.075,
+      0.062,
+      0.062
+     ],
+     "parallax": 0.3,
+     "height": 0.6
+    },
+    {
+     "kind": "ruins",
+     "color": [
+      0.045,
+      0.037,
+      0.037
+     ],
+     "parallax": 0.54,
+     "height": 0.36
+    }
+   ],
+   "rope": "chain",
+   "particles": "ash"
+  },
+  "glacial": {
+   "name": "The Glacial Ossuary",
+   "sky": {
+    "top": [
+     0.012,
+     0.025,
+     0.06
+    ],
+    "mid": [
+     0.07,
+     0.12,
+     0.2
+    ],
+    "bot": [
+     0.2,
+     0.28,
+     0.36
+    ],
+    "fog": [
+     0.16,
+     0.22,
+     0.3,
+     0.5
+    ],
+    "orb": [
+     0.72,
+     0.22,
+     0.06,
+     0.7
+    ],
+    "orbCol": [
+     0.85,
+     0.95,
+     1
+    ],
+    "stars": 0.6,
+    "vignette": 0.5
+   },
+   "light": [
+    0.9,
+    0.97,
+    1.05
+   ],
+   "ground": {
+    "top": "",
+    "fill": "",
+    "lip": "snow",
+    "lipColor": [
+     0.8,
+     0.88,
+     0.95
+    ]
+   },
+   "ledge": {
+    "tex": "",
+    "style": "stone"
+   },
+   "backwall": null,
+   "far": [
+    {
+     "kind": "mountains",
+     "color": [
+      0.1,
+      0.15,
+      0.22
+     ],
+     "parallax": 0.12,
+     "height": 0.62
+    },
+    {
+     "kind": "spires",
+     "color": [
+      0.07,
+      0.11,
+      0.17
+     ],
+     "parallax": 0.3,
+     "height": 0.5
+    },
+    {
+     "kind": "graves",
+     "color": [
+      0.045,
+      0.075,
+      0.12
+     ],
+     "parallax": 0.55,
+     "height": 0.26
+    }
+   ],
+   "rope": "rope",
+   "particles": "snow"
+  },
+  "thornwood": {
+   "name": "The Petrified Thornwood",
+   "sky": {
+    "top": [
+     0.02,
+     0.016,
+     0.022
+    ],
+    "mid": [
+     0.085,
+     0.07,
+     0.07
+    ],
+    "bot": [
+     0.2,
+     0.15,
+     0.1
+    ],
+    "fog": [
+     0.14,
+     0.12,
+     0.1,
+     0.5
+    ],
+    "orb": [
+     0.25,
+     0.24,
+     0.065,
+     0.5
+    ],
+    "orbCol": [
+     1,
+     0.85,
+     0.6
+    ],
+    "stars": 0.25,
+    "vignette": 0.65
+   },
+   "light": [
+    1,
+    0.95,
+    0.9
+   ],
+   "ground": {
+    "top": "",
+    "fill": "",
+    "lip": "grass",
+    "lipColor": [
+     0.3,
+     0.25,
+     0.13
+    ]
+   },
+   "ledge": {
+    "tex": "",
+    "style": "stone"
+   },
+   "backwall": null,
+   "far": [
+    {
+     "kind": "mountains",
+     "color": [
+      0.07,
+      0.06,
+      0.062
+     ],
+     "parallax": 0.15,
+     "height": 0.42
+    },
+    {
+     "kind": "deadtrees",
+     "color": [
+      0.055,
+      0.046,
+      0.046
+     ],
+     "parallax": 0.3,
+     "height": 0.6
+    },
+    {
+     "kind": "deadtrees",
+     "color": [
+      0.03,
+      0.025,
+      0.025
+     ],
+     "parallax": 0.55,
+     "height": 0.5
+    }
+   ],
+   "rope": "vine",
+   "particles": "leaf"
+  },
+  "saltwind": {
+   "name": "The Saltwind Necropolis",
+   "sky": {
+    "top": [
+     0.04,
+     0.06,
+     0.09
+    ],
+    "mid": [
+     0.16,
+     0.19,
+     0.21
+    ],
+    "bot": [
+     0.4,
+     0.37,
+     0.31
+    ],
+    "fog": [
+     0.3,
+     0.29,
+     0.26,
+     0.5
+    ],
+    "orb": [
+     0.6,
+     0.26,
+     0.065,
+     0.6
+    ],
+    "orbCol": [
+     1,
+     0.95,
+     0.85
+    ],
+    "stars": 0.1,
+    "vignette": 0.5
+   },
+   "light": [
+    1,
+    0.97,
+    0.92
+   ],
+   "ground": {
+    "top": "",
+    "fill": "",
+    "lip": "bone",
+    "lipColor": [
+     0.75,
+     0.7,
+     0.62
+    ]
+   },
+   "ledge": {
+    "tex": "",
+    "style": "stone"
+   },
+   "backwall": null,
+   "far": [
+    {
+     "kind": "mountains",
+     "color": [
+      0.2,
+      0.21,
+      0.21
+     ],
+     "parallax": 0.12,
+     "height": 0.42
+    },
+    {
+     "kind": "spires",
+     "color": [
+      0.15,
+      0.155,
+      0.155
+     ],
+     "parallax": 0.28,
+     "height": 0.5
+    },
+    {
+     "kind": "graves",
+     "color": [
+      0.1,
+      0.1,
+      0.1
+     ],
+     "parallax": 0.54,
+     "height": 0.3
+    }
+   ],
+   "rope": "rope",
+   "particles": "dust"
+  },
+  "mycelium": {
+   "name": "The Mycelium Sinkhole",
+   "sky": {
+    "top": [
+     0.004,
+     0.004,
+     0.006
+    ],
+    "mid": [
+     0.03,
+     0.022,
+     0.042
+    ],
+    "bot": [
+     0.006,
+     0.005,
+     0.006
+    ],
+    "fog": [
+     0.08,
+     0.06,
+     0.11,
+     0.5
+    ],
+    "orb": [
+     0.5,
+     0.2,
+     0,
+     0
+    ],
+    "orbCol": [
+     0,
+     0,
+     0
+    ],
+    "stars": 0,
+    "vignette": 0.72
+   },
+   "light": [
+    0.95,
+    0.9,
+    1.04
+   ],
+   "ground": {
+    "top": "",
+    "fill": "",
+    "lip": "moss",
+    "lipColor": [
+     0.36,
+     0.28,
+     0.34
+    ]
+   },
+   "ledge": {
+    "tex": "",
+    "style": "stone"
+   },
+   "backwall": null,
+   "far": [
+    {
+     "kind": "cave",
+     "color": [
+      0.05,
+      0.038,
+      0.066
+     ],
+     "parallax": 0.2,
+     "height": 0.7
+    },
+    {
+     "kind": "cave",
+     "color": [
+      0.028,
+      0.02,
+      0.038
+     ],
+     "parallax": 0.45,
+     "height": 0.5
+    }
+   ],
+   "rope": "vine",
+   "particles": "spore"
+  },
+  "tempest": {
+   "name": "The Tempest Observatory",
+   "sky": {
+    "top": [
+     0.014,
+     0.022,
+     0.05
+    ],
+    "mid": [
+     0.055,
+     0.085,
+     0.15
+    ],
+    "bot": [
+     0.13,
+     0.17,
+     0.24
+    ],
+    "fog": [
+     0.1,
+     0.14,
+     0.21,
+     0.55
+    ],
+    "orb": [
+     0.76,
+     0.2,
+     0.06,
+     0.55
+    ],
+    "orbCol": [
+     0.8,
+     0.9,
+     1
+    ],
+    "stars": 0.5,
+    "vignette": 0.6
+   },
+   "light": [
+    0.9,
+    0.95,
+    1.04
+   ],
+   "ground": {
+    "top": "",
+    "fill": "",
+    "lip": "stone",
+    "lipColor": [
+     0.4,
+     0.4,
+     0.42
+    ]
+   },
+   "ledge": {
+    "tex": "",
+    "style": "stone"
+   },
+   "backwall": null,
+   "far": [
+    {
+     "kind": "mountains",
+     "color": [
+      0.06,
+      0.085,
+      0.14
+     ],
+     "parallax": 0.12,
+     "height": 0.6
+    },
+    {
+     "kind": "spires",
+     "color": [
+      0.045,
+      0.065,
+      0.11
+     ],
+     "parallax": 0.3,
+     "height": 0.66
+    },
+    {
+     "kind": "castle",
+     "color": [
+      0.028,
+      0.04,
+      0.07
+     ],
+     "parallax": 0.55,
+     "height": 0.42
+    }
+   ],
+   "rope": "chain",
+   "particles": "storm"
+  },
+  "cinder": {
+   "name": "The Cinder Forge Depths",
+   "sky": {
+    "top": [
+     0.004,
+     0.004,
+     0.006
+    ],
+    "mid": [
+     0.05,
+     0.02,
+     0.012
+    ],
+    "bot": [
+     0.006,
+     0.005,
+     0.006
+    ],
+    "fog": [
+     0.16,
+     0.06,
+     0.03,
+     0.45
+    ],
+    "orb": [
+     0.5,
+     0.2,
+     0,
+     0
+    ],
+    "orbCol": [
+     0,
+     0,
+     0
+    ],
+    "stars": 0,
+    "vignette": 0.7
+   },
+   "light": [
+    1.02,
+    0.9,
+    0.82
+   ],
+   "ground": {
+    "top": "",
+    "fill": "",
+    "lip": "ash",
+    "lipColor": [
+     0.4,
+     0.3,
+     0.26
+    ]
+   },
+   "ledge": {
+    "tex": "",
+    "style": "stone"
+   },
+   "backwall": null,
+   "far": [
+    {
+     "kind": "cave",
+     "color": [
+      0.07,
+      0.03,
+      0.02
+     ],
+     "parallax": 0.2,
+     "height": 0.7
+    },
+    {
+     "kind": "pipes",
+     "color": [
+      0.04,
+      0.016,
+      0.01
+     ],
+     "parallax": 0.48,
+     "height": 0.55
+    }
+   ],
+   "rope": "chain",
+   "particles": "ember"
+  },
+  "aqueduct": {
+   "name": "The Forgotten Aqueduct",
+   "sky": {
+    "top": [
+     0.004,
+     0.004,
+     0.006
+    ],
+    "mid": [
+     0.02,
+     0.032,
+     0.03
+    ],
+    "bot": [
+     0.006,
+     0.005,
+     0.006
+    ],
+    "fog": [
+     0.06,
+     0.09,
+     0.075,
+     0.5
+    ],
+    "orb": [
+     0.5,
+     0.2,
+     0,
+     0
+    ],
+    "orbCol": [
+     0,
+     0,
+     0
+    ],
+    "stars": 0,
+    "vignette": 0.7
+   },
+   "light": [
+    0.92,
+    1,
+    0.94
+   ],
+   "ground": {
+    "top": "",
+    "fill": "",
+    "lip": "moss",
+    "lipColor": [
+     0.24,
+     0.34,
+     0.16
+    ]
+   },
+   "ledge": {
+    "tex": "",
+    "style": "stone"
+   },
+   "backwall": null,
+   "far": [
+    {
+     "kind": "pillars",
+     "color": [
+      0.034,
+      0.05,
+      0.044
+     ],
+     "parallax": 0.22,
+     "height": 0.7
+    },
+    {
+     "kind": "pipes",
+     "color": [
+      0.02,
+      0.03,
+      0.026
+     ],
+     "parallax": 0.5,
+     "height": 0.55
+    }
+   ],
+   "rope": "rope",
+   "particles": "drip"
+  },
+  "starless": {
+   "name": "The Starless Reliquary",
+   "sky": {
+    "top": [
+     0.01,
+     0.006,
+     0.02
+    ],
+    "mid": [
+     0.05,
+     0.03,
+     0.085
+    ],
+    "bot": [
+     0.1,
+     0.055,
+     0.13
+    ],
+    "fog": [
+     0.09,
+     0.06,
+     0.14,
+     0.5
+    ],
+    "orb": [
+     0.5,
+     0.2,
+     0.085,
+     0.9
+    ],
+    "orbCol": [
+     0.1,
+     0.05,
+     0.16
+    ],
+    "stars": 0.9,
+    "vignette": 0.7
+   },
+   "light": [
+    0.96,
+    0.92,
+    1.06
+   ],
+   "ground": {
+    "top": "",
+    "fill": "",
+    "lip": "stone",
+    "lipColor": [
+     0.4,
+     0.4,
+     0.42
+    ]
+   },
+   "ledge": {
+    "tex": "",
+    "style": "stone"
+   },
+   "backwall": null,
+   "far": [
+    {
+     "kind": "spires",
+     "color": [
+      0.05,
+      0.034,
+      0.085
+     ],
+     "parallax": 0.15,
+     "height": 0.7
+    },
+    {
+     "kind": "ruins",
+     "color": [
+      0.036,
+      0.023,
+      0.062
+     ],
+     "parallax": 0.33,
+     "height": 0.42
+    },
+    {
+     "kind": "pillars",
+     "color": [
+      0.02,
+      0.013,
+      0.036
+     ],
+     "parallax": 0.56,
+     "height": 0.7
+    }
+   ],
+   "rope": "chain",
+   "particles": "mist"
+  },
+  "velgate": {
+   "name": "Velscour's Castle",
+   "sky": {
+    "top": [
+     0.014,
+     0.012,
+     0.022
+    ],
+    "mid": [
+     0.06,
+     0.035,
+     0.05
+    ],
+    "bot": [
+     0.2,
+     0.05,
+     0.05
+    ],
+    "fog": [
+     0.12,
+     0.06,
+     0.07,
+     0.45
+    ],
+    "orb": [
+     0.7,
+     0.24,
+     0.09,
+     0.85
+    ],
+    "orbCol": [
+     1,
+     0.22,
+     0.16
+    ],
+    "stars": 0.35,
+    "vignette": 0.6
+   },
+   "light": [
+    1.18,
+    1.08,
+    1.08
+   ],
+   "ground": {
+    "top": "",
+    "fill": "",
+    "lip": "stone",
+    "lipColor": [
+     0.4,
+     0.4,
+     0.42
+    ]
+   },
+   "ledge": {
+    "tex": "",
+    "style": "stone"
+   },
+   "backwall": null,
+   "far": [
+    {
+     "kind": "mountains",
+     "color": [
+      0.055,
+      0.035,
+      0.045
+     ],
+     "parallax": 0.12,
+     "height": 0.5
+    },
+    {
+     "kind": "castle",
+     "color": [
+      0.042,
+      0.025,
+      0.034
+     ],
+     "parallax": 0.28,
+     "height": 0.72
+    },
+    {
+     "kind": "spires",
+     "color": [
+      0.024,
+      0.014,
+      0.02
+     ],
+     "parallax": 0.52,
+     "height": 0.6
+    }
+   ],
+   "rope": "chain",
+   "particles": "ash"
+  },
+  "velhall": {
+   "name": "Velscour's Great Halls",
+   "sky": {
+    "top": [
+     0.004,
+     0.004,
+     0.006
+    ],
+    "mid": [
+     0.03,
+     0.016,
+     0.02
+    ],
+    "bot": [
+     0.006,
+     0.005,
+     0.006
+    ],
+    "fog": [
+     0.09,
+     0.04,
+     0.05,
+     0.3
+    ],
+    "orb": [
+     0.5,
+     0.2,
+     0,
+     0
+    ],
+    "orbCol": [
+     0,
+     0,
+     0
+    ],
+    "stars": 0,
+    "vignette": 0.6
+   },
+   "light": [
+    1.36,
+    1.22,
+    1.18
+   ],
+   "ground": {
+    "top": "",
+    "fill": "",
+    "lip": "stone",
+    "lipColor": [
+     0.4,
+     0.4,
+     0.42
+    ]
+   },
+   "ledge": {
+    "tex": "",
+    "style": "stone"
+   },
+   "backwall": null,
+   "far": [
+    {
+     "kind": "pillars",
+     "color": [
+      0.04,
+      0.024,
+      0.028
+     ],
+     "parallax": 0.28,
+     "height": 0.7
+    },
+    {
+     "kind": "castle",
+     "color": [
+      0.022,
+      0.013,
+      0.016
+     ],
+     "parallax": 0.52,
+     "height": 0.5
+    }
+   ],
+   "rope": "chain",
+   "particles": "dust"
+  },
+  "velchapel": {
+   "name": "Velscour's Black Chapel",
+   "sky": {
+    "top": [
+     0.004,
+     0.004,
+     0.006
+    ],
+    "mid": [
+     0.036,
+     0.012,
+     0.02
+    ],
+    "bot": [
+     0.006,
+     0.005,
+     0.006
+    ],
+    "fog": [
+     0.11,
+     0.03,
+     0.05,
+     0.35
+    ],
+    "orb": [
+     0.5,
+     0.2,
+     0,
+     0
+    ],
+    "orbCol": [
+     0,
+     0,
+     0
+    ],
+    "stars": 0,
+    "vignette": 0.65
+   },
+   "light": [
+    1.34,
+    1.22,
+    1.24
+   ],
+   "ground": {
+    "top": "",
+    "fill": "",
+    "lip": "stone",
+    "lipColor": [
+     0.4,
+     0.4,
+     0.42
+    ]
+   },
+   "ledge": {
+    "tex": "",
+    "style": "stone"
+   },
+   "backwall": null,
+   "far": [
+    {
+     "kind": "spires",
+     "color": [
+      0.04,
+      0.018,
+      0.026
+     ],
+     "parallax": 0.25,
+     "height": 0.7
+    },
+    {
+     "kind": "pillars",
+     "color": [
+      0.022,
+      0.01,
+      0.014
+     ],
+     "parallax": 0.52,
+     "height": 0.7
+    }
+   ],
+   "rope": "chain",
+   "particles": "ember"
+  },
+  "veldungeon": {
+   "name": "Velscour's Oubliettes",
+   "sky": {
+    "top": [
+     0.004,
+     0.004,
+     0.006
+    ],
+    "mid": [
+     0.02,
+     0.016,
+     0.018
+    ],
+    "bot": [
+     0.006,
+     0.005,
+     0.006
+    ],
+    "fog": [
+     0.06,
+     0.045,
+     0.045,
+     0.4
+    ],
+    "orb": [
+     0.5,
+     0.2,
+     0,
+     0
+    ],
+    "orbCol": [
+     0,
+     0,
+     0
+    ],
+    "stars": 0,
+    "vignette": 0.78
+   },
+   "light": [
+    1.28,
+    1.2,
+    1.16
+   ],
+   "ground": {
+    "top": "",
+    "fill": "",
+    "lip": "stone",
+    "lipColor": [
+     0.4,
+     0.4,
+     0.42
+    ]
+   },
+   "ledge": {
+    "tex": "",
+    "style": "stone"
+   },
+   "backwall": null,
+   "far": [
+    {
+     "kind": "pillars",
+     "color": [
+      0.028,
+      0.022,
+      0.022
+     ],
+     "parallax": 0.25,
+     "height": 0.7
+    },
+    {
+     "kind": "cave",
+     "color": [
+      0.016,
+      0.012,
+      0.012
+     ],
+     "parallax": 0.5,
+     "height": 0.5
+    }
+   ],
+   "rope": "chain",
+   "particles": "drip"
+  },
+  "sunscorch": {
+   "name": "Sunscorch Oasis",
+   "sky": {
+    "top": [
+     0.015,
+     0.02,
+     0.07
+    ],
+    "mid": [
+     0.06,
+     0.065,
+     0.16
+    ],
+    "bot": [
+     0.26,
+     0.16,
+     0.14
+    ],
+    "fog": [
+     0.16,
+     0.12,
+     0.14,
+     0.28
+    ],
+    "orb": [
+     0.74,
+     0.2,
+     0.05,
+     0.55
+    ],
+    "orbCol": [
+     1,
+     0.9,
+     0.7
+    ],
+    "stars": 0.75,
+    "vignette": 0.45
+   },
+   "light": [
+    1.05,
+    0.98,
+    0.88
+   ],
+   "ground": {
+    "top": "",
+    "fill": "",
+    "lip": "none",
+    "lipColor": [
+     0.6,
+     0.45,
+     0.3
+    ]
+   },
+   "ledge": {
+    "tex": "",
+    "style": "stone"
+   },
+   "backwall": null,
+   "far": [
+    {
+     "kind": "pyramids",
+     "color": [
+      0.06,
+      0.06,
+      0.13
+     ],
+     "parallax": 0.12,
+     "height": 0.5
+    },
+    {
+     "kind": "dunes",
+     "color": [
+      0.05,
+      0.045,
+      0.095
+     ],
+     "parallax": 0.28,
+     "height": 0.36
+    },
+    {
+     "kind": "palms",
+     "color": [
+      0.03,
+      0.028,
+      0.055
+     ],
+     "parallax": 0.5,
+     "height": 0.42
+    }
+   ],
+   "rope": "rope",
+   "particles": "firefly",
+   "facade": {
+    "wall": [
+     "env/textures/surfaces/masonry_ochre_sandstone_03.png",
+     "env/textures/surfaces/masonry_honey_limestone_02.png",
+     "env/textures/surfaces/masonry_red_sandstone_04.png",
+     "env/textures/surfaces/masonry_ochre_sandstone_07.png",
+     "env/textures/surfaces/masonry_honey_limestone_06.png"
+    ],
+    "roof": [
+     "env/textures/surfaces/masonry_ochre_sandstone_03.png"
+    ],
+    "foundation": [
+     "env/textures/surfaces/masonry_ochre_sandstone_03.png"
+    ],
+    "trim": [
+     "env/textures/surfaces/town_dark_pine.png"
+    ],
+    "doors": [
+     {
+      "src": "env/textures/biome/doors/town_cottage_oak_front.png",
+      "anchor": [
+       32,
+       112
+      ],
+      "h": 150,
+      "_key": "D:town_cottage_oak_front"
+     },
+     {
+      "src": "env/textures/biome/doors/town_tavern_tankard_front.png",
+      "anchor": [
+       32,
+       112
+      ],
+      "h": 150,
+      "_key": "D:town_tavern_tankard_front"
+     },
+     {
+      "src": "env/textures/biome/doors/town_smith_iron_front.png",
+      "anchor": [
+       32,
+       112
+      ],
+      "h": 150,
+      "_key": "D:town_smith_iron_front"
+     },
+     {
+      "src": "env/textures/biome/doors/town_mage_star_front.png",
+      "anchor": [
+       32,
+       112
+      ],
+      "h": 150,
+      "_key": "D:town_mage_star_front"
+     },
+     {
+      "src": "env/textures/biome/doors/town_stable_pine_front.png",
+      "anchor": [
+       32,
+       112
+      ],
+      "h": 150,
+      "_key": "D:town_stable_pine_front"
+     }
+    ],
+    "signs": [
+     "env/textures/biome/signs/sign_blacksmith.png",
+     "env/textures/biome/signs/sign_armorer.png",
+     "env/textures/biome/signs/sign_apothecary.png",
+     "env/textures/biome/signs/sign_spells.png",
+     "env/textures/biome/signs/sign_jeweler.png",
+     "env/textures/biome/signs/sign_tavern.png",
+     "env/textures/biome/signs/sign_inn.png",
+     "env/textures/biome/signs/sign_general_goods.png",
+     "env/textures/biome/signs/sign_bakery.png",
+     "env/textures/biome/signs/sign_stables.png",
+     "env/textures/biome/signs/sign_fletcher.png",
+     "env/textures/biome/signs/sign_tailor.png"
+    ],
+    "windows": [
+     {
+      "src": "env/castle2d/atlas.png",
+      "rect": [
+       120,
+       132,
+       67,
+       85
+      ],
+      "anchor": [
+       33,
+       85
+      ],
+      "h": 110,
+      "_key": "C:window_double"
+     },
+     {
+      "src": "env/castle2d/atlas.png",
+      "rect": [
+       811,
+       0,
+       43,
+       91
+      ],
+      "anchor": [
+       21,
+       91
+      ],
+      "h": 110,
+      "_key": "C:window_stained"
+     },
+     {
+      "src": "env/castle2d/atlas.png",
+      "rect": [
+       251,
+       132,
+       79,
+       84
+      ],
+      "anchor": [
+       39,
+       84
+      ],
+      "h": 110,
+      "_key": "C:window_rose"
+     }
+    ],
+    "recipes": [
+     {
+      "id": "weaponsmith",
+      "wall": "env/textures/surfaces/masonry_ochre_sandstone_03.png",
+      "roof": "env/textures/surfaces/masonry_ochre_sandstone_03.png",
+      "door": "smith_iron",
+      "sign": "blacksmith"
+     },
+     {
+      "id": "armorer",
+      "wall": "env/textures/surfaces/masonry_honey_limestone_02.png",
+      "roof": "env/textures/surfaces/masonry_ochre_sandstone_03.png",
+      "door": "smith_iron",
+      "sign": "armorer"
+     },
+     {
+      "id": "enchanter",
+      "wall": "env/textures/surfaces/masonry_red_sandstone_04.png",
+      "roof": "env/textures/surfaces/masonry_ochre_sandstone_03.png",
+      "door": "mage_star",
+      "sign": "spells"
+     },
+     {
+      "id": "alchemist",
+      "wall": "env/textures/surfaces/masonry_ochre_sandstone_07.png",
+      "roof": "env/textures/surfaces/masonry_ochre_sandstone_03.png",
+      "door": "cottage_oak",
+      "sign": "apothecary"
+     },
+     {
+      "id": "jeweler",
+      "wall": "env/textures/surfaces/masonry_honey_limestone_06.png",
+      "roof": "env/textures/surfaces/masonry_ochre_sandstone_03.png",
+      "door": "cottage_oak",
+      "sign": "jeweler"
+     },
+     {
+      "id": "tavern",
+      "wall": "env/textures/surfaces/masonry_ochre_sandstone_03.png",
+      "roof": "env/textures/surfaces/masonry_ochre_sandstone_03.png",
+      "door": "tavern_tankard",
+      "sign": "tavern"
+     },
+     {
+      "id": "inn",
+      "wall": "env/textures/surfaces/masonry_honey_limestone_02.png",
+      "roof": "env/textures/surfaces/masonry_ochre_sandstone_03.png",
+      "door": "tavern_tankard",
+      "sign": "inn"
+     },
+     {
+      "id": "stables",
+      "wall": "env/textures/surfaces/masonry_red_sandstone_04.png",
+      "roof": "env/textures/surfaces/masonry_ochre_sandstone_03.png",
+      "door": "stable_pine",
+      "sign": "stables"
+     }
+    ],
+    "style": "adobe"
+   },
+   "buildings": []
+  },
+  "oasis": {
+   "name": "The Mirror Oases",
+   "sky": {
+    "top": [
+     0.01,
+     0.035,
+     0.05
+    ],
+    "mid": [
+     0.05,
+     0.12,
+     0.14
+    ],
+    "bot": [
+     0.16,
+     0.26,
+     0.22
+    ],
+    "fog": [
+     0.08,
+     0.17,
+     0.16,
+     0.5
+    ],
+    "orb": [
+     0.3,
+     0.24,
+     0.06,
+     0.6
+    ],
+    "orbCol": [
+     0.8,
+     1,
+     0.92
+    ],
+    "stars": 0.5,
+    "vignette": 0.55
+   },
+   "light": [
+    0.92,
+    1.02,
+    0.98
+   ],
+   "ground": {
+    "top": "",
+    "fill": "",
+    "lip": "moss",
+    "lipColor": [
+     0.22,
+     0.32,
+     0.2
+    ]
+   },
+   "ledge": {
+    "tex": "",
+    "style": "wood"
+   },
+   "backwall": null,
+   "far": [
+    {
+     "kind": "dunes",
+     "color": [
+      0.05,
+      0.09,
+      0.1
+     ],
+     "parallax": 0.12,
+     "height": 0.4
+    },
+    {
+     "kind": "palms",
+     "color": [
+      0.035,
+      0.07,
+      0.07
+     ],
+     "parallax": 0.3,
+     "height": 0.5
+    },
+    {
+     "kind": "palms",
+     "color": [
+      0.018,
+      0.04,
+      0.04
+     ],
+     "parallax": 0.54,
+     "height": 0.38
+    }
+   ],
+   "rope": "rope",
+   "particles": "mist"
+  },
+  "caravan": {
+   "name": "The Grave Roads",
+   "sky": {
+    "top": [
+     0.03,
+     0.02,
+     0.045
+    ],
+    "mid": [
+     0.16,
+     0.08,
+     0.09
+    ],
+    "bot": [
+     0.42,
+     0.22,
+     0.12
+    ],
+    "fog": [
+     0.3,
+     0.17,
+     0.12,
+     0.42
+    ],
+    "orb": [
+     0.2,
+     0.42,
+     0.065,
+     0.7
+    ],
+    "orbCol": [
+     1,
+     0.55,
+     0.3
+    ],
+    "stars": 0.25,
+    "vignette": 0.55
+   },
+   "light": [
+    1.06,
+    0.96,
+    0.86
+   ],
+   "ground": {
+    "top": "",
+    "fill": "",
+    "lip": "bone",
+    "lipColor": [
+     0.72,
+     0.64,
+     0.5
+    ]
+   },
+   "ledge": {
+    "tex": "",
+    "style": "stone"
+   },
+   "backwall": null,
+   "far": [
+    {
+     "kind": "mountains",
+     "color": [
+      0.13,
+      0.07,
+      0.085
+     ],
+     "parallax": 0.1,
+     "height": 0.4
+    },
+    {
+     "kind": "dunes",
+     "color": [
+      0.1,
+      0.05,
+      0.06
+     ],
+     "parallax": 0.26,
+     "height": 0.38
+    },
+    {
+     "kind": "deadtrees",
+     "color": [
+      0.05,
+      0.025,
+      0.03
+     ],
+     "parallax": 0.54,
+     "height": 0.34
+    }
+   ],
+   "rope": "rope",
+   "particles": "dust"
+  },
+  "dunes": {
+   "name": "The Shifting Dunes",
+   "sky": {
+    "top": [
+     0.02,
+     0.025,
+     0.06
+    ],
+    "mid": [
+     0.09,
+     0.09,
+     0.14
+    ],
+    "bot": [
+     0.34,
+     0.27,
+     0.17
+    ],
+    "fog": [
+     0.26,
+     0.22,
+     0.16,
+     0.4
+    ],
+    "orb": [
+     0.62,
+     0.18,
+     0.055,
+     0.5
+    ],
+    "orbCol": [
+     1,
+     0.88,
+     0.6
+    ],
+    "stars": 0.6,
+    "vignette": 0.5
+   },
+   "light": [
+    1.04,
+    0.99,
+    0.9
+   ],
+   "ground": {
+    "top": "",
+    "fill": "",
+    "lip": "none",
+    "lipColor": [
+     0.7,
+     0.58,
+     0.38
+    ]
+   },
+   "ledge": {
+    "tex": "",
+    "style": "stone"
+   },
+   "backwall": null,
+   "far": [
+    {
+     "kind": "dunes",
+     "color": [
+      0.1,
+      0.095,
+      0.13
+     ],
+     "parallax": 0.1,
+     "height": 0.5
+    },
+    {
+     "kind": "pyramids",
+     "color": [
+      0.075,
+      0.07,
+      0.1
+     ],
+     "parallax": 0.24,
+     "height": 0.44
+    },
+    {
+     "kind": "dunes",
+     "color": [
+      0.04,
+      0.036,
+      0.055
+     ],
+     "parallax": 0.52,
+     "height": 0.3
+    }
+   ],
+   "rope": "rope",
+   "particles": "dust"
+  },
+  "saltglass": {
+   "name": "The White Gypsum Sea",
+   "sky": {
+    "top": [
+     0.01,
+     0.02,
+     0.05
+    ],
+    "mid": [
+     0.07,
+     0.11,
+     0.17
+    ],
+    "bot": [
+     0.3,
+     0.36,
+     0.4
+    ],
+    "fog": [
+     0.3,
+     0.35,
+     0.4,
+     0.45
+    ],
+    "orb": [
+     0.5,
+     0.2,
+     0.07,
+     0.95
+    ],
+    "orbCol": [
+     0.95,
+     0.98,
+     1
+    ],
+    "stars": 0.85,
+    "vignette": 0.55
+   },
+   "light": [
+    0.92,
+    0.98,
+    1.06
+   ],
+   "ground": {
+    "top": "",
+    "fill": "",
+    "lip": "snow",
+    "lipColor": [
+     0.92,
+     0.92,
+     0.95
+    ]
+   },
+   "ledge": {
+    "tex": "",
+    "style": "stone"
+   },
+   "backwall": null,
+   "far": [
+    {
+     "kind": "peaks",
+     "color": [
+      0.13,
+      0.17,
+      0.23
+     ],
+     "parallax": 0.1,
+     "height": 0.4
+    },
+    {
+     "kind": "mountains",
+     "color": [
+      0.09,
+      0.12,
+      0.17
+     ],
+     "parallax": 0.24,
+     "height": 0.3
+    },
+    {
+     "kind": "spires",
+     "color": [
+      0.045,
+      0.06,
+      0.09
+     ],
+     "parallax": 0.52,
+     "height": 0.3
+    }
+   ],
+   "rope": "chain",
+   "particles": "mist"
+  },
+  "rederg": {
+   "name": "The Red Erg",
+   "sky": {
+    "top": [
+     0.05,
+     0.012,
+     0.01
+    ],
+    "mid": [
+     0.2,
+     0.06,
+     0.03
+    ],
+    "bot": [
+     0.45,
+     0.17,
+     0.06
+    ],
+    "fog": [
+     0.4,
+     0.16,
+     0.07,
+     0.6
+    ],
+    "orb": [
+     0.72,
+     0.4,
+     0.07,
+     0.5
+    ],
+    "orbCol": [
+     1,
+     0.4,
+     0.15
+    ],
+    "stars": 0,
+    "vignette": 0.65
+   },
+   "light": [
+    1.08,
+    0.92,
+    0.85
+   ],
+   "ground": {
+    "top": "",
+    "fill": "",
+    "lip": "ash",
+    "lipColor": [
+     0.3,
+     0.14,
+     0.1
+    ]
+   },
+   "ledge": {
+    "tex": "",
+    "style": "stone"
+   },
+   "backwall": null,
+   "far": [
+    {
+     "kind": "mountains",
+     "color": [
+      0.14,
+      0.045,
+      0.03
+     ],
+     "parallax": 0.1,
+     "height": 0.55
+    },
+    {
+     "kind": "spires",
+     "color": [
+      0.09,
+      0.028,
+      0.02
+     ],
+     "parallax": 0.26,
+     "height": 0.46
+    },
+    {
+     "kind": "dunes",
+     "color": [
+      0.045,
+      0.014,
+      0.01
+     ],
+     "parallax": 0.54,
+     "height": 0.3
+    }
+   ],
+   "rope": "chain",
+   "particles": "storm"
+  },
+  "necropolis": {
+   "name": "The Necropolis of Kings",
+   "sky": {
+    "top": [
+     0.025,
+     0.015,
+     0.05
+    ],
+    "mid": [
+     0.1,
+     0.06,
+     0.12
+    ],
+    "bot": [
+     0.36,
+     0.2,
+     0.2
+    ],
+    "fog": [
+     0.22,
+     0.14,
+     0.17,
+     0.45
+    ],
+    "orb": [
+     0.5,
+     0.3,
+     0.065,
+     0.8
+    ],
+    "orbCol": [
+     0.95,
+     0.5,
+     0.4
+    ],
+    "stars": 0.45,
+    "vignette": 0.6
+   },
+   "light": [
+    1.03,
+    0.96,
+    0.94
+   ],
+   "ground": {
+    "top": "",
+    "fill": "",
+    "lip": "stone",
+    "lipColor": [
+     0.62,
+     0.5,
+     0.34
+    ]
+   },
+   "ledge": {
+    "tex": "",
+    "style": "stone"
+   },
+   "backwall": null,
+   "far": [
+    {
+     "kind": "pyramids",
+     "color": [
+      0.1,
+      0.06,
+      0.11
+     ],
+     "parallax": 0.1,
+     "height": 0.6
+    },
+    {
+     "kind": "ruins",
+     "color": [
+      0.07,
+      0.04,
+      0.075
+     ],
+     "parallax": 0.26,
+     "height": 0.44
+    },
+    {
+     "kind": "ruins",
+     "color": [
+      0.035,
+      0.02,
+      0.04
+     ],
+     "parallax": 0.54,
+     "height": 0.5
+    }
+   ],
+   "rope": "rope",
+   "particles": "dust"
+  },
+  "pyramid": {
+   "name": "The Great Pyramid",
+   "sky": {
+    "top": [
+     0.006,
+     0.004,
+     0.003
+    ],
+    "mid": [
+     0.045,
+     0.028,
+     0.012
+    ],
+    "bot": [
+     0.008,
+     0.006,
+     0.004
+    ],
+    "fog": [
+     0.15,
+     0.09,
+     0.04,
+     0.4
+    ],
+    "orb": [
+     0.5,
+     0.2,
+     0,
+     0
+    ],
+    "orbCol": [
+     0,
+     0,
+     0
+    ],
+    "stars": 0,
+    "vignette": 0.7
+   },
+   "light": [
+    1.06,
+    0.97,
+    0.84
+   ],
+   "ground": {
+    "top": "",
+    "fill": "",
+    "lip": "stone",
+    "lipColor": [
+     0.6,
+     0.48,
+     0.3
+    ]
+   },
+   "ledge": {
+    "tex": "",
+    "style": "stone"
+   },
+   "backwall": null,
+   "far": [
+    {
+     "kind": "pillars",
+     "color": [
+      0.07,
+      0.045,
+      0.02
+     ],
+     "parallax": 0.2,
+     "height": 0.75
+    },
+    {
+     "kind": "pillars",
+     "color": [
+      0.035,
+      0.022,
+      0.01
+     ],
+     "parallax": 0.48,
+     "height": 0.6
+    }
+   ],
+   "rope": "rope",
+   "particles": "dust"
+  },
+  "starvault": {
+   "name": "The Star Vaults",
+   "sky": {
+    "top": [
+     0.004,
+     0.004,
+     0.012
+    ],
+    "mid": [
+     0.02,
+     0.022,
+     0.07
+    ],
+    "bot": [
+     0.006,
+     0.006,
+     0.02
+    ],
+    "fog": [
+     0.05,
+     0.06,
+     0.16,
+     0.45
+    ],
+    "orb": [
+     0.5,
+     0.2,
+     0,
+     0
+    ],
+    "orbCol": [
+     0,
+     0,
+     0
+    ],
+    "stars": 0.5,
+    "vignette": 0.7
+   },
+   "light": [
+    0.93,
+    0.95,
+    1.07
+   ],
+   "ground": {
+    "top": "",
+    "fill": "",
+    "lip": "stone",
+    "lipColor": [
+     0.5,
+     0.42,
+     0.25
+    ]
+   },
+   "ledge": {
+    "tex": "",
+    "style": "stone"
+   },
+   "backwall": null,
+   "far": [
+    {
+     "kind": "cave",
+     "color": [
+      0.035,
+      0.035,
+      0.1
+     ],
+     "parallax": 0.2,
+     "height": 0.7
+    },
+    {
+     "kind": "pillars",
+     "color": [
+      0.016,
+      0.016,
+      0.05
+     ],
+     "parallax": 0.48,
+     "height": 0.65
+    }
+   ],
+   "rope": "chain",
+   "particles": "firefly"
+  },
+  "bellmourn": {
+   "name": "Bellmourn",
+   "sky": {
+    "top": [
+     0.012,
+     0.022,
+     0.07
+    ],
+    "mid": [
+     0.05,
+     0.085,
+     0.2
+    ],
+    "bot": [
+     0.16,
+     0.22,
+     0.38
+    ],
+    "fog": [
+     0.13,
+     0.17,
+     0.28,
+     0.35
+    ],
+    "orb": [
+     0.74,
+     0.18,
+     0.07,
+     0.85
+    ],
+    "orbCol": [
+     0.92,
+     0.96,
+     1
+    ],
+    "stars": 0.75,
+    "vignette": 0.45
+   },
+   "light": [
+    0.93,
+    0.97,
+    1.05
+   ],
+   "ground": {
+    "top": "",
+    "fill": "",
+    "lip": "snow",
+    "lipColor": [
+     0.86,
+     0.91,
+     0.97
+    ]
+   },
+   "ledge": {
+    "tex": "",
+    "style": "wood"
+   },
+   "backwall": null,
+   "far": [
+    {
+     "kind": "peaks",
+     "color": [
+      0.1,
+      0.14,
+      0.25
+     ],
+     "parallax": 0.1,
+     "height": 0.66
+    },
+    {
+     "kind": "town",
+     "color": [
+      0.065,
+      0.085,
+      0.16
+     ],
+     "parallax": 0.28,
+     "height": 0.42
+    },
+    {
+     "kind": "forest",
+     "color": [
+      0.035,
+      0.05,
+      0.095
+     ],
+     "parallax": 0.52,
+     "height": 0.3
+    }
+   ],
+   "rope": "rope",
+   "particles": "snow",
+   "facade": {
+    "wall": [
+     "env/textures/surfaces/town_wall_oak_plaster.png",
+     "env/textures/surfaces/town_wall_fieldstone.png",
+     "env/textures/surfaces/town_wall_pine_siding.png",
+     "env/textures/surfaces/town_wall_dressed_limestone.png",
+     "env/textures/surfaces/town_wall_wattle_daub.png"
+    ],
+    "roof": [
+     "env/textures/surfaces/town_roof_blue_slate.png",
+     "env/textures/surfaces/town_roof_oak_shingles.png"
+    ],
+    "foundation": [
+     "env/textures/surfaces/masonry_fieldstone_03.png",
+     "env/textures/surfaces/masonry_grey_ashlar_05.png"
+    ],
+    "trim": [
+     "env/textures/surfaces/town_dark_pine.png"
+    ],
+    "doors": [
+     {
+      "src": "env/textures/biome/doors/town_cottage_oak_front.png",
+      "anchor": [
+       32,
+       112
+      ],
+      "h": 150,
+      "_key": "D:town_cottage_oak_front"
+     },
+     {
+      "src": "env/textures/biome/doors/town_tavern_tankard_front.png",
+      "anchor": [
+       32,
+       112
+      ],
+      "h": 150,
+      "_key": "D:town_tavern_tankard_front"
+     },
+     {
+      "src": "env/textures/biome/doors/town_smith_iron_front.png",
+      "anchor": [
+       32,
+       112
+      ],
+      "h": 150,
+      "_key": "D:town_smith_iron_front"
+     },
+     {
+      "src": "env/textures/biome/doors/town_mage_star_front.png",
+      "anchor": [
+       32,
+       112
+      ],
+      "h": 150,
+      "_key": "D:town_mage_star_front"
+     },
+     {
+      "src": "env/textures/biome/doors/town_stable_pine_front.png",
+      "anchor": [
+       32,
+       112
+      ],
+      "h": 150,
+      "_key": "D:town_stable_pine_front"
+     }
+    ],
+    "signs": [
+     "env/textures/biome/signs/sign_blacksmith.png",
+     "env/textures/biome/signs/sign_armorer.png",
+     "env/textures/biome/signs/sign_apothecary.png",
+     "env/textures/biome/signs/sign_spells.png",
+     "env/textures/biome/signs/sign_jeweler.png",
+     "env/textures/biome/signs/sign_tavern.png",
+     "env/textures/biome/signs/sign_inn.png",
+     "env/textures/biome/signs/sign_general_goods.png",
+     "env/textures/biome/signs/sign_bakery.png",
+     "env/textures/biome/signs/sign_stables.png",
+     "env/textures/biome/signs/sign_fletcher.png",
+     "env/textures/biome/signs/sign_tailor.png"
+    ],
+    "windows": [
+     {
+      "src": "env/castle2d/atlas.png",
+      "rect": [
+       120,
+       132,
+       67,
+       85
+      ],
+      "anchor": [
+       33,
+       85
+      ],
+      "h": 110,
+      "_key": "C:window_double"
+     },
+     {
+      "src": "env/castle2d/atlas.png",
+      "rect": [
+       811,
+       0,
+       43,
+       91
+      ],
+      "anchor": [
+       21,
+       91
+      ],
+      "h": 110,
+      "_key": "C:window_stained"
+     },
+     {
+      "src": "env/castle2d/atlas.png",
+      "rect": [
+       251,
+       132,
+       79,
+       84
+      ],
+      "anchor": [
+       39,
+       84
+      ],
+      "h": 110,
+      "_key": "C:window_rose"
+     }
+    ],
+    "recipes": [
+     {
+      "id": "weaponsmith",
+      "wall": "env/textures/surfaces/town_wall_oak_plaster.png",
+      "roof": "env/textures/surfaces/town_roof_blue_slate.png",
+      "door": "smith_iron",
+      "sign": "blacksmith"
+     },
+     {
+      "id": "armorer",
+      "wall": "env/textures/surfaces/town_wall_fieldstone.png",
+      "roof": "env/textures/surfaces/town_roof_oak_shingles.png",
+      "door": "smith_iron",
+      "sign": "armorer"
+     },
+     {
+      "id": "enchanter",
+      "wall": "env/textures/surfaces/town_wall_pine_siding.png",
+      "roof": "env/textures/surfaces/town_roof_blue_slate.png",
+      "door": "mage_star",
+      "sign": "spells"
+     },
+     {
+      "id": "alchemist",
+      "wall": "env/textures/surfaces/town_wall_dressed_limestone.png",
+      "roof": "env/textures/surfaces/town_roof_oak_shingles.png",
+      "door": "cottage_oak",
+      "sign": "apothecary"
+     },
+     {
+      "id": "jeweler",
+      "wall": "env/textures/surfaces/town_wall_wattle_daub.png",
+      "roof": "env/textures/surfaces/town_roof_blue_slate.png",
+      "door": "cottage_oak",
+      "sign": "jeweler"
+     },
+     {
+      "id": "tavern",
+      "wall": "env/textures/surfaces/town_wall_oak_plaster.png",
+      "roof": "env/textures/surfaces/town_roof_oak_shingles.png",
+      "door": "tavern_tankard",
+      "sign": "tavern"
+     },
+     {
+      "id": "inn",
+      "wall": "env/textures/surfaces/town_wall_fieldstone.png",
+      "roof": "env/textures/surfaces/town_roof_blue_slate.png",
+      "door": "tavern_tankard",
+      "sign": "inn"
+     },
+     {
+      "id": "stables",
+      "wall": "env/textures/surfaces/town_wall_pine_siding.png",
+      "roof": "env/textures/surfaces/town_roof_oak_shingles.png",
+      "door": "stable_pine",
+      "sign": "stables"
+     }
+    ],
+    "style": "alpine"
+   },
+   "buildings": []
+  },
+  "peaks": {
+   "name": "The Frozen Peaks",
+   "sky": {
+    "top": [
+     0.03,
+     0.04,
+     0.055
+    ],
+    "mid": [
+     0.11,
+     0.14,
+     0.16
+    ],
+    "bot": [
+     0.3,
+     0.31,
+     0.3
+    ],
+    "fog": [
+     0.24,
+     0.26,
+     0.27,
+     0.55
+    ],
+    "orb": [
+     0.3,
+     0.24,
+     0.05,
+     0.35
+    ],
+    "orbCol": [
+     0.85,
+     0.88,
+     0.9
+    ],
+    "stars": 0.15,
+    "vignette": 0.55
+   },
+   "light": [
+    0.92,
+    0.96,
+    1.0
+   ],
+   "ground": {
+    "top": "",
+    "fill": "",
+    "lip": "snow",
+    "lipColor": [
+     0.78,
+     0.82,
+     0.86
+    ]
+   },
+   "ledge": {
+    "tex": "",
+    "style": "stone"
+   },
+   "backwall": null,
+   "far": [
+    {
+     "kind": "peaks",
+     "color": [
+      0.2,
+      0.22,
+      0.24
+     ],
+     "parallax": 0.1,
+     "height": 0.72
+    },
+    {
+     "kind": "mountains",
+     "color": [
+      0.13,
+      0.15,
+      0.165
+     ],
+     "parallax": 0.26,
+     "height": 0.5
+    },
+    {
+     "kind": "deadtrees",
+     "color": [
+      0.07,
+      0.08,
+      0.09
+     ],
+     "parallax": 0.54,
+     "height": 0.28
+    }
+   ],
+   "rope": "rope",
+   "particles": "snow"
+  },
+  "glacier": {
+   "name": "The Chasm",
+   "sky": {
+    "top": [
+     0.008,
+     0.03,
+     0.06
+    ],
+    "mid": [
+     0.04,
+     0.14,
+     0.2
+    ],
+    "bot": [
+     0.14,
+     0.36,
+     0.42
+    ],
+    "fog": [
+     0.1,
+     0.26,
+     0.32,
+     0.5
+    ],
+    "orb": [
+     0.5,
+     0.16,
+     0.055,
+     0.6
+    ],
+    "orbCol": [
+     0.7,
+     0.95,
+     1
+    ],
+    "stars": 0.45,
+    "vignette": 0.6
+   },
+   "light": [
+    0.86,
+    0.98,
+    1.08
+   ],
+   "ground": {
+    "top": "",
+    "fill": "",
+    "lip": "snow",
+    "lipColor": [
+     0.72,
+     0.9,
+     1.0
+    ]
+   },
+   "ledge": {
+    "tex": "",
+    "style": "stone"
+   },
+   "backwall": null,
+   "far": [
+    {
+     "kind": "peaks",
+     "color": [
+      0.07,
+      0.17,
+      0.23
+     ],
+     "parallax": 0.1,
+     "height": 0.7
+    },
+    {
+     "kind": "spires",
+     "color": [
+      0.045,
+      0.115,
+      0.16
+     ],
+     "parallax": 0.3,
+     "height": 0.5
+    },
+    {
+     "kind": "cave",
+     "color": [
+      0.022,
+      0.065,
+      0.095
+     ],
+     "parallax": 0.55,
+     "height": 0.6
+    }
+   ],
+   "rope": "rope",
+   "particles": "mist"
+  },
+  "sill": {
+   "name": "The Sill",
+   "sky": {
+    "top": [
+     0.035,
+     0.03,
+     0.03
+    ],
+    "mid": [
+     0.13,
+     0.1,
+     0.085
+    ],
+    "bot": [
+     0.36,
+     0.22,
+     0.13
+    ],
+    "fog": [
+     0.22,
+     0.17,
+     0.14,
+     0.5
+    ],
+    "orb": [
+     0.5,
+     0.3,
+     0.06,
+     0.45
+    ],
+    "orbCol": [
+     1,
+     0.55,
+     0.3
+    ],
+    "stars": 0.05,
+    "vignette": 0.65
+   },
+   "light": [
+    1.0,
+    0.94,
+    0.9
+   ],
+   "ground": {
+    "top": "",
+    "fill": "",
+    "lip": "ash",
+    "lipColor": [
+     0.5,
+     0.48,
+     0.45
+    ]
+   },
+   "ledge": {
+    "tex": "",
+    "style": "stone"
+   },
+   "backwall": null,
+   "far": [
+    {
+     "kind": "castle",
+     "color": [
+      0.16,
+      0.12,
+      0.1
+     ],
+     "parallax": 0.1,
+     "height": 0.74
+    },
+    {
+     "kind": "city",
+     "color": [
+      0.1,
+      0.075,
+      0.065
+     ],
+     "parallax": 0.26,
+     "height": 0.56
+    },
+    {
+     "kind": "deadtrees",
+     "color": [
+      0.05,
+      0.038,
+      0.034
+     ],
+     "parallax": 0.54,
+     "height": 0.3
+    }
+   ],
+   "rope": "chain",
+   "particles": "ash"
+  },
+  "firmament": {
+   "name": "The Firmament",
+   "sky": {
+    "top": [
+     0.03,
+     0.02,
+     0.09
+    ],
+    "mid": [
+     0.13,
+     0.09,
+     0.26
+    ],
+    "bot": [
+     0.5,
+     0.36,
+     0.2
+    ],
+    "fog": [
+     0.3,
+     0.24,
+     0.3,
+     0.4
+    ],
+    "orb": [
+     0.5,
+     0.62,
+     0.07,
+     0.9
+    ],
+    "orbCol": [
+     1,
+     0.85,
+     0.55
+    ],
+    "stars": 0.9,
+    "vignette": 0.4
+   },
+   "light": [
+    1.05,
+    1.0,
+    0.95
+   ],
+   "ground": {
+    "top": "",
+    "fill": "",
+    "lip": "stone",
+    "lipColor": [
+     0.86,
+     0.8,
+     0.66
+    ]
+   },
+   "ledge": {
+    "tex": "",
+    "style": "stone"
+   },
+   "backwall": null,
+   "far": [
+    {
+     "kind": "clouds",
+     "color": [
+      0.26,
+      0.2,
+      0.34
+     ],
+     "parallax": 0.08,
+     "height": 0.5
+    },
+    {
+     "kind": "spires",
+     "color": [
+      0.17,
+      0.13,
+      0.26
+     ],
+     "parallax": 0.24,
+     "height": 0.62
+    },
+    {
+     "kind": "clouds",
+     "color": [
+      0.1,
+      0.08,
+      0.18
+     ],
+     "parallax": 0.5,
+     "height": 0.3
+    }
+   ],
+   "rope": "chain",
+   "particles": "firefly"
+  },
+  "skydock": {
+   "name": "The Sky Docks",
+   "sky": {
+    "top": [
+     0.018,
+     0.022,
+     0.03
+    ],
+    "mid": [
+     0.07,
+     0.08,
+     0.095
+    ],
+    "bot": [
+     0.2,
+     0.19,
+     0.17
+    ],
+    "fog": [
+     0.14,
+     0.14,
+     0.14,
+     0.55
+    ],
+    "orb": [
+     0.22,
+     0.2,
+     0.05,
+     0.3
+    ],
+    "orbCol": [
+     0.8,
+     0.82,
+     0.8
+    ],
+    "stars": 0.05,
+    "vignette": 0.65
+   },
+   "light": [
+    0.97,
+    0.95,
+    0.92
+   ],
+   "ground": {
+    "top": "",
+    "fill": "",
+    "lip": "none",
+    "lipColor": [
+     0.4,
+     0.32,
+     0.24
+    ]
+   },
+   "ledge": {
+    "tex": "",
+    "style": "wood"
+   },
+   "backwall": null,
+   "far": [
+    {
+     "kind": "clouds",
+     "color": [
+      0.12,
+      0.13,
+      0.15
+     ],
+     "parallax": 0.1,
+     "height": 0.6
+    },
+    {
+     "kind": "masts",
+     "color": [
+      0.075,
+      0.08,
+      0.09
+     ],
+     "parallax": 0.28,
+     "height": 0.6
+    },
+    {
+     "kind": "clouds",
+     "color": [
+      0.035,
+      0.038,
+      0.045
+     ],
+     "parallax": 0.55,
+     "height": 0.3
+    }
+   ],
+   "rope": "rope",
+   "particles": "storm"
+  },
+  "crystal": {
+   "name": "The Crystal Grotto",
+   "sky": {
+    "top": [
+     0.006,
+     0.004,
+     0.014
+    ],
+    "mid": [
+     0.02,
+     0.014,
+     0.04
+    ],
+    "bot": [
+     0.04,
+     0.03,
+     0.07
+    ],
+    "fog": [
+     0.07,
+     0.05,
+     0.13,
+     0.4
+    ],
+    "orb": [
+     0.5,
+     0.2,
+     0,
+     0
+    ],
+    "orbCol": [
+     0.6,
+     0.5,
+     1
+    ],
+    "stars": 0,
+    "vignette": 0.65
+   },
+   "light": [
+    0.95,
+    0.93,
+    1.07
+   ],
+   "ground": {
+    "top": "",
+    "fill": "",
+    "lip": "none",
+    "lipColor": [
+     0.5,
+     0.4,
+     0.65
+    ]
+   },
+   "ledge": {
+    "tex": "",
+    "style": "stone"
+   },
+   "backwall": null,
+   "far": [
+    {
+     "kind": "cave",
+     "color": [
+      0.045,
+      0.03,
+      0.08
+     ],
+     "parallax": 0.14,
+     "height": 0.75
+    },
+    {
+     "kind": "pillars",
+     "color": [
+      0.022,
+      0.016,
+      0.042
+     ],
+     "parallax": 0.4,
+     "height": 0.7
+    }
+   ],
+   "rope": "chain",
+   "particles": "firefly"
+  },
+  "hoard": {
+   "name": "The Dragon Hoard",
+   "sky": {
+    "top": [
+     0.012,
+     0.007,
+     0.003
+    ],
+    "mid": [
+     0.04,
+     0.024,
+     0.01
+    ],
+    "bot": [
+     0.08,
+     0.05,
+     0.02
+    ],
+    "fog": [
+     0.14,
+     0.09,
+     0.04,
+     0.35
+    ],
+    "orb": [
+     0.5,
+     0.2,
+     0,
+     0
+    ],
+    "orbCol": [
+     1,
+     0.8,
+     0.4
+    ],
+    "stars": 0,
+    "vignette": 0.6
+   },
+   "light": [
+    1.07,
+    1.0,
+    0.88
+   ],
+   "ground": {
+    "top": "",
+    "fill": "",
+    "lip": "none",
+    "lipColor": [
+     0.7,
+     0.55,
+     0.25
+    ]
+   },
+   "ledge": {
+    "tex": "",
+    "style": "stone"
+   },
+   "backwall": null,
+   "far": [
+    {
+     "kind": "pillars",
+     "color": [
+      0.07,
+      0.045,
+      0.02
+     ],
+     "parallax": 0.14,
+     "height": 0.8
+    },
+    {
+     "kind": "pillars",
+     "color": [
+      0.035,
+      0.022,
+      0.01
+     ],
+     "parallax": 0.4,
+     "height": 0.7
+    }
+   ],
+   "rope": "chain",
+   "particles": "ember"
+  },
+  "ph_barbican": {
+   "name": "The Barbican",
+   "sky": {
+    "top": [
+     0.018,
+     0.022,
+     0.034
+    ],
+    "mid": [
+     0.07,
+     0.08,
+     0.1
+    ],
+    "bot": [
+     0.2,
+     0.2,
+     0.21
+    ],
+    "fog": [
+     0.13,
+     0.14,
+     0.16,
+     0.4
+    ],
+    "orb": [
+     0.24,
+     0.2,
+     0.055,
+     0.5
+    ],
+    "orbCol": [
+     0.85,
+     0.9,
+     1
+    ],
+    "stars": 0.3,
+    "vignette": 0.55
+   },
+   "light": [
+    0.93,
+    0.96,
+    1.02
+   ],
+   "ground": {
+    "top": "",
+    "fill": "",
+    "lip": "stone",
+    "lipColor": [
+     0.46,
+     0.47,
+     0.5
+    ]
+   },
+   "ledge": {
+    "tex": "",
+    "style": "stone"
+   },
+   "backwall": null,
+   "far": [
+    {
+     "kind": "castle",
+     "color": [
+      0.07,
+      0.078,
+      0.095
+     ],
+     "parallax": 0.12,
+     "height": 0.7
+    },
+    {
+     "kind": "city",
+     "color": [
+      0.05,
+      0.056,
+      0.07
+     ],
+     "parallax": 0.3,
+     "height": 0.46
+    },
+    {
+     "kind": "city",
+     "color": [
+      0.03,
+      0.034,
+      0.044
+     ],
+     "parallax": 0.52,
+     "height": 0.3
+    }
+   ],
+   "rope": "chain",
+   "particles": "dust"
+  },
+  "ph_cinder": {
+   "name": "The Cinder Quarter",
+   "sky": {
+    "top": [
+     0.02,
+     0.012,
+     0.01
+    ],
+    "mid": [
+     0.1,
+     0.045,
+     0.025
+    ],
+    "bot": [
+     0.36,
+     0.15,
+     0.05
+    ],
+    "fog": [
+     0.2,
+     0.1,
+     0.06,
+     0.5
+    ],
+    "orb": [
+     0.5,
+     0.62,
+     0.07,
+     0.45
+    ],
+    "orbCol": [
+     1,
+     0.48,
+     0.2
+    ],
+    "stars": 0.05,
+    "vignette": 0.62
+   },
+   "light": [
+    1.05,
+    0.92,
+    0.84
+   ],
+   "ground": {
+    "top": "",
+    "fill": "",
+    "lip": "ash",
+    "lipColor": [
+     0.3,
+     0.27,
+     0.26
+    ]
+   },
+   "ledge": {
+    "tex": "",
+    "style": "wood"
+   },
+   "backwall": null,
+   "far": [
+    {
+     "kind": "city",
+     "color": [
+      0.085,
+      0.045,
+      0.03
+     ],
+     "parallax": 0.14,
+     "height": 0.5
+    },
+    {
+     "kind": "ruins",
+     "color": [
+      0.05,
+      0.028,
+      0.02
+     ],
+     "parallax": 0.32,
+     "height": 0.4
+    },
+    {
+     "kind": "city",
+     "color": [
+      0.026,
+      0.016,
+      0.013
+     ],
+     "parallax": 0.54,
+     "height": 0.3
+    }
+   ],
+   "rope": "chain",
+   "particles": "ember"
+  },
+  "ph_rookeries": {
+   "name": "The Rookeries",
+   "sky": {
+    "top": [
+     0.03,
+     0.024,
+     0.016
+    ],
+    "mid": [
+     0.12,
+     0.095,
+     0.06
+    ],
+    "bot": [
+     0.3,
+     0.23,
+     0.14
+    ],
+    "fog": [
+     0.2,
+     0.16,
+     0.11,
+     0.5
+    ],
+    "orb": [
+     0.72,
+     0.3,
+     0.06,
+     0.35
+    ],
+    "orbCol": [
+     1,
+     0.82,
+     0.55
+    ],
+    "stars": 0.08,
+    "vignette": 0.55
+   },
+   "light": [
+    1.03,
+    0.97,
+    0.88
+   ],
+   "ground": {
+    "top": "",
+    "fill": "",
+    "lip": "none",
+    "lipColor": [
+     0.4,
+     0.32,
+     0.24
+    ]
+   },
+   "ledge": {
+    "tex": "",
+    "style": "wood"
+   },
+   "backwall": null,
+   "far": [
+    {
+     "kind": "city",
+     "color": [
+      0.1,
+      0.08,
+      0.055
+     ],
+     "parallax": 0.13,
+     "height": 0.58
+    },
+    {
+     "kind": "city",
+     "color": [
+      0.065,
+      0.05,
+      0.034
+     ],
+     "parallax": 0.3,
+     "height": 0.44
+    },
+    {
+     "kind": "town",
+     "color": [
+      0.036,
+      0.028,
+      0.02
+     ],
+     "parallax": 0.54,
+     "height": 0.3
+    }
+   ],
+   "rope": "rope",
+   "particles": "mist",
+   "facade": {
+    "wall": [
+     "env/textures/surfaces/town_wall_town_brick.png",
+     "env/textures/surfaces/masonry_slate_03.png",
+     "env/textures/surfaces/masonry_blackstone_02.png",
+     "env/textures/surfaces/town_wall_town_brick.png",
+     "env/textures/surfaces/masonry_grey_ashlar_01.png"
+    ],
+    "roof": [
+     "env/textures/surfaces/castle_roof_black.png",
+     "env/textures/surfaces/castle_roof_char.png",
+     "env/textures/surfaces/castle_roof_violet.png"
+    ],
+    "foundation": [
+     "env/textures/surfaces/masonry_blackstone_05.png"
+    ],
+    "trim": [
+     "env/textures/surfaces/town_dark_pine.png"
+    ],
+    "doors": [
+     {
+      "src": "env/textures/biome/doors/town_cottage_oak_front.png",
+      "anchor": [
+       32,
+       112
+      ],
+      "h": 150,
+      "_key": "D:town_cottage_oak_front"
+     },
+     {
+      "src": "env/textures/biome/doors/town_tavern_tankard_front.png",
+      "anchor": [
+       32,
+       112
+      ],
+      "h": 150,
+      "_key": "D:town_tavern_tankard_front"
+     },
+     {
+      "src": "env/textures/biome/doors/town_smith_iron_front.png",
+      "anchor": [
+       32,
+       112
+      ],
+      "h": 150,
+      "_key": "D:town_smith_iron_front"
+     },
+     {
+      "src": "env/textures/biome/doors/town_mage_star_front.png",
+      "anchor": [
+       32,
+       112
+      ],
+      "h": 150,
+      "_key": "D:town_mage_star_front"
+     },
+     {
+      "src": "env/textures/biome/doors/town_stable_pine_front.png",
+      "anchor": [
+       32,
+       112
+      ],
+      "h": 150,
+      "_key": "D:town_stable_pine_front"
+     }
+    ],
+    "signs": [
+     "env/textures/biome/signs/sign_blacksmith.png",
+     "env/textures/biome/signs/sign_armorer.png",
+     "env/textures/biome/signs/sign_apothecary.png",
+     "env/textures/biome/signs/sign_spells.png",
+     "env/textures/biome/signs/sign_jeweler.png",
+     "env/textures/biome/signs/sign_tavern.png",
+     "env/textures/biome/signs/sign_inn.png",
+     "env/textures/biome/signs/sign_general_goods.png",
+     "env/textures/biome/signs/sign_bakery.png",
+     "env/textures/biome/signs/sign_stables.png",
+     "env/textures/biome/signs/sign_fletcher.png",
+     "env/textures/biome/signs/sign_tailor.png"
+    ],
+    "windows": [
+     {
+      "src": "env/castle2d/atlas.png",
+      "rect": [
+       120,
+       132,
+       67,
+       85
+      ],
+      "anchor": [
+       33,
+       85
+      ],
+      "h": 110,
+      "_key": "C:window_double"
+     },
+     {
+      "src": "env/castle2d/atlas.png",
+      "rect": [
+       811,
+       0,
+       43,
+       91
+      ],
+      "anchor": [
+       21,
+       91
+      ],
+      "h": 110,
+      "_key": "C:window_stained"
+     },
+     {
+      "src": "env/castle2d/atlas.png",
+      "rect": [
+       251,
+       132,
+       79,
+       84
+      ],
+      "anchor": [
+       39,
+       84
+      ],
+      "h": 110,
+      "_key": "C:window_rose"
+     }
+    ],
+    "recipes": [
+     {
+      "id": "alchemist",
+      "wall": "env/textures/surfaces/town_wall_town_brick.png",
+      "roof": "env/textures/surfaces/castle_roof_black.png",
+      "door": "cottage_oak",
+      "sign": "apothecary"
+     },
+     {
+      "id": "jeweler",
+      "wall": "env/textures/surfaces/masonry_grey_ashlar_01.png",
+      "roof": "env/textures/surfaces/castle_roof_char.png",
+      "door": "cottage_oak",
+      "sign": "jeweler"
+     },
+     {
+      "id": "tavern",
+      "wall": "env/textures/surfaces/town_wall_town_brick.png",
+      "roof": "env/textures/surfaces/castle_roof_violet.png",
+      "door": "tavern_tankard",
+      "sign": "tavern"
+     },
+     {
+      "id": "inn",
+      "wall": "env/textures/surfaces/masonry_slate_03.png",
+      "roof": "env/textures/surfaces/castle_roof_black.png",
+      "door": "tavern_tankard",
+      "sign": "inn"
+     },
+     {
+      "id": "stables",
+      "wall": "env/textures/surfaces/masonry_blackstone_02.png",
+      "roof": "env/textures/surfaces/castle_roof_char.png",
+      "door": "stable_pine",
+      "sign": "stables"
+     }
+    ],
+    "style": "tenement"
+   },
+   "buildings": []
+  },
+  "ph_market": {
+   "name": "Chainmarket",
+   "sky": {
+    "top": [
+     0.022,
+     0.026,
+     0.06
+    ],
+    "mid": [
+     0.085,
+     0.085,
+     0.14
+    ],
+    "bot": [
+     0.28,
+     0.19,
+     0.15
+    ],
+    "fog": [
+     0.14,
+     0.13,
+     0.16,
+     0.35
+    ],
+    "orb": [
+     0.78,
+     0.22,
+     0.055,
+     0.55
+    ],
+    "orbCol": [
+     1,
+     0.9,
+     0.7
+    ],
+    "stars": 0.4,
+    "vignette": 0.5
+   },
+   "light": [
+    1,
+    0.96,
+    0.94
+   ],
+   "ground": {
+    "top": "",
+    "fill": "",
+    "lip": "stone",
+    "lipColor": [
+     0.5,
+     0.44,
+     0.38
+    ]
+   },
+   "ledge": {
+    "tex": "",
+    "style": "stone"
+   },
+   "backwall": null,
+   "far": [
+    {
+     "kind": "castle",
+     "color": [
+      0.065,
+      0.066,
+      0.11
+     ],
+     "parallax": 0.12,
+     "height": 0.66
+    },
+    {
+     "kind": "city",
+     "color": [
+      0.048,
+      0.048,
+      0.082
+     ],
+     "parallax": 0.3,
+     "height": 0.46
+    },
+    {
+     "kind": "city",
+     "color": [
+      0.028,
+      0.028,
+      0.05
+     ],
+     "parallax": 0.52,
+     "height": 0.3
+    }
+   ],
+   "rope": "chain",
+   "particles": "dust"
+  },
+  "ph_wharf": {
+   "name": "The Drowned Wharf",
+   "sky": {
+    "top": [
+     0.01,
+     0.03,
+     0.04
+    ],
+    "mid": [
+     0.045,
+     0.1,
+     0.11
+    ],
+    "bot": [
+     0.14,
+     0.24,
+     0.22
+    ],
+    "fog": [
+     0.08,
+     0.16,
+     0.16,
+     0.5
+    ],
+    "orb": [
+     0.3,
+     0.24,
+     0.06,
+     0.5
+    ],
+    "orbCol": [
+     0.75,
+     1,
+     0.9
+    ],
+    "stars": 0.2,
+    "vignette": 0.6
+   },
+   "light": [
+    0.9,
+    1,
+    0.98
+   ],
+   "ground": {
+    "top": "",
+    "fill": "",
+    "lip": "moss",
+    "lipColor": [
+     0.22,
+     0.32,
+     0.24
+    ]
+   },
+   "ledge": {
+    "tex": "",
+    "style": "wood"
+   },
+   "backwall": null,
+   "far": [
+    {
+     "kind": "city",
+     "color": [
+      0.045,
+      0.085,
+      0.09
+     ],
+     "parallax": 0.12,
+     "height": 0.5
+    },
+    {
+     "kind": "masts",
+     "color": [
+      0.03,
+      0.058,
+      0.062
+     ],
+     "parallax": 0.3,
+     "height": 0.52
+    },
+    {
+     "kind": "masts",
+     "color": [
+      0.016,
+      0.032,
+      0.036
+     ],
+     "parallax": 0.54,
+     "height": 0.34
+    }
+   ],
+   "rope": "rope",
+   "particles": "drip"
+  },
+  "ph_bones": {
+   "name": "The Bone Yards",
+   "sky": {
+    "top": [
+     0.03,
+     0.032,
+     0.036
+    ],
+    "mid": [
+     0.11,
+     0.115,
+     0.12
+    ],
+    "bot": [
+     0.3,
+     0.3,
+     0.29
+    ],
+    "fog": [
+     0.22,
+     0.22,
+     0.22,
+     0.5
+    ],
+    "orb": [
+     0.5,
+     0.2,
+     0.065,
+     0.4
+    ],
+    "orbCol": [
+     0.95,
+     0.95,
+     0.9
+    ],
+    "stars": 0.12,
+    "vignette": 0.55
+   },
+   "light": [
+    0.96,
+    0.97,
+    0.98
+   ],
+   "ground": {
+    "top": "",
+    "fill": "",
+    "lip": "bone",
+    "lipColor": [
+     0.74,
+     0.71,
+     0.64
+    ]
+   },
+   "ledge": {
+    "tex": "",
+    "style": "stone"
+   },
+   "backwall": null,
+   "far": [
+    {
+     "kind": "city",
+     "color": [
+      0.115,
+      0.117,
+      0.12
+     ],
+     "parallax": 0.12,
+     "height": 0.5
+    },
+    {
+     "kind": "graves",
+     "color": [
+      0.075,
+      0.076,
+      0.08
+     ],
+     "parallax": 0.32,
+     "height": 0.3
+    },
+    {
+     "kind": "deadtrees",
+     "color": [
+      0.04,
+      0.04,
+      0.044
+     ],
+     "parallax": 0.56,
+     "height": 0.4
+    }
+   ],
+   "rope": "chain",
+   "particles": "dust"
+  },
+  "ph_rise": {
+   "name": "The Mages' Rise",
+   "sky": {
+    "top": [
+     0.026,
+     0.014,
+     0.05
+    ],
+    "mid": [
+     0.1,
+     0.06,
+     0.16
+    ],
+    "bot": [
+     0.26,
+     0.15,
+     0.3
+    ],
+    "fog": [
+     0.15,
+     0.1,
+     0.2,
+     0.4
+    ],
+    "orb": [
+     0.7,
+     0.18,
+     0.06,
+     0.7
+    ],
+    "orbCol": [
+     0.85,
+     0.7,
+     1
+    ],
+    "stars": 0.6,
+    "vignette": 0.5
+   },
+   "light": [
+    0.98,
+    0.93,
+    1.06
+   ],
+   "ground": {
+    "top": "",
+    "fill": "",
+    "lip": "stone",
+    "lipColor": [
+     0.46,
+     0.4,
+     0.54
+    ]
+   },
+   "ledge": {
+    "tex": "",
+    "style": "stone"
+   },
+   "backwall": null,
+   "far": [
+    {
+     "kind": "castle",
+     "color": [
+      0.075,
+      0.045,
+      0.11
+     ],
+     "parallax": 0.12,
+     "height": 0.78
+    },
+    {
+     "kind": "spires",
+     "color": [
+      0.055,
+      0.032,
+      0.085
+     ],
+     "parallax": 0.3,
+     "height": 0.56
+    },
+    {
+     "kind": "city",
+     "color": [
+      0.03,
+      0.018,
+      0.05
+     ],
+     "parallax": 0.52,
+     "height": 0.32
+    }
+   ],
+   "rope": "chain",
+   "particles": "firefly"
+  },
+  "ph_foundry": {
+   "name": "The Foundry",
+   "sky": {
+    "top": [
+     0.004,
+     0.004,
+     0.006
+    ],
+    "mid": [
+     0.06,
+     0.024,
+     0.012
+    ],
+    "bot": [
+     0.006,
+     0.005,
+     0.006
+    ],
+    "fog": [
+     0.18,
+     0.07,
+     0.03,
+     0.45
+    ],
+    "orb": [
+     0.5,
+     0.2,
+     0,
+     0
+    ],
+    "orbCol": [
+     0,
+     0,
+     0
+    ],
+    "stars": 0,
+    "vignette": 0.7
+   },
+   "light": [
+    1.04,
+    0.92,
+    0.84
+   ],
+   "ground": {
+    "top": "",
+    "fill": "",
+    "lip": "none",
+    "lipColor": [
+     0.3,
+     0.28,
+     0.28
+    ]
+   },
+   "ledge": {
+    "tex": "",
+    "style": "stone"
+   },
+   "backwall": null,
+   "far": [
+    {
+     "kind": "pillars",
+     "color": [
+      0.075,
+      0.034,
+      0.02
+     ],
+     "parallax": 0.2,
+     "height": 0.7
+    },
+    {
+     "kind": "pipes",
+     "color": [
+      0.04,
+      0.018,
+      0.012
+     ],
+     "parallax": 0.48,
+     "height": 0.55
+    }
+   ],
+   "rope": "chain",
+   "particles": "ember"
+  },
+  "ph_undercroft": {
+   "name": "The Undercroft",
+   "sky": {
+    "top": [
+     0.004,
+     0.004,
+     0.006
+    ],
+    "mid": [
+     0.02,
+     0.04,
+     0.018
+    ],
+    "bot": [
+     0.006,
+     0.005,
+     0.006
+    ],
+    "fog": [
+     0.07,
+     0.12,
+     0.05,
+     0.5
+    ],
+    "orb": [
+     0.5,
+     0.2,
+     0,
+     0
+    ],
+    "orbCol": [
+     0,
+     0,
+     0
+    ],
+    "stars": 0,
+    "vignette": 0.7
+   },
+   "light": [
+    0.92,
+    1.04,
+    0.88
+   ],
+   "ground": {
+    "top": "",
+    "fill": "",
+    "lip": "slime",
+    "lipColor": [
+     0.36,
+     0.56,
+     0.18
+    ]
+   },
+   "ledge": {
+    "tex": "",
+    "style": "stone"
+   },
+   "backwall": null,
+   "far": [
+    {
+     "kind": "cave",
+     "color": [
+      0.04,
+      0.07,
+      0.035
+     ],
+     "parallax": 0.2,
+     "height": 0.7
+    },
+    {
+     "kind": "pipes",
+     "color": [
+      0.022,
+      0.04,
+      0.02
+     ],
+     "parallax": 0.5,
+     "height": 0.55
+    }
+   ],
+   "rope": "rope",
+   "particles": "drip"
   }
- , "marsh": {"name": "The Drowned Bell Marsh", "sky": {"top": [0.016, 0.03, 0.03], "mid": [0.07, 0.1, 0.085], "bot": [0.17, 0.18, 0.12], "fog": [0.11, 0.15, 0.11, 0.6], "orb": [0.3, 0.28, 0.06, 0.5], "orbCol": [0.8, 0.95, 0.7], "stars": 0.15, "vignette": 0.6}, "light": [0.92, 1, 0.88], "ground": {"top": "", "fill": "", "lip": "moss", "lipColor": [0.2, 0.3, 0.14]}, "ledge": {"tex": "", "style": "stone"}, "backwall": null, "far": [{"kind": "mountains", "color": [0.06, 0.08, 0.07], "parallax": 0.15, "height": 0.4}, {"kind": "ruins", "color": [0.045, 0.062, 0.05], "parallax": 0.32, "height": 0.34}, {"kind": "deadtrees", "color": [0.025, 0.035, 0.027], "parallax": 0.56, "height": 0.42}], "rope": "rope", "particles": "firefly"}, "ashen": {"name": "The Ashen Monastery", "sky": {"top": [0.035, 0.03, 0.032], "mid": [0.12, 0.1, 0.1], "bot": [0.28, 0.18, 0.13], "fog": [0.2, 0.16, 0.15, 0.5], "orb": [0.7, 0.3, 0.07, 0.45], "orbCol": [1, 0.6, 0.38], "stars": 0.05, "vignette": 0.6}, "light": [1, 0.93, 0.88], "ground": {"top": "", "fill": "", "lip": "ash", "lipColor": [0.45, 0.42, 0.4]}, "ledge": {"tex": "", "style": "stone"}, "backwall": null, "far": [{"kind": "mountains", "color": [0.1, 0.085, 0.085], "parallax": 0.15, "height": 0.5}, {"kind": "spires", "color": [0.075, 0.062, 0.062], "parallax": 0.3, "height": 0.6}, {"kind": "ruins", "color": [0.045, 0.037, 0.037], "parallax": 0.54, "height": 0.36}], "rope": "chain", "particles": "ash"}, "glacial": {"name": "The Glacial Ossuary", "sky": {"top": [0.012, 0.025, 0.06], "mid": [0.07, 0.12, 0.2], "bot": [0.2, 0.28, 0.36], "fog": [0.16, 0.22, 0.3, 0.5], "orb": [0.72, 0.22, 0.06, 0.7], "orbCol": [0.85, 0.95, 1], "stars": 0.6, "vignette": 0.5}, "light": [0.9, 0.97, 1.05], "ground": {"top": "", "fill": "", "lip": "snow", "lipColor": [0.8, 0.88, 0.95]}, "ledge": {"tex": "", "style": "stone"}, "backwall": null, "far": [{"kind": "mountains", "color": [0.1, 0.15, 0.22], "parallax": 0.12, "height": 0.62}, {"kind": "spires", "color": [0.07, 0.11, 0.17], "parallax": 0.3, "height": 0.5}, {"kind": "graves", "color": [0.045, 0.075, 0.12], "parallax": 0.55, "height": 0.26}], "rope": "rope", "particles": "snow"}, "thornwood": {"name": "The Petrified Thornwood", "sky": {"top": [0.02, 0.016, 0.022], "mid": [0.085, 0.07, 0.07], "bot": [0.2, 0.15, 0.1], "fog": [0.14, 0.12, 0.1, 0.5], "orb": [0.25, 0.24, 0.065, 0.5], "orbCol": [1, 0.85, 0.6], "stars": 0.25, "vignette": 0.65}, "light": [1, 0.95, 0.9], "ground": {"top": "", "fill": "", "lip": "grass", "lipColor": [0.3, 0.25, 0.13]}, "ledge": {"tex": "", "style": "stone"}, "backwall": null, "far": [{"kind": "mountains", "color": [0.07, 0.06, 0.062], "parallax": 0.15, "height": 0.42}, {"kind": "deadtrees", "color": [0.055, 0.046, 0.046], "parallax": 0.3, "height": 0.6}, {"kind": "deadtrees", "color": [0.03, 0.025, 0.025], "parallax": 0.55, "height": 0.5}], "rope": "vine", "particles": "leaf"}, "saltwind": {"name": "The Saltwind Necropolis", "sky": {"top": [0.04, 0.06, 0.09], "mid": [0.16, 0.19, 0.21], "bot": [0.4, 0.37, 0.31], "fog": [0.3, 0.29, 0.26, 0.5], "orb": [0.6, 0.26, 0.065, 0.6], "orbCol": [1, 0.95, 0.85], "stars": 0.1, "vignette": 0.5}, "light": [1, 0.97, 0.92], "ground": {"top": "", "fill": "", "lip": "bone", "lipColor": [0.75, 0.7, 0.62]}, "ledge": {"tex": "", "style": "stone"}, "backwall": null, "far": [{"kind": "mountains", "color": [0.2, 0.21, 0.21], "parallax": 0.12, "height": 0.42}, {"kind": "spires", "color": [0.15, 0.155, 0.155], "parallax": 0.28, "height": 0.5}, {"kind": "graves", "color": [0.1, 0.1, 0.1], "parallax": 0.54, "height": 0.3}], "rope": "rope", "particles": "dust"}, "mycelium": {"name": "The Mycelium Sinkhole", "sky": {"top": [0.004, 0.004, 0.006], "mid": [0.03, 0.022, 0.042], "bot": [0.006, 0.005, 0.006], "fog": [0.08, 0.06, 0.11, 0.5], "orb": [0.5, 0.2, 0, 0], "orbCol": [0, 0, 0], "stars": 0, "vignette": 0.72}, "light": [0.95, 0.9, 1.04], "ground": {"top": "", "fill": "", "lip": "moss", "lipColor": [0.36, 0.28, 0.34]}, "ledge": {"tex": "", "style": "stone"}, "backwall": null, "far": [{"kind": "cave", "color": [0.05, 0.038, 0.066], "parallax": 0.2, "height": 0.7}, {"kind": "cave", "color": [0.028, 0.02, 0.038], "parallax": 0.45, "height": 0.5}], "rope": "vine", "particles": "spore"}, "tempest": {"name": "The Tempest Observatory", "sky": {"top": [0.014, 0.022, 0.05], "mid": [0.055, 0.085, 0.15], "bot": [0.13, 0.17, 0.24], "fog": [0.1, 0.14, 0.21, 0.55], "orb": [0.76, 0.2, 0.06, 0.55], "orbCol": [0.8, 0.9, 1], "stars": 0.5, "vignette": 0.6}, "light": [0.9, 0.95, 1.04], "ground": {"top": "", "fill": "", "lip": "stone", "lipColor": [0.4, 0.4, 0.42]}, "ledge": {"tex": "", "style": "stone"}, "backwall": null, "far": [{"kind": "mountains", "color": [0.06, 0.085, 0.14], "parallax": 0.12, "height": 0.6}, {"kind": "spires", "color": [0.045, 0.065, 0.11], "parallax": 0.3, "height": 0.66}, {"kind": "castle", "color": [0.028, 0.04, 0.07], "parallax": 0.55, "height": 0.42}], "rope": "chain", "particles": "storm"}, "cinder": {"name": "The Cinder Forge Depths", "sky": {"top": [0.004, 0.004, 0.006], "mid": [0.05, 0.02, 0.012], "bot": [0.006, 0.005, 0.006], "fog": [0.16, 0.06, 0.03, 0.45], "orb": [0.5, 0.2, 0, 0], "orbCol": [0, 0, 0], "stars": 0, "vignette": 0.7}, "light": [1.02, 0.9, 0.82], "ground": {"top": "", "fill": "", "lip": "ash", "lipColor": [0.4, 0.3, 0.26]}, "ledge": {"tex": "", "style": "stone"}, "backwall": null, "far": [{"kind": "cave", "color": [0.07, 0.03, 0.02], "parallax": 0.2, "height": 0.7}, {"kind": "pipes", "color": [0.04, 0.016, 0.01], "parallax": 0.48, "height": 0.55}], "rope": "chain", "particles": "ember"}, "aqueduct": {"name": "The Forgotten Aqueduct", "sky": {"top": [0.004, 0.004, 0.006], "mid": [0.02, 0.032, 0.03], "bot": [0.006, 0.005, 0.006], "fog": [0.06, 0.09, 0.075, 0.5], "orb": [0.5, 0.2, 0, 0], "orbCol": [0, 0, 0], "stars": 0, "vignette": 0.7}, "light": [0.92, 1, 0.94], "ground": {"top": "", "fill": "", "lip": "moss", "lipColor": [0.24, 0.34, 0.16]}, "ledge": {"tex": "", "style": "stone"}, "backwall": null, "far": [{"kind": "pillars", "color": [0.034, 0.05, 0.044], "parallax": 0.22, "height": 0.7}, {"kind": "pipes", "color": [0.02, 0.03, 0.026], "parallax": 0.5, "height": 0.55}], "rope": "rope", "particles": "drip"}, "starless": {"name": "The Starless Reliquary", "sky": {"top": [0.01, 0.006, 0.02], "mid": [0.05, 0.03, 0.085], "bot": [0.1, 0.055, 0.13], "fog": [0.09, 0.06, 0.14, 0.5], "orb": [0.5, 0.2, 0.085, 0.9], "orbCol": [0.1, 0.05, 0.16], "stars": 0.9, "vignette": 0.7}, "light": [0.96, 0.92, 1.06], "ground": {"top": "", "fill": "", "lip": "stone", "lipColor": [0.4, 0.4, 0.42]}, "ledge": {"tex": "", "style": "stone"}, "backwall": null, "far": [{"kind": "spires", "color": [0.05, 0.034, 0.085], "parallax": 0.15, "height": 0.7}, {"kind": "ruins", "color": [0.036, 0.023, 0.062], "parallax": 0.33, "height": 0.42}, {"kind": "pillars", "color": [0.02, 0.013, 0.036], "parallax": 0.56, "height": 0.7}], "rope": "chain", "particles": "mist"}, "velgate": {"name": "Velscour's Castle", "sky": {"top": [0.014, 0.012, 0.022], "mid": [0.06, 0.035, 0.05], "bot": [0.2, 0.05, 0.05], "fog": [0.12, 0.06, 0.07, 0.45], "orb": [0.7, 0.24, 0.09, 0.85], "orbCol": [1, 0.22, 0.16], "stars": 0.35, "vignette": 0.6}, "light": [1.18, 1.08, 1.08], "ground": {"top": "", "fill": "", "lip": "stone", "lipColor": [0.4, 0.4, 0.42]}, "ledge": {"tex": "", "style": "stone"}, "backwall": null, "far": [{"kind": "mountains", "color": [0.055, 0.035, 0.045], "parallax": 0.12, "height": 0.5}, {"kind": "castle", "color": [0.042, 0.025, 0.034], "parallax": 0.28, "height": 0.72}, {"kind": "spires", "color": [0.024, 0.014, 0.02], "parallax": 0.52, "height": 0.6}], "rope": "chain", "particles": "ash"}, "velhall": {"name": "Velscour's Great Halls", "sky": {"top": [0.004, 0.004, 0.006], "mid": [0.03, 0.016, 0.02], "bot": [0.006, 0.005, 0.006], "fog": [0.09, 0.04, 0.05, 0.3], "orb": [0.5, 0.2, 0, 0], "orbCol": [0, 0, 0], "stars": 0, "vignette": 0.6}, "light": [1.36, 1.22, 1.18], "ground": {"top": "", "fill": "", "lip": "stone", "lipColor": [0.4, 0.4, 0.42]}, "ledge": {"tex": "", "style": "stone"}, "backwall": null, "far": [{"kind": "pillars", "color": [0.04, 0.024, 0.028], "parallax": 0.28, "height": 0.7}, {"kind": "castle", "color": [0.022, 0.013, 0.016], "parallax": 0.52, "height": 0.5}], "rope": "chain", "particles": "dust"}, "velchapel": {"name": "Velscour's Black Chapel", "sky": {"top": [0.004, 0.004, 0.006], "mid": [0.036, 0.012, 0.02], "bot": [0.006, 0.005, 0.006], "fog": [0.11, 0.03, 0.05, 0.35], "orb": [0.5, 0.2, 0, 0], "orbCol": [0, 0, 0], "stars": 0, "vignette": 0.65}, "light": [1.34, 1.22, 1.24], "ground": {"top": "", "fill": "", "lip": "stone", "lipColor": [0.4, 0.4, 0.42]}, "ledge": {"tex": "", "style": "stone"}, "backwall": null, "far": [{"kind": "spires", "color": [0.04, 0.018, 0.026], "parallax": 0.25, "height": 0.7}, {"kind": "pillars", "color": [0.022, 0.01, 0.014], "parallax": 0.52, "height": 0.7}], "rope": "chain", "particles": "ember"}, "veldungeon": {"name": "Velscour's Oubliettes", "sky": {"top": [0.004, 0.004, 0.006], "mid": [0.02, 0.016, 0.018], "bot": [0.006, 0.005, 0.006], "fog": [0.06, 0.045, 0.045, 0.4], "orb": [0.5, 0.2, 0, 0], "orbCol": [0, 0, 0], "stars": 0, "vignette": 0.78}, "light": [1.28, 1.2, 1.16], "ground": {"top": "", "fill": "", "lip": "stone", "lipColor": [0.4, 0.4, 0.42]}, "ledge": {"tex": "", "style": "stone"}, "backwall": null, "far": [{"kind": "pillars", "color": [0.028, 0.022, 0.022], "parallax": 0.25, "height": 0.7}, {"kind": "cave", "color": [0.016, 0.012, 0.012], "parallax": 0.5, "height": 0.5}], "rope": "chain", "particles": "drip"}},
+ },
  "PORTAL_FX": {
   "src": "env/textures/portal/portal_top.webp",
   "rect": [

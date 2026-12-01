@@ -3,6 +3,7 @@
 // Validate with: node tools/check_content.mjs
 
 import { FAR_AREAS, FAR_MAPS, FAR_DUNGEONS } from './world_far.js';
+import { ACT_AREAS, ACT_MAPS, ACT_DUNGEONS } from './world_act.js';
 export const AREAS = {
   hollow:    { name: "Herrington Hollow", theme: "town", level: [1, 1], music: "town" },
   wilds:     { name: "The Forsaken Wilds", theme: "wilds", level: [1, 6], music: "wilds" },
@@ -33,6 +34,7 @@ export const AREAS = {
   guildhall: { name: "The Charterhouse", theme: "hall", level: [1, 1], music: "town" },
   pit:       { name: "The Pit of Small Mercies", theme: "arena", level: [1, 1], music: "arena" },
   ...FAR_AREAS,
+  ...ACT_AREAS,
 };
 
 export const MAPS = [
@@ -531,6 +533,7 @@ export const MAPS = [
     boss: { id: "phx_hk_10_10_the_coffin_brass_tyrant", name: "The Coffin Brass Tyrant" },
     portals: [ { at: "left", to: "wa_2" } ] },
   ...FAR_MAPS,
+  ...ACT_MAPS,
 ];
 
 // Party dungeons (you + 4) and the raid (you + up to 19). `rooms` are map ids in order; the last is the boss arena.
@@ -558,4 +561,19 @@ export const DUNGEONS = [
   { id: "whiteaisle", name: "The White Aisle", kind: "raid", area: "whiteaisle", level: 40, party: 20, entrance: "sanctuary_2", keeper: "aldric",
     rooms: ["wa_1", "wa_2", "wa_boss"], boss: { id: "phx_hk_10_10_the_coffin_brass_tyrant", name: "The Coffin Brass Tyrant" } },
   ...FAR_DUNGEONS,
+  ...ACT_DUNGEONS,
 ];
+
+// One biome kit a map (tools/kits/README.md): where an area's theme names two, each map keeps to one, so a place is built
+// of one carpenter's timber or one mason's stone, and the kit's own bridges, stairs and lifts (data/kitwalk.js) belong.
+const KIT_OF = {
+  wilds_1: ["mill"], wilds_2: ["mill"], wilds_mill: ["mill"], wilds_3: ["goblin"], wilds_4: ["goblin"], wilds_5: ["goblin"],
+  cata_1: ["crypt"], cata_2: ["crypt"], cata_3: ["charnel"], cata_4: ["charnel"], cata_5: ["charnel"],
+  march_1: ["river"], march_2: ["river"], march_3: ["cult"], march_4: ["cult"], march_5: ["cult"],
+  castle_1: ["guard"], castle_2: ["guard"], castle_3: ["keep"], castle_4: ["keep"], castle_5: ["keep"], castle_6: ["keep"],
+};
+for (const m of MAPS) if (KIT_OF[m.id]) m.kits = KIT_OF[m.id];
+// The roads out to Acts II and III (world_act.js): a packet boat from Lanternless Quay to Sunscorch, the Hoarfrost road to Bellmourn.
+{ const add = (id, po) => MAPS.find(m => m.id === id).portals.push(po);
+  add("saltwind_2", { at: 0.3, to: "ss_square", label: "The Sunscorch Packet", style: "door" });
+  add("hoarfrost_2", { at: 0.3, to: "bm_gate", label: "The Road to Bellmourn", style: "gate" }); }

@@ -4,9 +4,10 @@
 import { G, clamp } from '../state.js';
 import { THEMES } from '../data/themes.js';
 import { AREA_BANNERS, BANNER_IX, bannerProp } from '../data/banners.js';
-import { rng, hashStr } from '../world/layout.js';
+import { rng, hashStr, kitsFor } from '../world/layout.js';
+import { KITWALK } from '../data/kitwalk.js';
 import { asset } from '../core/paths.js';
-import { KitSet, dressOf, kitTex } from './kits.js';
+import { KitSet, dressOf, kitTex, pieceById } from './kits.js';
 import { SHAPES } from './fx.js';
 import { pixelShapes, flicker } from './light.js';
 
@@ -74,7 +75,7 @@ function supports(S, M, th, r, tex, tsc0) {
   // nothing at all for spans, solid blocks, houses and the earth clods that float.
   const yUnder = (p) => p.y + LEDGE_BAND - 10;
   for (const p of geo.plats) {
-    if (p.ground || p.roof || p.block) continue;
+    if (p.ground || p.roof || p.block || p.art) continue;
     if (p.kitFeet?.length) { for (const f of p.kitFeet) S.sup.cols.push({ x: f.x, y0: yUnder(p), y1: (below(f.x, p.y) || p).y + 4, own: true }); continue; }          // (stands on its own piers: solid, nothing to draw)
     const sup = p.support, len = p.x2 - p.x1, yU = p.y + LEDGE_BAND - 10;
     if (sup === 'columns' || sup === 'arches') {
@@ -108,7 +109,7 @@ function drawSupports(rd, S, vx0, vx1, LT) {
 const DEV_KITS = new URLSearchParams(globalThis.location?.search || '').get('kits');          // (?kits=marsh,river: try kits on any map)
 const dressed = (th0) => { const th = kitTex(DEV_KITS ? { ...th0, kits: DEV_KITS.split(',') } : th0); return (th.dress ? { ...th, props: [...(th.props || []), ...dressOf(th)] } : th); };
 export async function buildScene(M) {
-  const at = G.rd.atlas, geo = M.geo, th = dressed(THEMES[M.def.theme || M.area.theme] || THEMES.wilds), r = rng(hashStr(M.def.id) ^ 0x9e3779b9);
+  const at = G.rd.atlas, geo = M.geo, th00 = THEMES[M.def.theme || M.area.theme] || THEMES.wilds, mk0 = kitsFor(M.def), th = dressed(mk0.length && mk0 !== th00.kits ? { ...th00, kits: mk0 } : th00), r = rng(hashStr(M.def.id) ^ 0x9e3779b9);
   const S = { theme: th, platSprites: [], stairs: [], chunks: [], far: [], props: { far: [], back: [], mid: [], front: [] }, buildings: [], lights: [], ropes: [], chains: [], deep: null, wall: null, light: th.light || [1, 1, 1] };
   Object.assign(G.rd.sky, { top: th.sky.top, mid: th.sky.mid, bot: th.sky.bot, fog: th.sky.fog, orb: th.sky.orb.slice(), orbCol: th.sky.orbCol, stars: th.sky.stars, vignette: th.sky.vignette, dark: 0 });
   const [top, fill, ledge, wall] = await Promise.all([bitmap(th.ground.top), bitmap(th.ground.fill), bitmap(th.ledge.tex), th.backwall ? bitmap(th.backwall.tex) : null]);
@@ -145,7 +146,7 @@ export async function buildScene(M) {
     }
   }
   if (th.stairs && th.stairs.rect) { const st = propSprite({ src: th.stairs.src, rect: th.stairs.rect, h: 80 }); for (let gi = 0; gi < grounds.length - 1; gi++) { const a = grounds[gi], b = grounds[gi + 1]; if (a.y === b.y) continue; const up = b.y < a.y; S.stairs.push({ s: st, x: a.x2, y: Math.max(a.y, b.y), up, h: Math.abs(a.y - b.y) }); } }
-  { const [c, g] = mk(512, 512); tile(g, fill, 0, 0, 512, 512, tsc(th.ground.fill), 0); strata(g, 512, 512, 0, rng(hashStr(M.def.id) ^ 77)); g.fillStyle = 'rgba(0,0,0,0.6)'; g.fillRect(0, 0, 512, 512); S.deep = { r: at.sub(at.addCanvas(c, 'map'), 1, 1, 510, 510), grounds }; }
+  { const [c, g] = mk(512, 512); tile(g, gmat || fill, 0, 0, 512, 512, gmat ? tsc(th.gmat) : tsc(th.ground.fill), 0); /* the deep earth is the ground's own body, darker */ strata(g, 512, 512, 0, rng(hashStr(M.def.id) ^ 77)); g.fillStyle = 'rgba(0,0,0,0.6)'; g.fillRect(0, 0, 512, 512); S.deep = { r: at.sub(at.addCanvas(c, 'map'), 1, 1, 510, 510), grounds }; }
 
   // ---- ledges: every ledge is built from the theme's own ledge art as a 3-slice (end cap, a repeating middle, end
   // cap), so a ledge of any length reads as one solid piece of the set and never as a texture strip with teeth.
@@ -153,7 +154,7 @@ export async function buildScene(M) {
   const LS = th.ledgeSprites || [], BR = th.bridges || [];
   const mainL = LS.length ? LS[Math.floor(r() * LS.length)] : null, stepL = LS.length ? LS[Math.floor(r() * LS.length)] : null;
   for (const p of geo.plats) {
-    if (p.ground) continue;
+    if (p.ground || p.art) continue;
     if (town && !p.small) { p.roof = true; continue; }               // town ledges are rooftops (drawn with the building)
     const len = p.x2 - p.x1;
     if (KS) {
@@ -187,6 +188,16 @@ export async function buildScene(M) {
       S.chunks.push({ r: at.addCanvas(c, 'map'), x, y: p.y - 6, w, h: H, x2: x + w, ledge: true });
     }
   }
+  // ---- the uneven kit art the layout placed by name (sagging bridges, stairs and ramps, lifts): drawn as it is, where
+  // its footholds were laid; a stair's foot is sunk to the ground it stands on, a lift hangs by chains from what is over it
+  for (const a of geo.arts || []) {
+    const q = pieceById(a.id), bm = q && await page(q.src); if (!bm) continue;
+    const H = a.cut != null ? Math.max(8, Math.min(q.h, Math.round(a.cut - a.y + 7))) : q.h, [c, g] = mk(q.w, H); g.imageSmoothingEnabled = false;
+    if (a.flip) { g.translate(q.w, 0); g.scale(-1, 1); } g.drawImage(bm, q.rect[0], q.rect[1], q.w, H, 0, 0, q.w, H);
+    S.chunks.push({ r: at.addCanvas(c, 'map'), x: a.x, y: a.y, w: q.w, h: H, x2: a.x + q.w, ledge: true });
+    for (const hx of a.hang || []) { const X = a.x + hx; let up = null; for (const o of geo.plats) if (!o.ground && X > o.x1 + 6 && X < o.x2 - 6 && o.y < a.y - 20 && (!up || o.y > up.y)) up = o;
+      if (up || th.backwall) S.chains.push({ x: X, y1: up ? up.y + 28 : 0, y2: a.y + 3 }); }
+  }
   // ---- what holds a stone ledge up: columns down to whatever lies beneath, or chains from above where
   // nothing does (earth, roots and rock clods float as the genre allows; pieces with legs carry their own)
   if (!town) supports(S, M, th, r, cmat || ledge || fill, cmat ? tsc(th.cmat) : tsc(th.ledge.tex));
@@ -198,19 +209,25 @@ export async function buildScene(M) {
       for (const dx of [-WW, 0, WW]) for (const dy of [-WH, 0, WH]) { g.save(); g.translate(cx + dx, cy + dy); g.scale(1, 0.75 + r() * 0.0); g.fillRect(-rr, -rr, rr * 2, rr * 2); g.restore(); } }
     S.wall = { r: at.sub(at.addCanvas(c, 'map'), 1, 1, WW - 2, WH - 2), w: WW, h: WH, alpha: th.backwall.alpha ?? 1 }; }
   // ---- far silhouettes
-  for (const f of th.far || []) { const [c0, g0] = mk(1016, 420); silhouette(g0, f.kind, 1016, 420, r);
+  // (open air: a faint bank of cloud rides behind everything, so the sky has depth before the first ridge)
+  const farList = th.backwall || !th.far || !th.far.length || th.far.some(f => f.kind === 'clouds') ? th.far || [] : [{ kind: 'cloudbank', color: th.sky.mid.map((v, k) => v * 1.05 + th.sky.bot[k] * 0.3 + 0.035), parallax: 0.04, height: 0.7, sky: true }, ...th.far];
+  for (const f of farList) { const [c0, g0] = mk(1016, 420), lit = []; silhouette(g0, f.kind, 1016, 420, r, lit);
     // (a hard edge at the figures' own pixel size, the haze inside in flat bands: no blocks coarser than the heroes, no airbrush)
     { const d = g0.getImageData(0, 0, 1016, 420), a = d.data; for (let i = 0; i < a.length; i += 4) { a[i + 3] = a[i + 3] > 110 ? 255 : 0; a[i] = a[i + 1] = a[i + 2] = Math.min(255, Math.round(a[i] / 21) * 21); } g0.putImageData(d, 0, 0); }
     const c = c0;
     const sk = th.sky.top, col = f.color.map((v, k) => Math.max(v, sk[k] * 1.25 + 0.05));
-    S.far.push({ r: at.addCanvas(c, 'map'), color: col, parallax: f.parallax, height: f.height }); }
+    let glow = null; if (lit.length) { const [c2, g2] = mk(1016, 420); g2.fillStyle = '#fff'; for (const dx of [-1016, 0, 1016]) for (const [lx, ly, lw, lh] of lit) g2.fillRect(Math.round(lx + dx), Math.round(ly), lw, lh); glow = at.addCanvas(c2, 'map'); }
+    S.far.push({ r: at.addCanvas(c, 'map'), color: f.sky ? f.color : col, parallax: f.parallax, height: f.height, glow, sky: !!f.sky }); }
   // ---- ropes
   S.ropeTex = at.addCanvas(ropeArt(th.rope), 'map'); S.ropeKind = th.rope; S.chainTex = at.addCanvas(ropeArt('chain'), 'map'); S.ropeW = S.ropeKind.startsWith('ladder') ? 34 : 22; S.ropeH = 64; S.chainW = 13; S.chainH = 64;
   if (KS) { const a = KS.any(KS.ropes), b = KS.any(KS.chains), ra = a && KS.strand(a), cb = b && KS.strand(b); if (ra) { S.ropeTex = ra.r; S.ropeW = ra.w; S.ropeH = ra.h; S.ropeKind = 'kit'; } if (cb) { S.chainTex = cb.r; S.chainW = cb.w; S.chainH = cb.h; } }
   // ---- ladders: every rope flagged as a ladder (and every climbable in a ladder-themed map) gets one seamless ladder
   { const Ld = KS && KS.ladders.length ? KS.any(KS.ladders) : th.ladders && th.ladders.length ? th.ladders[Math.floor(r() * th.ladders.length)] : null, bm = Ld ? await page(Ld.src) : null;
     S.ladders = new Map();
-    if (bm) for (const rp of geo.ropes) if (rp.ladder || String(th.rope).startsWith('ladder')) S.ladders.set(rp, ladderCanvas(at, bm, Ld, rp.y1 - 18, rp.y2 + 6)); }
+    if (bm) for (const rp of geo.ropes) if (rp.ladder || String(th.rope).startsWith('ladder')) S.ladders.set(rp, ladderCanvas(at, bm, Ld, rp.y1 - 18, rp.y2 + 6));
+    // climbing nets: where the map's kits have one, every other rope is a net hung from the ledge's edge
+    const nets = KS ? KS.kits.flatMap(k => k.nets || []).filter(n => KITWALK[n.id]) : []; let ni = 0;
+    for (const rp of geo.ropes) { if (!nets.length || S.ladders.has(rp) || rp.side || (ni++ & 1)) continue; const n = nets[(ni >> 1) % nets.length], nb = await page(n.src); if (nb) S.ladders.set(rp, netCanvas(at, nb, n, KITWALK[n.id].mesh, rp.y2 + 30 - (rp.y1 - 18))); } }
   // ---- town facades under the rooftops
   if (town && th.facade) await facades(S, M, th, r);
   // ---- props (their sheets first: pixel-grid art is enlarged onto the atlas as it is placed)
@@ -315,6 +332,14 @@ function slice3(at, bm, L, p) {
 /** A ladder of any height: one rung period of its art (Ld.ap world units per pixel) stacked from the floor up (the
  * bottom rung always sits the same height above the floor), rails standing a little proud of the ledge it leads onto.
  * Art on the heroes' pixel grid (Ld.up) is drawn that many times larger with hard pixels, as the heroes are. */
+/** A climbing net H tall: its beam and first knots, the knot rows repeated, its frayed end. */
+function netCanvas(at, bm, n, mesh, H) {
+  const [rx, ry, rw, rh] = n.rect, [y0, y1] = mesh, tail = Math.min(44, rh - y1); H = Math.max(Math.round(H), y1 + tail); const [c, g] = mk(rw, H); g.imageSmoothingEnabled = false;
+  g.drawImage(bm, rx, ry, rw, y1, 0, 0, rw, y1);
+  for (let y = y1; y < H - tail; y += y1 - y0) { const h = Math.min(y1 - y0, H - tail - y); g.drawImage(bm, rx, ry + y0, rw, h, 0, y, rw, h); }
+  g.drawImage(bm, rx, ry + rh - tail, rw, tail, 0, H - tail, rw, tail);
+  return { r: at.addCanvas(c, 'map'), w: rw, h: H };
+}
 function ladderCanvas(at, bm, Ld, top, bot) {
   const [rx, ry, rw, rh] = Ld.rect, ap = Ld.ap || AP, H = Math.ceil((bot - top) / ap), up = (Ld.up || 1) / fit(H * (Ld.up || 1));
   const [c, g] = mk(rw * up, H * up); g.scale(up, up); g.imageSmoothingEnabled = up < 1;
@@ -350,7 +375,7 @@ function ropeArt(kind) {
 }
 
 // ---- far layers: white silhouettes, tinted at draw time. Tile horizontally.
-function silhouette(g, kind, W, H, r) {
+function silhouette(g, kind, W, H, r, lit = []) {
   g.fillStyle = '#fff';
   const wrap = (fn) => { for (const dx of [-W, 0, W]) { g.save(); g.translate(dx, 0); fn(); g.restore(); } };
   const base = (y0, amp, step) => { const pts = []; for (let x = 0; x <= W; x += step) pts.push([x, y0 + (r() - 0.5) * amp]); pts[pts.length - 1][1] = pts[0][1]; return pts; };
@@ -368,14 +393,77 @@ function silhouette(g, kind, W, H, r) {
     }
     return;
   }
-  fillPts(base(H * 0.86, 14, 60)); g.fillStyle = haze;
+  // ---- kinds drawn whole (they wrap at the seam by construction: every wave fits the width a whole number of times)
+  const wave = (x, parts) => parts.reduce((s, [n, a, ph]) => s + Math.sin((x / W) * Math.PI * 2 * n + ph) * a, 0);
+  const band = (y0, parts, shade) => { g.fillStyle = shade == null ? haze : `rgb(${shade},${shade},${shade})`; g.beginPath(); g.moveTo(0, H); for (let x = 0; x <= W; x += 4) g.lineTo(x, y0 + wave(x, parts)); g.lineTo(W, H); g.fill(); };
+  if (kind === 'dunes') {
+    // three ranks of dunes: long windward backs, short slip faces (a skewed wave), the nearest the palest at its foot
+    const sk = (x, n, a, ph) => { const t = ((x / W) * n + ph) % 1, u = t < 0.72 ? t / 0.72 : 1 - (t - 0.72) / 0.28; return -a * (u * u * (3 - 2 * u)); };
+    for (const [y0, n, a, ph, shade] of [[H * 0.6, 2, H * 0.3, r(), 150], [H * 0.74, 3, H * 0.22, r(), 190], [H * 0.88, 5, H * 0.13, r(), null]]) {
+      g.fillStyle = shade == null ? haze : `rgb(${shade},${shade},${shade})`; g.beginPath(); g.moveTo(0, H); for (let x = 0; x <= W; x += 3) g.lineTo(x, y0 + sk(x, n, a, ph) + wave(x, [[7, 3, ph * 9]])); g.lineTo(W, H); g.fill();
+      g.fillStyle = 'rgba(0,0,0,0.14)'; for (let k = 0; k < n; k++) { const xc = ((0.72 - ph + k + 8) % n) / n * W; g.beginPath(); g.moveTo(xc, y0 - a); g.lineTo(xc + W * 0.28 / n, y0 + 4); g.lineTo(xc + W * 0.1 / n, y0 + 6); g.fill(); }          // the slip faces in shade
+    }
+    return;
+  }
+  if (kind === 'peaks') {
+    // sharp snow peaks: two ranks by midpoint displacement, a white cap wherever a summit stands clear
+    const ridge = (base, amp, rough) => { let pts = [base, base - amp * (0.6 + r() * 0.4), base - amp * 0.2, base - amp * (0.5 + r() * 0.5), base]; for (let it = 0, a = amp * 0.7; it < 5; it++, a *= rough) { const n = []; for (let i = 0; i < pts.length - 1; i++) { n.push(pts[i]); n.push((pts[i] + pts[i + 1]) / 2 + (r() - 0.5) * a); } n.push(pts[pts.length - 1]); pts = n; } return pts; };
+    for (const [base, amp, rough, shade] of [[H * 0.66, H * 0.6, 0.6, 0.7], [H * 0.84, H * 0.42, 0.62, 1]]) {
+      const pts = ridge(base, amp, rough), X = (i) => i / (pts.length - 1) * W; g.fillStyle = shade < 1 ? `rgb(${150 * shade | 0},${150 * shade | 0},${150 * shade | 0})` : haze;
+      g.beginPath(); g.moveTo(0, H); pts.forEach((y, i) => g.lineTo(X(i), Math.max(6, y))); g.lineTo(W, H); g.fill();
+      for (let i = 2; i < pts.length - 2; i++) { if (!(pts[i] < pts[i - 1] && pts[i] < pts[i + 1] && pts[i] < base - amp * 0.3)) continue; const x = X(i), y = Math.max(6, pts[i]), d = 26 + r() * 30;
+        g.fillStyle = '#fff'; g.beginPath(); g.moveTo(x, y); g.lineTo(x + d * 0.9, y + d * 1.1); g.lineTo(x + d * 0.45, y + d * 0.8); g.lineTo(x + d * 0.2, y + d * 1.25); g.lineTo(x - d * 0.15, y + d * 0.85); g.lineTo(x - d * 0.5, y + d * 1.15); g.lineTo(x - d * 0.8, y + d); g.fill();
+        g.fillStyle = 'rgba(0,0,0,0.2)'; g.beginPath(); g.moveTo(x, y); g.lineTo(x + d * 1.5, y + d * 2.4); g.lineTo(x + d * 0.3, y + d * 2.8); g.fill(); }
+    }
+    return;
+  }
+  if (kind === 'cloudbank') {
+    // high thin cloud: long streaks in three ranks, the sky showing between them (drawn behind every open-air skyline)
+    const rr = rng(977 + Math.floor(r() * 99));
+    for (const [y0, y2, n, shade] of [[H * 0.08, H * 0.3, 5, 120], [H * 0.3, H * 0.55, 6, 170], [H * 0.55, H * 0.8, 5, 230]]) {
+      g.fillStyle = `rgb(${shade},${shade},${shade})`;
+      for (let k = 0; k < n; k++) { const cx = (k + rr() * 0.9) * W / n, cy = y0 + rr() * (y2 - y0), rx = 90 + rr() * 170, ry = 3 + rr() * 6; wrap(() => { g.beginPath(); g.ellipse(cx, cy, rx, ry, 0, 0, 7); g.fill(); g.beginPath(); g.ellipse(cx + rx * 0.5, cy + ry * 1.3, rx * 0.6, ry * 0.7, 0, 0, 7); g.fill(); g.beginPath(); g.ellipse(cx - rx * 0.45, cy - ry * 1.2, rx * 0.5, ry * 0.6, 0, 0, 7); g.fill(); }); }
+    }
+    return;
+  }
+  if (kind === 'clouds') {
+    // banks of cloud: lobed tops, flat undersides, three ranks rising out of a floor of haze
+    const rr = rng(4242 + Math.floor(r() * 99));
+    for (const [yb, n, big, shade] of [[H * 0.5, 4, 70, 140], [H * 0.72, 5, 56, 185], [H * 0.9, 7, 44, null]]) {
+      g.fillStyle = shade == null ? haze : `rgb(${shade},${shade},${shade})`; g.fillRect(0, yb, W, H - yb);
+      for (let k = 0; k < n; k++) { const cx = (k + rr() * 0.8) * W / n, lobes = 4 + Math.floor(rr() * 4), wid = big * (2.2 + rr() * 2); wrap(() => { for (let q = 0; q < lobes; q++) { const u = q / (lobes - 1) - 0.5, rad = big * (0.5 + (1 - Math.abs(u) * 1.6) * 0.5 + rr() * 0.2); g.beginPath(); g.arc(cx + u * wid, yb - rad * 0.55, Math.max(8, rad), 0, 7); g.fill(); } g.fillRect(cx - wid / 2 - big * 0.5, yb - big * 0.5, wid + big, big); }); }
+    }
+    return;
+  }
+  fillPts(base(H * 0.86, kind === 'city' ? 4 : 14, 60)); g.fillStyle = haze;
   const items = [];
-  const n = { town: 9, ruins: 8, deadtrees: 12, forest: 26, spires: 7, graves: 20, pillars: 7, cave: 16, pipes: 6, castle: 3 }[kind] || 8;
+  const n = { town: 9, ruins: 8, deadtrees: 12, forest: 26, spires: 7, graves: 20, pillars: 7, cave: 16, pipes: 6, castle: 3, pyramids: 4, city: 13, palms: 9, masts: 7 }[kind] || 8;
   for (let i = 0; i < n; i++) items.push((i + r() * 0.7) * W / n);
   wrap(() => { const rr = rng(1234 + kind.length * 77);
     for (const x of items) {
       const y = H * 0.87;
-      if (kind === 'town') { const w = 60 + rr() * 70, h = 60 + rr() * 90; g.fillRect(x, y - h, w, h + 40); g.beginPath(); g.moveTo(x - 8, y - h); g.lineTo(x + w / 2, y - h - 30 - rr() * 50); g.lineTo(x + w + 8, y - h); g.fill(); if (rr() < 0.5) g.fillRect(x + w * 0.7, y - h - 50, 10, 40); if (rr() < 0.2) { g.fillRect(x + 10, y - h - 150, 18, 150); g.beginPath(); g.moveTo(x + 4, y - h - 150); g.lineTo(x + 19, y - h - 215); g.lineTo(x + 34, y - h - 150); g.fill(); } }
+      if (kind === 'pyramids') { const t = rr();
+        if (t < 0.6) { const hw = 110 + rr() * 150, h = hw * (0.62 + rr() * 0.1); g.beginPath(); g.moveTo(x - hw, y + 8); g.lineTo(x, y - h); g.lineTo(x + hw, y + 8); g.fill(); const f = g.fillStyle; g.fillStyle = 'rgba(0,0,0,0.2)'; g.beginPath(); g.moveTo(x, y - h); g.lineTo(x + hw, y + 8); g.lineTo(x + hw * 0.18, y + 8); g.fill(); if (rr() < 0.5) { g.fillStyle = '#fff'; g.beginPath(); g.moveTo(x, y - h); g.lineTo(x + hw * 0.12, y - h * 0.88); g.lineTo(x - hw * 0.12, y - h * 0.88); g.fill(); } g.fillStyle = f; }
+        else if (t < 0.85) { const h = 120 + rr() * 110, w = 13 + rr() * 6; g.beginPath(); g.moveTo(x - w, y + 8); g.lineTo(x - w * 0.6, y - h); g.lineTo(x, y - h - 20); g.lineTo(x + w * 0.6, y - h); g.lineTo(x + w, y + 8); g.fill(); }
+        else { const w = 150 + rr() * 80, h = 70 + rr() * 30; for (let k = 0; k * 26 < w; k++) g.fillRect(x + k * 26, y - h, 11, h + 10); g.fillRect(x - 8, y - h - 12, w + 12, 14); g.fillRect(x - 12, y - 8, w + 20, 18); } }
+      else if (kind === 'city') {          // a walled gothic city: the curtain wall, gables and chimneys crowding over it, a tower or a steeple now and then
+        const w = 50 + rr() * 50, h = 110 + rr() * 150, t = rr();
+        g.fillRect(x - 60, y - 64, W / n + 70, 80); for (let k = -60; k < W / n + 10; k += 18) g.fillRect(x + k, y - 74, 10, 12);                                    // the wall and its merlons
+        g.fillRect(x, y - h, w, h); g.beginPath(); g.moveTo(x - 6, y - h); g.lineTo(x + w / 2, y - h - 36 - rr() * 40); g.lineTo(x + w + 6, y - h); g.fill();
+        g.fillRect(x + w * 0.68, y - h - 44, 8, 40); if (rr() < 0.5) g.fillRect(x + w * 0.2, y - h - 30, 7, 28);
+        for (let fy = y - h + 14; fy < y - 84; fy += 26) for (let fx = x + 9; fx < x + w - 10; fx += 17) if (rr() < 0.3) lit.push([fx, fy, 5, 8]);
+        if (t < 0.22) { const tw = 30 + rr() * 16, th = h + 110 + rr() * 110, tx = x + w + 8; g.fillRect(tx, y - th, tw, th); g.beginPath(); g.moveTo(tx - 5, y - th); g.lineTo(tx + tw / 2, y - th - 90 - rr() * 50); g.lineTo(tx + tw + 5, y - th); g.fill(); g.fillRect(tx + tw / 2 - 1, y - th - 150, 2, 30); for (let fy = y - th + 20; fy < y - 90; fy += 46) if (rr() < 0.6) lit.push([tx + tw / 2 - 3, fy, 6, 12]); }
+        else if (t < 0.36) { const tw = 44, th = h + 50 + rr() * 60, tx = x + w + 4; g.fillRect(tx, y - th, tw, th); for (let k = 0; k < tw; k += 13) g.fillRect(tx + k - 2, y - th - 11, 8, 12); if (rr() < 0.7) lit.push([tx + 19, y - th + 24, 6, 10]); }
+      }
+      else if (kind === 'palms') { const h = 110 + rr() * 150, lean = (rr() - 0.5) * 60, t = rr();
+        if (t < 0.7) { g.strokeStyle = '#fff'; g.lineCap = 'round'; g.lineWidth = 7; g.beginPath(); g.moveTo(x, y + 8); g.quadraticCurveTo(x + lean * 0.2, y - h * 0.5, x + lean, y - h); g.stroke();
+          g.lineWidth = 5; for (let k = 0; k < 7; k++) { const a = -Math.PI * (0.02 + k / 6 * 0.96), L = 44 + rr() * 26; g.beginPath(); g.moveTo(x + lean, y - h); g.quadraticCurveTo(x + lean + Math.cos(a) * L * 0.7, y - h + Math.sin(a) * L * 0.9 - 8, x + lean + Math.cos(a) * L, y - h + Math.sin(a) * L * 0.4 + 22); g.stroke(); } }
+        else for (let k = 0; k < 9; k++) { g.strokeStyle = '#fff'; g.lineWidth = 2.5; const rx = x + k * 7 - 30, rh = 26 + rr() * 40; g.beginPath(); g.moveTo(rx, y + 8); g.lineTo(rx + (rr() - 0.5) * 10, y - rh); g.stroke(); } }
+      else if (kind === 'masts') { const t = rr();
+        if (t < 0.5) { const h = 170 + rr() * 140; g.fillRect(x, y - h, 5, h + 10); for (const f of [0.28, 0.52, 0.76]) { const yw = 34 + (1 - f) * 40; g.fillRect(x - yw / 2 + 2, y - h * f, yw, 3); } g.strokeStyle = '#fff'; g.lineWidth = 1.2; g.beginPath(); g.moveTo(x + 2, y - h); g.lineTo(x - 70, y - 8); g.moveTo(x + 2, y - h); g.lineTo(x + 74, y - 8); g.stroke(); g.beginPath(); g.moveTo(x - 80, y - 14); g.quadraticCurveTo(x, y + 22, x + 86, y - 18); g.lineTo(x + 70, y + 12); g.lineTo(x - 66, y + 12); g.fill(); if (rr() < 0.6) lit.push([x + 40, y - 12, 5, 5]); }
+        else if (t < 0.75) { const h = 130 + rr() * 60; g.fillRect(x, y - h, 9, h + 10); g.save(); g.translate(x + 4, y - h); g.rotate(-0.5); g.fillRect(0, -4, 120, 7); g.restore(); g.fillRect(x + 104, y - h - 56, 2, 60 + rr() * 50); g.fillRect(x - 14, y - 20, 38, 30); }
+        else { const w = 110 + rr() * 60, h = 60 + rr() * 30; g.fillRect(x, y - h, w, h + 10); g.beginPath(); g.moveTo(x - 6, y - h); g.lineTo(x + w / 2, y - h - 34); g.lineTo(x + w + 6, y - h); g.fill(); for (let fx = x + 14; fx < x + w - 12; fx += 24) if (rr() < 0.35) lit.push([fx, y - h + 16, 6, 9]); } }
+      else if (kind === 'town') { const w = 60 + rr() * 70, h = 60 + rr() * 90; for (let fx = x + 10; fx < x + w - 10; fx += 20) if (rr() < 0.4) lit.push([fx, y - h + 14 + Math.floor(rr() * 2) * 24, 6, 9]); g.fillRect(x, y - h, w, h + 40); g.beginPath(); g.moveTo(x - 8, y - h); g.lineTo(x + w / 2, y - h - 30 - rr() * 50); g.lineTo(x + w + 8, y - h); g.fill(); if (rr() < 0.5) g.fillRect(x + w * 0.7, y - h - 50, 10, 40); if (rr() < 0.2) { g.fillRect(x + 10, y - h - 150, 18, 150); g.beginPath(); g.moveTo(x + 4, y - h - 150); g.lineTo(x + 19, y - h - 215); g.lineTo(x + 34, y - h - 150); g.fill(); } }
       else if (kind === 'ruins') { const h = 70 + rr() * 150, w = 18 + rr() * 14; g.fillRect(x, y - h, w, h + 30); if (rr() < 0.6) { const s = 60 + rr() * 60; g.fillRect(x + s, y - h * 0.8, w, h + 30); g.beginPath(); g.arc(x + (s + w) / 2, y - h * 0.8, (s + w) / 2, Math.PI, Math.PI * (1.5 + rr() * 0.5)); g.lineTo(x + (s + w) / 2, y - h * 0.8); g.fill(); } g.fillRect(x - 6, y - h, w + 12, 8); }
       else if (kind === 'deadtrees') { const h = 90 + rr() * 170; g.lineWidth = 5 + rr() * 6; g.strokeStyle = '#fff'; g.lineCap = 'round'; const br = (bx, by, len, ang, d) => { const ex = bx + Math.cos(ang) * len, ey = by + Math.sin(ang) * len; g.lineWidth = Math.max(1, d * 2.2); g.beginPath(); g.moveTo(bx, by); g.lineTo(ex, ey); g.stroke(); if (d > 1) { br(ex, ey, len * 0.66, ang - 0.4 - rr() * 0.5, d - 1); br(ex, ey, len * 0.62, ang + 0.3 + rr() * 0.6, d - 1); } }; br(x, y + 10, h * 0.42, -Math.PI / 2 + (rr() - 0.5) * 0.2, 4); }
       else if (kind === 'forest') { const h = 110 + rr() * 200, w = 34 + rr() * 30; g.fillRect(x - 3, y - h * 0.3, 6, h * 0.3 + 20); for (let k = 0; k < 4; k++) { const yy = y - h * 0.2 - k * h * 0.2, ww = w * (1 - k * 0.2); g.beginPath(); g.moveTo(x - ww, yy); g.lineTo(x, yy - h * 0.32); g.lineTo(x + ww, yy); g.fill(); } }
@@ -384,7 +472,7 @@ function silhouette(g, kind, W, H, r) {
       else if (kind === 'pillars') { const w = 34 + rr() * 26; g.fillRect(x, 0, w, H); g.fillRect(x - 10, 0, w + 20, 26); g.fillRect(x - 8, H * 0.8, w + 16, 30); if (rr() < 0.5) { g.beginPath(); g.arc(x + w + 70, 30, 70, Math.PI, 0); g.lineTo(x + w + 140, 0); g.lineTo(x + w, 0); g.fill(); } }
       else if (kind === 'cave') { const w = 20 + rr() * 50, h = 40 + rr() * 170; g.beginPath(); g.moveTo(x - w, 0); g.lineTo(x + w, 0); g.lineTo(x + (rr() - 0.5) * 12, h); g.fill(); if (rr() < 0.6) { const h2 = 30 + rr() * 110, xx = x + 40; g.beginPath(); g.moveTo(xx - w * 0.8, H); g.lineTo(xx + w * 0.8, H); g.lineTo(xx, H - h2 - 40); g.fill(); } }
       else if (kind === 'pipes') { const yy = 40 + rr() * (H * 0.6), t = 16 + rr() * 22; g.fillRect(x, yy, 120 + rr() * 160, t); g.fillRect(x + 30, yy, t, H); g.fillRect(x + 22, yy + 60, t + 16, 10); g.beginPath(); g.arc(x + 200, H * 0.9, 90, Math.PI, 0); g.rect(x + 100, 0, 20, H); g.fill('evenodd'); }
-      else if (kind === 'castle') { const w = 300; g.fillRect(x, y - 120, w, 160); for (let k = 0; k < w; k += 24) g.fillRect(x + k, y - 136, 14, 18); for (const tx of [x - 30, x + w - 30]) { const h = 210 + rr() * 80; g.fillRect(tx, y - h, 62, h + 30); for (let k = 0; k < 62; k += 22) g.fillRect(tx + k, y - h - 16, 14, 18); if (rr() < 0.6) { g.beginPath(); g.moveTo(tx - 6, y - h - 14); g.lineTo(tx + 31, y - h - 90); g.lineTo(tx + 68, y - h - 14); g.fill(); } } }
+      else if (kind === 'castle') { const w = 300; for (let fx = x + 30; fx < x + w - 30; fx += 44) if (rr() < 0.5) lit.push([fx, y - 84, 6, 14]); g.fillRect(x, y - 120, w, 160); for (let k = 0; k < w; k += 24) g.fillRect(x + k, y - 136, 14, 18); for (const tx of [x - 30, x + w - 30]) { const h = 210 + rr() * 80; g.fillRect(tx, y - h, 62, h + 30); for (let k = 0; k < 62; k += 22) g.fillRect(tx + k, y - h - 16, 14, 18); if (rr() < 0.6) { g.beginPath(); g.moveTo(tx - 6, y - h - 14); g.lineTo(tx + 31, y - h - 90); g.lineTo(tx + 68, y - h - 14); g.fill(); } } }
     } });
   // fade the top edge detail slightly and thicken the base
   const gr = g.createLinearGradient(0, 0, 0, H); gr.addColorStop(0, 'rgba(255,255,255,0)'); gr.addColorStop(1, 'rgba(255,255,255,0.0)');
@@ -612,43 +700,123 @@ function placeProps(S, M, th, r, sheets) {
 }
 
 // ---- town facades
+// A house under each rooftop, drawn at one pixel per world unit from the theme's wall and roof textures. Its style is the
+// town's (`facade.style`): 'timber' (a stone ground floor, a jettied half-timbered storey, a shingled roof with dormers and a
+// chimney), 'alpine' (the same under deep snow, icicles at the eaves), 'adobe' (flat-roofed mud brick: a parapet, beam ends,
+// arched niches, a striped awning over the door), 'tenement' (three brick storeys of small windows under a mansard, chimney
+// pots, a washing line). The ridge (or the parapet) is the foothold: everything that rises above it is thin and stands at the back.
+const TOPPAD = 60;
 async function facades(S, M, th, r) {
-  const F = th.facade, at = G.rd.atlas, geo = M.geo, roofs = geo.plats.filter(p => p.roof);
+  const F = th.facade, at = G.rd.atlas, geo = M.geo, roofs = geo.plats.filter(p => p.roof), style = F.style || 'timber', snow = style === 'alpine';
   const recipes = F.recipes || [];
   S.doors = [];
+  const winBm = F.windows && F.windows.length ? await bitmap(F.windows[0].src) : null;
+  const px = (g, col, x, y, w, h) => { g.fillStyle = col; g.fillRect(Math.round(x), Math.round(y), Math.round(w), Math.round(h)); };
   let i = 0;
   for (const p of roofs) {
     const g0 = geo.plats.find(q => q.ground && p.x1 >= q.x1 - 1 && p.x1 <= q.x2) || geo.plats.find(q => q.ground);
     const w = p.x2 - p.x1 - 8, x = (p.x1 + p.x2) / 2 - w / 2, full = g0.y - p.y + 9, rec = recipes.length ? recipes[i % recipes.length] : null; i++;
-    const roofH = Math.round(Math.min(84 + r() * 30, full * 0.4)), H = full, bodyH = H - roofH, [c, g] = mk(w + 60, H);          // (ridge to street: the canvas is exactly as tall as the house is drawn)
-    const wallT = await bitmap(rec?.wall || F.wall[i % F.wall.length]), roofT = await bitmap(rec?.roof || F.roof[i % F.roof.length]), found = await bitmap(F.foundation[0]), trim = await bitmap(F.trim[0]);
-    const X = 30;
-    tile(g, wallT, X, roofH, w, bodyH, 1, 0);
-    tile(g, found, X, H - 34, w, 34, 0.6, 0);
-    // timber frame
-    g.fillStyle = '#1d140c'; for (const tx of [X, X + w - 10, X + w * 0.5 - 5]) g.fillRect(tx, roofH, 10, bodyH - 34); g.fillRect(X, roofH + Math.round(bodyH * 0.46), w, 9); g.fillRect(X, roofH, w, 10);
-    // shade: darker toward the ground and edges so it sits behind the street
-    const sh = g.createLinearGradient(0, roofH, 0, H); sh.addColorStop(0, 'rgba(8,6,14,0.5)'); sh.addColorStop(1, 'rgba(8,6,14,0.7)'); g.fillStyle = sh; g.fillRect(X, roofH, w, bodyH);
-    // roof: a gable whose ridge is the walkable rooftop line
-    g.save(); g.beginPath(); g.moveTo(0, roofH + 16); g.lineTo(X - 2, 6); g.lineTo(X + w + 2, 6); g.lineTo(w + 60, roofH + 16); g.closePath(); g.clip(); tile(g, roofT, 0, 0, w + 60, roofH + 16, 1, 0);
-    g.globalCompositeOperation = 'saturation'; g.fillStyle = 'rgba(128,128,128,0.55)'; g.fillRect(0, 0, w + 60, roofH + 16); g.globalCompositeOperation = 'source-over';
-    g.fillStyle = 'rgba(14,12,24,0.5)'; g.fillRect(0, 0, w + 60, roofH + 16);
-    const rs = g.createLinearGradient(0, 0, 0, roofH + 16); rs.addColorStop(0, 'rgba(255,255,255,0.1)'); rs.addColorStop(1, 'rgba(0,0,0,0.55)'); g.fillStyle = rs; g.fillRect(0, 0, w + 60, roofH + 16); g.restore();
-    g.fillStyle = '#120c08'; g.fillRect(X - 6, 0, w + 12, 12); g.fillRect(0, roofH + 10, w + 60, 8);
-    g.fillStyle = '#6b5236'; g.fillRect(X - 4, 1, w + 8, 7); g.fillStyle = '#8d7048'; g.fillRect(X - 4, 1, w + 8, 2); g.fillStyle = '#2a1c10'; for (let bx = X - 4; bx < X + w + 4; bx += 22) g.fillRect(bx, 1, 2, 7);          // the ridge walk: duckboards along the ridge
-    // windows (lit: the glow on the wall around them in flat steps) and the door
+    const X = 30, CW = w + 60, T = TOPPAD, H = full;
+    const roofH = style === 'adobe' ? 24 : style === 'tenement' ? 54 : Math.round(Math.min((snow ? 96 : 80) + r() * 22, full * 0.4)), bodyH = H - roofH;
+    const floors = style === 'tenement' ? 3 : 2, gh = style === 'tenement' ? Math.round(bodyH / 3) : Math.round(Math.min(150, bodyH * 0.56)), y1 = roofH, yG = H - gh;          // (yG: where the ground floor begins)
+    const [c, g] = mk(CW, H + T); g.imageSmoothingEnabled = false; g.translate(0, T);
+    const wallT = await bitmap(rec?.wall || F.wall[i % F.wall.length]), roofT = await bitmap(rec?.roof || F.roof[i % F.roof.length]), found = await bitmap(rec?.base || F.foundation[i % F.foundation.length]);
+    const jet = style === 'timber' || snow ? 8 : 0;
+    // ---- walls: the upper storey (jettied out over the street on timber houses), then the ground floor in its own stone
+    tile(g, wallT, X - jet, y1, w + jet * 2, yG - y1, 1, i * 37);
+    tile(g, style === 'adobe' || style === 'tenement' ? wallT : found, X, yG, w, gh, style === 'adobe' || style === 'tenement' ? 1 : 0.75, i * 53);
+    px(g, 'rgba(8,6,14,0.34)', X - jet, y1, w + jet * 2, yG - y1); px(g, 'rgba(8,6,14,0.46)', X, yG, w, gh);                   // behind the street: a step down from the figures
+    for (const [dy, a] of [[0, 0.34], [8, 0.2], [18, 0.1]]) px(g, `rgba(0,0,0,${a})`, X - jet, y1 + dy, w + jet * 2, 10);          // the eaves' shadow
+    for (const [dy, a] of [[0, 0.36], [7, 0.16]]) px(g, `rgba(0,0,0,${a})`, X, yG + dy, w, 9);                                    // the jetty's
+    for (let k = 0; k < 3; k++) { px(g, `rgba(0,0,0,${0.3 - k * 0.09})`, X + w - (k + 1) * 4, yG, 4, gh); px(g, `rgba(0,0,0,${0.3 - k * 0.09})`, X + w + jet - (k + 1) * 4, y1, 4, yG - y1); }
+    px(g, 'rgba(255,236,200,0.1)', X - jet, y1, 2, yG - y1); px(g, 'rgba(255,236,200,0.1)', X, yG, 2, gh);
+    const bays = Math.max(2, Math.round(w / 150)), bw = w / bays, DK = '#1b130b', MD = '#3a2a19', LT = '#5a4226';
+    if (style === 'timber' || snow) {
+      // the frame: posts on the bay lines, a sill and a head rail, a brace in every other panel, the jetty's beam ends
+      const beam = (bx, by, bw2, bh) => { px(g, DK, bx, by, bw2, bh); px(g, MD, bx + 1, by + 1, bw2 - 2, bh - 2); px(g, LT, bx + 1, by + 1, bw2 - 2, 1); };
+      for (let k = 0; k <= bays; k++) beam(X - jet + (w + jet * 2 - 10) * k / bays, y1, 10, yG - y1);
+      beam(X - jet, y1, w + jet * 2, 9); beam(X - jet, yG - 10, w + jet * 2, 10); beam(X - jet, y1 + Math.round((yG - y1) * 0.5), w + jet * 2, 7);
+      for (let k = 0; k < bays; k++) { if ((k + i) & 1) continue; const ax = X - jet + (w + jet * 2 - 10) * k / bays + 10, zx = X - jet + (w + jet * 2 - 10) * (k + 1) / bays, ay = y1 + Math.round((yG - y1) * 0.5) + 7, zy = yG - 10, up = (k & 2) === 0;
+        g.strokeStyle = DK; g.lineWidth = 7; g.beginPath(); g.moveTo(ax, up ? zy : ay); g.lineTo(zx, up ? ay : zy); g.stroke(); g.strokeStyle = MD; g.lineWidth = 4; g.stroke(); }
+      for (let bx = X - jet + 6; bx < X + w + jet - 8; bx += 26) { px(g, DK, bx, yG - 2, 9, 9); px(g, MD, bx + 1, yG - 1, 7, 6); }
+      for (const cx of [X, X + w - 12]) { px(g, 'rgba(0,0,0,0.5)', cx, yG, 12, gh); for (let qy = yG + 4; qy < H - 6; qy += 22) px(g, 'rgba(255,236,200,0.09)', cx + 1, qy, 10, 10); }          // corner stones
+    } else if (style === 'adobe') {
+      for (let bx = X + 22; bx < X + w - 22; bx += 46) { px(g, '#1d130a', bx, y1 + 12, 12, 12); px(g, '#4a3420', bx + 2, y1 + 14, 8, 8); px(g, 'rgba(0,0,0,0.35)', bx + 2, y1 + 24, 12, 16); }          // roof beam ends and their shadows
+      px(g, 'rgba(0,0,0,0.28)', X, yG - 3, w, 5); px(g, 'rgba(255,236,200,0.1)', X, yG - 5, w, 2);                                                                                                  // a string course
+      for (let k = 0; k < 5; k++) px(g, `rgba(255,220,170,${0.05 + r() * 0.05})`, X + r() * (w - 60), y1 + 30 + r() * (bodyH - 60), 30 + r() * 50, 10 + r() * 18);                                     // patched plaster
+    } else {
+      for (let f = 1; f < floors; f++) { const sy = y1 + Math.round(bodyH * f / floors); px(g, '#15110f', X, sy - 4, w, 8); px(g, 'rgba(255,236,200,0.14)', X, sy - 4, w, 2); }
+      for (const cx of [X, X + w - 14]) for (let qy = y1 + 4; qy < H - 8; qy += 24) { px(g, 'rgba(0,0,0,0.35)', cx, qy, 14, 12); px(g, 'rgba(255,236,200,0.1)', cx + 1, qy + 1, 12, 2); }
+    }
+    // ---- the door (clear of ladders), its step and lintel
     const ropesHere = geo.ropes.filter(o => o.x > x && o.x < x + w).map(o => o.x - x + X);
     const doorX = [0.28, 0.5, 0.72].map(f => X + w * f).sort((a, b) => Math.min(...ropesHere.map(q => Math.abs(q - b)), 1e9) - Math.min(...ropesHere.map(q => Math.abs(q - a)), 1e9))[0];
-    const wins = F.windows || [], nW = Math.max(1, Math.floor(w / 190));
-    for (let k = 0; k < nW; k++) { const wx = X + (k + 0.5) * w / nW + (nW === 1 ? w * 0.22 : 0), wy = roofH + bodyH * 0.12, ww = 46, wh = 60; if (wx > doorX - 150 && wx < doorX + 80) continue; const lit = r() < 0.7; g.fillStyle = lit ? '#b86f24' : '#141a26'; g.fillRect(wx - ww / 2, wy, ww, wh); if (lit) for (const [gw, gh, ga] of [[35, 42, 0.1], [29, 36, 0.12]]) { g.fillStyle = `rgba(255,170,70,${ga})`; g.fillRect(Math.round(wx - gw), Math.round(wy + wh / 2 - gh), gw * 2, gh * 2); } g.strokeStyle = '#1d140c'; g.lineWidth = 5; g.strokeRect(wx - ww / 2, wy, ww, wh); g.beginPath(); g.moveTo(wx, wy); g.lineTo(wx, wy + wh); g.moveTo(wx - ww / 2, wy + wh / 2); g.lineTo(wx + ww / 2, wy + wh / 2); g.lineWidth = 3; g.stroke(); if (lit) S.lights.push({ x: x + wx - X, y: p.y - 7 + wy + wh / 2, col: [1, 0.72, 0.35], r: 44, R: 120, gy: g0.y, seed: r() * 9, soft: true }); }
     const dk = rec?.door ? F.doors.find(d => d._key && d._key.includes(rec.door)) : null, dd = dk || F.doors[i % F.doors.length], dbm = await bitmap(dd.src);
-    let dh = 150; if (dbm) { const ks = Math.max(0.5, Math.round(Math.min(150, bodyH - 24) / dbm.height * 2) / 2), dw = Math.round(dbm.width * ks); dh = Math.round(dbm.height * ks); g.imageSmoothingEnabled = false; g.drawImage(dbm, Math.round(doorX - dw / 2), H - dh - 2, dw, dh); S.doors.push({ x: x - X + doorX, y: g0.y, w: dw, h: dh }); }
-    const signPath = rec?.sign ? (F.signs.find(s => s.includes(rec.sign)) || rec.sign) : F.signs[i % F.signs.length], sbm = signPath && await bitmap(signPath.startsWith('env/') ? signPath : 'env/textures/biome/signs/' + signPath + '.png');
-    if (sbm) { const ks = Math.max(0.5, Math.round(60 / sbm.height * 2) / 2), sh2 = Math.round(sbm.height * ks), sw = Math.round(sbm.width * ks), sy = H - dh - 30; g.fillStyle = '#120c08'; g.fillRect(Math.round(doorX + 44), sy - 4, sw + 14, 5); g.imageSmoothingEnabled = false; g.drawImage(sbm, Math.round(doorX + 52), sy, sw, sh2); }
-    S.buildings.push({ r: at.addCanvas(c, 'map'), x: x - 30, y: p.y - 8 - 0, w: w + 60, h: H, top: p.y });
-    // the building's canvas top is the ridge (roof line) = walkable; align so the ridge sits on the platform
-    S.buildings[S.buildings.length - 1].y = p.y - 7; S.buildings[S.buildings.length - 1].h = H; S.buildings[S.buildings.length - 1].gy = g0.y;
-    S.buildings[S.buildings.length - 1].h = H;          // (one canvas pixel per world unit: nothing is squashed)
+    let dh = 150, dw = 80; if (dbm) { const ks = Math.max(0.5, Math.round(Math.min(150, gh - 14) / dbm.height * 2) / 2); dw = Math.round(dbm.width * ks); dh = Math.round(dbm.height * ks);
+      px(g, 'rgba(0,0,0,0.5)', doorX - dw / 2 - 5, H - dh - 8, dw + 10, dh + 8); g.drawImage(dbm, Math.round(doorX - dw / 2), H - dh - 2, dw, dh); px(g, 'rgba(8,6,14,0.2)', doorX - dw / 2, H - dh - 2, dw, dh);
+      px(g, '#2a2420', doorX - dw / 2 - 12, H - 7, dw + 24, 7); px(g, 'rgba(255,236,200,0.18)', doorX - dw / 2 - 12, H - 7, dw + 24, 2); S.doors.push({ x: x - X + doorX, y: g0.y, w: dw, h: dh }); }
+    if (style === 'adobe') {          // a striped awning on two poles over the door
+      const ax = doorX - dw / 2 - 26, aw = dw + 52, ay = H - dh - 30, cols = [['#7a2d22', '#c9b48a'], ['#2f4f6a', '#c9b48a'], ['#6a5a22', '#b9a67c']][i % 3];
+      for (let k = 0; k < aw; k += 13) { const dip = Math.round(Math.sin(k / aw * Math.PI) * 4); px(g, cols[(k / 13) & 1], ax + k, ay + dip, 13, 20); px(g, 'rgba(0,0,0,0.3)', ax + k, ay + dip + 16, 13, 4); px(g, cols[(k / 13) & 1], ax + k + 3, ay + dip + 20, 7, 5); }
+      px(g, 'rgba(0,0,0,0.4)', ax, ay + 26, aw, 12); px(g, '#2a1c10', ax + 2, ay + 18, 4, H - ay - 18); px(g, '#2a1c10', ax + aw - 6, ay + 18, 4, H - ay - 18);
+    }
+    // ---- windows: glazed and leaded, lit or dark, with shutters (timber), a sill (snow lies on it), flower boxes now and then
+    const win = (wx, wy, ww, wh, lit, arch) => {
+      px(g, '#120c08', wx - ww / 2 - 4, wy - 4, ww + 8, wh + 8);
+      if (arch) { g.fillStyle = '#120c08'; g.beginPath(); g.arc(Math.round(wx), wy, ww / 2 + 4, Math.PI, 0); g.fill(); }
+      px(g, lit ? '#c97a26' : '#131a26', wx - ww / 2, wy, ww, wh); if (arch) { g.fillStyle = lit ? '#c97a26' : '#131a26'; g.beginPath(); g.arc(Math.round(wx), wy, ww / 2, Math.PI, 0); g.fill(); }
+      if (lit) { px(g, '#e9a544', wx - ww / 2 + 3, wy + 3, ww - 6, wh * 0.45); px(g, '#f6cd7a', wx - ww / 2 + 5, wy + 5, ww * 0.4, wh * 0.22); } else px(g, 'rgba(120,150,200,0.18)', wx - ww / 2 + 3, wy + 3, ww * 0.4, wh * 0.3);
+      for (let k = 1; k < 3; k++) px(g, '#1b130b', wx - ww / 2 + ww * k / 3 - 1, wy - (arch ? ww / 2 : 0), 2, wh + (arch ? ww / 2 : 0)); px(g, '#1b130b', wx - ww / 2, wy + wh * 0.5 - 1, ww, 2);
+      px(g, '#2c2018', wx - ww / 2 - 7, wy + wh + 3, ww + 14, 5); px(g, 'rgba(255,236,200,0.2)', wx - ww / 2 - 7, wy + wh + 3, ww + 14, 1);
+      if (snow) { px(g, '#dfe8f2', wx - ww / 2 - 7, wy + wh, ww + 14, 4); px(g, '#f7fbff', wx - ww / 2 - 5, wy + wh - 1, ww + 8, 2); }
+      if (style === 'timber' || snow) for (const sx of [wx - ww / 2 - 15, wx + ww / 2 + 5]) { px(g, '#1b130b', sx, wy - 3, 10, wh + 6); px(g, ['#3d5a44', '#5a3030', '#3a4a66', '#4a3a22'][i % 4], sx + 1, wy - 2, 8, wh + 4); px(g, 'rgba(0,0,0,0.3)', sx + 1, wy + wh * 0.5, 8, 2); }
+      if (lit) for (const [gw, gh2, ga] of [[ww * 0.5 + 22, wh * 0.5 + 22, 0.08], [ww * 0.5 + 12, wh * 0.5 + 12, 0.1]]) px(g, `rgba(255,170,70,${ga})`, wx - gw, wy + wh / 2 - gh2, gw * 2, gh2 * 2);
+    };
+    const nW = Math.max(1, Math.floor(w / (style === 'tenement' ? 120 : 175)));
+    for (let f = 0; f < floors; f++) {
+      const top = f === floors - 1, fy = top ? yG : y1 + Math.round(bodyH * f / floors), fh = top ? gh : (style === 'tenement' ? Math.round(bodyH / floors) : yG - y1), ww = style === 'tenement' ? 30 : style === 'adobe' ? 34 : 42, wh = Math.min(style === 'tenement' ? 46 : 58, fh - 44);
+      for (let k = 0; k < nW; k++) { const wx = X + (k + 0.5) * w / nW, wy = fy + Math.round((fh - wh) * (top ? 0.3 : 0.42));
+        if (top && wx > doorX - dw / 2 - 46 && wx < doorX + dw / 2 + 46) continue; if (wh < 24) continue;
+        const lit = r() < (top ? 0.75 : 0.55); win(wx, wy, ww, wh, lit, style === 'adobe');
+        if (lit) S.lights.push({ x: x + wx - X, y: p.y - 7 + wy + wh / 2, col: [1, 0.72, 0.35], r: 40, R: 110, gy: g0.y, seed: r() * 9, soft: true });
+        if (!top && style === 'timber' && r() < 0.35) { px(g, '#2a1c10', wx - ww / 2 - 6, wy + wh + 8, ww + 12, 9); for (let q = 0; q < ww + 8; q += 6) px(g, ['#7a2a2a', '#3f6a34', '#8a6a2a'][(q + i) % 3], wx - ww / 2 - 4 + q, wy + wh + 4 + ((q / 6) & 1), 5, 5); } }
+    }
+    if (style === 'tenement' && w > 300) { const ly = y1 + Math.round(bodyH / 3) + 18, lx = X + 40, lw = w - 80; g.strokeStyle = '#0d0a08'; g.lineWidth = 1; g.beginPath(); g.moveTo(lx, ly); g.quadraticCurveTo(lx + lw / 2, ly + 12, lx + lw, ly); g.stroke();          // a washing line
+      for (let k = 0.12; k < 0.9; k += 0.13 + r() * 0.08) { const cx = lx + lw * k, cy = ly + Math.sin(k * Math.PI) * 6; px(g, ['#8a8272', '#6a5a4a', '#7a4a3a', '#4a5a6a'][Math.floor(r() * 4)], cx, cy, 14 + r() * 10, 18 + r() * 12); } }
+    // ---- the sign on its bracket by the door
+    const signPath = rec?.sign ? (F.signs.find(q => q.includes(rec.sign)) || rec.sign) : F.signs[i % F.signs.length], sbm = signPath && await bitmap(signPath.startsWith('env/') ? signPath : 'env/textures/biome/signs/' + signPath + '.png');
+    if (sbm) { const ks = Math.max(0.5, Math.round(60 / sbm.height * 2) / 2), sh2 = Math.round(sbm.height * ks), sw = Math.round(sbm.width * ks), sy = H - dh - 34, sx = Math.round(doorX + dw / 2 + 16); px(g, '#120c08', sx - 6, sy - 6, sw + 14, 4); px(g, '#120c08', sx - 6, sy - 6, 4, 22); px(g, '#120c08', sx + sw / 2 - 1, sy - 4, 2, 6); g.drawImage(sbm, sx, sy, sw, sh2); }
+    // ---- the roof. Its top edge (y = 0) is the foothold.
+    const roofRows = (y0, y2, xa, xb, step) => { for (let ry = y0 + step; ry < y2; ry += step) { px(g, 'rgba(0,0,0,0.34)', xa, ry, xb - xa, 2); px(g, 'rgba(255,236,200,0.07)', xa, ry + 2, xb - xa, 1); } };
+    if (style === 'adobe') {
+      tile(g, wallT, X - 6, 0, w + 12, roofH + 4, 1, i * 37); px(g, 'rgba(8,6,14,0.26)', X - 6, 0, w + 12, roofH + 4); px(g, 'rgba(255,236,200,0.2)', X - 6, 0, w + 12, 2); px(g, 'rgba(0,0,0,0.4)', X - 6, roofH, w + 12, 4);
+      for (let bx = X - 6; bx < X + w; bx += 64) { px(g, 'rgba(0,0,0,0)', bx, 0, 1, 1); }          // (a plain parapet: the walk is its top)
+      for (const cx of [X - 6, X + w - 12]) { tile(g, wallT, cx, -16, 18, 18, 1, 7); px(g, 'rgba(8,6,14,0.3)', cx, -16, 18, 18); px(g, 'rgba(255,236,200,0.2)', cx, -16, 18, 2); }          // corner merlons
+    } else {
+      const ov = style === 'tenement' ? 10 : 26, slope = style === 'tenement' ? 16 : 22;
+      g.save(); g.beginPath(); g.moveTo(X - ov, roofH + 14); g.lineTo(X - ov + slope, 4); g.lineTo(X + w + ov - slope, 4); g.lineTo(X + w + ov, roofH + 14); g.closePath(); g.clip();
+      tile(g, roofT, 0, 0, CW, roofH + 16, 1, i * 29); px(g, 'rgba(14,12,24,0.36)', 0, 0, CW, roofH + 16); roofRows(4, roofH + 14, 0, CW, style === 'tenement' ? 9 : 13);
+      for (const [dy, a] of [[roofH - 6, 0.18], [roofH + 2, 0.22]]) px(g, `rgba(0,0,0,${a})`, 0, dy, CW, 20);
+      if (snow) { const d = g.getImageData(0, T, CW, roofH + 16); void d; for (let sx = X - ov; sx < X + w + ov; sx += 6) { const depth = Math.round(roofH * (0.42 + 0.2 * Math.sin(sx * 0.045 + i) + 0.1 * Math.sin(sx * 0.13))); px(g, '#cfd9e6', sx, 0, 6, depth + 3); px(g, '#eef3f9', sx, 0, 6, depth); px(g, '#ffffff', sx, 0, 6, Math.max(2, depth * 0.3)); } }
+      g.restore();
+      px(g, '#0f0b08', X - ov - 2, roofH + 12, w + ov * 2 + 4, 5); px(g, 'rgba(255,236,200,0.12)', X - ov - 2, roofH + 12, w + ov * 2 + 4, 1);                          // the eave
+      if (snow) for (let sx = X - ov + 4; sx < X + w + ov - 4; sx += 9 + Math.floor(r() * 14)) { const L = 6 + Math.floor(r() * 16); px(g, '#dbe7f3', sx, roofH + 16, 3, L); px(g, '#f6fbff', sx, roofH + 16, 1, L - 2); }
+      // dormers on a wide roof (timber, tenement)
+      const nd = style === 'tenement' ? Math.max(2, Math.floor(w / 150)) : w > 440 ? 2 : w > 300 ? 1 : 0;
+      for (let k = 0; k < nd && roofH > 50; k++) { const cx = X + w * (k + 1) / (nd + 1) + (nd === 1 ? w * 0.18 : 0), dwid = 44, dy = roofH - 34;
+        g.fillStyle = '#0f0b08'; g.beginPath(); g.moveTo(cx - dwid / 2 - 6, dy + 12); g.lineTo(cx, dy - 14); g.lineTo(cx + dwid / 2 + 6, dy + 12); g.fill();
+        g.fillStyle = snow ? '#e6edf5' : '#2c2622'; g.beginPath(); g.moveTo(cx - dwid / 2 - 3, dy + 10); g.lineTo(cx, dy - 10); g.lineTo(cx + dwid / 2 + 3, dy + 10); g.fill();
+        px(g, '#1b130b', cx - dwid / 2, dy + 10, dwid, 30); const lit = r() < 0.6; px(g, lit ? '#d68a2e' : '#131a26', cx - 12, dy + 14, 24, 22); if (lit) px(g, '#f2c066', cx - 9, dy + 16, 9, 9); px(g, '#1b130b', cx - 1, dy + 14, 2, 22);
+        if (lit) S.lights.push({ x: x + cx - X, y: p.y - 7 + dy + 24, col: [1, 0.72, 0.35], r: 26, R: 70, gy: g0.y, seed: r() * 9, soft: true }); }
+      // the ridge: duckboards (the walk), and a chimney at the back standing above it
+      px(g, '#120c08', X - 6, 0, w + 12, 12); px(g, snow ? '#e9f0f7' : '#6b5236', X - 4, 1, w + 8, 7); px(g, snow ? '#ffffff' : '#8d7048', X - 4, 1, w + 8, 2); if (!snow) for (let bx = X - 4; bx < X + w + 4; bx += 22) px(g, '#2a1c10', bx, 1, 2, 7);
+      const chx = Math.round(X + (i & 1 ? w * 0.16 : w * 0.8)), pots = style === 'tenement' ? 3 : 1;
+      for (let k = 0; k < pots; k++) { const cx = chx + k * 34 - (pots - 1) * 17, cw = style === 'tenement' ? 16 : 26, chh = style === 'tenement' ? 30 + (k & 1) * 10 : 46;
+        tile(g, found, cx, -chh, cw, chh, 0.75, cx); px(g, 'rgba(8,6,14,0.45)', cx, -chh, cw, chh); px(g, 'rgba(0,0,0,0.4)', cx + cw - 5, -chh, 5, chh); px(g, '#15110f', cx - 3, -chh - 5, cw + 6, 6); px(g, 'rgba(255,236,200,0.16)', cx - 3, -chh - 5, cw + 6, 1);
+        if (snow) { px(g, '#eef3f9', cx - 3, -chh - 8, cw + 6, 4); } S.smoke = S.smoke || []; if (k === 0 && r() < 0.7) S.smoke.push({ x: x - X + cx + cw / 2, y: p.y - 7 - chh - 6 }); }
+    }
+    { const d = g.getImageData(0, 0, CW, H + T), a = d.data; for (let k = 3; k < a.length; k += 4) a[k] = a[k] > 120 ? 255 : 0; g.putImageData(d, 0, 0); }          // crisp edges, as all the art
+    S.buildings.push({ r: at.addCanvas(c, 'map'), x: x - 30, y: p.y - 7 - T, w: CW, h: H + T, top: p.y, gy: g0.y });
   }
 }
 // ------------------------------------------------------------------ drawing
@@ -663,7 +831,8 @@ export function drawBack(rd, M) {
     const off = -((cam.x * f.parallax) % w);
     T4[0] = f.color[0]; T4[1] = f.color[1]; T4[2] = f.color[2]; T4[3] = 1;
     for (let x = cam.x + off - w; x < vx1; x += w - 1) rd.quad(f.r, x, y, w, h, T4);
-    rd.rect(cam.x, y + h - 1, cam.viewW, cam.viewH, T4);
+    if (!f.sky) rd.rect(cam.x, y + h - 1, cam.viewW, cam.viewH, T4);
+    if (f.glow && f.glow.layer >= 0) { const k = 0.55 + f.parallax; T4[0] = 1 * k; T4[1] = 0.72 * k; T4[2] = 0.36 * k; T4[3] = 1; for (let x = cam.x + off - w; x < vx1; x += w - 1) rd.quad(f.glow, x, y, w, h, T4); }          // lit windows in the distance
   }
   if (S.props.far.length) { const f = S.theme.sky.fog, L = S.light, gy = geo.groundY, hz = cam.y + cam.viewH * 0.82;
     const T = [Math.min(1, f[0] * 0.9 + L[0] * 0.16), Math.min(1, f[1] * 0.9 + L[1] * 0.16), Math.min(1, f[2] * 0.95 + L[2] * 0.18), 1];
@@ -745,6 +914,8 @@ function drawProp(rd, s, x, y, flip, tint) {
 
 /** Drifting motes for the theme (embers, spores, snow...). */
 export function ambient(M, dt) {
+  // hearth smoke from the town's chimneys
+  if (M.scene?.smoke) for (const q of M.scene.smoke) { if (q.x < G.cam.x - 100 || q.x > G.cam.x + G.cam.viewW + 100 || Math.random() > dt * 2.2) continue; G.parts.add({ shape: 'smoke', x: q.x + (Math.random() - 0.5) * 6, y: q.y, vx: 10 + Math.random() * 14, vy: -26 - Math.random() * 16, life: 3.2, size: 14, size2: 46, col: [0.42, 0.42, 0.46], add: 0, a: 0.32, front: false }); }
   const kind = M.scene?.theme.particles; if (!kind || kind === 'none') return;
   if (kind === 'storm') {          // driving rain, and now and then the whole sky
     const c = G.cam, n = dt * 150; for (let i = Math.floor(n) + (Math.random() < n % 1 ? 1 : 0); i > 0; i--) G.parts.add({ shape: 'spark', x: c.x + Math.random() * (c.viewW + 260), y: c.y - 20, vx: -230, vy: 880 + Math.random() * 260, life: 1.3, size: 26, col: [0.5, 0.62, 0.78], orient: true, a: 0.5, front: Math.random() < 0.4 });

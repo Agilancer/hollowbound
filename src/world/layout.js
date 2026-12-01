@@ -57,6 +57,8 @@
 // geo also carries: stairs [{ treads, dir, x1, x2, yTop, yBot }] (open flights), pads { left, right, top }, groundY
 // (the main floor), lowY (the lowest floor), theme flags { inside, earthy }.
 import { AREAS } from '../data/world.js';
+import { THEMES } from '../data/themes.js';
+import { KITWALK, WALK_STEP } from '../data/kitwalk.js';
 import { STAIR } from '../game/body.js';
 
 export function rng(seed) {
@@ -77,11 +79,22 @@ const GAP = 90;                   // a deliberate hop across
 const INSIDE = new Set(['catacombs', 'sewers', 'caves', 'hall', 'arena', 'barrow', 'cistern', 'ossuary', 'gatehouse', 'vault', 'mycelium', 'cinder', 'aqueduct', 'starless', 'velhall', 'velchapel', 'veldungeon']);
 const EARTHY = new Set(['wilds', 'forest', 'march', 'caves', 'barrow']);
 const clampN = (v, a, b) => Math.max(a, Math.min(b, v));
+/** The biome kits a map's walkways come from: its own `kits`, else its area's, else its theme's (data/kits.js). */
+export const kitsFor = (def) => def.kits || (AREAS[def.area] || {}).kits || (THEMES[def.theme || (AREAS[def.area] || {}).theme] || {}).kits || [];
+// The uneven pieces of those kits (data/kitwalk.js): sagging bridges, stairs and ramps, lifts. A layout that uses one is built
+// to the art's own measure (ART pieces below), so the feet follow the boards and nothing is stretched to fit.
+function artLib(kits) {
+  const L = { sag: [], stair: [], lift: [] };
+  for (const [id, e] of Object.entries(KITWALK)) { if (!kits.includes(e.kit) || e.skip) continue;
+    if (e.type === 'sag') L.sag.push({ id, ...e }); else if (e.type === 'stair' || e.type === 'ramp') { if (Math.abs(e.rise) >= 60 && Math.abs(e.rise) <= 150) L.stair.push({ id, ...e }); }
+    else if (e.type === 'lift' && e.hang) L.lift.push({ id, ...e }); }
+  return L;
+}
 
 // ------------------------------------------------------------------ the builder
 // Pieces work in elevations (e, up is positive, 0 = the map's first floor); finish() turns them into y.
 class Builder {
-  constructor(r, w, th) { this.r = r; this.w = w; this.P = []; this.R = []; this.S = []; this.mx = null; this.piece = ''; this.inside = th.inside; this.earthy = th.earthy; this.ladders = th.ladders; this.top = null; }
+  constructor(r, w, th) { this.r = r; this.w = w; this.P = []; this.R = []; this.S = []; this.mx = null; this.piece = ''; this.inside = th.inside; this.earthy = th.earthy; this.ladders = th.ladders; this.top = null; this.A = []; this.lib = artLib(th.kits || []); this.usedArt = new Map(); }
   X(x) { return this.mx == null ? x : this.mx - x; }
   span(a, b) { a = Math.round(this.X(a)); b = Math.round(this.X(b)); return a < b ? [a, b] : [b, a]; }
   /** What holds a ledge of this role up in this kind of place (rule S5). */
@@ -95,6 +108,31 @@ class Builder {
   }
   ground(a, b, e, o) { const [x1, x2] = this.span(a, b); if (x2 - x1 < 2) return null; const p = { x1, x2, y: -e, ground: true, tier: 0, role: 'ground', piece: this.piece, ...o }; this.P.push(p); return p; }
   ledge(a, b, e, tier, role = 'lane', o) { const [x1, x2] = this.span(a, b); const p = { x1, x2, y: -e, tier, role, support: this.sup(role), piece: this.piece, ...o }; if (o && o.attach && this.mx != null) p.attach = o.attach === 'left' ? 'right' : o.attach === 'right' ? 'left' : o.attach; this.P.push(p); return p; }
+  /** One of the kit's uneven pieces of a kind, the least used so far (null when the map's kits have none). ok: a filter. */
+  pickArt(kind, ok) { let best = null, bs = 1e9; for (const q of this.lib[kind]) { if (ok && !ok(q)) continue; const s = (this.usedArt.get(q.id) || 0) * 10 + this.r(); if (s < bs) { bs = s; best = q; } } if (best) this.usedArt.set(best.id, (this.usedArt.get(best.id) || 0) + 1); return best; }
+  /** Stand a piece of kit art with its left edge at x and its top row at elevation eTop, and lay footholds along its deck
+   *  from xa to xb (the whole piece by default): short level treads that follow the measured walk line, each a walked step
+   *  from the next. Returns { lo, hi, treads } (lo / hi: the elevation of its left / right end). o.cut: its foot is sunk to there. */
+  walkArt(q, x, eTop, o = {}) {
+    let flip = !!o.flip, xa0 = o.xa, xb0 = o.xb; if (this.mx != null) { x = this.mx - x - q.w; flip = !flip; if (xa0 != null) [xa0, xb0] = [this.mx - o.xb, this.mx - o.xa]; }
+    x = Math.round(x); const mx = this.mx; this.mx = null;
+    const P = flip ? q.prof.slice().reverse() : q.prof, n = P.length - 1, X = (i) => x + Math.min(q.w, flip ? q.w - (n - i) * WALK_STEP : i * WALK_STEP), at = (i) => (flip && i === 0 ? x : X(i));
+    const xa = xa0 ?? x, xb = xb0 ?? x + q.w, treads = []; let a = 0;
+    for (let i = 1; i <= n; i++) {
+      if (i < n && Math.abs(P[i] - P[a]) <= 8) continue;
+      const s = Math.max(xa, at(a)), t = Math.min(xb, i === n ? x + q.w : at(i)); let m = 0; for (let k = a; k < i; k++) m += P[k]; m = Math.round(m / (i - a));
+      if (t - s >= 4) treads.push(this.ledge(s, t, eTop - m, o.tier ?? 1, o.role || 'stair', { small: true, support: 'solid', art: true }));
+      a = i;
+    }
+    this.A.push({ id: q.id, x, eTop, flip, cut: o.cut, piece: this.piece }); this.mx = mx;
+    return { treads, lo: treads.length ? -treads[0].y : eTop, hi: treads.length ? -treads[treads.length - 1].y : eTop };
+  }
+  /** A lift: a deck hanging by its own chains, centred on c at elevation e. */
+  lift(q, c, e, tier) {
+    const [dx, dw, dy] = q.deck, x = Math.round((this.mx != null ? this.mx - c : c) - dx - dw / 2), mx = this.mx; this.mx = null;
+    const p = this.ledge(x + dx + 4, x + dx + dw - 4, e, tier, 'landing', { small: true, support: 'solid', art: true });
+    this.A.push({ id: q.id, x, eTop: e + dy, hang: q.hang, piece: this.piece }); this.mx = mx; return p;
+  }
   /** A solid stepping block standing on whatever is under it (a plinth, a stump, a crate of stone). */
   block(a, b, e, tier = 1) { return this.ledge(a, b, e, tier - 0.6, 'block', { small: true }); }
   /** A rope or ladder hanging from `top` at x; it runs down to the first surface under it (finish). side: the rope
@@ -246,21 +284,50 @@ const PIECES = {
           if (o.tiers >= 4 && z3 - a3 > 520) { up = b.ledge(a3 + 60, a3 + 60 + (z3 - a3) * 0.5, e + 4 * TIER, 4, 'alcove'); b.rope(a3 + 150, up, { ladder: true }); } } } }
     o.top(up); return e; } },
   flat: { sym: 1, f(b, x1, x2, e) { b.ground(x1, x2, e); return e; } },
+  // ART. A ravine under a sagging rope bridge (two, with a rock stack between, where there is room): the bridge is the
+  // biome's own, the ravine is cut to its length, the boards dip under the feet. Ladders down both walls, lanes over the lips.
+  ravine: { sym: 1, f(b, x1, x2, e, o) {
+    const W = x2 - x1, two = W > 1450, A = b.pickArt('sag', q => q.w <= W - 520), B = two ? b.pickArt('sag', q => q !== A && q.w <= W - 520) || A : null;
+    if (!A) return PIECES.chasm.f(b, x1, x2, e, o);
+    const d = TIER + HOP, stack = two ? 150 : 0, pit = (q) => q.w - 2 * q.post, tot = pit(A) + (two ? pit(B) + stack : 0), xa = Math.round((x1 + x2 - tot) / 2), xb = xa + tot;
+    const L = b.ground(x1, xa, e); let x = xa;
+    for (const q of two ? [A, B] : [A]) {
+      const z = x + pit(q); b.ground(x, z, e - d); const t = b.walkArt(q, x - q.post, e + q.top, { xa: x, xb: z, role: 'bridge', tier: 0.4 });
+      if (q === A && two) { b.ground(z, z + stack, e); x = z + stack; } else x = z; void t;
+    }
+    const R = b.ground(xb, x2, e); b.rope(xa + 16, L, { ladder: true, side: true }); b.rope(xb - 16, R, { ladder: true, side: true });
+    if (xa - x1 > 420) { const U = b.ledge(x1 + GAP / 2, xa - 70, e + TIER, 1, 'outcrop'); b.rope(x1 + GAP / 2 + 90, U); o.top(U); }
+    if (x2 - xb > 420) { const V = b.ledge(xb + 70, x2 - GAP / 2, e + TIER, 1, 'outcrop'); b.rope(x2 - GAP / 2 - 90, V); o.top(V); }
+    return e; } },
+  // ART. An overpass: the biome's own stairs (or ramp) climb from each lip to a deck over a sunken lane where a pack waits.
+  // The deck is as high as the stair art rises, so the flight is walked tread by tread exactly as it is drawn.
+  overpass: { sym: 1, w: 1.3, f(b, x1, x2, e, o) {
+    const W = x2 - x1, q = b.pickArt('stair', s => s.w * 2 + 520 <= W);
+    if (!q) return PIECES.gully.f(b, x1, x2, e, o);
+    const up = q.rise > 0, lowP = Math.max(q.prof[0], q.prof[q.prof.length - 1]), eTop = e + lowP + 5, d = 2 * RISE;
+    const lip = q.w + 110, xa = x1 + lip, xb = x2 - lip;
+    b.ground(x1, xa, e); const xf = b.gstairs(xa, e, e - d), xg = xb - RUN; b.ground(xf, xg, e - d); b.gstairs(xg, e - d, e); b.ground(xb, x2, e);
+    const s1 = b.walkArt(q, xa - q.w - 6, eTop, { flip: !up, cut: e }), E = Math.max(s1.lo, s1.hi);
+    const deck = b.ledge(xa - 6, xb + 6, E, 1, 'catwalk');
+    const s2 = b.walkArt(q, xb + 6, eTop, { flip: up, cut: e });
+    for (const s of [s1, s2]) { const t = s.treads, hiT = -t[0].y > -t[t.length - 1].y ? t[0] : t[t.length - 1]; hiT.y = -E; b.S.push({ treads: t.slice().sort((u, v) => v.y - u.y), eF: e, eT: E }); }
+    b.rope(Math.round((xa + xb) / 2) + 40, deck); if (xb - xa > 900) { const U = b.ledge((xa + xb) / 2 - 240, (xa + xb) / 2 + 240, E + TIER, 2, 'perch'); b.rope((xa + xb) / 2 - 150, U); o.top(U); } else o.top(deck);
+    return e; } },
 };
 PIECES.murder = { sym: 1, f: (b, x1, x2, e, o) => PIECES.colonnade.f(b, x1, x2, e, { ...o, role: 'balcony' }) };
 PIECES.shelf = { sym: 1, f: (b, x1, x2, e, o) => PIECES.lanes.f(b, x1, x2, e, { ...o, role: 'outcrop' }) };
 
 // Layout recipes by map id (world.js may give `plan` itself). Anything not listed gets a recipe from its shape.
 const PLANS = {
-  wilds_1: ['lanes', 'knoll', 'gully', 'lanes'], wilds_2: ['knoll', 'lanes', 'gully', 'lanes', 'knoll'], wilds_3: ['lanes', 'ruin', 'gully', 'knoll', 'lanes'],
-  wilds_4: ['lanes', 'gully', 'court', 'knoll'], wilds_5: ['zig', 'knoll', 'zig'],
-  forest_1: ['lanes', 'knoll', 'lanes', 'gully'], forest_2: ['knoll', 'lanes', 'ruin', 'gully', 'lanes'], forest_3: ['lanes', 'knoll', 'cliffUp', 'lanes', 'cliffDown'],
-  forest_5: ['gully', 'lanes', 'court', 'knoll'], forest_6: ['zig', 'ruin', 'zig'],
-  grave_1: ['lanes', 'mausoleum', 'knoll', 'lanes'], grave_2: ['knoll', 'lanes', 'gully', 'mausoleum', 'lanes'], grave_3: ['mausoleum', 'lanes', 'gully', 'ruin', 'lanes'],
+  wilds_1: ['lanes', 'knoll', 'overpass', 'lanes'], wilds_2: ['knoll', 'lanes', 'overpass', 'lanes', 'knoll'], wilds_3: ['lanes', 'ruin', 'ravine', 'knoll', 'lanes'],
+  wilds_4: ['lanes', 'ravine', 'court', 'overpass'], wilds_5: ['zig', 'knoll', 'zig'],
+  forest_1: ['lanes', 'knoll', 'lanes', 'ravine'], forest_2: ['knoll', 'lanes', 'ruin', 'overpass', 'lanes'], forest_3: ['lanes', 'knoll', 'cliffUp', 'lanes', 'cliffDown'],
+  forest_5: ['ravine', 'lanes', 'court', 'knoll'], forest_6: ['zig', 'ruin', 'zig'],
+  grave_1: ['lanes', 'mausoleum', 'knoll', 'lanes'], grave_2: ['knoll', 'lanes', 'overpass', 'mausoleum', 'lanes'], grave_3: ['mausoleum', 'lanes', 'overpass', 'ruin', 'lanes'],
   grave_5: ['mausoleum', 'court', 'mausoleum', 'lanes'],
-  march_1: ['causeway', 'lanes', 'causeway', 'knoll'], march_2: ['lanes', 'gully', 'knoll', 'causeway', 'lanes'], march_3: ['knoll', 'court', 'causeway', 'ruin', 'lanes'],
+  march_1: ['causeway', 'lanes', 'causeway', 'knoll'], march_2: ['lanes', 'overpass', 'knoll', 'causeway', 'lanes'], march_3: ['knoll', 'court', 'causeway', 'ruin', 'lanes'],
   march_5: ['lanes', 'causeway', 'ruin', 'lanes', 'cliffUp'],
-  castle_1: ['lanes', 'knoll', 'ruin', 'lanes', 'battlement'], castle_2: ['battlement', 'lanes', 'gully', 'battlement', 'ruin'],
+  castle_1: ['lanes', 'knoll', 'ruin', 'lanes', 'battlement'], castle_2: ['battlement', 'lanes', 'overpass', 'battlement', 'ruin'],
   castle_4: ['gallery', 'dais', 'colonnade', 'gallery'], castle_5: ['hallStack', 'court', 'hallStack'], castle_6: ['gallery', 'dais', 'stairUp', 'gallery'],
   sewers_1: ['gallery', 'channel', 'colonnade', 'channel'], sewers_2: ['channel', 'gallery', 'channel', 'shaft', 'channel'], sewers_h: ['hallStack', 'shaft'],
   sewers_3: ['hallStack', 'channel', 'hallStack'], sewers_4: ['channel', 'court', 'channel', 'gallery'],
@@ -279,8 +346,9 @@ function defaultPlan(shape, th, r, boss) {
   const mid = boss ? 'court' : null;
   if (shape === 'tiers') return th.inside || !th.earthy ? ['hallStack', mid || 'dais', 'hallStack'] : ['zig', mid || 'knoll', 'zig'];
   if (th.inside) return th.earthy ? ['shelf', mid || 'chasm', 'shelf', 'cliffUp'] : r.chance(0.5) ? ['gallery', mid || 'dais', 'colonnade', 'shaft', 'gallery'] : ['colonnade', 'gallery', mid || 'dais', 'shaft', 'colonnade'];
-  if (th.earthy) return r.chance(0.5) ? ['lanes', 'knoll', mid || 'gully', 'lanes', 'ruin'] : ['knoll', 'lanes', mid || 'ruin', 'gully', 'lanes'];
-  return r.chance(0.5) ? ['battlement', 'lanes', mid || 'gully', 'ruin', 'lanes'] : ['lanes', 'ruin', mid || 'battlement', 'lanes', 'gully'];
+  const dip = r.chance(0.5) ? 'overpass' : 'ravine';          // (each falls back to a plain gully or chasm where the map's kits have no such art)
+  if (th.earthy) return r.chance(0.5) ? ['lanes', 'knoll', mid || dip, 'lanes', 'ruin'] : ['knoll', 'lanes', mid || 'ruin', dip, 'lanes'];
+  return r.chance(0.5) ? ['battlement', 'lanes', mid || dip, 'ruin', 'lanes'] : ['lanes', 'ruin', mid || 'battlement', 'lanes', dip];
 }
 
 function sideways(b, desc, plan) {
@@ -328,8 +396,9 @@ function tower(b, desc, style) {
       top = p; }
   } else if (style === 'well') {
     // balconies ring the walls, a platform hangs in the middle at every half level: a spiral of hops, ladders at the walls
-    for (let k = 1; k <= T; k++) { const left = k % 2 === 1, p = b.ledge(left ? M : c + 230, left ? c - 230 : w - M, k * TIER, k, 'balcony', { attach: left ? 'left' : 'right' });
-      if (k === 1) b.block(c - 200, c + 200, HOP); else b.ledge(c - 200, c + 200, (k - 1) * TIER + HOP, k - 0.6, 'landing', { support: 'chains' });
+    const lf = b.inside ? b.pickArt('lift', q => q.deck[1] >= 110) : null, lf2 = lf && (b.pickArt('lift', q => q.deck[1] >= 110) || lf), hw = lf ? Math.round(Math.min(lf.deck[1], lf2.deck[1]) / 2) + 62 : 230;
+    for (let k = 1; k <= T; k++) { const left = k % 2 === 1, p = b.ledge(left ? M : c + hw, left ? c - hw : w - M, k * TIER, k, 'balcony', { attach: left ? 'left' : 'right' });
+      if (k === 1) b.block(c - 200, c + 200, HOP); else if (lf) b.lift(k % 2 ? lf : lf2, c, (k - 1) * TIER + HOP, k - 0.6); else b.ledge(c - 200, c + 200, (k - 1) * TIER + HOP, k - 0.6, 'landing', { support: 'chains' });
       b.rope(left ? M + 120 : w - M - 120, p, { ladder: true }); top = p; }
   } else if (style === 'wall') {
     // a tower at each end (stacked floors, ladders inside), wall walks between them, scaffold lanes in the bailey
@@ -393,7 +462,7 @@ function town(b, desc) {
  */
 export function build(desc) {
   const r = rng(desc.seed || hashStr(desc.id || 'map')), shape = desc.shape || 'field', theme = desc.theme || 'wilds';
-  const th = { inside: INSIDE.has(theme), earthy: EARTHY.has(theme), ladders: false };
+  const th = { inside: INSIDE.has(theme) || !!(THEMES[theme] || {}).backwall, earthy: EARTHY.has(theme) || !!(THEMES[theme] || {}).earthy, ladders: false, kits: desc.kits || (THEMES[theme] || {}).kits || [] };
   const tiers = desc.tiers ?? ({ town: 1, field: 2, tiers: 3, tower: 6, cavern: 2, arena: 1, hall: 1 }[shape] ?? 2);
   const w = desc.w || ({ town: 4600, field: 5200, tiers: 4400, tower: 2000, cavern: 4800, arena: 2600, hall: 3000 }[shape] || 4800);
   const b = new Builder(r, w, th), d = { ...desc, tiers, flip: r.int(0, 1) };
@@ -407,7 +476,7 @@ export function build(desc) {
   return finish(b, tiers, shape, th);
 }
 /** The layout of a map from world.js (its area gives the theme). */
-export function buildFor(def) { return build({ id: def.id, w: def.w, shape: def.shape, tiers: def.tiers, seed: def.seed, plan: def.plan, open: def.open, portals: def.portals, npcs: def.npcs, boss: def.boss, theme: def.theme || (AREAS[def.area] || {}).theme }); }
+export function buildFor(def) { return build({ id: def.id, w: def.w, shape: def.shape, tiers: def.tiers, seed: def.seed, plan: def.plan, open: def.open, portals: def.portals, npcs: def.npcs, boss: def.boss, theme: def.theme || (AREAS[def.area] || {}).theme, kits: kitsFor(def) }); }
 
 function finish(b, tiers, shape, th) {
   const w = b.w; let P = b.P.filter(p => p && p.x2 - p.x1 >= 2);
@@ -436,7 +505,7 @@ function finish(b, tiers, shape, th) {
   // walk neighbours: what you step onto walking off an end (same level, or one stair step up or down)
   for (const p of P) for (const [k, x] of [['nl', p.x1 - 1], ['nr', p.x2 + 1]]) { let best = null; for (const q of P) { if (q === p || x < q.x1 || x > q.x2) continue; const dy = Math.abs(q.y - p.y), bd = best ? Math.abs(best.y - p.y) : 1e9; if (dy <= STAIR && (dy < bd - 0.5 || (dy < bd + 0.5 && q.y < best.y))) best = q; } p[k] = best; }
   const stairs = b.S.map(s => { const t = s.treads; return { treads: t, dir: t[0].x1 < t[t.length - 1].x1 ? 1 : -1, x1: Math.min(...t.map(p => p.x1)), x2: Math.max(...t.map(p => p.x2)), yTop: y0 - s.eT, yBot: y0 - s.eF }; });
-  const geo = { w, h, groundY, lowY, plats: P, ropes, stairs, tiers, shape, inside: th.inside, earthy: th.earthy };
+  const geo = { w, h, groundY, lowY, plats: P, ropes, stairs, tiers, shape, inside: th.inside, earthy: th.earthy, arts: b.A.map(a => ({ ...a, y: y0 - a.eTop, cut: a.cut == null ? null : y0 - a.cut })) };
   // the top of the climb: where a 'top' exit stands
   const ledges = P.filter(p => !p.ground && !p.small && p.x2 - p.x1 >= 200);
   let top = b.top && P.includes(b.top) ? b.top : null; if (!top) top = ledges.sort((a, c) => a.y - c.y || Math.abs((a.x1 + a.x2) / 2 - w / 2) - Math.abs((c.x1 + c.x2) / 2 - w / 2))[0] || null;
