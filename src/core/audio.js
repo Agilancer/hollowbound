@@ -5,7 +5,9 @@
 // routed into the Web Audio graph (so songs are never fully decoded).
 //   audio.init()            build the graph (idempotent); the context resumes on the first pointerdown/keydown
 //   audio.setVolume(k, v)   'master' | 'music' | 'sfx' | 'amb', 0..1
-//   audio.music(id)         crossfade to a looping track (an id from audio.json, or a MUSIC_FOR key); null stops
+//   audio.music(id)         crossfade to a set of tracks (a MUSIC_FOR kind, a SETS key, or one track id, looped); null stops
+//   audio.combat(o)         each frame: { threat, hp, paused } of the hero (null off the field): brings fight music in and out
+//   audio.sting(kind)       'found' | 'fell' | 'triumph' | 'bells' over the music, which ducks under it
 //   audio.ambience(id)      crossfade to a looping bed (an id from audio.json, or an AMB_FOR key); null stops
 //   audio.sfx(name, opts)   one-shot, opts { vol = 1, rate = 1, pan = 0, touch }; unknown names are silent
 //   audio.scene(kind)       the place (an area kind): its room, and what the hero's boots land on
@@ -22,22 +24,42 @@ const MIN_GAP = 0.04;           // seconds between two plays of the same name
 const NAME_VOICES = 4;          // default cap of one name's overlapping voices
 
 // what assets/audio/audio.json lists (replaced by the real manifest once it loads; ids it lacks are skipped)
-const KNOWN_MUSIC = ['empty_school', 'hymn_of_the_abyss', 'stone_room_reverberation', 'stone_room_reverberation_2'];
+const KNOWN_MUSIC = ['action_1', 'action_2', 'action_3', 'action_4', 'action_5', 'ambient_1', 'ambient_10', 'ambient_2', 'ambient_3',
+  'ambient_4', 'ambient_5', 'ambient_6', 'ambient_7', 'ambient_8', 'ambient_9', 'dark_1', 'dark_2', 'dark_3', 'dark_4', 'dark_5',
+  'empty_school', 'fx_1', 'fx_2', 'fx_3', 'hymn_of_the_abyss', 'intro_cursed_citadel', 'light_1', 'light_2', 'light_3', 'light_4',
+  'light_5', 'stone_room_reverberation', 'stone_room_reverberation_2', 'title_bells', 'title_frozen_hearts'];
 const KNOWN_AMB = ['beach', 'beach_rain', 'beach_storm', 'cave', 'cave_rain', 'cave_storm', 'forest_day', 'forest_day_rain',
   'forest_day_storm', 'forest_night', 'forest_night_rain', 'forest_night_storm', 'inside_day', 'inside_day_rain',
   'inside_day_storm', 'inside_night', 'inside_night_rain', 'inside_night_storm', 'river_loop', 'river_stream_loop', 'sea',
   'sea_rain', 'sea_storm', 'torch_loop', 'waterfall_loop'];
 
-/** Area kind -> music id. Velscour has four songs: the title hymn, the town theme and two "wilds" pieces. */
+// The music is bm's (Bellmourn's pack: assets/audio/music, after bm's src/music.js) with Velscour's four songs among it.
+// A place plays a SET: its tracks one at a time in a shuffled order, a quiet between them, crossfading when the set changes.
+// A fight brings in the action tracks over it (the place's track waits, parked, and picks up where it left off), and
+// stingers mark somewhere new found, the hero's fall and a triumph. The title has its own song, looped.
+const T = (k, n) => Array.from({ length: n }, (_, i) => `${k}_${i + 1}`);
+export const SETS = {
+  title: ['title_frozen_hearts'],                                                   // looped (one track)
+  town: [...T('light', 5), 'empty_school'],                                         // towns, the Charterhouse, halls
+  open: ['ambient_1', 'ambient_2', 'ambient_3', 'ambient_4', 'ambient_8', 'ambient_9', 'stone_room_reverberation'],   // fields and roads, the shore
+  wood: ['ambient_6', 'ambient_7', 'ambient_10'],                                   // the woods
+  fells: ['ambient_5', 'ambient_8', 'ambient_9'],                                   // the march and the high passes
+  grim: ['dark_2', 'dark_3', 'ambient_7', 'stone_room_reverberation_2'],             // graveyards
+  castle: ['intro_cursed_citadel', 'dark_1', 'ambient_5', 'stone_room_reverberation'],   // Velscour's walls and halls
+  under: [...T('dark', 5), 'stone_room_reverberation_2'],                           // crypts, sewers, caves, forges, dungeons
+  abyss: ['hymn_of_the_abyss', 'intro_cursed_citadel', 'dark_4'],                   // raids, boss arenas, the Eternal Breach
+};
+export const COMBAT = T('action', 5);
+export const STINGERS = { found: 'fx_1', fell: 'fx_2', triumph: 'fx_3', bells: 'title_bells' };
+const STINGER_S = { found: 11, fell: 3.5, triumph: 7, bells: 12 };
+/** Area kind -> music set (a key of SETS). */
 export const MUSIC_FOR = {
-  title: 'hymn_of_the_abyss',
-  town: 'empty_school', hall: 'empty_school',
-  wilds: 'stone_room_reverberation', forest: 'stone_room_reverberation', march: 'stone_room_reverberation',
-  castle: 'stone_room_reverberation',
-  graveyard: 'stone_room_reverberation_2', catacombs: 'stone_room_reverberation_2', sewers: 'stone_room_reverberation_2',
-  coast: 'stone_room_reverberation', heights: 'stone_room_reverberation', works: 'stone_room_reverberation_2',
-  caves: 'stone_room_reverberation_2', dungeon: 'stone_room_reverberation_2',
-  breach: 'hymn_of_the_abyss', raid: 'hymn_of_the_abyss', boss: 'hymn_of_the_abyss', arena: 'hymn_of_the_abyss',
+  title: 'title',
+  town: 'town', hall: 'town',
+  wilds: 'open', coast: 'open', forest: 'wood', march: 'fells', heights: 'fells',
+  castle: 'castle', graveyard: 'grim',
+  catacombs: 'under', sewers: 'under', works: 'under', caves: 'under', dungeon: 'under',
+  breach: 'abyss', raid: 'abyss', boss: 'abyss', arena: 'abyss',
 };
 /** Area kind -> ambience bed id (after Velscour's biome table). The title has none, as in Velscour. */
 export const AMB_FOR = {
@@ -59,7 +81,9 @@ export const AMB_FOR = {
   hall: 'inside_day',              // gilded / keep hall
   arena: 'torch_loop',             // forge: fires around the pit
 };
-const TRACK_VOL = { hymn_of_the_abyss: 0.9, empty_school: 0.75, stone_room_reverberation: 0.6, stone_room_reverberation_2: 0.6 };
+const TRACK_VOL = { hymn_of_the_abyss: 0.9, empty_school: 0.75, stone_room_reverberation: 0.6, stone_room_reverberation_2: 0.6, title_frozen_hearts: 0.75 };
+const LEVEL = { track: 0.8, combat: 0.75, stinger: 0.8 };
+const GAP = [7, 20];                 // the quiet between one track of a set and the next (s)
 const AMB_LEVEL = 0.7, AMB_DUCK = 0.6;   // beds sit lower while a song plays
 
 let ac = null, master, comp, sfxBus, musicBus, ambBus, rev = null, revOut;
@@ -125,7 +149,10 @@ function build() {
   } catch (e) { rev = null; }
   ac = c;
   applyVolumes();
-  decks.music = [new Deck(musicBus), new Deck(musicBus)];
+  musicBus.song = c.createGain(); musicBus.song.connect(musicBus);   // the place's and the fight's tracks (ducked by stingers, dropped while paused)
+  decks.music = [0, 1, 2, 3].map(() => new Deck(musicBus.song));
+  decks.sting = [new Deck(musicBus)];
+  setInterval(tick, 250);
   decks.amb = [new Deck(ambBus), new Deck(ambBus)];
   loadManifest();
   sampler.init(c); wantSeqs(); warm(); scene(pendingScene);
@@ -412,27 +439,29 @@ function silence() {   // a 0.05 s silent WAV, used to unlock the media elements
   return (silentUrl = URL.createObjectURL(new Blob([b], { type: 'audio/wav' })));
 }
 
-/** One <audio> element -> gain -> bus. fade() ramps the gain; the element itself always plays at full volume. */
+/** One <audio> element -> gain -> bus. fade() ramps the gain; the element itself always plays at full volume.
+ *  A music deck plays a track once (`ended` when it is done or could not load) or loops; park() pauses it where it is. */
 class Deck {
   constructor(bus) {
-    this.el = new Audio(); this.el.preload = 'auto';
+    this.el = new Audio(); this.el.preload = 'auto'; this.el.setAttribute('playsinline', '');
     this.g = ac.createGain(); this.g.gain.value = 0; this.g.connect(bus);
     try { ac.createMediaElementSource(this.el).connect(this.g); } catch (e) { this.direct = true; }
-    this.name = null; this.gen = 0; this.url = null;
-    this.el.addEventListener('error', () => { /* a missing file: this deck stays silent */ });
+    this.name = null; this.gen = 0; this.url = null; this.ended = false; this.parked = false; this.vol = 0; this.stopAt = 0;
+    this.el.addEventListener('ended', () => { if (this.name) this.ended = true; });
+    this.el.addEventListener('error', () => { if (this.name && this.url) this.ended = true; });   // a missing file: done at once
   }
   unlock() {
     if (this.name) return;
     try { this.el.src = silence(); this.url = null; const p = this.el.play(); if (p) p.then(() => { if (!this.name) this.el.pause(); }).catch(() => {}); } catch (e) { /* ignore */ }
   }
   retry() {
-    if (!this.name || !this.el.paused) return;
+    if (!this.name || this.parked || this.ended || !this.el.paused) return;
     try { const p = this.el.play(); if (p) p.catch(() => {}); } catch (e) { /* ignore */ }
   }
-  load(name, url, at = 0) {
-    this.gen++; this.name = name;
+  load(name, url, at = 0, loop = true) {
+    this.gen++; this.name = name; this.ended = false; this.parked = false;
     try {
-      this.el.loop = true;
+      this.el.loop = loop;
       if (this.url !== url) { this.el.src = url; this.url = url; }
       try { this.el.currentTime = at; } catch (e) { /* not seekable yet */ }
       const p = this.el.play(); if (p) p.catch(() => {});
@@ -446,8 +475,18 @@ class Deck {
     if (this.direct) this.el.volume = Math.min(1, v);
   }
   stop(sec) {
-    const gen = ++this.gen; this.fade(0, sec);
-    setTimeout(() => { if (this.gen === gen) { try { this.el.pause(); } catch (e) { /* ignore */ } this.name = null; } }, sec * 1000 + 60);
+    const gen = ++this.gen; this.fade(0, sec); this.parked = false; this.stopAt = ac.currentTime;
+    setTimeout(() => { if (this.gen === gen) { try { this.el.pause(); } catch (e) { /* ignore */ } this.name = null; this.ended = false; } }, sec * 1000 + 60);
+  }
+  /** Fade out and pause, keeping the place in the track (under a fight). */
+  park(sec) {
+    const gen = ++this.gen; this.fade(0, sec); this.parked = true;
+    setTimeout(() => { if (this.gen === gen) try { this.el.pause(); } catch (e) { /* ignore */ } }, sec * 1000 + 60);
+  }
+  resume(sec) {
+    this.gen++; this.parked = false;
+    try { const p = this.el.play(); if (p) p.catch(() => {}); } catch (e) { /* ignore */ }
+    this.fade(this.vol, sec);
   }
 }
 
@@ -462,17 +501,120 @@ function crossfade(kind, id, url, vol, sec, at) {
   deck.fade(vol, sec);
   cur[kind] = { id, deck };
 }
-const ambLevel = () => AMB_LEVEL * (cur.music ? AMB_DUCK : 1);
+
+// ------------------------------------------------------------------ music: sets, fights, stingers (after bm's src/music.js)
+const ms = {
+  set: null,              // the SETS key playing (or a single track id, looped)
+  area: null,             // the deck with the place's track
+  fight: null,            // the deck with a fight's
+  inFight: false, hotT: 0, coolT: 0, gapUntil: 0, lastT: 0,
+  queue: {}, last: {},    // each set's tracks still to come (shuffled), and its last one
+  duckK: 1, pausedK: 1, duckT: 0, stingAt: -99,
+  threat: 0, hp: null, hurtAt: -99, paused: false,
+};
+const ambLevel = () => AMB_LEVEL * (ms.set ? AMB_DUCK : 1);
+const has = (id) => (manifest ? id in manifest.music : KNOWN_MUSIC.includes(id));
+const listOf = (set) => (SETS[set] || COMBAT_SETS[set] || [set]).filter(has);
+const COMBAT_SETS = { combat: COMBAT };
+const loud = () => vols.music * vols.master > 0.01;
+const shuffle = (a) => { for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; };
+
+/** The next of a set's tracks: all of them in turn, shuffled, never the same twice running. */
+function pick(set) {
+  const list = listOf(set); if (!list.length) return null;
+  let q = ms.queue[set] = (ms.queue[set] || []).filter((t) => list.includes(t));
+  if (!q.length) { q = ms.queue[set] = shuffle([...list]); if (q.length > 1 && q[0] === ms.last[set]) q.push(q.shift()); }
+  return (ms.last[set] = q.shift());
+}
+/** A deck that is free (the one stopped longest ago if all are fading). */
+function freeDeck() {
+  const ds = decks.music;
+  return ds.find((d) => !d.name) || ds.filter((d) => d !== ms.area && d !== ms.fight).sort((a, b) => a.stopAt - b.stopAt)[0] || ds[0];
+}
+function begin(name, vol, sec, loop) {
+  if (!name) return null;
+  const d = freeDeck(); d.load(name, asset(`${AUDIO}music/${name}.mp3`), 0, loop); d.vol = vol; d.fade(vol, sec);
+  return d;
+}
+function songGain(sec) {
+  try { const g = musicBus.song.gain, t = ac.currentTime; g.cancelScheduledValues(t); g.setTargetAtTime(ms.duckK * ms.pausedK, t, sec / 3); } catch (e) { /* ignore */ }
+}
 
 function music(id) {
   try {
     if (id != null && Object.prototype.hasOwnProperty.call(MUSIC_FOR, id)) id = MUSIC_FOR[id];
     if (id === undefined) id = null;
     if (!ac) { pending.music = id; return; }
-    if (id != null && !(manifest ? id in manifest.music : KNOWN_MUSIC.includes(id))) return;   // unknown: keep what plays
-    const had = !!cur.music;
-    crossfade('music', id, id == null ? null : asset(`${AUDIO}music/${id}.mp3`), TRACK_VOL[id] ?? 0.7, 1.5, 0);
-    if (cur.amb && had !== !!cur.music) cur.amb.deck.fade(ambLevel(), 3);   // duck under songs, swell without
+    if (id != null && !listOf(id).length) return;   // unknown: keep what plays
+    if (id === ms.set) return;                       // the same set goes on across maps
+    const had = !!ms.set;
+    ms.set = id;
+    if (ms.area) { ms.area.stop(ms.inFight ? 0.5 : 2.5); ms.area = null; }
+    if (ms.inFight && (id == null || id === 'title' || id === 'town')) endFight();
+    ms.gapUntil = ac.currentTime + (had ? 2 : 0);
+    if (cur.amb && had !== !!ms.set) cur.amb.deck.fade(ambLevel(), 3);   // duck under songs, swell without
+    tick();
+  } catch (e) { /* never fatal */ }
+}
+
+/** Each frame from the game: { threat: foes at the hero, hp: the hero's life, paused }; null off the field (title, loading). */
+function combat(o) {
+  ms.threat = (o && o.threat) || 0; ms.paused = !!(o && o.paused);
+  if (o && o.hp != null) { if (ms.hp != null && o.hp < ms.hp - 0.01) ms.hurtAt = ac ? ac.currentTime : 0; ms.hp = o.hp; } else ms.hp = null;
+}
+
+function startFight() {
+  ms.inFight = true; ms.coolT = 0;
+  if (ms.area) ms.area.park(1.2);   // it picks up where it was
+  ms.fight = begin(pick('combat'), LEVEL.combat, 0.7, false);
+}
+function endFight() {
+  ms.inFight = false; ms.hotT = 0;
+  if (ms.fight) ms.fight.stop(3.5);
+  ms.fight = null;
+  const a = ms.area;
+  if (a && a.parked && !a.ended) setTimeout(() => { if (ms.area === a && !ms.inFight && a.parked) a.resume(3.5); }, 1800);
+  else { if (a) a.stop(0.2); ms.area = null; ms.gapUntil = (ac ? ac.currentTime : 0) + 4; }
+}
+
+/** Four times a second: the fight comes and goes, a finished track is followed (after a quiet) by the next. */
+function tick() {
+  if (!ac) return;
+  try {
+    const n = ac.currentTime, dt = Math.min(1, Math.max(0, n - ms.lastT)); ms.lastT = n;
+    const pk = ms.paused ? 0.45 : 1;
+    if (pk !== ms.pausedK) { ms.pausedK = pk; songGain(0.75); }
+    const fightable = ms.set && ms.set !== 'title' && ms.set !== 'town';
+    // a fight: two or more at the hero, near, for a moment (or one, and the hero was struck); over once none has been for a while
+    const hot = ms.threat >= 2 || (ms.threat >= 1 && n - ms.hurtAt < 4);
+    ms.hotT = hot ? ms.hotT + dt : 0;
+    ms.coolT = ms.threat > 0 ? 0 : ms.coolT + dt;
+    if (!ms.inFight && fightable && ms.hotT > 0.8 && !ms.paused && loud()) startFight();
+    else if (ms.inFight && (ms.coolT > 7 || !fightable)) endFight();
+    if (ms.inFight) {
+      if (!ms.fight || ms.fight.ended) { if (ms.fight) ms.fight.stop(0.1); ms.fight = begin(pick('combat'), LEVEL.combat, 0.3, false); }
+      return;
+    }
+    if (ms.area && ms.area.ended) { ms.area.stop(0.1); ms.area = null; ms.gapUntil = n + R(GAP[0], GAP[1]); }
+    if (!ms.area && ms.set && n >= ms.gapUntil && loud()) {
+      const one = listOf(ms.set).length === 1, name = pick(ms.set);
+      ms.area = begin(name, (TRACK_VOL[name] ?? 1) * LEVEL.track, one ? 2 : 3, one);
+    }
+  } catch (e) { /* never fatal */ }
+}
+
+/** A stinger over the music, which drops under it: found, fell, triumph or bells. */
+function sting(kind) {
+  try {
+    const f = STINGERS[kind];
+    if (!f || !ac || !loud() || !has(f) || hushed) return;
+    const n = ac.currentTime;
+    if (n - ms.stingAt < 8 && kind !== 'fell') return;
+    ms.stingAt = n;
+    const d = decks.sting[0]; d.load(f, asset(`${AUDIO}music/${f}.mp3`), 0, false); d.fade(LEVEL.stinger, 0.05);
+    ms.duckK = 0.35; songGain(0.6);
+    clearTimeout(ms.duckT);
+    ms.duckT = setTimeout(() => { ms.duckK = 1; songGain(3.6); d.stop(0.5); }, (STINGER_S[kind] || 8) * 1000);
   } catch (e) { /* never fatal */ }
 }
 
@@ -499,7 +641,7 @@ function list() {
 let hushed = false;
 function hush(on) { hushed = !!on; }
 
-export const audio = { init, setVolume, music, ambience, sfx, scene, list, hush };
+export const audio = { init, setVolume, music, combat, sting, ambience, sfx, scene, list, hush };
 
 /** For tests and tooling: what is loaded and playing, and which files the tables above reference. */
 export function audioDebug() {
@@ -510,13 +652,15 @@ export function audioDebug() {
     failed: Object.keys(buffers).filter((k) => buffers[k] === null),
     loading: Object.keys(loading).length,
     voices: live.length, room, ground, made: Object.keys(made).length,
-    music: cur.music && { id: cur.music.id, paused: cur.music.deck.el.paused, t: cur.music.deck.el.currentTime, gain: cur.music.deck.g.gain.value },
+    music: { set: ms.set, fight: ms.inFight, threat: ms.threat,
+      track: ms.area && { id: ms.area.name, paused: ms.area.el.paused, parked: ms.area.parked, t: ms.area.el.currentTime, gain: ms.area.g.gain.value },
+      combat: ms.fight && { id: ms.fight.name, paused: ms.fight.el.paused, t: ms.fight.el.currentTime, gain: ms.fight.g.gain.value } },
     amb: cur.amb && { id: cur.amb.id, paused: cur.amb.deck.el.paused, t: cur.amb.deck.el.currentTime, gain: cur.amb.deck.g.gain.value },
     manifest: !!manifest,
     defs: Object.fromEntries(Object.entries(DEFS).map(([k, d]) => [k, { samples: d.s || [], layer: d.s ? d.layer || null : null, synth: d.syn || null, seq: d.seq || null }])),
     files: {
       sfx: sfxFiles.map((k) => `sfx/${k}.mp3`),
-      music: [...new Set(Object.values(MUSIC_FOR).filter(Boolean))].map((k) => `music/${k}.mp3`),
+      music: [...new Set([...Object.values(SETS).flat(), ...COMBAT, ...Object.values(STINGERS)])].sort().map((k) => `music/${k}.mp3`),
       amb: [...new Set(Object.values(AMB_FOR).filter(Boolean))].map((k) => `amb/${k}.mp3`),
     },
   };

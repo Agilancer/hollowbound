@@ -244,7 +244,7 @@ export function die(a, src, opts = {}) {
       const share = 1;      // party kills pay in full: grinding together is the point
       const hand = byHand();
       gainXp(G.player, a.xp * share * lvlPenalty(G.player.lvl, a.lvl) * (hand ? HAND.xp : 1));
-      if (hand) bump('hand'); if (a.boss) bump('boss'); else if (a.elite) bump('elite');
+      if (hand) bump('hand'); if (a.boss) { bump('boss'); audio.sting('triumph'); } else if (a.elite) bump('elite');
       dropLoot(a);
       G.game.onKill(a);
     } else if (root && root.fake) { const f = root.fake; f.kills = (f.kills || 0) + 1; if (f.q && a.def && a.def.id === f.q.mob) f.q.have++; }
@@ -252,7 +252,7 @@ export function die(a, src, opts = {}) {
   } else if (a.kind === 'hero') {
     sfxAt('die', a); G.parts.burst(a.x, a.cy, 16, { shape: 'smoke', speed: 70, life: 1, size: 40, size2: 80, col: [0.2, 0.2, 0.25], add: 0, a: 0.5 });
     for (const s of a.summons) if (!s.dead) die(s, null);
-    if (a.isPlayer) { emit('playerDied', { by: root ? root.name : 'the dark' });
+    if (a.isPlayer) { emit('playerDied', { by: root ? root.name : 'the dark' }); audio.sting('fell');
       // the gravestone that falls out of the sky onto the spot
       const gx = a.x, gy = a.y; let ty = gy - 700, vy = 0, landed = false, t = 0;
       G.effects.push({ upd(dt) { t += dt; if (!landed) { vy += 2600 * dt; ty += vy * dt; if (ty >= gy) { ty = gy; landed = true; G.cam.shake = 9; sfxAt('land', a); G.parts.burst(gx, gy, 12, { shape: 'smoke', speed: 110, life: 0.6, size: 30, size2: 70, col: [0.4, 0.38, 0.36], add: 0, a: 0.6 }); } } return a.dead && G.actors.includes(a); },
