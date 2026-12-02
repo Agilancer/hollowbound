@@ -2,7 +2,7 @@
 // experience. Skills (skillrun.js) and monster attacks (brain.js) all end up in hit().
 import { G, emit, rnd, ri, chance, clamp, pick } from '../state.js';
 import { skillBaseDamage, weaponCoef, armorDiv, xpToNext, mobGold, ELEM, MAX_LEVEL } from '../data/game.js';
-import { makeGear } from './items.js';
+import { makeGear, canEquip, itemScore, rivalOf } from './items.js';
 import { GEMS, GEM_IDS, SCROLLS, SCROLL_IDS, gemName } from '../data/bling.js';
 import { grantSkills, autoSpend } from './actor.js';
 import { hexRgb, rarityRgb } from '../gfx/draw.js';
@@ -11,6 +11,11 @@ import { pillarFx, impactFx, blockFx, loud } from './effects.js';
 import { SHAPES } from '../gfx/fx.js';
 import { flashLight, pulse } from '../gfx/light.js';
 import { sigHit, sigKill, sigHurt, sigDmgMul } from './sigs.js';
+import { bump, top } from './deeds.js';
+import { tip } from './tips.js';
+/** Playing by your own hand (auto-play off) pays: more experience, more gold, a richer streak. */
+export const HAND = { xp: 1.25, gold: 1.25, streak: 2 };
+export const byHand = () => !G.auto;
 const HEAL_COL = [0.35, 1, 0.5];
 
 export const elemRgb = (el) => { const e = ELEM[el] || ELEM.phys; return e._g || (e._g = hexRgb(e.glow)); };
@@ -95,17 +100,17 @@ export function drawFloaters(rd) {
  * triple) and any hit you take breaks it. A streak of 40+ that runs out on its own pays gold (G.combo, hud.js). */
 export function combo(n) {
   const C = G.combo || (G.combo = { n: 0, t: 0, best: 0 });
-  C.n += n; C.t = 2.6; C.best = Math.max(C.best, C.n); C.bump = G.time;
+  C.n += n; C.t = 2.6; C.best = Math.max(C.best, C.n); C.bump = G.time; if (C.n >= 50) top('streak', C.n);
 }
 export function tickCombo(dt) {
   const C = G.combo; if (!C || C.t <= 0) return;
   C.t -= dt; if (C.t > 0) return;
-  if (C.n >= 40 && G.char) { const g = Math.round(C.n * (1 + G.char.lvl * 0.4)); G.char.gold += g; emit('comboEnd', { n: C.n, gold: g }); emit('bag'); }
+  if (C.n >= 40 && G.char) { const hand = byHand(), g = Math.round(C.n * (1 + G.char.lvl * 0.4) * (hand ? HAND.streak : 1)); G.char.gold += g; emit('comboEnd', { n: C.n, gold: g, hand }); emit('bag'); }
   C.n = 0;
 }
 export function hit(src, tgt, amount, opts = {}) {
   if (!tgt || tgt.dead || tgt.kind === 'npc' || !(amount > 0.001)) return 0;      // (a blast of no damage is only a picture)
-  if (tgt.inv > 0 && !opts.dot) return 0;
+  if (tgt.inv > 0 && !opts.dot) { if (tgt.isPlayer && tgt.dodgeT > 0 && !tgt.dodgeHit && src && src !== tgt && tgt.enemyOf(src.owner || src)) perfectDodge(tgt, src); return 0; }
   // a boss behind a warder's ward (game/raid.js) shrugs it off
   if (tgt.immune) { if (!opts.dot && (src === G.player || src?.owner === G.player) && G.time - (tgt._immT || 0) > 1.8 && near(tgt)) { tgt._immT = G.time; G.floaters.push({ x: tgt.x, y: tgt.cy - tgt.h * 0.5, word: 'Immune', color: '#ffd86a', t: 0, scale: 1 }); } return 0; }
   const el = opts.el || 'phys';
@@ -175,6 +180,16 @@ export function hit(src, tgt, amount, opts = {}) {
   if (tgt.hp <= 0) die(tgt, src, opts);
   return amt;
 }
+/** A blow that passed through a dodge (game.js dodge): the roll comes back at once and the answer hits harder. */
+function perfectDodge(P, src) {
+  P.dodgeHit = true; P.dodgeCd = 0; bump('perfect'); combo(5);
+  P.buffs = P.buffs.filter(b => b.id !== '_riposte'); P.buffs.push({ id: '_riposte', name: 'Riposte: +40% damage', stat: { dmg: 40 }, t: 4, dur: 4 }); P.recompute();
+  G.floaters.push({ x: P.x, y: P.cy - P.h * 0.5 - 34, word: 'PERFECT DODGE', color: '#ffe27a', t: 0, scale: 1.15 });
+  G.hitStop = Math.max(G.hitStop || 0, 0.07); sfxAt('block', P, 0.9); audio.sfx('crit', { vol: 0.5, rate: 1.5 });
+  G.parts.add({ shape: 'wave', x: P.x, y: P.cy, life: 0.32, size: 30, size2: 230, asp: 0.8, col: [1, 0.9, 0.5], a: 0.8 });
+  flashLight(P.x, P.cy, 240, [1, 0.9, 0.55], 0.7, 0.35, P);
+  tip('riposte');
+}
 export function heal(a, amount, quiet) {
   if (a.dead || amount <= 0) return;
   const v = Math.min(a.maxHp - a.hp, Math.round(amount)); if (v <= 0) return;
@@ -212,7 +227,9 @@ export function die(a, src, opts = {}) {
     const tagMine = a.tagged === G.player || (a.tagged && a.tagged.inParty) || G.map.instance;
     if (side || tagMine) {
       const share = 1;      // party kills pay in full: grinding together is the point
-      gainXp(G.player, a.xp * share * lvlPenalty(G.player.lvl, a.lvl));
+      const hand = byHand();
+      gainXp(G.player, a.xp * share * lvlPenalty(G.player.lvl, a.lvl) * (hand ? HAND.xp : 1));
+      if (hand) bump('hand'); if (a.boss) bump('boss'); else if (a.elite) bump('elite');
       dropLoot(a);
       G.game.onKill(a);
     } else if (root && root.fake) { const f = root.fake; f.kills = (f.kills || 0) + 1; if (f.q && a.def && a.def.id === f.q.mob) f.q.have++; }
@@ -228,7 +245,8 @@ export function die(a, src, opts = {}) {
     else G.game.onHeroDied(a, root);
   } else if (a.kind === 'summon') { G.parts.burst(a.x, a.cy, 10, { shape: 'smoke', speed: 60, life: 0.7, size: 30, size2: 60, col: [0.3, 0.3, 0.4], add: 0, a: 0.5 }); }
 }
-const lvlPenalty = (pl, ml) => (pl > ml + 5 ? Math.max(0.1, 1 - (pl - ml - 5) * 0.12) : 1);
+// what you have outgrown teaches you little: full experience to two levels under you, then a steep fall (the road onward pays)
+export const lvlPenalty = (pl, ml) => (pl > ml + 2 ? Math.max(0.05, 1 - (pl - ml - 2) * 0.18) : 1);
 
 export function gainXp(p, amount) {
   const d = p.data; if (d.lvl >= MAX_LEVEL) return;
@@ -268,7 +286,7 @@ export function spawnDrop(d, x, y, i = 0) {
 }
 function dropLoot(m) {
   const P = G.player, L = m.lvl; let i = 0;
-  const gf = 1 + (P.stats.gf || 0) / 100;
+  const gf = (1 + (P.stats.gf || 0) / 100) * (byHand() ? HAND.gold : 1);
   if (m.boss || chance(0.62)) spawnDrop({ kind: 'gold', amount: Math.round(mobGold(L) * rnd(0.6, 1.5) * gf * (m.boss ? 25 : m.elite ? 6 : 1)) }, m.x, m.y, i++);
   if (chance(m.boss ? 1 : 0.07)) spawnDrop({ kind: 'potion', pot: chance(0.6) ? 'hp' : 'mp', n: m.boss ? 5 : 1, color: [0.9, 0.2, 0.2], rarity: 0 }, m.x, m.y, i++);
   const n = m.boss ? ri(3, 5) : m.elite ? ri(1, 2) : chance(0.085) ? 1 : 0;
@@ -300,20 +318,36 @@ export function tickDrops(dt) {
       continue;
     }
     if (d.t <= 0) { G.drops.splice(i, 1); continue; }
-    if (d.pick <= 0 && !P.dead && Math.abs(d.x - P.x) < (G.auto ? 170 : P.pet ? 120 : 46) && Math.abs(d.y - P.y) < 70) {
-      if (d.kind === 'item' && G.char.bag.length >= G.char.bagMax) { if (!d.warned) { d.warned = true; emit('toast', { text: 'Your bag is full.' }); } continue; }
+    // what is yours comes to you: quest spoils from anywhere on the map, and on auto-play everything in sight
+    // (a hero who fights from range never walks over what falls on the next ledge)
+    const dx = Math.abs(d.x - P.x), dy = Math.abs(d.y - P.y), reach = d.kind === 'etc' || (G.auto && d.pick <= -0.4 && dx < 1100 && dy < 520);
+    if (d.pick <= 0 && !P.dead && (reach || dx < (G.auto ? 170 : P.pet ? 120 : 46) && dy < 70)) {
+      if (d.kind === 'item' && G.char.bag.length >= G.char.bagMax && !sellsOnSight(d.item)) { if (!d.warned) { d.warned = true; bump('left'); if (G.time - (G._fullT || -99) > 25) { G._fullT = G.time; emit('toast', { text: 'Your bag is full. Sell at any shop, or set what to sell on sight in your bag.', kind: 'warn' }); tip('bagfull'); } } continue; }
       d.fly = 0.001; sfxAt(d.kind === 'gold' ? 'coin' : d.rarity >= 3 ? 'loot_rare' : 'loot', P, 0.8);
     }
   }
+}
+/** Would the hero's loot rule (char.lootRule: sell finds below this rarity) sell this on pick-up? Never an upgrade. */
+export function sellsOnSight(it) {
+  const c = G.char, r = c.lootRule || 0; if (!r || !it || it.type !== 'gear' || it.rarity >= r || it.lock || it.ench) return false;
+  return !canEquip(it, c.cls) || itemScore(it) <= itemScore(rivalOf(c.equip, it)) * 1.02;
 }
 function collect(d) {
   const c = G.char;
   if (d.kind === 'gold') { c.gold += d.amount; gainFloater(G.player, d.amount, 'G', 50); }
   else if (d.kind === 'potion') { c.potions[d.pot] = (c.potions[d.pot] || 0) + d.n; }
   else if (d.kind === 'etc') { c.etc[d.name] = (c.etc[d.name] || 0) + 1; G.game.onCollect(d.name); }
-  else if (d.kind === 'gem') { G.game.addGem(d.gem, d.tier); emit('toast', { text: `Found: ${gemName(d.gem, d.tier)}`, kind: 'item', rarity: d.rarity }); G.game.autoGem(d.gem, d.tier); }
+  else if (d.kind === 'gem') { tip('gem'); G.game.addGem(d.gem, d.tier); emit('toast', { text: `Found: ${gemName(d.gem, d.tier)}`, kind: 'item', rarity: d.rarity }); G.game.autoGem(d.gem, d.tier); }
   else if (d.kind === 'scroll') { G.game.addScroll(d.scroll); emit('toast', { text: 'Found: ' + SCROLLS[d.scroll].name, kind: 'item', rarity: 3 }); }
   else if (d.kind === 'metal') { c.metal = (c.metal || 0) + d.n; emit('toast', { text: `Found: Starmetal ×${d.n}`, kind: 'item', rarity: 4 }); }
-  else if (d.kind === 'item') { c.bag.push(d.item); emit('gotItem', { item: d.item }); G.game.autoEquip(d.item); }
+  else if (d.kind === 'item') {
+    const had = new Set(c.bag); c.bag.push(d.item); G.game.autoEquip(d.item);
+    // the loot rule (bag window): plain finds that are no better than what you wear are sold where they fall,
+    // and so is the piece a find has just replaced
+    let kept = false;
+    for (let i = c.bag.length - 1; i >= 0; i--) { const it = c.bag[i]; if (had.has(it)) continue;
+      if (sellsOnSight(it)) { c.bag.splice(i, 1); G.game.pryAll(it); c.gold += it.value; gainFloater(G.player, it.value, 'G', 50); const S = G._sold || (G._sold = { n: 0, g: 0 }); S.n++; S.g += it.value; } else kept = true; }
+    if (kept || !c.bag.includes(d.item)) { emit('gotItem', { item: d.item }); tip('loot'); }
+  }
   emit('bag');
 }

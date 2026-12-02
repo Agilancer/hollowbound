@@ -12,6 +12,9 @@ import * as S from './social.js';
 import { levelFx } from './combat.js';
 import { Bot } from './brain.js';
 import { questWhere, questGuide } from './director.js';
+import { grantSkills } from './actor.js';
+import { bump, top, wearTitle } from './deeds.js';
+import { tip } from './tips.js';
 
 const stock = new Map();
 const HALL_UP = {
@@ -39,7 +42,7 @@ export const actions = {
     emit('dialog', { npc, id, name: N.name, title: N.title, role: N.role || 'flavor', text, offers: Q.offersOf(id), turnins: Q.turninsOf(id), active: Q.activeList().filter(q => q.giver === id && !Q.complete(q)), advanced });
   },
   acceptQuest(id) { const q = Q.QUEST_BY_ID.get(id); if (q && Q.canOffer(q)) Q.accept(q); },
-  turnInQuest(id) { const q = Q.QUEST_BY_ID.get(id); if (q && Q.complete(q)) Q.turnIn(q); },
+  turnInQuest(id) { const q = Q.QUEST_BY_ID.get(id); if (q && Q.complete(q)) { Q.turnIn(q); if (Object.keys(G.char.quests.done).length === 1) this.later(5, () => tip('auto')); } },
   quests() { return Q.activeList().map(q => ({ q, text: Q.stepText(q), done: Q.complete(q), where: questWhere(q) })); },
   questGuide() { const act = Q.activeList().sort((a, b) => (Q.complete(b) ? 1 : 0) - (Q.complete(a) ? 1 : 0) || (b.main ? 1 : 0) - (a.main ? 1 : 0)); for (const q of act) { const g = questGuide(q); if (g) return g; } return null; },
   questsDone() { return Object.keys(G.char.quests.done).map(id => Q.QUEST_BY_ID.get(id)).filter(Boolean); },
@@ -94,7 +97,7 @@ export const actions = {
   upgrade(id) {
     const c = G.char, it = [...c.bag, ...Object.values(c.equip)].find(x => x && x.id === id); if (!it || (it.plus || 0) >= PLUS_TOP) return false; const cost = this.upgradeCost(it), metal = this.upgradeMetal(it); if (c.gold < cost) { emit('toast', { text: 'Not enough gold.' }); return false; } if (metal > (c.metal || 0)) { emit('toast', { text: `That takes ${metal} starmetal.` }); return false; }
     c.metal = (c.metal || 0) - metal; const was = plusLook(it.plus || 0);
-    c.gold -= cost; it.plus = (it.plus || 0) + 1; for (const k of ['dmg', 'armor']) if (it.stats[k]) it.stats[k] = Math.round(it.stats[k] * 1.09 + 1); it.value = Math.round(it.value * 1.2);
+    c.gold -= cost; it.plus = (it.plus || 0) + 1; top('plus', it.plus); for (const k of ['dmg', 'armor']) if (it.stats[k]) it.stats[k] = Math.round(it.stats[k] * 1.09 + 1); it.value = Math.round(it.value * 1.2);
     audio.sfx('equip'); G.player.recompute(); emit('bag'); const now = plusLook(it.plus); emit('toast', { text: `${it.name} +${it.plus}` + (now !== was ? ': ' + now : ''), kind: now !== was ? 'quest' : undefined }); if (now !== was && wornIn(c.equip, it)) levelFx(G.player); this.reglow(); return true;
   },
   enchantCost(it) { return Math.round((90 + it.ilvl * 30) * (1 + it.rarity)); },
@@ -128,7 +131,7 @@ export const actions = {
   socket(id, g, t, at) {
     const it = this.findItem(id); if (!it || !it.sock || !it.sock.length) return false; let i = at ?? it.sock.indexOf(null); if (i < 0) { emit('toast', { text: 'Every socket is filled. Take a gem out first.' }); return false; }
     if (!this.takeGem(g, t)) return false; const old = it.sock[i]; if (old) this.addGem(old.g, old.t); it.sock[i] = { g, t };
-    audio.sfx('equip'); this.reglow(); G.player.recompute(); emit('bag'); emit('toast', { text: `${gemName(g, t)} set: ${GEMS[g].says}.` }); return true;
+    bump('sock'); audio.sfx('equip'); this.reglow(); G.player.recompute(); emit('bag'); emit('toast', { text: `${gemName(g, t)} set: ${GEMS[g].says}.` }); return true;
   },
   unsocket(id, i) { const it = this.findItem(id), s = it && it.sock && it.sock[i]; if (!s) return false; it.sock[i] = null; this.addGem(s.g, s.t); audio.sfx('ui_click'); this.reglow(); G.player.recompute(); emit('bag'); return true; },
   pryAll(it) { if (it && it.sock) for (let i = 0; i < it.sock.length; i++) if (it.sock[i]) { this.addGem(it.sock[i].g, it.sock[i].t); it.sock[i] = null; } },
@@ -136,12 +139,12 @@ export const actions = {
   moveGems(from, to) { const all = [...(from.sock || []).filter(Boolean)].sort((a, b) => b.t - a.t); if (!all.length) return; from.sock = from.sock.map(() => null); for (const s of all) { const i = to.sock ? to.sock.indexOf(null) : -1; if (i >= 0) to.sock[i] = s; else this.addGem(s.g, s.t); } this.reglow(); G.player.recompute(); },
   /** Auto-equip on: a found gem goes straight into an empty socket of what is worn. */
   autoGem(g, t) { const c = G.char; if (!c.autoGear) return; for (const s of SLOTS) { const it = c.equip[s]; if (it && it.sock && it.sock.includes(null)) { this.socket(it.id, g, t); return; } } },
-  combineGems(g, t) { if (t >= GEM_TOP || !this.takeGem(g, t, 3)) return false; this.addGem(g, t + 1); audio.sfx('cast_arcane'); emit('bag'); emit('toast', { text: `Three into one: ${gemName(g, t + 1)}.` }); return true; },
+  combineGems(g, t) { if (t >= GEM_TOP || !this.takeGem(g, t, 3)) return false; this.addGem(g, t + 1); bump('comb'); audio.sfx('cast_arcane'); emit('bag'); emit('toast', { text: `Three into one: ${gemName(g, t + 1)}.` }); return true; },
   sellGem(g, t) { if (!this.takeGem(g, t)) return; G.char.gold += gemValue(t); audio.sfx('coin'); emit('bag'); },
   readScroll(id, sc) {
     const c = G.char, it = this.findItem(id); if (!it || it.type !== 'gear' || !SCROLLS[sc] || !(c.scrolls && c.scrolls[sc] > 0)) return false;
     if (it.ench && it.ench.id === sc && it.ench.lv >= SCROLL_TOP) { emit('toast', { text: 'That enchantment is already at its deepest.' }); return false; }
-    c.scrolls[sc]--; if (!c.scrolls[sc]) delete c.scrolls[sc]; it.ench = it.ench && it.ench.id === sc ? { id: sc, lv: it.ench.lv + 1 } : { id: sc, lv: 1 };
+    c.scrolls[sc]--; bump('ench'); if (!c.scrolls[sc]) delete c.scrolls[sc]; it.ench = it.ench && it.ench.id === sc ? { id: sc, lv: it.ench.lv + 1 } : { id: sc, lv: 1 };
     audio.sfx('cast_arcane'); if (wornIn(c.equip, it)) levelFx(G.player); this.reglow(); G.player.recompute(); emit('bag'); emit('toast', { text: `${it.name}: ${SCROLLS[sc].name.replace('Scroll of ', '')} ${ROMAN[it.ench.lv]}. ${SCROLLS[sc].says}`, kind: 'quest' }); return true;
   },
   /** Lock what a slot shows. it: the piece whose look to keep (worn or in the bag); null unlocks; 'hide' shows nothing there. */
@@ -159,6 +162,21 @@ export const actions = {
   setBar(i, id) { const c = G.char; if (id && !(c.ranks[id] > 0)) return; const j = c.bar.indexOf(id); if (j >= 0) c.bar[j] = c.bar[i]; c.bar[i] = id; for (let k = 0; k < 8; k++) if (c.bar[k] === undefined) c.bar[k] = null; emit('skills'); },
   setBasic(id) { const c = G.char; if (c.ranks[id] > 0) { c.basic = id; emit('skills'); } },
   skillTree() { return CLASS_SKILLS[G.char.cls]; },
+  /** Unlearn everything: every point spent comes back (the skills each calling is simply given stay at rank 1). The first time is free. */
+  respecCost() { const c = G.char; return c.respecs ? Math.round(40 * c.lvl * (1 + c.lvl / 25)) : 0; },
+  respecPoints() { const c = G.char, free = { cls: c.cls, lvl: c.lvl, ranks: {}, bar: [] }; grantSkills(free); let n = 0; for (const id in c.ranks) n += Math.max(0, (c.ranks[id] || 0) - (free.ranks[id] ? 1 : 0)); return n; },
+  respec() {
+    const c = G.char, cost = this.respecCost(), back = this.respecPoints(); if (!back) { emit('toast', { text: 'You have spent no points to take back.' }); return false; }
+    if (c.gold < cost) { emit('toast', { text: 'Not enough gold.' }); audio.sfx('ui_error'); return false; }
+    c.gold -= cost; c.respecs = (c.respecs || 0) + 1; c.ranks = {}; c.sp = (c.sp || 0) + back; c.autoSkills = false;
+    grantSkills(c);                                                    // (what the calling gives is known again at once; the bar keeps what is still known)
+    c.bar = (c.bar || []).map((id) => (id && c.ranks[id] > 0 ? id : null)); if (!(c.ranks[c.basic] > 0)) c.basic = `${c.cls}.0.0`;
+    const P = G.player; for (const s of P.summons || []) s.dead = true; P.buffs.length = 0; P.recompute();
+    audio.sfx('cast_arcane'); levelFx(P); emit('skills'); emit('bag'); emit('toast', { text: `Unlearned. ${back} skill point${back > 1 ? 's' : ''} to spend again.`, kind: 'quest' }); this.save(); return true;
+  },
+  /** The loot rule: finds below this rarity (0 = keep everything) that are no better than what you wear are sold as they are picked up. */
+  setLootRule(r) { G.char.lootRule = clamp(r | 0, 0, 3); emit('bag'); },
+  wearTitle: (id) => wearTitle(id),
 
   // ---------------------------------------------------------------- party
   inspect(h) { const f = h.fake || {}; return { name: h.name, cls: h.cls, lvl: h.lvl, fame: f.lvl || h.lvl, guild: h.guild, bad: !!f.bad, friend: f.friend || 0, inParty: !!h.inParty, companion: !!f.companion, equip: h.equip, canRecruit: !!G.char.guild && !f.companion && G.roster.filter(x => x.companion).length < 4 }; },
@@ -169,13 +187,13 @@ export const actions = {
     const ok = !f.bad || f.friend > 2 || chance(0.3);
     if (!ok) { S.say(h, pick(['no thx', 'busy', 'lol no', 'solo only', 'ur gear is bad', 'maybe when ur higher lvl']), 'say'); return; }
     S.say(h, pick(['sure', 'inv', 'ok lets go', 'finally a party', 'where to?', 'ty for inv']), 'party', 'party');
-    h.inParty = true; f.inParty = true; h.brain.goal = { type: 'follow', leader: G.player, slot: this.partyList().length }; f.friend++; if (h.lvl > G.player.lvl + S.SYNC_OVER && S.syncTo(h, G.player.lvl + S.SYNC_OVER)) emit('toast', { text: `${h.name} is level-synced to ${h.lvl} while you travel together.` }); emit('party'); audio.sfx('quest_accept');
+    bump('party'); h.inParty = true; f.inParty = true; h.brain.goal = { type: 'follow', leader: G.player, slot: this.partyList().length }; f.friend++; if (h.lvl > G.player.lvl + S.SYNC_OVER && S.syncTo(h, G.player.lvl + S.SYNC_OVER)) emit('toast', { text: `${h.name} is level-synced to ${h.lvl} while you travel together.` }); emit('party'); audio.sfx('quest_accept');
   },
   /** Bring a roster member into the party (dungeon fill, companions). */
   joinParty(f, silent, lvl, temp) {
     const P = G.player, h = S.spawnFake(f, P.x - 50, P.y - 10, lvl || Math.min(P.lvl + S.SYNC_OVER, f.companion ? Math.max(f.lvl, P.lvl - 1) : f.lvl));
     h.inParty = true; f.inParty = true; h.tempParty = !!temp; h.companion = !!f.companion; h.brain.goal = { type: 'follow', leader: P, slot: this.partyList().length };
-    G.actors.push(h); emit('party'); return h;
+    G.actors.push(h); bump('party'); emit('party'); return h;
   },
   leaveParty(h, silent) { const f = h.fake; h.inParty = false; if (f) { f.inParty = false; f.data = null; } const i = G.actors.indexOf(h); if (h.tempParty || G.map.instance || true) { if (i >= 0) G.actors.splice(i, 1); for (const s of h.summons) s.dead = true; } emit('party'); },
   kick(h) { if (h.fake && h.fake.companion) { h.fake.companion = false; } this.leaveParty(h); },

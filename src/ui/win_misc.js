@@ -6,7 +6,8 @@ import { BEST } from '../game/bestiary.js';
 import { h, U, clear, sfx, btn, toggle, titleCase, loadImg } from './dom.js';
 import { defineWin } from './windows.js';
 import { tickerClear, tickHeadline } from './ticker.js';
-import { rumble } from '../core/input.js';
+import { rumble, keyLabels, rebind, resetKeys, anyRebound, isRebound, captureKey, keyName } from '../core/input.js';
+import { tipsReset } from '../game/tips.js';
 
 // ------------------------------------------------------------------ bestiary
 const GROUP = { set1: 'Old Foes', set2: 'The Restless', set3: 'Horrors Abroad', va: 'Named & Notable', slimes: 'Slimes', castle: 'Thornwall', depths_edge: "Depth's Edge", dungeon_horrors: 'Dungeon Horrors', breach: 'The Breach', phobos: 'Phobos', sand: 'The Sands', sand2: 'Deep Sands', sea_of_sand: 'Sea of Sand', heavenly: 'The Heavens', air: 'Things of the Air', familiars: 'Familiars', minions: 'Minions' };
@@ -51,16 +52,27 @@ defineWin('bestiary', {
 });
 
 // ------------------------------------------------------------------ settings
-const KEYS = [['Move', '← → / A D'], ['Climb, enter portals', '↑ / W'], ['Drop down', '↓ + Jump'], ['Jump', 'Space / Alt / K'], ['Attack', 'X / Ctrl / J'], ['Skills', '1 – 8'], ['Potions', 'Q life · E mana'], ['Talk, use', 'F'], ['Pick up loot', 'Z'], ['Auto-play', 'T'], ['Chat', 'Enter'],
-  ['Bag · Hero · Skills', 'I · C · V'], ['Quests · Map · Party', 'L · M · P'], ['Guild · Bestiary', 'G · B'], ['Zoom', 'Mouse wheel / pinch'], ['Close / Menu', 'Esc']];
-const PADKEYS = [['Move, climb', 'Left stick / D-pad'], ['Enter portals', 'Up'], ['Jump · Drop down', 'A · Down + A'], ['Attack', 'X'], ['Talk, use, loot', 'Y'], ['Skills 1 – 4', 'B · RB · RT · LT'], ['Skills 5 – 8', 'hold LB + the same'],
+// [what it does, the actions on that row]: each is a button showing its keys; click it and press the key you want
+const KEYS = [['Move', ['left', 'right']], ['Climb, enter gates', ['up']], ['Down (with Jump: drop through)', ['down']], ['Jump', ['jump']], ['Attack', ['attack']], ['Dodge roll', ['dodge']],
+  ['Skills 1 – 4', ['s1', 's2', 's3', 's4']], ['Skills 5 – 8', ['s5', 's6', 's7', 's8']], ['Potions: life · mana', ['potion', 'mpotion']], ['Talk, use', ['interact']], ['Pick up loot', ['loot']], ['Auto-play', ['auto']], ['Chat', ['chat']],
+  ['Bag · Hero · Skills', ['inv', 'char', 'skills']], ['Quests · Map · Party', ['quests', 'map', 'party']], ['Guild · Bestiary · Deeds', ['guild', 'bestiary', 'deeds']], ['Character outlines', ['outlines']]];
+const FIXED = [['Zoom', 'Mouse wheel / pinch'], ['Close / Menu', 'Esc']];
+/** Save text as a file the browser downloads. */
+export function download(name, text) { const a = h('a', { href: URL.createObjectURL(new Blob([text], { type: 'application/json' })), download: name }); document.body.append(a); a.click(); setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 2000); }
+const PADKEYS = [['Move, climb', 'Left stick / D-pad'], ['Enter portals', 'Up'], ['Jump · Drop down', 'A · Down + A'], ['Attack', 'X'], ['Dodge roll', 'Right stick ← → (or L3)'], ['Talk, use, loot', 'Y'], ['Skills 1 – 4', 'B · RB · RT · LT'], ['Skills 5 – 8', 'hold LB + the same'],
   ['Potions', 'Right stick ↑ life · ↓ mana'], ['Pick up loot', 'R3 (or Y)'], ['Auto-play', 'Back / Select'], ['Menu', 'Start']];
-const WINS = [['inv', 'Bag'], ['char', 'Hero'], ['skills', 'Skills'], ['quests', 'Quests'], ['map', 'Map'], ['party', 'Party'], ['guild', 'Guild'], ['bestiary', 'Bestiary']];
+const WINS = [['inv', 'Bag'], ['char', 'Hero'], ['skills', 'Skills'], ['quests', 'Quests'], ['map', 'Map'], ['party', 'Party'], ['guild', 'Guild'], ['bestiary', 'Bestiary'], ['deeds', 'Deeds']];
 let se = {};
 defineWin('menu', {
   title: 'Menu', icon: 'settings', pos: [0.5, 0.42], pause: true,
   build(body) { se.body = body; },
+  close() { captureKey(null); },
   refresh() {
+    // a key cap you can click: the next key pressed becomes that action's key (Esc leaves it be, Backspace gives the default back)
+    const bind = (a) => { const b = h('button.kbind' + (isRebound(a) ? '.own' : ''), { type: 'button', title: 'Click, then press the key you want (Backspace: back to the default)' }, keyLabels(a) || '—');
+      b.addEventListener('click', () => { for (const o of se.body.querySelectorAll('.kbind.wait')) o.classList.remove('wait'); b.classList.add('wait'); b.textContent = 'press a key'; sfx('ui_click');
+        captureKey((code) => { if (code === 'Backspace' || code === 'Delete') resetKeys(a); else if (code !== 'Escape' && !rebind(a, code)) U.toast('That key is kept for the menu.'); else if (code !== 'Escape') U.toast(`${keyName(code)} it is.`); sfx('equip'); U.paintKeys && U.paintKeys(); this.refresh(); }); });
+      return b; };
     const S = G.settings, g = G.game, keep = () => { if (G.char) G.char.settings = { ...S }; };
     const slider = (label, k) => { const out = h('output', Math.round(S[k] * 100) + '%'); return h('label.slider', h('span', label), h('input', { type: 'range', min: 0, max: 100, step: 5, value: Math.round(S[k] * 100), oninput: (e) => { S[k] = e.target.value / 100; out.textContent = e.target.value + '%'; try { audio.setVolume(k, S[k]); } catch {} keep(); }, onchange: () => { if (k === 'sfx') sfx('coin'); } }), out); };
     clear(se.body).put(h('div.settings',
@@ -75,6 +87,7 @@ defineWin('menu', {
         h('label.slider', h('span', 'Notice bar size'), h('input', { type: 'range', min: 70, max: 160, step: 5, value: Math.round((S.tickerSize || 1) * 100), oninput: (e) => { S.tickerSize = e.target.value / 100; e.target.nextSibling.textContent = e.target.value + '%'; keep(); }, onchange: () => tickHeadline('Notice bar', 'This is how big the bar reads now.', 'info') }), h('output', Math.round((S.tickerSize || 1) * 100) + '%')),
         toggle('Spell effects: the full looks of every skill and monster attack (off: the plain ones)', () => S.spellFx !== false, (v) => { S.spellFx = v; keep(); }),
         toggle('Reduce flashing: no bright screen flashes or pulse rings', () => !!S.reduceFlashing, (v) => { S.reduceFlashing = v; keep(); }),
+        toggle('Hints: a card the first time something new comes up', () => S.hints !== false, (v) => { S.hints = v; keep(); }),
         toggle('Controller rumble', () => S.rumble !== false, (v) => { S.rumble = v; keep(); if (v) rumble(0.4, 0.6, 200); }),
         toggle('Paper dolls: heroes and monsters are cards that swing round in 3D when they turn (off: they mirror at once)', () => S.paperDoll !== false, (v) => { S.paperDoll = v; keep(); }),
         toggle('High-resolution heroes: smooth painted heroes, armor and helmets (off: pixel art)', () => S.hiResHero !== false, (v) => { S.hiResHero = v; keep(); }),
@@ -82,11 +95,14 @@ defineWin('menu', {
         h('div.row', h('span', 'Quality'), h('div.seg', [['High', 1], ['Low', 0]].map(([l, v]) => h('button.tab' + ((S.quality >= 1) === (v >= 1) ? '.on' : ''), { type: 'button', onclick: () => { S.quality = v; keep(); sfx('ui_click'); dispatchEvent(new Event('resize')); this.refresh(); } }, l)))),
         h('div.sec-h', 'Game'),
         h('div.col', btn('Resume', () => U.closeWin('menu'), 'primary wide'), btn('Save now', () => { g.save(); U.toast('Game saved.'); }, 'wide'),
+          btn('Export this hero to a file', () => { const f = g.exportHero(); if (!f) return U.toast('Nothing to export yet.'); download(f.name, f.text); U.toast('Hero exported. Keep the file safe: Import a hero on the title screen reads it back.'); }, 'wide'),
           btn('Change hero', () => { g.save(); U.closeAll(); U.toTitle(false, true); }, 'wide'),
           btn('Return to title', () => { g.save(); U.closeAll(); U.toTitle(); }, 'wide'),
           btn('Delete this hero…', () => U.confirm({ title: 'Delete this hero?', text: `${G.char.name}, level ${G.char.lvl}, will be erased from this device for good. Your other heroes are kept.`, yes: 'Delete forever', danger: true }, () => { g.deleteSave(); U.closeAll(); U.toTitle(true); }), 'wide danger'))),
       h('div.set-col', h('div.sec-h', 'Windows'), h('div.win-jump', WINS.map(([id, label]) => btn(label, () => { U.closeWin('menu'); U.openWin(id); }, 'sm'))),
-        h('div.sec-h', 'Controls'), h('table.keys', KEYS.map(([a, k]) => h('tr', h('td', a), h('td', k)))),
+        h('div.sec-h', 'Controls', h('small', '  click a key to change it')),
+        h('table.keys', KEYS.map(([a, acts]) => h('tr', h('td', a), h('td', h('span.kbinds', acts.map(bind))))), FIXED.map(([a, k]) => h('tr', h('td', a), h('td', k)))),
+        h('div.row.wrap', anyRebound() ? btn('Default keys', () => { resetKeys(); U.paintKeys && U.paintKeys(); this.refresh(); }, 'sm') : null, btn('Show the hints again', () => { tipsReset(); S.hints = true; keep(); U.toast('The hints will come round again.'); this.refresh(); }, 'sm')),
         h('div.sec-h', 'Controller'), h('table.keys.padkeys', PADKEYS.map(([a, k]) => h('tr', h('td', a), h('td', k)))),
         h('p.note', 'In menus: the d-pad or stick moves between buttons, A presses, B goes back, Y shows an item\'s options, LB / RB switch tabs, the right stick scrolls. On a phone: put your thumb down anywhere on the left to move (push up to climb or enter); the right-hand ring holds attack, jump and your skills.'))));
   },

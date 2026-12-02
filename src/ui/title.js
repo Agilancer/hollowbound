@@ -1,6 +1,8 @@
 // Title screen, hero select (every hero saved on this device) and class select.
 import { G } from '../state.js';
-import { CLASSES, CLASS_IDS } from '../data/game.js';
+import { CLASSES, CLASS_IDS, CLASS_SKILLS, SKILLS, GRANTS, ROW_LEVELS, ELEM, describe } from '../data/game.js';
+import { skillIcon } from './icons.js';
+import { download } from './win_misc.js';
 import { ATTRS } from '../data/velscour/classes.js';
 import { h, U, A, portrait, clear, sfx, btn, fmt } from './dom.js';
 import { titleFx } from './titlefx.js';
@@ -13,7 +15,7 @@ const ROLE = { paladin: ['Tank · Healer', 'Melee', 1], ranger: ['Damage', 'Rang
   gunner: ['Damage', 'Ranged', 2], monk: ['Damage · Healer', 'Melee', 3], rogue: ['Damage', 'Melee', 3], ninja: ['Damage', 'Melee', 3] };
 const FIRST = ['paladin', 'wizard', 'barbarian'];
 const NAMES = ['Aldric', 'Mirelle', 'Osric', 'Ysolde', 'Bram', 'Corvin', 'Elspeth', 'Maeve', 'Silas', 'Tamsin', 'Varric', 'Halvard', 'Brina', 'Ottilie', 'Anselm', 'Isolde', 'Lucan', 'Kestrel'];
-let el = {}, fx = null, pick = CLASS_IDS[0], hsel = null, ready = false, busy = false, selBack = null;
+let el = {}, fx = null, pick = CLASS_IDS[0], hsel = null, ready = false, busy = false, selBack = null, pTree = 0, pSkill = null;
 
 export function initTitle(root) {
   const embers = h('div.embers'); for (let i = 0; i < 28; i++) embers.put(h('i', { style: { left: (Math.random() * 100).toFixed(1) + '%', animationDuration: (7 + Math.random() * 9).toFixed(1) + 's', animationDelay: (-Math.random() * 16).toFixed(1) + 's', '--dx': (Math.random() * 120 - 60).toFixed(0) + 'px', '--s': (0.5 + Math.random()).toFixed(2) } }));
@@ -26,7 +28,14 @@ export function initTitle(root) {
     h('img.logo-cracks', { src: A('ui/title/logo_cracks.webp'), alt: '', draggable: false }),
     h('i.logo-shine'), h('i.logo-ring'));
   el.main = h('div.title-main', h('div.logo-par', el.logo), el.actions,
-    h('p.title-foot', 'Keyboard, gamepad or touch  ·  your heroes are saved on this device'));
+    h('p.title-foot', 'Keyboard, gamepad or touch  ·  your heroes are saved on this device  ·  ',
+      h('button.title-link', { type: 'button', title: 'Bring a hero back from a file made with Menu > Export this hero', onclick: () => el.file.click() }, 'Import a hero')));
+  // a hero carried over from another browser or kept as a file (game.exportHero / importHero)
+  el.file = h('input', { type: 'file', accept: '.json,application/json', style: 'display:none', onchange: async () => {
+    const f = el.file.files[0]; el.file.value = ''; if (!f) return;
+    try { if (f.size > 4e6) throw new Error('That file is too big to be a hero.'); const i = G.game.importHero(await f.text()); sfx('quest_done'); hsel = i.slot; showHeroes(); U.toast(`${i.name}, level ${i.lvl}, ${i.replaced ? 'is restored from the file' : 'joins your heroes'}.`); }
+    catch (e) { sfx('ui_error'); U.toast(e.message || 'That file could not be read.'); }
+  } }); root.put(el.file);
   el.grid = h('div.cs-grid.scroll'); el.det = h('div.cs-det');
   el.select = h('div.title-select.hide', h('h2', 'Choose who wakes'), h('div.cs-main', el.grid, el.det));
   el.hgrid = h('div.cs-grid.scroll'); el.hdet = h('div.cs-det');
@@ -100,7 +109,7 @@ function heroDetail(list) {
       h('h3', { style: { color: C.color } }, i.name, h('small.hc-cls', C.name || i.cls)), h('div.cs-prim', 'Level ' + i.lvl),
       h('dl.hc-stats', row('Resting at', i.map || '—'), row('Guild', i.guild ? `<${i.guild}>` : ''), row('Time played', playTime(i.playT)), row('Last played', ago(i.last)), row('Quests done', i.quests ? fmt(i.quests) : ''), row('Foes slain', i.kills ? fmt(i.kills) : '')),
       h('div.cs-go', btn('Play', () => play(i.slot), 'primary big')),
-      h('div.row', btn('‹ Back', () => showMain(), 'sm'), btn('Delete…', del, 'sm danger'))));
+      h('div.row', btn('‹ Back', () => showMain(), 'sm'), btn('Export', () => { const f = G.game.exportHero(i.slot); if (f) { download(f.name, f.text); U.toast('Exported. Import a hero (title screen) reads the file back, on any browser.'); } }, 'sm'), btn('Delete…', del, 'sm danger'))));
 }
 // the hero as they stand now (their shown gear), over the class portrait once it is composed
 function dressed(img, i) {
@@ -118,7 +127,7 @@ function ago(t) {
 function showSelect(back) {
   selBack = back || showMain; screen('select'); clear(el.grid);
   const best = {}; for (const i of G.game.heroes()) best[i.cls] = Math.max(best[i.cls] || 0, i.lvl);
-  for (const id of CLASS_IDS) { const C = CLASSES[id]; el.grid.put(h('button.cs-card' + (id === pick ? '.on' : ''), { type: 'button', data: { id }, style: { '--cc': C.color }, onclick: () => { pick = id; sfx('ui_click'); for (const c of el.grid.children) c.classList.toggle('on', c.dataset.id === id); detail(); } }, h('img', { src: portrait(id), alt: '', draggable: false, loading: 'lazy' }), FIRST.includes(id) && !best[id] ? h('em.cs-first', { title: 'A good first hero' }, '★ Starter') : null, best[id] ? h('em.hc-lv', { title: 'You already have a hero of this calling' }, 'Lv ' + best[id]) : null, h('span', C.name))); }
+  for (const id of CLASS_IDS) { const C = CLASSES[id]; el.grid.put(h('button.cs-card' + (id === pick ? '.on' : ''), { type: 'button', data: { id }, style: { '--cc': C.color }, onclick: () => { if (pick !== id) { pTree = 0; pSkill = null; } pick = id; sfx('ui_click'); for (const c of el.grid.children) c.classList.toggle('on', c.dataset.id === id); detail(); } }, h('img', { src: portrait(id), alt: '', draggable: false, loading: 'lazy' }), FIRST.includes(id) && !best[id] ? h('em.cs-first', { title: 'A good first hero' }, '★ Starter') : null, best[id] ? h('em.hc-lv', { title: 'You already have a hero of this calling' }, 'Lv ' + best[id]) : null, h('span', C.name))); }
   if (!el.name) el.name = h('input.inp.cs-name', { type: 'text', maxLength: 14, placeholder: 'Name your hero', spellcheck: false, autocomplete: 'off', value: NAMES[Math.floor(Math.random() * NAMES.length)] });
   detail();
 }
@@ -132,8 +141,25 @@ function detail() {
       h('h3', { style: { color: C.color } }, C.name), h('div.cs-prim', `Primary attribute: ${ATTRS[C.primary]?.name || C.primary}  ·  ${C.weapon ? C.weapon[0].toUpperCase() + C.weapon.slice(1) : ''}${C.offhand ? ' & ' + C.offhand : ''}`),
       h('div.cs-role', ROLE[pick] ? [h('span', ROLE[pick][0]), h('span', ROLE[pick][1]), h('span.cs-diff', { title: 'How hard it is to play well' }, 'Difficulty ', h('b', '◆'.repeat(ROLE[pick][2]) + '◇'.repeat(3 - ROLE[pick][2])))] : null),
       h('p', C.desc),
-      h('div.cs-trees', C.trees.map((t) => h('span', t))),
+      skillPreview(pick),
       h('div.cs-go', el.name, btn('Begin', begin, 'primary big')),
       h('div.row', btn('‹ Back', () => selBack(), 'sm'))));
+}
+// What the calling can do: its schools as tabs, the nine skills of each by the level they open at, and the one you
+// point at (or tap) in its own words. The skills a new hero starts with are marked.
+function skillPreview(cls) {
+  const C = CLASSES[cls], all = CLASS_SKILLS[cls] || [], start = new Set(GRANTS.filter(([lv]) => lv <= 1).map(([, t, i]) => `${cls}.${t}.${i}`));
+  if (cls === 'dragoon') start.add('dragoon.3.0'); if (cls === 'rogue') start.add('rogue.0.1');
+  const list = all.filter((s) => s.tree === pTree); if (!pSkill || SKILLS[pSkill]?.classId !== cls || SKILLS[pSkill].tree !== pTree) pSkill = (list.find((s) => start.has(s.id)) || list[0] || {}).id;
+  const out = h('div.cs-skills'), say = h('div.cs-say');
+  const tell = (s) => { pSkill = s.id; for (const c of out.querySelectorAll('.cs-sk')) c.classList.toggle('on', c.dataset.id === s.id);
+    let d = ''; try { d = describe(s, 1, null); } catch {}
+    clear(say).put(h('b', s.name), h('small', ` ${(ELEM[s.el] || ELEM.phys).name} · level ${s.reqLevel}${start.has(s.id) ? ' · yours from the start' : ''}`), h('p', { html: d })); };
+  out.put(h('div.cs-trees', C.trees.map((t, i) => h('button.tab' + (i === pTree ? '.on' : ''), { type: 'button', onclick: () => { pTree = i; pSkill = null; sfx('ui_click'); detail(); } }, t))));
+  const rows = h('div.cs-rows');
+  for (let r = 0; r < 3; r++) { const row = list.filter((s) => s.row === r); if (!row.length) continue;
+    rows.put(h('div.cs-row', h('small', 'Lv ' + ROW_LEVELS[r]), row.map((s) => { const b = h('button.cs-sk' + (start.has(s.id) ? '.start' : '') + (s.id === pSkill ? '.on' : ''), { type: 'button', data: { id: s.id }, title: s.name, 'aria-label': s.name, onclick: () => { sfx('ui_click'); tell(s); } }, skillIcon(s)); b.addEventListener('pointerenter', (e) => { if (e.pointerType === 'mouse') tell(s); }); return b; }))); }
+  out.put(rows, say); if (SKILLS[pSkill]) tell(SKILLS[pSkill]);
+  return out;
 }
 export function titleEvent(e) { if (e.type === 'started') { el.root.classList.add('hide'); fx && fx.run(false); el.root.classList.remove('out'); busy = false; } }

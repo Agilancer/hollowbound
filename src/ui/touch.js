@@ -58,7 +58,7 @@ export function initTouch(root) {
   // ---- right cluster
   const b = (cls, action, kids, also) => { const x = h('button.tb.' + cls, { type: 'button' }, kids); hold(x, action, also); return x; };
   const atk = makeSlot(-1, '', 'tb.t-atk'); hold(atk.el, 'attack');
-  const pad = h('div#pad', atk.el, b('t-jump', 'jump', [h('img', { src: ICON('jump'), draggable: false }), h('span', 'Jump')]));
+  const pad = h('div#pad', atk.el, b('t-jump', 'jump', [h('img', { src: ICON('jump'), draggable: false }), h('span', 'Jump')]), el.roll = b('t-roll', 'dodge', [h('img', { src: ICON('dodge'), draggable: false }), h('span', 'Roll')]));
   el.sk = [];
   for (let i = 0; i < 4; i++) {
     const s = makeSlot(() => page * 4 + i, '', 'tb.t-sk.k' + i), num = h('span.key', String(i + 1)); s.el.put(num); s.num = num; s.i = i;

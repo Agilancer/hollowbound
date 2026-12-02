@@ -89,7 +89,9 @@ export class Director {
     const far = M.def.special === 'breach' && P.lvl > BEYOND;
     if (G.game.duel || (M.def.special === 'breach' && !far) || M.def.kind === 'arena') return this.grind(null, 'stay');
     if (far && c.bag.length > c.bagMax - 4) { if (this.toMap(m => MAP_BY_ID.get(m)?.kind === 'town')) return; }          // to town to sell, then back
-    if (M.def.kind === 'town') { if (c.bag.length > c.bagMax - 8) G.game.sellJunk(true); }
+    if (M.def.kind === 'town') { if (c.bag.length > c.bagMax - 8) { const n = G.game.sellJunk(true); if (c.bag.length > c.bagMax - 4) this.fullT = G.time + (n ? 240 : 900); } }
+    // a full bag walks back to town to sell (not again for a while if it is full of things worth keeping)
+    else if (!far && c.bag.length >= c.bagMax - 1 && !(this.fullT > G.time) && P.lvl <= BEYOND) { if (this.toMap(m => MAP_BY_ID.get(m)?.kind === 'town')) return; }
     // potions
     if (c.potions.hp < 4 && c.gold >= 150) return this.npc('wren', () => { const s = G.game.shopStock('shop:potions', 'wren'); const hp = s.find(x => x.pot === 'hp'), mp = s.find(x => x.pot === 'mp'); const n = Math.max(1, Math.min(15, Math.floor(c.gold * 0.5 / hp.price))); G.game.buy(hp, n); if (P.cls !== 'barbarian' && c.potions.mp < 6) G.game.buy(mp, Math.max(1, Math.min(8, Math.floor(c.gold * 0.3 / mp.price)))); G.game.sellJunk(true); });
     // quests ready to hand in, then quests in progress, then new ones
