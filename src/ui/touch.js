@@ -35,6 +35,15 @@ export function initTouch(root) {
   el.stick.addEventListener('pointermove', (e) => { if (e.pointerId === pid) move(e); });
   el.stick.addEventListener('pointerup', end); el.stick.addEventListener('pointercancel', end); el.stick.addEventListener('lostpointercapture', end);
   el.stick.addEventListener('contextmenu', (e) => e.preventDefault());
+  // (a fallback: iOS can lose the stick's pointerup, e.g. when the thumb slides off the screen edge or a system gesture
+  // takes the touch, and the hero then walks on forever. When the last finger that began on the stick lifts, let go,
+  // and let go whenever the page loses focus or is hidden.)
+  const onStick = (t) => !!(t.target && t.target.closest && t.target.closest('#stick'));
+  const drop = () => { if (pid !== null) end({ pointerId: pid }); };
+  const check = (e) => { if (pid === null) return; for (const t of e.touches) if (onStick(t)) return; drop(); };
+  document.addEventListener('touchend', check, { passive: true, capture: true }); document.addEventListener('touchcancel', check, { passive: true, capture: true });
+  addEventListener('pointerup', (e) => { if (e.pointerId === pid) end(e); }, true); addEventListener('pointercancel', (e) => { if (e.pointerId === pid) end(e); }, true);
+  addEventListener('blur', drop); addEventListener('pagehide', drop); document.addEventListener('visibilitychange', () => { if (document.hidden) drop(); });
 
   // ---- pinch to zoom: two fingers on the open screen (or the stick's zone) that land together and both move;
   // a thumb on the stick or a button while the other taps about is never a pinch

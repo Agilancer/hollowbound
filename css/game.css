@@ -958,6 +958,13 @@ body.touch .buff .ring{-webkit-mask:radial-gradient(circle,transparent 9.5px,#00
 body.touch #party{left:calc(6px + var(--sl));top:calc(50px + var(--st));gap:2px}
 /* ---- top-right: the map in the corner, and beside it the few things you touch between fights */
 body.touch #mm{left:auto;right:calc(6px + var(--sr));top:calc(6px + var(--st));width:112px}
+/* sheets on a phone: keep the close button out of the top edge, where iOS Safari (landscape, bars hidden) takes a tap to
+   bring its toolbar back instead of passing it to the page, and give it a thumb-sized target */
+@media (max-width:760px),(max-height:520px){
+  body.touch .win-h{padding-top:calc(16px + var(--st));padding-bottom:8px}
+  body.touch .d-head{padding-top:calc(16px + var(--st))}
+  body.touch .win-h .x,body.touch .d-head .x{width:48px;height:48px}
+}
 body.touch #ttop{display:flex;position:fixed;right:calc(124px + var(--sr));top:calc(6px + var(--st));align-items:center;gap:7px;z-index:16;pointer-events:none;translate:0 var(--tkh,0px);transition:translate .22s cubic-bezier(.2,.9,.3,1.15)}
 .tq{position:relative;pointer-events:auto;touch-action:manipulation;width:40px;height:40px;border-radius:50%!important;display:grid!important;place-items:center;background:radial-gradient(circle at 36% 28%,rgba(64,57,70,.86),rgba(16,14,20,.86) 74%)!important;box-shadow:0 0 0 1.5px rgba(176,140,68,.8),0 0 0 2.5px rgba(0,0,0,.75),0 2px 6px rgba(0,0,0,.5);overflow:visible}
 .tq:active{filter:brightness(1.45);transform:scale(.93)}
