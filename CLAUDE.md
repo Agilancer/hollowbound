@@ -206,6 +206,17 @@ draws to a texture and reads it back onto a 2D canvas (`src/gpu/renderer.js`); l
   defaults; print a key with `keyLabel(action)` / the HUD's `keyCap(action)` (never a literal letter), and call `U.paintKeys()` after a change.
   Heroes travel as files: `game.exportHero(slot)` / `game.importHero(text)` (Menu, the title's hero list and its Import a hero link). `actions.respec()`
   gives back every spent skill point (free once, then gold).
+- Danger (tuned so a hero left on auto-play at its own level dies now and then; measure before changing): a plain creature's blow is a tenth of a
+  typical hero's life (`mobDamage` in data/game.js); a creature that has been staggered keeps its feet for `POISE` seconds (combat.js), so a hail of
+  hits cannot hold it helpless and it gets its own blows in; a draught cannot be drunk again for `POTION_CD` seconds (game.js; the HUD sweeps it).
+  After changing any of the three: `check_raid.mjs`, `check_levels.mjs`, and an auto-play run at a few levels counting deaths.
+- The phone HUD (`src/ui/touch.js`, the last block of css/game.css; landscape only): edges only, the middle is the game. Top-left the status plate
+  (the desktop `#bar` moved there), top-right the minimap with gold, chat, AUTO and one menu button (`#ttop`, class `tq`; `.tt` is the tooltip) that
+  opens the HUD's menu row as a sheet of labelled tiles (`body.menu-open`); chat is hidden until asked for; bottom-left the floating stick; bottom-right
+  attack with four skills on an arc, jump, roll, the two flasks, the page toggle, and a hand button only while there is something to talk to or
+  take (`body.can-act`). Fight controls are 44px or more with 8px between them; Menu > Touch button size scales them (`settings.touchScale`).
+  Held upright the game stops under a turn-your-device screen (`G.rotated`, `#rotate`); the manifest asks for landscape and the first touch tries
+  full screen and an orientation lock where the browser allows.
 - `src/core/loop.js` the frame loop: fixed 1/120 steps on requestAnimationFrame; a Web Worker ticker keeps stepping
   (without drawing) when the tab is hidden or minimised, and time the page spent frozen (mobile background, sleep)
   is replayed fast with sfx hushed (`G.clock.away`, HUD "Catching up" with Skip, capped at 30 min).

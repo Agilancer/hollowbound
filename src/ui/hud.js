@@ -2,7 +2,7 @@
 // frames, boss bar, toasts, banners, the loading fade and the talk / enter prompts.
 import { G } from '../state.js';
 import { press, release, PAD_GLYPH, keyLabel } from '../core/input.js';
-import { DODGE } from '../game/game.js';
+import { DODGE, POTION_CD } from '../game/game.js';
 import { HAND } from '../game/combat.js';
 import { SKILLS, CLASSES, xpToNext, manaCost, cooldown } from '../data/game.js';
 import { rageCost } from '../data/velscour/skills.js';
@@ -66,7 +66,7 @@ export function initHud(root) {
   const atk = makeSlot(-1, 'attack', 'atk'); hold(atk.el, 'attack'); atk.el.put(padTag('attack'));
   const slots = h('div.slots', atk.el);
   for (let i = 0; i < 8; i++) { const s = makeSlot(i, 's' + (i + 1), i >= 4 ? 'pg2' : 'pg1'); hold(s.el, 's' + (i + 1)); s.el.put(padTag('s' + (i + 1))); slots.put(s.el); }
-  const pot = (kind, key, img) => { const n = h('span.cnt', '0'); const b = h('button.pot.' + kind, { type: 'button', title: kind === 'hp' ? 'Blood Draught' : 'Wit Tincture', onclick: () => G.game.usePotion(kind) }, h('img', { src: A('ui/' + img), draggable: false }), n, keyCap(key), padTag(kind === 'hp' ? 'potion' : 'mpotion')); el['pot_' + kind] = n; el['potb_' + kind] = b; return b; };
+  const pot = (kind, key, img) => { const n = h('span.cnt', '0'), cd = el['potcd_' + kind] = h('span.cd'); const b = h('button.pot.' + kind, { type: 'button', title: kind === 'hp' ? 'Blood Draught' : 'Wit Tincture', onclick: () => G.game.usePotion(kind) }, h('img', { src: A('ui/' + img), draggable: false }), cd, n, keyCap(key), padTag(kind === 'hp' ? 'potion' : 'mpotion')); el['pot_' + kind] = n; el['potb_' + kind] = b; return b; };
   el.auto = h('button#auto', { type: 'button', title: `Auto-play: quests, hunts and loots for you. Playing by hand pays ${Math.round((HAND.xp - 1) * 100)}% more experience and gold.`, onclick: () => G.game.toggleAuto() }, h('span.auto-rune'), h('b', 'AUTO'), h('small.auto-hand', `by hand +${Math.round((HAND.xp - 1) * 100)}%`), keyCap('auto'), padTag('auto'));
   // the roll: its cooldown sweeps like a skill's
   el.dodgeCd = h('span.cd'); el.dodge = h('button.pot.dodge', { type: 'button', title: 'Dodge roll: nothing can hurt you mid-roll' }, h('img', { src: ICON('dodge'), draggable: false }), el.dodgeCd, keyCap('dodge'), padTag('dodge')); hold(el.dodge, 'dodge');
@@ -83,7 +83,7 @@ export function initHud(root) {
   el.badges = {}; el.mbtn = {};
   for (const [id, name, ic] of MENU) {
     const badge = h('span.badge'); el.badges[id] = badge;
-    const b = el.mbtn[id] = h('button.mbtn.m-' + id, { type: 'button', title: `${name} (${keyLabel(id)})`, 'aria-label': name, onclick: () => { sfx('ui_click'); b.classList.remove('fresh'); U.toggleWin(id); } }, h('img', { src: ICON(ic), draggable: false }), keyCap(id, 'mk'), badge);
+    const b = el.mbtn[id] = h('button.mbtn.m-' + id, { type: 'button', title: `${name} (${keyLabel(id)})`, 'aria-label': name, onclick: () => { sfx('ui_click'); b.classList.remove('fresh'); document.body.classList.remove('menu-open'); U.toggleWin(id); } }, h('img', { src: ICON(ic), draggable: false }), keyCap(id, 'mk'), h('span.ml', name), badge);
     el.menu.put(b);
   }
   // minimap
@@ -190,7 +190,7 @@ export function hudFrame(dt) {
     if (el.bossSub._q && !document.body.classList.contains('calling') && !(el.bossSub._t > 0)) { setText(el.bossSub, '\u201C' + el.bossSub._q + '\u201D'); el.bossSub._q = null; el.bossSub.classList.remove('hide', 'out'); el.bossSub._t = 3; }
     if (el.bossSub._t > 0) { el.bossSub._t -= dt; if (el.bossSub._t < 0.5) el.bossSub.classList.add('out'); if (el.bossSub._t <= 0) el.bossSub.classList.add('hide'); } }
   // how much of the screen's foot the bar covers (the camera keeps the ground above it)
-  if ((measT -= dt) <= 0) { measT = 1; const r = el.bar.getBoundingClientRect(); if (r.height) G.hudPx = Math.max(40, innerHeight - r.top); }
+  if ((measT -= dt) <= 0) { measT = 1; const r = el.bar.getBoundingClientRect(); if (document.body.classList.contains('touch')) G.hudPx = 34; else if (r.height) G.hudPx = Math.max(40, innerHeight - r.top); }      // (on a phone the status plate sits at the top: only the thumbs are down there)
   { const C = G.combo, on = !!(C && C.n >= 5 && C.t > 0); setCls(el.combo, 'hide', !on);
     if (on) { if (el.combo._n !== C.n) { el.combo._n = C.n; setText(el.comboN, String(C.n)); el.combo.dataset.tier = C.n >= 100 ? 4 : C.n >= 50 ? 3 : C.n >= 25 ? 2 : 1; el.combo.classList.remove('pop'); void el.combo.offsetWidth; el.combo.classList.add('pop'); }
       setVar(el.comboT, '--w', Math.round(C.t / 2.6 * 100) + '%'); } }
@@ -209,7 +209,8 @@ export function hudFrame(dt) {
   if (away > 2) { const s = Math.ceil(away); setText(el.awayTxt, `Catching up on time away · ${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`); }
   setText(el.badges.skills, c.sp > 0 ? String(c.sp) : ''); setCls(el.badges.skills, 'on', c.sp > 0); setCls(el.badges.skills.parentNode, 'pulse', c.sp > 0 && !c.autoSkills); setCls(document.body, 'has-sp', c.sp > 0 && !c.autoSkills);
   updateSlots();
-  { const cd = P.dodgeCd > 0 ? P.dodgeCd : 0; setVar(el.dodgeCd, '--p', cd > 0 ? Math.min(100, Math.ceil(cd / DODGE.cd * 25) * 4) + '%' : '0%'); setCls(el.dodge, 'rolling', P.dodgeT > 0); }
+  { const cd = P.dodgeCd > 0 ? P.dodgeCd : 0; setVar(el.dodgeCd, '--p', cd > 0 ? Math.min(100, Math.ceil(cd / DODGE.cd * 25) * 4) + '%' : '0%'); setCls(el.dodge, 'rolling', P.dodgeT > 0);
+    const sw = (e, t, of) => setVar(e, '--p', t > 0 ? Math.min(100, Math.ceil(t / of * 25) * 4) + '%' : '0%'); sw(el.potcd_hp, P.potT || 0, POTION_CD.hp); sw(el.potcd_mp, P.mpotT || 0, POTION_CD.mp); }
   pinHint(); pinGuide();
   tAcc.mm += dt; if (tAcc.mm >= 0.1) { tAcc.mm = 0; drawMinimap(); party(false); bossBar(); buffs(); }
   castBar();
@@ -253,7 +254,7 @@ function pinGuide() {
   el.guide.style.transform = `translate(${X}px,${Y}px) rotate(${ang}deg)`;
 }
 function pinHint() {
-  const t = hintTarget, on = !!t && !U.blocking(); setCls(el.hint, 'hide', !on); if (!on) return;
+  const t = hintTarget, on = !!t && !U.blocking(); setCls(el.hint, 'hide', !on); setCls(document.body, 'can-act', on); if (!on) return;
   const sig = t.key + t.text + t.sub; if (el.hint._s !== sig) { el.hint._s = sig; el.hint._portal = !!t.portal; const pk = t.portal ? '↑' : 'Y'; el.hint.innerHTML = `<kbd class="kb">${esc(t.key)}</kbd><span class="pk" data-g="${pk}">${pk}</span><span class="tapk">Tap</span> <b>${t.text}</b> <em>${esc(t.sub || '')}</em>`; }
   const [x, y] = t.a ? G.game.toScreen(t.a.x, t.a.y - (t.a.h || 100) - 26) : G.game.toScreen(t.po.x, t.po.y - 132);
   let X = Math.round(Math.max(70, Math.min(innerWidth - 70, x))), Y = Math.round(Math.max(60, Math.min(innerHeight - 120, y)));

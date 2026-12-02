@@ -48,6 +48,10 @@ With a controller, menus are driven by the pad too: the d-pad moves a focus ring
 B goes back, Y opens an item's options, LB / RB switch tabs and the right stick scrolls. The HUD shows the pad's
 button glyphs while it is in hand, and it rumbles on heavy hits.
 
+On a phone the game plays in landscape only (held upright it pauses and asks to be turned). Status is top-left, the map and a
+single menu button top-right, the stick under the left thumb and attack, skills, jump, roll and flasks under the right.
+A life draught has a six-second cooldown.
+
 Every keyboard key can be changed: Menu → Controls, click a key, press the one you want (Backspace gives the
 default back; the choice is kept on this device). Menu → Export this hero saves a hero as a file; Import a hero on
 the title screen reads it back. In the bag, **Sell on sight** turns plain finds that are no upgrade into gold as

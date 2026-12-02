@@ -16,6 +16,9 @@ import { tip } from './tips.js';
 /** Playing by your own hand (auto-play off) pays: more experience, more gold, a richer streak. */
 export const HAND = { xp: 1.25, gold: 1.25, streak: 2 };
 export const byHand = () => !G.auto;
+/** Poise: once a blow has staggered a creature it keeps its feet for this long, so a hail of hits cannot hold it helpless for ever
+ *  and what you fight gets its own blows in. */
+const POISE = 1.1;
 const HEAL_COL = [0.35, 1, 0.5];
 
 export const elemRgb = (el) => { const e = ELEM[el] || ELEM.phys; return e._g || (e._g = hexRgb(e.glow)); };
@@ -157,7 +160,7 @@ export function hit(src, tgt, amount, opts = {}) {
   const kb = opts.kb ?? (opts.dot ? 0 : 0.5);
   if (kb > 0 && !tgt.body.rope) {
     const dir = opts.dir || (src ? Math.sign(tgt.x - src.x) || 1 : 1);
-    if (tgt.kind === 'mob') { if (!tgt.boss) { tgt.body.vx = dir * 260 * kb * (tgt.elite ? 0.4 : 1); tgt.stagger = tgt.elite ? 0.2 : 0.3; } tgt.squash = Math.min(tgt.squash || 0, tgt.boss ? -0.05 : -0.13); }
+    if (tgt.kind === 'mob') { if (!tgt.boss && !(tgt.poiseT > G.time)) { tgt.body.vx = dir * 260 * kb * (tgt.elite ? 0.4 : 1); tgt.stagger = tgt.elite ? 0.2 : 0.3; tgt.poiseT = G.time + tgt.stagger + POISE * (tgt.elite ? 1.5 : 1); } tgt.squash = Math.min(tgt.squash || 0, tgt.boss ? -0.05 : -0.13); }
     else if (tgt.isPlayer || tgt.kind === 'hero') { if (!opts.noHop && src && src.kind === 'mob') { tgt.body.knock(dir, 0.75); tgt.inv = tgt.isPlayer ? 1.3 : 0.5; tgt.hurtInv = true; } }
   }
   if (tgt.kind === 'mob' && src) {

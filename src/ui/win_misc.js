@@ -88,6 +88,7 @@ defineWin('menu', {
         toggle('Spell effects: the full looks of every skill and monster attack (off: the plain ones)', () => S.spellFx !== false, (v) => { S.spellFx = v; keep(); }),
         toggle('Reduce flashing: no bright screen flashes or pulse rings', () => !!S.reduceFlashing, (v) => { S.reduceFlashing = v; keep(); }),
         toggle('Hints: a card the first time something new comes up', () => S.hints !== false, (v) => { S.hints = v; keep(); }),
+        h('label.slider', h('span', 'Touch button size'), h('input', { type: 'range', min: 80, max: 125, step: 5, value: Math.round((S.touchScale || 1) * 100), oninput: (e) => { S.touchScale = e.target.value / 100; e.target.nextSibling.textContent = e.target.value + '%'; keep(); } }), h('output', Math.round((S.touchScale || 1) * 100) + '%')),
         toggle('Controller rumble', () => S.rumble !== false, (v) => { S.rumble = v; keep(); if (v) rumble(0.4, 0.6, 200); }),
         toggle('Paper dolls: heroes and monsters are cards that swing round in 3D when they turn (off: they mirror at once)', () => S.paperDoll !== false, (v) => { S.paperDoll = v; keep(); }),
         toggle('High-resolution heroes: smooth painted heroes, armor and helmets (off: pixel art)', () => S.hiResHero !== false, (v) => { S.hiResHero = v; keep(); }),

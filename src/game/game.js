@@ -36,6 +36,8 @@ import { tickDeeds, deedsBegin, bump } from './deeds.js';
 import { tip, tickTips, tipsBegin } from './tips.js';
 /** The dodge roll: t seconds at v units/s (easing off), unhurtable for inv, ready again after cd. */
 export const DODGE = { t: 0.3, v: 800, inv: 0.34, cd: 1.1 };
+/** A draught cannot be drunk again at once: seconds before the next (so a flask is a decision, not a second life bar). */
+export const POTION_CD = { hp: 6, mp: 3 };
 export { givePet };
 
 const SAVE_KEY = 'velscour_hollowbound_v1', SLOT_PREFIX = SAVE_KEY + ':';
@@ -233,9 +235,9 @@ export const game = {
     emit('toast', { text: 'You awaken in Herrington Hollow.' });
   },
   usePotion(kind) {
-    const c = G.char, P = G.player; if (P.dead || (P.potT || 0) > 0 || !(c.potions[kind] > 0)) return false;
+    const c = G.char, P = G.player, cdK = kind === 'hp' ? 'potT' : 'mpotT'; if (P.dead || (P[cdK] || 0) > 0 || !(c.potions[kind] > 0)) return false;
     if (kind === 'hp') { if (P.hp >= P.maxHp) return false; heal(P, P.maxHp * POTIONS.hp.pct); } else { if (P.cls === 'barbarian' || P.mp >= P.maxMp) return false; P.mp = Math.min(P.maxMp, P.mp + P.maxMp * POTIONS.mp.pct); floater(P.x, P.cy - 40, '+', 's'); }
-    c.potions[kind]--; P.potT = 0.6; audio.sfx('potion'); emit('bag'); return true;
+    c.potions[kind]--; P[cdK] = POTION_CD[kind]; audio.sfx('potion'); emit('bag'); return true;
   },
 
   // ---------------------------------------------------------------- frame
@@ -245,7 +247,7 @@ export const game = {
     for (let i = timers.length - 1; i >= 0; i--) { const t = timers[i]; t.t -= dt; if (t.t <= 0) { timers.splice(i, 1); try { t.fn(); } catch (e) { console.error(e); } } }
     if (G.mode !== 'play' || G.loading || !G.map) { endFrame(); return; }
     const M = G.map, P = G.player, geo = M.geo;
-    if (G.paused) { this.camera(dt); endFrame(); return; }
+    if (G.paused || G.rotated) { this.camera(dt); endFrame(); return; }      // (rotated: a phone held upright, ui/touch.js)
     if (G.hitStop > 0) { G.hitStop -= dt; G.parts.update(dt * 0.2); this.camera(dt); return; }       // a breath of freeze on a telling blow
     G.heroes = G.actors.filter(a => a.kind === 'hero' && !a.dead);
     this.controlPlayer(dt);
@@ -260,7 +262,7 @@ export const game = {
         // regeneration; rage ebbs away out of battle
         if (a.cls === 'barbarian') { if (!a.target) a.mp = Math.max(0, a.mp - dt * 3); } else a.mp = Math.min(a.maxMp, a.mp + (a.maxMp * 0.012 + 0.6) * dt);
         a.hp = Math.min(a.maxHp, a.hp + (a.stats.regen + (G.map.def.kind === 'town' ? a.maxHp * 0.05 : 0)) * dt);
-        if (a.potT > 0) a.potT -= dt;
+        if (a.potT > 0) a.potT -= dt; if (a.mpotT > 0) a.mpotT -= dt;
         if (a !== P && a.brain) { try { a.brain.tick(dt); } catch (e) { if (!a._err) { a._err = true; console.error('hero tick failed', a.name, e); } } }
       }
     }

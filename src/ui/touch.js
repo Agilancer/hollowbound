@@ -4,7 +4,8 @@
 // jumping at once just works. iOS Safari: no pinch or double-tap zoom, no rubber-band page, no callouts.
 import { G } from '../state.js';
 import { press, release } from '../core/input.js';
-import { h, A, ICON, sfx, setText, setCls } from './dom.js';
+import { h, U, A, ICON, fmt, sfx, setText, setCls, setVar } from './dom.js';
+import { POTION_CD } from '../game/game.js';
 import { makeSlot, hold } from './hud.js';
 
 let el = {}, page = 0, on = false;
@@ -67,19 +68,33 @@ export function initTouch(root) {
     s.el.addEventListener('pointerup', up); s.el.addEventListener('pointercancel', up); s.el.addEventListener('lostpointercapture', up); s.el.addEventListener('contextmenu', (e) => e.preventDefault());
     el.sk.push(s); pad.put(s.el);
   }
-  el.hpN = h('span.cnt'); el.mpN = h('span.cnt'); el.pageN = h('b', '1–4');
-  el.hpB = b('t-o.o1', 'potion', [h('img', { src: A('ui/potion_red.png'), draggable: false }), el.hpN]);
-  el.mpB = b('t-o.o2', 'mpotion', [h('img', { src: A('ui/potion_blue.png'), draggable: false }), el.mpN]);
-  el.auto = b('t-o.o5.t-auto', 'auto', [h('b', 'AUTO')]);
-  pad.put(b('t-o.o0', 'interact', [h('img', { src: ICON('take'), draggable: false })], 'loot'), el.hpB, el.mpB,
-    h('button.tb.t-o.o3.t-page', { type: 'button', 'aria-label': 'Next skills', onclick: () => { page = 1 - page; setText(el.pageN, page ? '5–8' : '1–4'); for (const s of el.sk) setText(s.num, String(page * 4 + s.i + 1)); sfx('ui_click'); } }, h('span', '⟳'), el.pageN),
-    el.auto);
+  el.hpN = h('span.cnt'); el.mpN = h('span.cnt'); el.pageN = h('b', '1–4'); el.hpCd = h('span.cd'); el.mpCd = h('span.cd');
+  el.hpB = b('t-o.o1', 'potion', [h('img', { src: A('ui/potion_red.png'), draggable: false }), el.hpCd, el.hpN]);
+  el.mpB = b('t-o.o2', 'mpotion', [h('img', { src: A('ui/potion_blue.png'), draggable: false }), el.mpCd, el.mpN]);
+  // (the hand button is there only while there is somebody to talk to or something to take: hud.js sets body.can-act)
+  pad.put(b('t-o.o0.t-act', 'interact', [h('img', { src: ICON('take'), draggable: false })], 'loot'), el.hpB, el.mpB,
+    h('button.tb.t-o.o3.t-page', { type: 'button', 'aria-label': 'Next skills', onclick: () => { page = 1 - page; setText(el.pageN, page ? '5–8' : '1–4'); for (const s of el.sk) setText(s.num, String(page * 4 + s.i + 1)); sfx('ui_click'); } }, h('span', '⟳'), el.pageN));
   el.pad = pad;
-  root.put(el.stick, pad);
+  // ---- the top row: what is touched now and then, small and out of the thumbs' way. Gold, chat, AUTO, and one
+  // menu button that opens every window as a sheet of labelled tiles (the desktop's row of ten would crowd a phone).
+  const tap = (cls, label, fn, kids) => { const x = h('button.tq.' + cls, { type: 'button', 'aria-label': label }, kids); x.addEventListener('click', (e) => { e.stopPropagation(); buzz(); fn(); }); return x; };
+  el.gold = h('b', '0'); el.menuDot = h('i.tq-dot');
+  el.auto = tap('tq-auto', 'Auto-play', () => G.game.toggleAuto(), [h('span.auto-rune'), h('b', 'AUTO')]);
+  el.chatB = tap('tq-chat', 'Chat', () => { const c = document.getElementById('chat'); if (!c) return; const on = !c.classList.contains('shown'); c.classList.toggle('shown', on); el.chatB.classList.toggle('on', on); sfx(on ? 'ui_open' : 'ui_close'); }, [h('img', { src: ICON('talk'), draggable: false })]);
+  el.menuB = tap('tq-menu', 'Menu', () => drawer(!document.body.classList.contains('menu-open')), [h('img', { src: ICON('menu'), draggable: false }), el.menuDot]);
+  el.top = h('div#ttop', h('span.tq-gold', h('img', { src: ICON('gold'), draggable: false }), el.gold), el.chatB, el.auto, el.menuB);
+  el.shade = h('div#tshade', { onclick: () => drawer(false) });
+  // ---- landscape only: held upright, the game stops and asks to be turned
+  el.rotate = h('div#rotate', h('div.rot-phone', h('i')), h('b', 'Turn your device'), h('span', 'Hollowbound plays in landscape.'));
+  root.put(el.stick, pad, el.top, el.shade, el.rotate);
+  const mq = matchMedia('(orientation: portrait)'), turned = () => { G.rotated = on && mq.matches; if (G.rotated) { set({}); for (const a of ['attack', 'jump', 'dodge']) release(a); drawer(false); } };
+  el.turned = turned; if (mq.addEventListener) mq.addEventListener('change', turned); else if (mq.addListener) mq.addListener(turned); addEventListener('resize', turned);
+  // where the browser allows it (Android, an installed app), go full screen and hold the screen sideways from the first touch
+  let asked = false; addEventListener('pointerup', (e) => { if (asked || e.pointerType !== 'touch') return; asked = true; try { const d = document.documentElement, lock = () => { try { const p = screen.orientation && screen.orientation.lock && screen.orientation.lock('landscape'); if (p && p.catch) p.catch(() => {}); } catch {} }; const p = d.requestFullscreen && !document.fullscreenElement ? d.requestFullscreen({ navigationUI: 'hide' }) : null; if (p && p.then) p.then(lock, lock); else lock(); } catch {} }, { passive: true });
   pad.addEventListener('pointerdown', (e) => { if (e.target.closest('.tb')) buzz(); }, { passive: true });
 
   // ---- when to show
-  const show = (v) => { if (on === v) return; on = v; document.body.classList.toggle('touch', v); if (!v) set({}); dispatchEvent(new Event('resize')); };
+  const show = (v) => { if (on === v) return; on = v; document.body.classList.toggle('touch', v); if (!v) { set({}); drawer(false); } el.turned(); dispatchEvent(new Event('resize')); };
   if (matchMedia('(pointer: coarse)').matches) show(true);
   addEventListener('touchstart', () => show(true), { passive: true, capture: true });
   addEventListener('pointerdown', (e) => { if (e.pointerType === 'touch') show(true); }, { passive: true, capture: true });
@@ -94,8 +109,16 @@ export function initTouch(root) {
 }
 // a tiny tick under the thumb where the browser can (Android; iOS Safari has no vibration API, the buttons flash instead)
 const buzz = () => { try { if (navigator.vibrate) navigator.vibrate(8); } catch {} };
+/** The menu sheet (the HUD's menu row, shown as tiles): open or shut. */
+function drawer(v) { const was = document.body.classList.contains('menu-open'); if (was === !!v) return; document.body.classList.toggle('menu-open', !!v); sfx(v ? 'ui_open' : 'ui_close'); }
+export const closeDrawer = () => drawer(false);
 export function touchFrame() {
+  if (on) document.documentElement.style.setProperty('--ts', String(G.settings.touchScale || 1));
   if (!on || G.mode !== 'play' || !G.char) return; const c = G.char;
-  setText(el.hpN, String(c.potions.hp || 0)); setText(el.mpN, String(c.potions.mp || 0)); setCls(el.auto, 'on', G.auto);
+  setText(el.hpN, String(c.potions.hp || 0)); setText(el.mpN, String(c.potions.mp || 0)); setCls(el.auto, 'on', G.auto); setText(el.gold, fmt(c.gold));
+  const P = G.player, sweep = (e, t, of) => setVar(e, '--p', t > 0 ? Math.min(100, Math.ceil(t / of * 25) * 4) + '%' : '0%'); sweep(el.hpCd, P.potT || 0, POTION_CD.hp); sweep(el.mpCd, P.mpotT || 0, POTION_CD.mp);
+  setCls(el.roll, 'cool', P.dodgeCd > 0.05);
+  setCls(el.menuDot, 'on', (c.sp > 0 && !c.autoSkills) || !!document.querySelector('.mbtn.fresh'));
+  if (U.blocking && U.blocking() && document.body.classList.contains('menu-open')) drawer(false);
   setCls(el.mpB, 'none', c.cls === 'barbarian' || !(c.potions.mp > 0)); setCls(el.hpB, 'none', !(c.potions.hp > 0));
 }

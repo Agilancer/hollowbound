@@ -940,3 +940,89 @@ body.touch #coach{bottom:auto;top:calc(88px + var(--st));max-width:min(520px,cal
 .cs-info .cs-say p{margin:3px 0 0;font-size:13.5px;color:var(--parch)}.cs-say p b{font:inherit;font-weight:700;color:var(--bone)}.cs-say p i{color:#c9b27a}
 .title-link{pointer-events:auto;color:var(--gold)!important;text-decoration:underline;text-underline-offset:3px;letter-spacing:.06em}.title-link:hover{color:#fff3c9!important}
 @media (max-width:760px),(max-height:520px){ .cs-sk .skicon{width:32px;height:32px} .cs-say{min-height:0} }
+
+/* ============================================================== the phone HUD (landscape only)
+   What research on touch action games agrees on: keep the middle of the screen for the game and put controls at the edges;
+   the two bottom corners belong to the thumbs (stick left; one large attack with the skills in an arc round it right);
+   anything pressed in a fight is at least 44px with a gap to its neighbours, anything pressed now and then is small and
+   up top; status reads at a glance in the top-left; everything else folds away behind one menu button. */
+.ml,#ttop,#tshade,#rotate{display:none}
+.pot .cd{position:absolute;inset:2px;border-radius:4px;background:conic-gradient(rgba(5,4,8,.8) var(--p,0%),transparent 0);pointer-events:none}
+body.touch{--xph:4px}
+/* ---- top-left: who you are and how you are */
+body.touch #bar{left:calc(6px + var(--sl));top:calc(6px + var(--st));right:auto;bottom:auto;transform:none;width:186px;padding:4px 7px 4px 4px;gap:6px;border-radius:19px 6px 6px 19px;background:linear-gradient(180deg,rgba(30,27,36,.78),rgba(14,12,18,.8));translate:0 var(--tkh,0px);transition:translate .22s cubic-bezier(.2,.9,.3,1.15);z-index:6}
+body.touch .lv{width:30px;height:30px;border-width:1px;flex:none}body.touch .lv small{display:none}body.touch .lv b{font-size:14px}
+body.touch .bars{flex:1;flex-direction:column;gap:3px;width:auto;max-width:none}body.touch .bars .gbar{flex:none;height:12px}body.touch .bars .bt{font-size:9.5px;line-height:12px}body.touch .bars .bl{font-size:8px;line-height:12px}
+body.touch #buffs{left:calc(198px + var(--sl));right:auto;top:calc(8px + var(--st));flex-direction:row;max-width:132px;gap:3px}body.touch .buff{width:26px;height:26px}
+body.touch .buff .ring{-webkit-mask:radial-gradient(circle,transparent 9.5px,#000 10px);mask:radial-gradient(circle,transparent 9.5px,#000 10px)}
+body.touch #party{left:calc(6px + var(--sl));top:calc(50px + var(--st));gap:2px}
+/* ---- top-right: the map in the corner, and beside it the few things you touch between fights */
+body.touch #mm{left:auto;right:calc(6px + var(--sr));top:calc(6px + var(--st));width:112px}
+body.touch #ttop{display:flex;position:fixed;right:calc(124px + var(--sr));top:calc(6px + var(--st));align-items:center;gap:7px;z-index:16;pointer-events:none;translate:0 var(--tkh,0px);transition:translate .22s cubic-bezier(.2,.9,.3,1.15)}
+.tq{position:relative;pointer-events:auto;touch-action:manipulation;width:40px;height:40px;border-radius:50%!important;display:grid!important;place-items:center;background:radial-gradient(circle at 36% 28%,rgba(64,57,70,.86),rgba(16,14,20,.86) 74%)!important;box-shadow:0 0 0 1.5px rgba(176,140,68,.8),0 0 0 2.5px rgba(0,0,0,.75),0 2px 6px rgba(0,0,0,.5);overflow:visible}
+.tq:active{filter:brightness(1.45);transform:scale(.93)}
+.tq img{width:58%;height:58%;object-fit:contain;filter:drop-shadow(0 1px 1px #000)}
+.tq-chat.on{box-shadow:0 0 0 1.5px var(--gold),0 0 10px rgba(240,165,58,.7)}
+.tq-auto{width:58px;border-radius:20px!important;overflow:hidden}.tq-auto b{position:relative;z-index:1;font:700 11.5px var(--head);letter-spacing:.1em;color:var(--dim)}
+.tq-auto .auto-rune{position:absolute;inset:-60%;background:conic-gradient(from 0deg,transparent,rgba(246,207,106,.6),transparent 30%);opacity:0}
+.tq-auto.on{box-shadow:0 0 0 1.5px var(--gold),0 0 12px rgba(240,165,58,.75)}.tq-auto.on b{color:#fff3c9;text-shadow:0 0 8px var(--ember)}.tq-auto.on .auto-rune{opacity:1;animation:spin 2.4s linear infinite}
+.tq-auto.on:after{content:"";position:absolute;inset:2px;border-radius:18px;background:linear-gradient(180deg,#5a3c12,#2b1c08)}
+.tq-dot{position:absolute;right:-1px;top:-1px;width:11px;height:11px;border-radius:50%;background:var(--blood);border:1px solid #ffb0a0;display:none}.tq-dot.on{display:block;animation:pulse 1s ease-in-out infinite alternate}
+.tq-gold{display:flex;align-items:center;gap:4px;padding:2px 9px 2px 5px;border-radius:12px;background:rgba(12,10,16,.7);color:var(--gold);font:700 12.5px var(--body);font-variant-numeric:tabular-nums;text-shadow:0 1px 2px #000}.tq-gold img{width:15px;height:15px}
+body.touch #tracker{right:calc(124px + var(--sr));top:calc(52px + var(--st));width:176px;padding:2px 7px 3px;background:linear-gradient(90deg,rgba(12,10,16,.1),rgba(12,10,16,.62))}
+body.touch #tracker .tr-q:nth-of-type(n+2),body.touch .tr-head{display:none}
+body.touch .tr-name{font-size:11.5px}body.touch .tr-step{font-size:11px}
+body.touch.bossfight #tracker,body.touch.bossfight .tq-gold,body.touch.bossfight .tq-chat,body.touch.bossfight #buffs{display:none}
+body.touch #boss{top:calc(52px + var(--st))}
+body.touch #toasts{top:calc(92px + var(--st))}
+body.touch #coach{top:calc(96px + var(--st))}
+/* ---- the menu: one button, every window as a tile */
+body.touch #menu{display:none}
+body.touch.menu-open #tshade{display:block;position:fixed;inset:0;z-index:38;background:rgba(4,3,6,.62);pointer-events:auto}
+body.touch.menu-open #menu{display:grid;grid-template-columns:repeat(5,76px);gap:10px;position:fixed;left:50%;top:50%;right:auto;bottom:auto;transform:translate(-50%,-50%);translate:none;max-width:none;z-index:40;padding:16px 18px;border:1px solid var(--edge);border-radius:8px;background:linear-gradient(180deg,#221e28,#121016);box-shadow:0 0 0 1px #000,0 16px 40px rgba(0,0,0,.8);animation:winin .14s ease-out}
+body.touch.menu-open #menu .gold{display:none}
+body.touch.menu-open .mbtn{width:76px;height:70px;border-radius:8px}
+body.touch.menu-open .mbtn.gone{display:none}
+body.touch.menu-open .mbtn img{inset:7px 20px 24px;width:calc(100% - 40px);height:calc(100% - 31px)}
+body.touch.menu-open .ml{display:block;position:absolute;left:0;right:0;bottom:6px;text-align:center;font:700 10.5px var(--head);letter-spacing:.06em;text-transform:uppercase;color:var(--parch)}
+body.touch.menu-open .mbtn.fresh:after{top:-8px}
+/* ---- chat: out of the way until asked for */
+body.touch #chat{display:none}
+body.touch #chat.shown,body.touch #chat.open{display:block;left:calc(206px + var(--sl));bottom:calc(var(--xph) + 8px + var(--sb));width:min(330px,calc(100vw - 206px - 300px - var(--sl) - var(--sr)));opacity:1}
+body.touch #chat.shown .chat-log,body.touch #chat.open .chat-log{height:92px;background:rgba(10,8,14,.78)}
+body.touch #chat.shown .chat-row,body.touch #chat.shown .chat-tabs,body.touch #chat.open .chat-row,body.touch #chat.open .chat-tabs{display:flex;opacity:1}
+body.touch #chat.shown .cl{opacity:1;visibility:visible!important}
+/* ---- bottom-right: the fighting hand. Centres from the corner: attack (72,68); the four skills on an arc of 130 round it,
+   27 degrees apart; jump and roll along the bottom to its left; the flasks outside the arc; pages and the hand button
+   above. Nothing nearer than 8px to its neighbour (tools: the touch test measures it). */
+body.touch #pad{width:300px;height:272px;transform:scale(var(--ts,1));transform-origin:100% 100%}
+body.touch #stick{transform:scale(var(--ts,1));transform-origin:0 100%}
+body.touch .t-atk{width:90px!important;height:90px!important;right:72px;bottom:68px}
+body.touch .t-sk{width:52px!important;height:52px!important}
+body.touch .t-sk.k0{right:194px;bottom:112px}body.touch .t-sk.k1{right:161px;bottom:163px}body.touch .t-sk.k2{right:108px;bottom:193px}body.touch .t-sk.k3{right:47px;bottom:196px}
+body.touch .t-jump{width:66px;height:66px;right:176px;bottom:36px}
+body.touch .t-roll{width:56px;height:56px;right:248px;bottom:36px}
+body.touch .t-roll.cool{filter:grayscale(.7) brightness(.6)}
+body.touch .t-o{width:46px;height:46px}
+body.touch .t-o.o1{right:252px;bottom:100px}body.touch .t-o.o2{right:236px;bottom:154px}
+body.touch .t-o .cd{position:absolute;inset:0;border-radius:50%;background:conic-gradient(rgba(5,4,8,.78) var(--p,0%),transparent 0);pointer-events:none}
+body.touch .t-o.o3{width:46px;height:46px;right:206px;bottom:206px}
+body.touch .t-act{right:150px;bottom:242px;display:none!important}
+body.touch.can-act .t-act{display:grid!important;box-shadow:0 0 0 2px var(--gold),0 0 12px rgba(240,165,58,.7)}
+@media (max-height:400px){ body.touch #pad{transform:scale(calc(var(--ts,1) * .9))} }
+@media (max-height:340px){ body.touch #pad{transform:scale(calc(var(--ts,1) * .8))} body.touch #stick{transform:scale(calc(var(--ts,1) * .86))} }
+/* ---- landscape only */
+@media (orientation:portrait){
+  body.touch #rotate{display:flex;position:fixed;inset:0;z-index:5000;flex-direction:column;align-items:center;justify-content:center;gap:10px;background:radial-gradient(circle at 50% 40%,#1c1822,#07060a 75%);pointer-events:auto;text-align:center;padding:24px}
+  #rotate b{font:700 22px var(--head);letter-spacing:.1em;text-transform:uppercase;color:var(--gold);text-shadow:0 2px 6px #000}
+  #rotate span{color:var(--parch);font-size:15px}
+  .rot-phone{width:54px;height:92px;border:3px solid var(--gold);border-radius:10px;margin-bottom:14px;position:relative;animation:rotph 2.2s ease-in-out infinite;box-shadow:0 0 18px rgba(240,165,58,.4)}
+  .rot-phone i{position:absolute;left:50%;bottom:5px;width:14px;height:3px;margin-left:-7px;border-radius:2px;background:var(--gold)}
+}
+@keyframes rotph{0%,20%{transform:rotate(0)}55%,100%{transform:rotate(-90deg)}}
+@media (prefers-reduced-motion:reduce){ .rot-phone{animation:none;transform:rotate(-90deg)} }
+body.touch .fl-title{font-size:clamp(17px,3.3vw,30px);letter-spacing:.1em}body.touch .fl-sub{font-size:12.5px}body.touch #flourish{top:26%}
+#coach{bottom:calc(var(--xph) + 146px + var(--sb))}
+body.touch #coach{bottom:auto}
+/* a short screen (a phone on its side): Begin stays in reach while the calling's skills scroll under it */
+@media (max-height:520px){ .cs-det .cs-go{position:sticky;bottom:-12px;z-index:2;padding:8px 0 10px;margin-top:6px;background:linear-gradient(180deg,rgba(16,14,20,0),rgba(16,14,20,.96) 28%)} .title-select h2{display:none} }
