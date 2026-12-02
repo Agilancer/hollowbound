@@ -1,7 +1,9 @@
 // The heads-up display: status bar, quick slots, minimap, buffs, quest tracker, party
 // frames, boss bar, toasts, banners, the loading fade and the talk / enter prompts.
 import { G } from '../state.js';
-import { press, release, PAD_GLYPH } from '../core/input.js';
+import { press, release, PAD_GLYPH, keyLabel } from '../core/input.js';
+import { DODGE, POTION_CD } from '../game/game.js';
+import { HAND } from '../game/combat.js';
 import { SKILLS, CLASSES, xpToNext, manaCost, cooldown } from '../data/game.js';
 import { rageCost } from '../data/velscour/skills.js';
 import { rarityColor } from '../game/items.js';
@@ -10,13 +12,25 @@ import { paintSkill } from './icons.js';
 import { initTicker, tickLine, tickHeadline, tickerOn, tickerClear } from './ticker.js';
 
 let el = {}, slotViews = [], mm = null, tAcc = { mm: 0, slow: 0, mid: 0 };
-const MENU = [['inv', 'Bag', 'I', 'pack'], ['char', 'Hero', 'C', 'view3'], ['skills', 'Skills', 'V', 'book'], ['quests', 'Quests', 'L', 'journal'], ['map', 'Map', 'M', 'map'],
-  ['party', 'Party', 'P', 'talk'], ['guild', 'Guild', 'G', 'home'], ['bestiary', 'Bestiary', 'B', 'slot_skull'], ['menu', 'Menu', 'Esc', 'settings']];
+// the menu row. A button joins it when its window first has something to say (a new hero is not handed nine at once);
+// the keys open every window from the start. [id, name, icon, shown(char)]
+const MENU = [['inv', 'Bag', 'pack'], ['char', 'Hero', 'view3'], ['skills', 'Skills', 'book'],
+  ['quests', 'Quests', 'journal', (c) => Object.keys(c.quests.active).length + Object.keys(c.quests.done).length > 0],
+  ['map', 'Map', 'map', (c) => (c.visited || []).length > 1],
+  ['party', 'Party', 'talk', (c) => c.lvl >= 4 || G.party.length > 0 || G.actors.some((a) => a.inParty)],
+  ['guild', 'Guild', 'home', (c) => c.lvl >= 8 || !!c.guild],
+  ['bestiary', 'Bestiary', 'slot_skull', (c) => (c.kills || 0) > 0],
+  ['deeds', 'Deeds', 'quest', (c) => Object.keys(c.deeds || {}).length > 0],
+  ['menu', 'Menu', 'settings']];
+/** A key cap that follows the player's bindings (Menu > Controls): the action's first key. */
+export const keyCap = (action, cls = 'key') => h('span.' + cls, { data: { act: action } }, keyLabel(action));
+/** Write every key cap again (after a rebind). */
+export function paintKeys() { for (const k of document.querySelectorAll('#ui [data-act]')) { const t = keyLabel(k.dataset.act); if (k.textContent !== t) k.textContent = t; } for (const [id, name] of MENU) { const b = el.mbtn && el.mbtn[id]; if (b) b.title = `${name} (${keyLabel(id)})`; } }
 
 // ------------------------------------------------------------------ quick slots (shared with the touch pad)
 /** A skill button view. idx(): -1 = the attack skill, 0..7 = bar slot. */
 export function makeSlot(idx, key, cls = '') {
-  const ic = h('span.ic'), cd = h('span.cd'), cdn = h('span.cdn'), root = h('button.slot' + (cls ? '.' + cls : ''), { type: 'button' }, ic, cd, cdn, key ? h('span.key', key) : null);
+  const ic = h('span.ic'), cd = h('span.cd'), cdn = h('span.cdn'), root = h('button.slot' + (cls ? '.' + cls : ''), { type: 'button' }, ic, cd, cdn, key ? keyCap(key) : null);
   const v = { el: root, ic, cd, cdn, idx: typeof idx === 'function' ? idx : () => idx, id: undefined };
   root.addEventListener('dragover', (e) => e.preventDefault());
   root.addEventListener('drop', (e) => { e.preventDefault(); const id = e.dataTransfer.getData('text/plain'); if (!SKILLS[id]) return; const i = v.idx(); if (i < 0) G.game.setBasic(id); else G.game.setBar(i, id); sfx('equip'); });
@@ -49,25 +63,28 @@ export function initHud(root) {
   const bar = (cls, lab) => { const fill = h('i'), txt = h('span.bt'), l = h('span.bl', lab); return { root: h('div.gbar.' + cls, fill, l, txt), fill, txt, l }; };
   el.hp = bar('hp', 'HP'); el.mp = bar('mp', 'MP');
   el.lv = h('div.lv', h('small', 'Lv'), h('b', '1')); el.name = h('div.who-name'); el.cls = h('div.who-cls');
-  const atk = makeSlot(-1, 'X', 'atk'); hold(atk.el, 'attack'); atk.el.put(padTag('attack'));
+  const atk = makeSlot(-1, 'attack', 'atk'); hold(atk.el, 'attack'); atk.el.put(padTag('attack'));
   const slots = h('div.slots', atk.el);
-  for (let i = 0; i < 8; i++) { const s = makeSlot(i, String(i + 1), i >= 4 ? 'pg2' : 'pg1'); hold(s.el, 's' + (i + 1)); s.el.put(padTag('s' + (i + 1))); slots.put(s.el); }
-  const pot = (kind, key, img) => { const n = h('span.cnt', '0'); const b = h('button.pot.' + kind, { type: 'button', title: kind === 'hp' ? 'Blood Draught' : 'Wit Tincture', onclick: () => G.game.usePotion(kind) }, h('img', { src: A('ui/' + img), draggable: false }), n, h('span.key', key), padTag(kind === 'hp' ? 'potion' : 'mpotion')); el['pot_' + kind] = n; el['potb_' + kind] = b; return b; };
-  el.auto = h('button#auto', { type: 'button', title: 'Auto-play (T): quests, hunts and loots for you', onclick: () => G.game.toggleAuto() }, h('span.auto-rune'), h('b', 'AUTO'), h('span.key', 'T'), padTag('auto'));
+  for (let i = 0; i < 8; i++) { const s = makeSlot(i, 's' + (i + 1), i >= 4 ? 'pg2' : 'pg1'); hold(s.el, 's' + (i + 1)); s.el.put(padTag('s' + (i + 1))); slots.put(s.el); }
+  const pot = (kind, key, img) => { const n = h('span.cnt', '0'), cd = el['potcd_' + kind] = h('span.cd'); const b = h('button.pot.' + kind, { type: 'button', title: kind === 'hp' ? 'Blood Draught' : 'Wit Tincture', onclick: () => G.game.usePotion(kind) }, h('img', { src: A('ui/' + img), draggable: false }), cd, n, keyCap(key), padTag(kind === 'hp' ? 'potion' : 'mpotion')); el['pot_' + kind] = n; el['potb_' + kind] = b; return b; };
+  el.auto = h('button#auto', { type: 'button', title: `Auto-play: quests, hunts and loots for you. Playing by hand pays ${Math.round((HAND.xp - 1) * 100)}% more experience and gold.`, onclick: () => G.game.toggleAuto() }, h('span.auto-rune'), h('b', 'AUTO'), h('small.auto-hand', `by hand +${Math.round((HAND.xp - 1) * 100)}%`), keyCap('auto'), padTag('auto'));
+  // the roll: its cooldown sweeps like a skill's
+  el.dodgeCd = h('span.cd'); el.dodge = h('button.pot.dodge', { type: 'button', title: 'Dodge roll: nothing can hurt you mid-roll' }, h('img', { src: ICON('dodge'), draggable: false }), el.dodgeCd, keyCap('dodge'), padTag('dodge')); hold(el.dodge, 'dodge');
   el.gold = h('span.gold-n', '0');
   el.xpFill = h('i'); el.xpTxt = h('span');
   el.bar = h('div#bar',
     h('div.who', el.lv, h('div.who-t', el.name, el.cls)),
     h('div.bars', el.hp.root, el.mp.root),
     slots,
-    h('div.pots', pot('hp', 'Q', 'potion_red.png'), pot('mp', 'E', 'potion_blue.png')),
+    h('div.pots', el.dodge, pot('hp', 'potion', 'potion_red.png'), pot('mp', 'mpotion', 'potion_blue.png')),
     el.auto);
   el.xp = h('div#xp', el.xpFill, el.xpTxt);
   el.menu = h('div#menu', h('div.gold', h('img', { src: ICON('gold'), draggable: false }), el.gold));
-  el.badges = {};
-  for (const [id, name, key, ic] of MENU) {
+  el.badges = {}; el.mbtn = {};
+  for (const [id, name, ic] of MENU) {
     const badge = h('span.badge'); el.badges[id] = badge;
-    el.menu.put(h('button.mbtn', { type: 'button', title: `${name} (${key})`, 'aria-label': name, onclick: () => { sfx('ui_click'); U.toggleWin(id); } }, h('img', { src: ICON(ic), draggable: false }), h('span.mk', key), badge));
+    const b = el.mbtn[id] = h('button.mbtn.m-' + id, { type: 'button', title: `${name} (${keyLabel(id)})`, 'aria-label': name, onclick: () => { sfx('ui_click'); b.classList.remove('fresh'); document.body.classList.remove('menu-open'); U.toggleWin(id); } }, h('img', { src: ICON(ic), draggable: false }), keyCap(id, 'mk'), h('span.ml', name), badge);
+    el.menu.put(b);
   }
   // minimap
   el.mmName = h('div.mm-name'); el.mmStreet = h('div.mm-street'); el.mmCanvas = h('canvas', { width: 380, height: 168 });
@@ -92,7 +109,7 @@ export function initHud(root) {
   el.fade = h('div#fade', h('div.fade-in', h('div.fade-rune'), el.fadeName = h('div.fade-name'), h('div.fade-sub', 'travelling')));
   el.root = h('div#hud.hide', el.mm, el.buffs, el.tracker, el.party, el.boss, el.callout, el.bossSub, el.combo, el.toasts, el.flourish, el.taunt, el.hint, el.away, el.menu, el.bar, el.xp);
   root.put(el.root, el.fade); initTicker(root);
-  U.toast = toast; U.flourish = flourish; U.hudShow = (on) => el.root.classList.toggle('hide', !on);
+  U.toast = toast; U.flourish = flourish; U.paintKeys = paintKeys; U.hudShow = (on) => el.root.classList.toggle('hide', !on);
   U.refreshHud = () => { last.sig = last.party = last.buffs = null; };
 }
 
@@ -126,10 +143,11 @@ function taunt(lines, lvl) {
 
 export function hudEvent(e) {
   switch (e.type) {
-    case 'started': el.root.classList.remove('hide'); last.sig = last.party = last.buffs = null; mm = null; identity(); break;
+    case 'started': el.root.classList.remove('hide'); last.sig = last.party = last.buffs = null; mm = null; identity(); menuRow(true); break;
     case 'loading': if (e.on) { setText(el.fadeName, e.name || ''); el.fade.classList.add('on'); } else el.fade.classList.remove('on'); break;
     case 'mapChanged': mm = null; tickerClear(); break;
-    case 'comboEnd': emit_notice(`${e.n} flawless hits`, `+${e.gold} gold`); break;
+    case 'comboEnd': emit_notice(`${e.n} flawless hits`, `+${fmt(e.gold)} gold` + (e.hand ? ' (doubled: by your own hand)' : '')); break;
+    case 'deed': { const d = e.d, bits = [d.title ? `Title: ${d.title}` : '', d.gold ? `+${fmt(d.gold)} gold` : '', d.metal ? `+${d.metal} starmetal` : ''].filter(Boolean).join('  ·  '); flourish(d.name, 'A deed is written' + (bits ? '  ·  ' + bits : ''), 'gold deed', 2800); tickHeadline('Deed', d.name, 'quest'); sfx('quest_done'); if (el.mbtn.deeds && !U.isOpen('deeds')) el.mbtn.deeds.classList.add('fresh'); break; }
     case 'toast': if (G.bossFight && e.kind !== 'boss' && e.kind !== 'item') { G.events.push({ type: 'chat', chan: 'sys', text: String(e.text).replace(/<[^>]*>/g, '') }); break; }      // (a boss fight's ticker carries the fight only)
       if (!tickToast(e)) toast(e.text, e.kind, e.rarity); break;
     case 'notice': if (e.kind === 'warn' && G.bossFight) callout(e.head || e.text, e.rest || '');
@@ -172,7 +190,7 @@ export function hudFrame(dt) {
     if (el.bossSub._q && !document.body.classList.contains('calling') && !(el.bossSub._t > 0)) { setText(el.bossSub, '\u201C' + el.bossSub._q + '\u201D'); el.bossSub._q = null; el.bossSub.classList.remove('hide', 'out'); el.bossSub._t = 3; }
     if (el.bossSub._t > 0) { el.bossSub._t -= dt; if (el.bossSub._t < 0.5) el.bossSub.classList.add('out'); if (el.bossSub._t <= 0) el.bossSub.classList.add('hide'); } }
   // how much of the screen's foot the bar covers (the camera keeps the ground above it)
-  if ((measT -= dt) <= 0) { measT = 1; const r = el.bar.getBoundingClientRect(); if (r.height) G.hudPx = Math.max(40, innerHeight - r.top); }
+  if ((measT -= dt) <= 0) { measT = 1; const r = el.bar.getBoundingClientRect(); if (document.body.classList.contains('touch')) G.hudPx = 34; else if (r.height) G.hudPx = Math.max(40, innerHeight - r.top); }      // (on a phone the status plate sits at the top: only the thumbs are down there)
   { const C = G.combo, on = !!(C && C.n >= 5 && C.t > 0); setCls(el.combo, 'hide', !on);
     if (on) { if (el.combo._n !== C.n) { el.combo._n = C.n; setText(el.comboN, String(C.n)); el.combo.dataset.tier = C.n >= 100 ? 4 : C.n >= 50 ? 3 : C.n >= 25 ? 2 : 1; el.combo.classList.remove('pop'); void el.combo.offsetWidth; el.combo.classList.add('pop'); }
       setVar(el.comboT, '--w', Math.round(C.t / 2.6 * 100) + '%'); } }
@@ -191,10 +209,21 @@ export function hudFrame(dt) {
   if (away > 2) { const s = Math.ceil(away); setText(el.awayTxt, `Catching up on time away · ${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`); }
   setText(el.badges.skills, c.sp > 0 ? String(c.sp) : ''); setCls(el.badges.skills, 'on', c.sp > 0); setCls(el.badges.skills.parentNode, 'pulse', c.sp > 0 && !c.autoSkills); setCls(document.body, 'has-sp', c.sp > 0 && !c.autoSkills);
   updateSlots();
+  { const cd = P.dodgeCd > 0 ? P.dodgeCd : 0; setVar(el.dodgeCd, '--p', cd > 0 ? Math.min(100, Math.ceil(cd / DODGE.cd * 25) * 4) + '%' : '0%'); setCls(el.dodge, 'rolling', P.dodgeT > 0);
+    const sw = (e, t, of) => setVar(e, '--p', t > 0 ? Math.min(100, Math.ceil(t / of * 25) * 4) + '%' : '0%'); sw(el.potcd_hp, P.potT || 0, POTION_CD.hp); sw(el.potcd_mp, P.mpotT || 0, POTION_CD.mp); }
   pinHint(); pinGuide();
   tAcc.mm += dt; if (tAcc.mm >= 0.1) { tAcc.mm = 0; drawMinimap(); party(false); bossBar(); buffs(); }
   castBar();
-  tAcc.slow += dt; if (tAcc.slow >= 0.5 || last.sig === null || last.party === null) { tAcc.slow = 0; tracker(); party(true); identityCheck(); findHint(); guide = G.game.questGuide ? G.game.questGuide() : null; trackerUnder(); }
+  tAcc.slow += dt; if (tAcc.slow >= 0.5 || last.sig === null || last.party === null) { tAcc.slow = 0; tracker(); party(true); identityCheck(); menuRow(false); findHint(); guide = G.game.questGuide ? G.game.questGuide() : null; trackerUnder(); }
+}
+// which menu buttons the hero has grown into; one that arrives while you play glows until it is opened
+let menuSig = null;
+function menuRow(first) {
+  const c = G.char; if (!c) return; let sig = '';
+  for (const [id, , , shown] of MENU) sig += !shown || shown(c) ? '1' : '0';
+  if (sig === menuSig && !first) return;
+  MENU.forEach(([id], i) => { const b = el.mbtn[id], on = sig[i] === '1'; if (!first && on && menuSig && menuSig[i] === '0') b.classList.add('fresh'); if (first) b.classList.remove('fresh'); b.classList.toggle('gone', !on); });
+  menuSig = sig;
 }
 let idSig = '';
 function identityCheck() { const c = G.char, s = c.name + c.cls + (c.guild ? c.guild.name : ''); if (s !== idSig) { idSig = s; identity(); } }
@@ -207,10 +236,10 @@ function findHint() {
   for (const a of G.actors) { if (a === P || a.dead) continue; if (a.kind !== 'npc' && !(a.kind === 'hero' && a.fake)) continue; const d = Math.abs(a.x - P.x) + Math.abs(a.y - P.y) * 1.5 + (a.kind === 'hero' ? 40 : 0) - (a.kind === 'npc' && (a.mark === 'bulb' || a.mark === 'done') ? 110 : 0); if (d < bd) { bd = d; best = a; } }      // someone with a quest for you wins over a passer-by
   const po = G.game.portalNear();
   const ch = G.game.chestNear();
-  if (best && best.kind === 'npc') hintTarget = { a: best, text: 'Talk', key: 'F', sub: best.name };
-  else if (ch) hintTarget = { a: { x: ch.x, y: ch.y, h: 62 }, text: 'Open', key: 'F', sub: 'Storage chest' };
-  else if (po) hintTarget = { po, text: po.dungeon ? 'Enter' : 'Enter', key: '↑', sub: po.label, portal: true };
-  else if (best && bd < 90 && !G.actors.some(m => m.kind === 'mob' && !m.dead && m.aggro === P)) hintTarget = { a: best, text: 'Greet', key: 'F', sub: best.name };      // no small talk mid-fight
+  if (best && best.kind === 'npc') hintTarget = { a: best, text: 'Talk', key: keyLabel('interact'), sub: best.name };
+  else if (ch) hintTarget = { a: { x: ch.x, y: ch.y, h: 62 }, text: 'Open', key: keyLabel('interact'), sub: 'Storage chest' };
+  else if (po) hintTarget = { po, text: po.dungeon ? 'Enter' : 'Enter', key: keyLabel('up'), sub: po.label, portal: true };
+  else if (best && bd < 90 && !G.actors.some(m => m.kind === 'mob' && !m.dead && m.aggro === P)) hintTarget = { a: best, text: 'Greet', key: keyLabel('interact'), sub: best.name };      // no small talk mid-fight
 }
 // the way to your quest: an arrow over the portal (or person) you need, or at the screen's edge pointing to it
 let guide = null;
@@ -227,8 +256,8 @@ function pinGuide() {
   el.guide.style.transform = `translate(${X}px,${Y}px) rotate(${ang}deg)`;
 }
 function pinHint() {
-  const t = hintTarget, on = !!t && !U.blocking(); setCls(el.hint, 'hide', !on); if (!on) return;
-  const sig = t.key + t.text + t.sub; if (el.hint._s !== sig) { el.hint._s = sig; el.hint._portal = !!t.portal; const pk = t.portal ? '↑' : 'Y'; el.hint.innerHTML = `<kbd class="kb">${t.key}</kbd><span class="pk" data-g="${pk}">${pk}</span><span class="tapk">Tap</span> <b>${t.text}</b> <em>${esc(t.sub || '')}</em>`; }
+  const t = hintTarget, on = !!t && !U.blocking(); setCls(el.hint, 'hide', !on); setCls(document.body, 'can-act', on); if (!on) return;
+  const sig = t.key + t.text + t.sub; if (el.hint._s !== sig) { el.hint._s = sig; el.hint._portal = !!t.portal; const pk = t.portal ? '↑' : 'Y'; el.hint.innerHTML = `<kbd class="kb">${esc(t.key)}</kbd><span class="pk" data-g="${pk}">${pk}</span><span class="tapk">Tap</span> <b>${t.text}</b> <em>${esc(t.sub || '')}</em>`; }
   const [x, y] = t.a ? G.game.toScreen(t.a.x, t.a.y - (t.a.h || 100) - 26) : G.game.toScreen(t.po.x, t.po.y - 132);
   let X = Math.round(Math.max(70, Math.min(innerWidth - 70, x))), Y = Math.round(Math.max(60, Math.min(innerHeight - 120, y)));
   // on a phone, never under the button ring

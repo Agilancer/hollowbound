@@ -87,6 +87,7 @@ export function drawActor(rd, a, light) {
   if (a.castT > 0) { const c = a.castT, up = Math.sin(c * Math.PI); lift += up * 9; lean -= f * c * 0.1; rot -= f * c * 0.04; ox -= f * c * c * 5; sy *= 1 + up * 0.06; sx *= 1 - up * 0.03; }      // the kick of a spell let go: back, up, and down again
   if (a.hurtT > 0) { const h = a.hurtT; rot -= f * h * 0.1; lean -= f * h * 0.16; ox -= f * h * 7; sy *= 1 - h * 0.05; sx *= 1 + h * 0.04; }
   if (a.status.stun > 0) { rot += Math.sin(t * 22) * 0.04; lean += Math.sin(t * 22 + 1) * 0.03; }
+  if (a.dodgeT > 0) { const u = Math.sin(Math.min(1, a.dodgeT / 0.3) * Math.PI), d = a.dodgeDir || f; sy *= 1 - u * 0.2; sx *= 1 + u * 0.07; lean += d * u * 0.34; ox += d * u * 5; }      // the roll: low and thrown forward
   if (a.spin) sx *= Math.cos(a.spin * 9);
   if (a.spawnT > 0) { const u = 1 - a.spawnT / 0.3, q = u - 1; k *= Math.max(0, 1 + 2.4 * q * q * q + 1.4 * q * q); }      // pops in a touch too big, then settles
   let alpha = a.alpha;
@@ -176,7 +177,8 @@ export function drawOverlay(rd, a) {
     // in a boss fight only you keep a tag (the party frames name the rest), so tags never tower over the fight
     const P = G.player, dx = P ? Math.abs(b.x - P.x) : 0, mine = a.isPlayer || a.inParty || a.team === 2;
     if (!mine && dx > 420 || G.bossFight && !a.isPlayer) return overlaySay(rd, a, top);
-    const e = T.tag((a.fake && a.fake.lvl >= 100 ? 'Lv.' + a.fake.lvl + ' ' : '') + a.name, col, mine && a.guild ? '<' + a.guild + '>' : '', a.guildColor || '#c9b27a'), na = mine ? 1 : Math.min(1, (420 - dx) / 120);
+    const under = mine ? [a.title || '', a.guild ? '<' + a.guild + '>' : ''].filter(Boolean).join('  ') : '';      // a title earned by a deed (game/deeds.js), then the guild
+    const e = T.tag((a.fake && a.fake.lvl >= 100 ? 'Lv.' + a.fake.lvl + ' ' : '') + a.name, col, under, a.guild ? a.guildColor || '#c9b27a' : '#d9c48f'), na = mine ? 1 : Math.min(1, (420 - dx) / 120);
     let ty = b.y + b.sy + 11; if (e) { const tags = G._tags || (G._tags = []); for (let k = 0; k < 3; k++) { if (tags.some(q => Math.abs(q[0] - b.x) < (q[2] + e.w) / 2 && Math.abs(q[1] - ty) < 20)) ty += 22; else break; } tags.push([b.x, ty, e.w]); }
     T.draw(rd, e, b.x, ty, a.alpha * na);
     if (a.isPlayer) rd.quad(SHAPES.shard, b.x - 5, (a.cls === 'lancer' && a._banner && a._banner.slot && !a.dead ? b.y - 206 : a._top ?? b.y - a.h) - 20 + Math.sin(G.time * 4) * 2, 10, 14, [1, 0.85, 0.3, 0.9]);

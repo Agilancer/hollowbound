@@ -219,6 +219,36 @@ draws to a texture and reads it back onto a 2D canvas (`src/gpu/renderer.js`); l
   in order, a brace where its end is built into a wall or cliff, posts to what lies beneath wherever one stands clear, chains from the ledge
   above or an interior's ceiling, and failing those a post under its middle; a deck between two banks at its own level is a span.
   One kind of climb a map (`layout.js th.climb`, `geo.climb`): all ladders, all ropes or all nets, never mixed. `check_supports.mjs` proves both.
+- Playing by hand (`src/game/game.js` `dodge`, `DODGE`; `combat.js` `HAND`, `perfectDodge`): the roll is a short dash with `inv` for its length
+  (`P.dodgeT`, `dodgeCd`; action `dodge`: Shift, right stick left / right or L3, the touch Roll button); a blow that hit() turns away mid-roll is a
+  perfect dodge (the roll comes back, a `_riposte` buff of +40% damage for 4 s). Kills with auto-play off pay `HAND.xp` / `HAND.gold`, a flawless
+  streak `HAND.streak`. The Bot never rolls: the edge belongs to the hands. Experience falls off steeply once you are two levels over a creature (`lvlPenalty`).
+- Deeds (`src/data/deeds.js`, `src/game/deeds.js`, `src/ui/win_deeds.js`; key H): long goals read from a snapshot of the hero (level, quests, places,
+  the tallies in `char.st` kept with `bump()` / `top()`, the bestiary by family). Earned ones are `char.deeds` (id -> when), the title worn is
+  `char.title` (a deed id; `P.title` is drawn under the name). Ids are saved: never rename one. A hero from before deeds is paid for the past in one line.
+- Hints (`src/game/tips.js` `tip(id)`, `tickTips`; `src/ui/coach.js`): a card the first time something comes up, once a hero (`char.tips`), naming the
+  controls in hand (`{action}` in the text: keys as bound, pad glyphs or the touch controls). The HUD's menu row grows with the hero (`MENU` in hud.js:
+  a button appears when its window first has something to say and glows NEW until opened; the keys always work).
+- Loot: quest spoils fly to the hero from anywhere, and on auto-play so does everything in sight (`tickDrops`: a ranged hero never walks over what
+  falls on the next ledge, and unpicked spoils used to stall collect quests). `char.lootRule` (bag window, Sell on sight; 1 for new heroes) sells finds
+  below that rarity that are no upgrade as they are picked up (`sellsOnSight`). On auto a full bag walks to town and sells (director.js).
+  Collect quests ask for what their text asks for (six tokens, not thirty); a miss makes the next drop likelier (`a.miss`), and what a quest sends
+  you after respawns sooner (`Q.wants`).
+- Keys (`src/core/input.js`): `KEYMAP` is live, the player's own bindings (`rebind`, `resetKeys`, stored under `velscour_hollowbound_keys`) laid over the
+  defaults; print a key with `keyLabel(action)` / the HUD's `keyCap(action)` (never a literal letter), and call `U.paintKeys()` after a change.
+  Heroes travel as files: `game.exportHero(slot)` / `game.importHero(text)` (Menu, the title's hero list and its Import a hero link). `actions.respec()`
+  gives back every spent skill point (free once, then gold).
+- Danger (tuned so a hero left on auto-play at its own level dies now and then; measure before changing): a plain creature's blow is a tenth of a
+  typical hero's life (`mobDamage` in data/game.js); a creature that has been staggered keeps its feet for `POISE` seconds (combat.js), so a hail of
+  hits cannot hold it helpless and it gets its own blows in; a draught cannot be drunk again for `POTION_CD` seconds (game.js; the HUD sweeps it).
+  After changing any of the three: `check_raid.mjs`, `check_levels.mjs`, and an auto-play run at a few levels counting deaths.
+- The phone HUD (`src/ui/touch.js`, the last block of css/game.css; landscape only): edges only, the middle is the game. Top-left the status plate
+  (the desktop `#bar` moved there), top-right the minimap with gold, chat, AUTO and one menu button (`#ttop`, class `tq`; `.tt` is the tooltip) that
+  opens the HUD's menu row as a sheet of labelled tiles (`body.menu-open`); chat is hidden until asked for; bottom-left the floating stick; bottom-right
+  attack with four skills on an arc, jump, roll, the two flasks, the page toggle, and a hand button only while there is something to talk to or
+  take (`body.can-act`). Fight controls are 44px or more with 8px between them; Menu > Touch button size scales them (`settings.touchScale`).
+  Held upright the game stops under a turn-your-device screen (`G.rotated`, `#rotate`); the manifest asks for landscape and the first touch tries
+  full screen and an orientation lock where the browser allows.
 - `src/core/loop.js` the frame loop: fixed 1/120 steps on requestAnimationFrame; a Web Worker ticker keeps stepping
   (without drawing) when the tab is hidden or minimised, and time the page spent frozen (mobile background, sleep)
   is replayed fast with sfx hushed (`G.clock.away`, HUD "Catching up" with Skip, capped at 30 min).

@@ -27,8 +27,10 @@ import { initWorld } from './win_world.js';
 import './win_misc.js';
 import './win_banner.js';
 import './win_forge.js';
+import './win_deeds.js';
+import { initCoach, coachEvent, coachFrame } from './coach.js';
 
-const WIN_KEYS = { inv: 'inv', char: 'char', skills: 'skills', quests: 'quests', map: 'map', guild: 'guild', party: 'party', bestiary: 'bestiary' };
+const WIN_KEYS = { inv: 'inv', char: 'char', skills: 'skills', quests: 'quests', map: 'map', guild: 'guild', party: 'party', bestiary: 'bestiary', deeds: 'deeds' };
 const UI_ACTIONS = [...Object.keys(WIN_KEYS), 'menu', 'chat'];
 const prev = {}, byKey = {};
 
@@ -43,7 +45,7 @@ function act(a) {
 export function initUI() {
   const root = document.getElementById('ui');
   U.chatShow = chatShow;
-  initTitle(root); initHud(root); initChat(root); initWindows(root); initDialog(root); initTouch(root); initWorld(); initPadNav();
+  initTitle(root); initHud(root); initChat(root); initWindows(root); initDialog(root); initTouch(root); initCoach(root); initWorld(); initPadNav();
 
   // keys that open things (edge-polled in frame() too, for the gamepad)
   addEventListener('keydown', (e) => {
@@ -73,13 +75,13 @@ export function initUI() {
     frame(dt) {
       const ev = G.events;
       if (ev.length) {
-        for (let i = 0; i < ev.length; i++) { const e = ev[i]; try { titleEvent(e); hudEvent(e); chatEvent(e); winEvent(e); dialogEvent(e); } catch (err) { console.error('ui event', e.type, err); } }
+        for (let i = 0; i < ev.length; i++) { const e = ev[i]; try { titleEvent(e); hudEvent(e); chatEvent(e); winEvent(e); dialogEvent(e); coachEvent(e); } catch (err) { console.error('ui event', e.type, err); } }
         ev.length = 0;
       }
       padFrame();
       if (G.mode !== 'play') return;
       if (!typing) for (const a of UI_ACTIONS) { const d = !!down[a]; if (d && !prev[a] && !byKey[a]) act(a); if (!d) byKey[a] = false; prev[a] = d; }
-      hudFrame(dt); chatFrame(dt); dialogFrame(dt); touchFrame(dt); winFrame(dt);
+      hudFrame(dt); chatFrame(dt); dialogFrame(dt); touchFrame(dt); winFrame(dt); coachFrame(dt);
     },
   };
 }

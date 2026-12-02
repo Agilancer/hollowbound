@@ -2,7 +2,7 @@
 // hero, portals, dungeons and raids, death, saving. UI lives in src/ui and talks to this
 // module through G.game (see src/ui/README in the header of ui/ui.js) and G.events.
 import { G, emit, rnd, ri, pick, chance, clamp } from '../state.js';
-import { down, hit as pressed, endFrame, pollPad, lastInput } from '../core/input.js';
+import { down, hit as pressed, endFrame, pollPad, lastInput, pad, lastDevice } from '../core/input.js';
 import { audio } from '../core/audio.js';
 import { Hero, autoSpend, grantSkills } from './actor.js';
 import { Bot, tickMob } from './brain.js';
@@ -32,6 +32,12 @@ import { Director } from './director.js';
 import { givePet, tickPet, drawPet } from './pet.js';
 import { activeEncounters } from './raid.js';
 import { demo3d } from '../gfx/fx3d.js';
+import { tickDeeds, deedsBegin, bump } from './deeds.js';
+import { tip, tickTips, tipsBegin } from './tips.js';
+/** The dodge roll: t seconds at v units/s (easing off), unhurtable for inv, ready again after cd. */
+export const DODGE = { t: 0.3, v: 800, inv: 0.34, cd: 1.1 };
+/** A draught cannot be drunk again at once: seconds before the next (so a flask is a decision, not a second life bar). */
+export const POTION_CD = { hp: 6, mp: 3 };
 import { drawChest } from '../gfx/chest3d.js';
 export { givePet };
 
@@ -79,9 +85,28 @@ export const game = {
     if (!slot) return; try { localStorage.removeItem(SLOT_PREFIX + slot); } catch {}
     if (G.char && G.char.slot === slot) G.char = null;        // so the unload save cannot bring it back
   },
+  /** A hero as a file's text: everything the save holds, so it can be carried to another browser or kept safe. */
+  exportHero(slot = G.char?.slot) {
+    if (G.char && G.char.slot === slot) this.save();
+    const raw = slot && localStorage.getItem(SLOT_PREFIX + slot); if (!raw) return null;
+    const c = JSON.parse(raw); return { name: `hollowbound-${String(c.name || 'hero').toLowerCase().replace(/[^a-z0-9]+/g, '-')}-lv${c.lvl}.json`, text: JSON.stringify({ game: 'velscour-hollowbound', v: 1, exported: new Date().toISOString(), hero: c }) };
+  },
+  /** Read a hero back from an exported file. Returns { slot, name, lvl, cls } or throws with a reason a person can read. */
+  importHero(text) {
+    let d; try { d = JSON.parse(text); } catch { throw new Error('That file is not a Hollowbound hero.'); }
+    const c = d && d.game === 'velscour-hollowbound' ? d.hero : null;
+    if (!c || typeof c !== 'object' || !CLASSES[c.cls] || typeof c.name !== 'string' || !(c.lvl >= 1) || !c.equip || !Array.isArray(c.bag) || !c.quests) throw new Error('That file is not a Hollowbound hero.');
+    c.lvl = Math.min(500, Math.floor(c.lvl)); c.name = c.name.slice(0, 14);
+    // the same hero brought back over itself replaces it; anything else becomes a hero of its own
+    const mine = c.slot && localStorage.getItem(SLOT_PREFIX + c.slot), same = mine && (() => { try { const o = JSON.parse(mine); return o.name === c.name && o.cls === c.cls && o.created === c.created; } catch { return false; } })();
+    if (!same) c.slot = newSlot();
+    c.last = Date.now();
+    try { localStorage.setItem(SLOT_PREFIX + c.slot, JSON.stringify(c)); } catch { throw new Error('This browser has no room left to keep that hero.'); }
+    return { slot: c.slot, name: c.name, lvl: c.lvl, cls: c.cls, replaced: !!same };
+  },
   async newGame({ name, cls, slot }) {
     const c = { v: 1, slot: slot || newSlot(), name: name || 'Hero', cls, lvl: 1, xp: 0, sp: 0, equip: {}, ranks: {}, bar: [], autoSkills: false, gold: 60, bag: [], bagMax: 40, potions: { hp: 8, mp: 5 }, etc: {},
-      quests: { active: {}, done: {} }, map: 'hh_west', guild: null, kills: 0, deaths: 0, settings: { ...G.settings }, autoGear: true, created: Date.now() };
+      quests: { active: {}, done: {} }, map: 'hh_west', guild: null, kills: 0, deaths: 0, settings: { ...G.settings }, autoGear: true, lootRule: 1, tips: {}, st: {}, deeds: {}, created: Date.now() };
     const kit = kitFor(cls, 1); c.equip = { weapon: kit.weapon, body: kit.body, head: kit.head }; if (kit.offhand) c.equip.offhand = kit.offhand;
     for (const k in c.equip) c.equip[k].rarity = 0;
     G.roster = S.makeRoster(7);                                // the other players start fresh for every hero
@@ -99,7 +124,7 @@ export const game = {
     await this.begin(c);
   },
   async begin(c) {
-    timers.length = 0; G.char = c; c._t0 = G.time;
+    timers.length = 0; G.char = c; c._t0 = G.time; tipsBegin(); G._sold = null; G.combo = null;
     if (!c.gems) { c.gems = {}; c.scrolls = c.scrolls || {}; c.metal = c.metal || 0; const a = GEM_IDS.slice().sort(() => Math.random() - 0.5); for (let i = 0; i < 3; i++) c.gems[a[i] + ':0'] = 1; c.scrolls[SCROLL_IDS[Math.floor(Math.random() * SCROLL_IDS.length)]] = 1; this.later(14, () => emit('toast', { text: "Zafir's gift: three gems and a scroll. Open your bag, then Gems & upgrades.", kind: 'quest' })); }
     for (const f of G.roster) if (f.name.toLowerCase() === c.name.toLowerCase()) f.name = 'x' + f.name.slice(0, 13) + 'x';      // nobody else answers to your name
     const P = G.player = new Hero(c, 0, 0); P.isPlayer = true; P.guild = c.guild ? c.guild.name : ''; P.guildColor = '#7ae0a0'; P.bot = new Bot(P); P.director = new Director(P);
@@ -108,7 +133,7 @@ export const game = {
     await this.travel(MAP_BY_ID.has(c.map) ? c.map : 'hh_square', MAP_BY_ID.has(c.map) ? c.from || null : null);
     // companions walk with you from the start
     for (const f of G.roster) if (f.companion) this.joinParty(f, true);
-    G.mode = 'play'; emit('started', {});
+    deedsBegin(); G.mode = 'play'; emit('started', {});
     if (!Object.keys(c.quests.done).length && !Object.keys(c.quests.active).length) { const t = G.map.npcs.find(n => n.npcId === 'tobin'); if (t) { P.body.place(G.map.geo, t.x + 72); P.body.face = -1; G.cam.x = P.x - G.cam.viewW / 2; this.clampCam(); } }
     if (!Object.keys(c.quests.done).length && !Object.keys(c.quests.active).length) this.later(1.2, () => emit('toast', { text: 'Welcome to Herrington Hollow. Speak with Old Tobin.', kind: 'quest' }));
   },
@@ -183,12 +208,13 @@ export const game = {
     const c = G.char; c.kills++; G.map.kills++; Q.onKill(m);
     if (G.map.def.special === 'breach' && G.map.kills % 40 === 0) { const lords = G.map.kills % 120 === 0 ? G.map.breachBosses.filter(x => x.knight) : [], d = pick(lords.length ? lords : G.map.breachBosses), s = {      // (every third thing through the Breach is one of the fifty boss knights)
        mob: d.id, x: clamp(G.player.x + 400, 200, G.map.geo.w - 200), y: G.player.y, plat: G.player.body.plat || G.map.geo.plats[0], boss: true, respawn: Infinity }; G.map.spawns.push(s); import('../world/map.js').then(mm => mm.spawnAt(G.map, s)); emit('toast', { text: 'The Breach tears wider. Something vast steps through.', kind: 'boss' }); }
-    if (m.boss) { emit('bossDown', { name: m.name }); S.partyLine('win', {}); if (G.map.instance && G.map.def.id === G.map.instance.rooms.at(-1)) { const id = G.map.instance.id, lv = G.map.instance.level; this.later(1.5, () => { Q.onDungeon(id); emit('dungeonDone', { dungeon: DUNGEON_BY_ID.get(id) }); G.char.gold += 150 * lv; emit('bag'); }); } }
+    if (m.boss) { emit('bossDown', { name: m.name }); S.partyLine('win', {}); if (G.map.instance && G.map.def.id === G.map.instance.rooms.at(-1)) { const id = G.map.instance.id, lv = G.map.instance.level; const raid = !!G.map.instance.raid; this.later(1.5, () => { Q.onDungeon(id); bump(raid ? 'raid' : 'dng'); emit('dungeonDone', { dungeon: DUNGEON_BY_ID.get(id) }); G.char.gold += 150 * lv; emit('bag'); }); } }
   },
   questDrops: (m) => Q.questDrops(m),
+  questWants: (id) => Q.wants(id),
   onCollect: (n) => Q.onCollect(n),
   onLevel(lvl) {
-    Q.onLevel(); S.react('levelup', G.player); this.save();
+    Q.onLevel(); S.react('levelup', G.player); this.save(); if (!G.char.autoSkills && !G.auto) tip('level');
     // Velscour notices
     const ms = MILESTONES && MILESTONES[lvl], pool = TAUNTS[pick(Object.keys(TAUNTS))];
     const line = (ms ? ms[1] : pick(pool)).replace(/\{name\}/g, G.char.name).replace(/\{class\}/g, CLASSES[G.char.cls].name).replace(/\{level\}/g, lvl);
@@ -201,7 +227,7 @@ export const game = {
     else this.later(7, () => { if (!G.actors.includes(h)) return; h.dead = false; h.deadT = 0; h.hp = h.maxHp; h.alpha = 1; const po = G.map.portals.slice().sort((a, b) => Math.abs(a.x - h.x) - Math.abs(b.x - h.x))[0]; h.body.place(G.map.geo, po ? po.x : 200, po ? po.y - 10 : null); h.spawnT = 0.3; });
   },
   async respawn() {
-    const P = G.player, c = G.char; c.deaths++;
+    const P = G.player, c = G.char; c.deaths++; tip('death');
     c.xp = Math.max(0, c.xp - Math.round(xpToNext(c.lvl) * 0.04));
     P.dead = false; P.deadT = 0; P.alpha = 1; P.recompute(true); P.inv = 3; P.hurtInv = false; P.buffs.length = 0; P.dots.length = 0;
     // in a dungeon the party carries you back to the room's door; out in the world you wake in town
@@ -210,9 +236,9 @@ export const game = {
     emit('toast', { text: 'You awaken in Herrington Hollow.' });
   },
   usePotion(kind) {
-    const c = G.char, P = G.player; if (P.dead || (P.potT || 0) > 0 || !(c.potions[kind] > 0)) return false;
+    const c = G.char, P = G.player, cdK = kind === 'hp' ? 'potT' : 'mpotT'; if (P.dead || (P[cdK] || 0) > 0 || !(c.potions[kind] > 0)) return false;
     if (kind === 'hp') { if (P.hp >= P.maxHp) return false; heal(P, P.maxHp * POTIONS.hp.pct); } else { if (P.cls === 'barbarian' || P.mp >= P.maxMp) return false; P.mp = Math.min(P.maxMp, P.mp + P.maxMp * POTIONS.mp.pct); floater(P.x, P.cy - 40, '+', 's'); }
-    c.potions[kind]--; P.potT = 0.6; audio.sfx('potion'); emit('bag'); return true;
+    c.potions[kind]--; P[cdK] = POTION_CD[kind]; audio.sfx('potion'); emit('bag'); return true;
   },
 
   // ---------------------------------------------------------------- frame
@@ -222,7 +248,7 @@ export const game = {
     for (let i = timers.length - 1; i >= 0; i--) { const t = timers[i]; t.t -= dt; if (t.t <= 0) { timers.splice(i, 1); try { t.fn(); } catch (e) { console.error(e); } } }
     if (G.mode !== 'play' || G.loading || !G.map) { endFrame(); return; }
     const M = G.map, P = G.player, geo = M.geo;
-    if (G.paused) { this.camera(dt); endFrame(); return; }
+    if (G.paused || G.rotated) { this.camera(dt); endFrame(); return; }      // (rotated: a phone held upright, ui/touch.js)
     if (G.hitStop > 0) { G.hitStop -= dt; G.parts.update(dt * 0.2); this.camera(dt); return; }       // a breath of freeze on a telling blow
     G.heroes = G.actors.filter(a => a.kind === 'hero' && !a.dead);
     this.controlPlayer(dt);
@@ -237,14 +263,14 @@ export const game = {
         // regeneration; rage ebbs away out of battle
         if (a.cls === 'barbarian') { if (!a.target) a.mp = Math.max(0, a.mp - dt * 3); } else a.mp = Math.min(a.maxMp, a.mp + (a.maxMp * 0.012 + 0.6) * dt);
         a.hp = Math.min(a.maxHp, a.hp + (a.stats.regen + (G.map.def.kind === 'town' ? a.maxHp * 0.05 : 0)) * dt);
-        if (a.potT > 0) a.potT -= dt;
+        if (a.potT > 0) a.potT -= dt; if (a.mpotT > 0) a.mpotT -= dt;
         if (a !== P && a.brain) { try { a.brain.tick(dt); } catch (e) { if (!a._err) { a._err = true; console.error('hero tick failed', a.name, e); } } }
       }
     }
     for (const h of G.heroes) if (h.pet) tickPet(h, dt);
     for (const ch of G.map.chests || []) { if (ch.t > 0 && (ch.t -= dt) <= 0) this.closeChest(); const to = ch.open ? 1 : 0; ch.k = clamp(ch.k + Math.sign(to - ch.k) * dt / 0.7, 0, 1); }      // the storage chest's lid
     for (let i = G.effects.length - 1; i >= 0; i--) { let alive = false; try { alive = G.effects[i].upd(dt); } catch (e) { console.error(e); } if (!alive) G.effects.splice(i, 1); }
-    tickDrops(dt); tickCombo(dt); G.parts.update(dt); ambient(M, dt); tickLights(dt);
+    tickDrops(dt); tickCombo(dt); this.soldNote(dt); tickTips(dt); tickDeeds(dt); G.parts.update(dt); ambient(M, dt); tickLights(dt);
     tickFloaters(dt);
     tickMap(M, dt); S.tickSocial(dt); S.driftRoster(dt);
     this.camera(dt);
@@ -257,7 +283,8 @@ export const game = {
   },
   controlPlayer(dt) {
     const P = G.player, b = P.body, geo = G.map.geo; if (P.dead) return;
-    const manual = down.left || down.right || down.attack || down.jump || down.up || down.down;
+    const manual = down.left || down.right || down.attack || down.jump || down.up || down.down || down.dodge;
+    if (P.dodgeCd > 0) P.dodgeCd -= dt;
     if (pressed('auto')) this.toggleAuto();
     if (pressed('outlines')) { G.settings.outlines = !G.settings.outlines; G.char.settings = { ...G.settings }; emit('toast', { text: 'Character outlines ' + (G.settings.outlines ? 'on' : 'off') }); }
     if (manual) this.manualT = 1.2; else if (this.manualT > 0) this.manualT -= dt;
@@ -274,6 +301,16 @@ export const game = {
     if (P.jumpBuf > 0 && !b.plat && !b.rope && !P.jumped && !(b.dropT > 0) && b.airT < 0.09 && b.vy >= 0 && !(P.status.stun > 0)) { b.vy = -PHYS.jump * b.jumpMul; P.jumped = true; P.jumpBuf = 0; P.squash = 0.12; audio.sfx('jump', { vol: 0.5 }); }
     if (P.jumped && !down.jump && b.vy < -PHYS.jump * 0.3 && !P.hopCut) { b.vy *= 0.55; P.hopCut = true; }
     if (P.portalLock > 0) P.portalLock -= dt;
+    // the roll: a short dash you cannot be hurt in; a press just too early still rolls (buffer)
+    if (pressed('dodge')) P.dodgeBuf = 0.16; else if (P.dodgeBuf > 0) P.dodgeBuf -= dt;
+    if (P.dodgeBuf > 0 && !(P.dodgeT > 0)) this.dodge(move || (lastDevice() === 'pad' ? pad.dodgeDir : 0) || b.face);
+    if (P.dodgeT > 0) {
+      P.dodgeT -= dt; const u = 1 - Math.max(0, P.dodgeT) / DODGE.t; b.vx = P.dodgeDir * DODGE.v * (1 - u * u * 0.6); b.face = P.dodgeDir;
+      if (!b.plat) b.vy = Math.min(b.vy, 260);                                              // (in the air it carries, rather than drops)
+      const ev = b.step(geo, dt, 0, {}); if (ev === 'land') { P.squash = -0.12; dust(P, 5); } if (b.plat && G.frame % 5 === 0) dust(P, 1);
+      if (P.dodgeT <= 0) { P.dodgeT = 0; b.vx = P.dodgeDir * Math.min(Math.abs(b.vx), PHYS.walk * b.speed); }
+      return;
+    }
     if (down.up && b.plat && !b.rope && !(P.portalLock > 0)) { const po = this.portalNear(); if (po && pressed('up')) { this.usePortal(po); return; } }
     if (P.status.stun > 0 || P.status.freeze > 0) { move = 0; want.jump = false; }
     if (P.useT > 0 && b.plat && !P.whirl && !P.leaping) move *= 0.15;         // committed to the swing
@@ -286,7 +323,19 @@ export const game = {
     this.footsteps(dt);
   },
   footsteps(dt) { const P = G.player; if (P.body.plat && Math.abs(P.body.vx) > 80) { this.stepT = (this.stepT || 0) - dt; if (this.stepT <= 0) { this.stepT = 0.3; audio.sfx('step', { vol: 0.25 }); } } },
-  toggleAuto(v) { G.auto = v ?? !G.auto; G.char.auto = G.auto; emit('auto', { on: G.auto }); audio.sfx('ui_click'); if (G.auto) emit('toast', { text: 'Auto-play on: questing, hunting, looting.' }); },
+  /** Roll toward dir (-1 / 1). False when the hero cannot (on a rope, stunned, mid-leap, still recovering). */
+  dodge(dir) {
+    const P = G.player, b = P.body, st = P.status; if (P.dead || P.dodgeCd > 0 || P.dodgeT > 0 || b.rope || P.leaping || P.whirl > 0 || st.stun > 0 || st.freeze > 0 || st.root > 0) return false;
+    P.dodgeBuf = 0; P.dodgeT = DODGE.t; P.dodgeDir = dir < 0 ? -1 : 1; P.dodgeCd = DODGE.cd; P.dodgeHit = false;
+    P.inv = Math.max(P.inv, DODGE.inv); P.hurtInv = false; P.useT = Math.min(P.useT, 0.05);          // out of a swing's recovery, never out of harm's reach
+    if (!b.plat) b.vy *= 0.3;
+    P.ghostUntil = G.time + DODGE.t + 0.06; P.ghostCol = [0.75, 0.86, 1]; P.squash = 0.1;
+    audio.sfx('jump', { vol: 0.55, rate: 1.5 }); audio.sfx('step', { vol: 0.5, rate: 0.7 }); dust(P, 6); bump('dodge');
+    return true;
+  },
+  /** The loot rule's takings, told now and then in one line (combat.js collect). */
+  soldNote(dt) { const S = G._sold; if (!S || !S.n) return; S.t = (S.t || 0) + dt; if (S.t < 6 && S.n < 12) return; emit('toast', { text: `Sold on sight: ${S.n} plain find${S.n > 1 ? 's' : ''} for ${S.g.toLocaleString('en-US')} gold.`, kind: 'loot' }); S.n = 0; S.g = 0; S.t = 0; },
+  toggleAuto(v) { G.auto = v ?? !G.auto; G.char.auto = G.auto; emit('auto', { on: G.auto }); audio.sfx('ui_click'); if (G.auto) emit('toast', { text: 'Auto-play on: questing, hunting, looting. (By hand pays 25% more.)' }); },
   camera(dt) {
     this.easeZoom(dt);
     const cam = G.cam, P = G.player, touch = document.body.classList.contains('touch'), portrait = cam.viewH > cam.viewW * 1.15;

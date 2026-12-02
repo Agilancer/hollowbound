@@ -97,7 +97,8 @@ export function tickMap(M, dt) {
   for (const s of M.spawns) {
     if (s.alive) { if (s.actor && s.actor.remove) s.alive = false; continue; }
     if (s.respawn === Infinity) continue;
-    if (s.t > 0) { s.t -= tick; continue; }
+    if (s.t > 0) { if (s.boss && s.t > 20 && G.game.questWants(s.mob)) s.t = 20;      // a lord your quest names does not keep you waiting three minutes because somebody else got there first
+      s.t -= tick; continue; }
     // do not pop into being right on top of the player
     if (Math.abs(s.x - G.player.x) < 170 && Math.abs(s.y - G.player.y) < 120) continue;
     spawnAt(M, s);

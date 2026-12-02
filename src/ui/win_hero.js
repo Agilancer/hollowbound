@@ -9,6 +9,8 @@ import { h, U, A, portrait, ICON, clear, esc, fmt, sfx, btn, toggle, titleCase }
 import { defineWin } from './windows.js';
 import { itemIcon, skillIcon } from './icons.js';
 import { skillCost } from './hud.js';
+import { keyLabel } from '../core/input.js';
+import { titleOf, deedState } from '../game/deeds.js';
 
 // ------------------------------------------------------------------ item helpers
 const statLine = (k, v) => { const L = STAT_LABEL[k] || k; if (k === 'dmg' || k === 'armor') return `${v} ${L}`; if (L[0] === '%') return `+${v}${L}`; return `+${v} ${L}`; };
@@ -82,13 +84,14 @@ let bag = {};
 defineWin('inv', {
   title: 'Bag & Equipment', icon: 'pack', pos: [0.74, 0.42], on: ['bag', 'gotItem', 'started'],
   build(body) {
-    bag.doll = h('div.doll'); bag.grid = h('div.bag-grid'); bag.count = h('span'); bag.more = btn('+', () => { const g = G.game, cost = g.bagCost(); if (cost) U.confirm({ title: 'Enlarge your bag?', text: `${g.STORE.bagStep} more slots for ${fmt(cost)} gold.`, yes: 'Enlarge' }, () => g.buyBag()); }, 'sm bag-more'); bag.gold = h('b'); bag.etc = h('div.etc'); bag.pots = h('div.bag-pots'); bag.sum = h('div.doll-sum'); bag.ctx = h('div.bag-ctx');
+    bag.doll = h('div.doll'); bag.grid = h('div.bag-grid'); bag.count = h('span'); bag.more = btn('+', () => { const g = G.game, cost = g.bagCost(); if (cost) U.confirm({ title: 'Enlarge your bag?', text: `${g.STORE.bagStep} more slots for ${fmt(cost)} gold.`, yes: 'Enlarge' }, () => g.buyBag()); }, 'sm bag-more'); bag.gold = h('b'); bag.etc = h('div.etc'); bag.pots = h('div.bag-pots'); bag.sum = h('div.doll-sum'); bag.ctx = h('div.bag-ctx'); bag.rule = h('div.row.wrap.loot-rule');
     body.put(h('div.inv',
       h('div.inv-l', bag.doll, h('div.row.wrap.forge-b', btn('Gems & upgrades', () => U.openForge(), 'primary sm'), btn('Appearance', () => U.openForge(null, 'look'), 'sm')), bag.sum),
       h('div.inv-r',
         h('div.sec-h', 'Bag ', bag.count, bag.more, h('span.grow'), h('span.goldline', h('img', { src: ICON('gold') }), bag.gold)),
         bag.grid, bag.ctx,
         h('div.row.wrap', bag.pots, h('span.grow'), toggle('Auto-equip better gear', () => G.char.autoGear, (v) => { G.char.autoGear = v; })),
+        bag.rule,
         h('div.sec-h', 'Quest items'), bag.etc)));
   },
   refresh() {
@@ -110,6 +113,11 @@ defineWin('inv', {
     if (U.shop) bag.ctx.put(h('span.note', 'Trading: right-click or tap an item to sell it.'), btn('Sell junk', () => { if (!g.sellJunk()) U.toast('Nothing worth less than what you wear.'); }));
     else if (U.storage) bag.ctx.put(h('span.note', 'Storage open: right-click or tap an item to stash it.'), btn('Store spares', () => g.stashSpare()));
     clear(bag.pots).put(h('span.potline', h('img', { src: A('ui/potion_red.png') }), `Blood Draught ×${c.potions.hp || 0}`), h('span.potline', h('img', { src: A('ui/potion_blue.png') }), `Wit Tincture ×${c.potions.mp || 0}`));
+    // the loot rule: plain finds that are no upgrade turn to gold where they fall
+    const rule = c.lootRule || 0, RULES = [['Keep all', 0], ['Common', 1], ['Uncommon', 2], ['Rare', 3]];
+    clear(bag.rule).put(h('span.lr-l', { title: 'Finds of that rarity and below are sold as you pick them up, at the price a shop pays. Anything better than what you wear is always kept.' }, 'Sell on sight'),
+      h('div.seg', RULES.map(([l, v]) => h('button.tab' + (rule === v ? '.on' : ''), { type: 'button', style: v ? { color: rarityColor(v - 1) } : null, onclick: () => { g.setLootRule(v); sfx('ui_click'); } }, v ? '≤ ' + l : l))),
+      h('small.note', rule ? 'upgrades are always kept' : 'nothing is sold for you'));
     clear(bag.etc); const names = Object.keys(c.etc || {});
     if (!names.length) bag.etc.put(h('span.note', 'Nothing. Quest spoils gather here.'));
     for (const k of names) bag.etc.put(h('span.etc-i', k, h('b', '×' + c.etc[k])));
@@ -135,7 +143,7 @@ defineWin('char', {
     const AT = { str: ['Strength', 'Armour, and the weight behind a blow'], dex: ['Dexterity', 'Attack speed and critical strikes'], vit: ['Vitality', '+6 life a point, and life regeneration'], int: ['Intellect', '+2 mana a point'] };
     clear(hero.body).put(h('div.sheet',
       h('div.sheet-top', h('img.sheet-art', { src: portrait(c.cls), draggable: false }),
-        h('div', h('div.sheet-name', c.name), h('div.sheet-cls', { style: { color: C.color } }, `Level ${c.lvl} ${C.name}`), c.guild ? h('div.sheet-guild', `<${c.guild.name}>`) : null,
+        h('div', h('div.sheet-name', c.name), titleOf(c) ? h('div.sheet-title', titleOf(c)) : null, h('div.sheet-cls', { style: { color: C.color } }, `Level ${c.lvl} ${C.name}`), c.guild ? h('div.sheet-guild', `<${c.guild.name}>`) : null,
           h('div.gbar.xpb', h('i', { style: { '--w': Math.min(100, c.xp / need * 100) + '%' } }), h('span.bt', `${fmt(c.xp)} / ${fmt(need)} xp`)),
           h('p.blurb', C.desc))),
       h('div.sec-h', 'Attributes'),
@@ -149,8 +157,8 @@ defineWin('char', {
         stat('Armor', Math.round(st.armor)), stat('Block', Math.round(st.block) + '%'),
         stat('Life steal', (st.leech || 0).toFixed(1) + '%'), stat('Life regen', st.regen.toFixed(1) + ' /s'),
         stat('Gold find', '+' + Math.round(st.gf || 0) + '%'), stat('Experience', '+' + Math.round(st.xp || 0) + '%')),
-      h('div.sec-h', 'Deeds'),
-      h('div.stats2', stat('Slain', fmt(c.kills || 0)), stat('Deaths', fmt(c.deaths || 0)), stat('Quests done', Object.keys(c.quests.done).length), stat('Time played', `${Math.floor(t / 3600)}h ${Math.floor(t / 60) % 60}m`), c.duelWins ? stat('Pit victories', c.duelWins) : null)));
+      h('div.sec-h', 'Deeds', h('span.grow'), btn(`All deeds (${keyLabel('deeds')})`, () => U.openWin('deeds'), 'sm')),
+      h('div.stats2', (() => { const d = deedState(); return stat('Deeds done', `${d.filter((x) => x.done).length} / ${d.length}`); })(), c.st && c.st.perfect ? stat('Perfect dodges', fmt(c.st.perfect)) : null, c.st && c.st.streak ? stat('Longest flawless streak', fmt(c.st.streak)) : null, c.st && c.st.hand ? stat('Slain by your own hand', fmt(c.st.hand)) : null, stat('Slain', fmt(c.kills || 0)), stat('Deaths', fmt(c.deaths || 0)), stat('Quests done', Object.keys(c.quests.done).length), stat('Time played', `${Math.floor(t / 3600)}h ${Math.floor(t / 60) % 60}m`), c.duelWins ? stat('Pit victories', c.duelWins) : null)));
   },
 });
 
@@ -170,7 +178,7 @@ defineWin('skills', {
   build(body) {
     sk.pts = h('b.pts'); sk.tabs = h('div.tabs'); sk.grid = h('div.sk-grid'); sk.det = h('div.sk-det'); sk.strip = h('div.sk-strip');
     body.put(h('div.skills',
-      h('div.row.wrap', h('span.sp', 'Skill points: ', sk.pts), h('span.grow'), toggle('Auto-spend points', () => G.char.autoSkills, (v) => { G.char.autoSkills = v; })),
+      h('div.row.wrap', h('span.sp', 'Skill points: ', sk.pts), h('span.grow'), sk.respec = h('span'), toggle('Auto-spend points', () => G.char.autoSkills, (v) => { G.char.autoSkills = v; })),
       sk.tabs, h('div.sk-main', sk.grid, sk.det),
       h('div.sec-h', 'Quick slots', h('small', '  select a learned skill, then tap a slot (or drag it there)')), sk.strip));
   },
@@ -178,6 +186,8 @@ defineWin('skills', {
   refresh() {
     const c = G.char, g = G.game, C = CLASSES[c.cls], all = g.skillTree();
     sk.pts.textContent = String(c.sp || 0); sk.pts.classList.toggle('have', c.sp > 0);
+    { const back = g.respecPoints(), cost = g.respecCost(), b = btn(cost ? `Unlearn all (${fmt(cost)}g)` : 'Unlearn all (free once)', () => U.confirm({ title: 'Unlearn every skill?', text: `All ${back} point${back === 1 ? '' : 's'} you have spent come back to spend again. The skills your calling simply gives you stay. ${cost ? 'It costs ' + fmt(cost) + ' gold.' : 'The first time is free; after that it costs gold.'}`, yes: 'Unlearn' }, () => g.respec()), 'sm');
+      b.disabled = !back || c.gold < cost; b.title = back ? 'Take back every skill point you have spent' : 'You have spent no points'; clear(sk.respec).put(b); }
     clear(sk.tabs); C.trees.forEach((name, t) => { const pts = all.filter((s) => s.tree === t).reduce((a, s) => a + (c.ranks[s.id] || 0), 0); sk.tabs.put(h('button.tab' + (t === sk.tree ? '.on' : ''), { type: 'button', onclick: () => { sk.tree = t; sk.sel = null; sfx('ui_click'); this.refresh(); } }, name, h('small', pts ? ' ' + pts : ''))); });
     clear(sk.grid);
     const list = all.filter((s) => s.tree === sk.tree);
@@ -209,6 +219,6 @@ defineWin('skills', {
     const mk = (i, key) => { const id = i < 0 ? c.basic : c.bar[i], q = SKILLS[id]; const b = h('button.slot.mini' + (i < 0 ? '.atk' : '') + (q ? '' : '.empty'), { type: 'button', onclick: () => { const cur = SKILLS[sk.sel]; if (!cur || !(c.ranks[cur.id] > 0)) return U.toast('Learn the skill first.'); if (i < 0) g.setBasic(cur.id); else g.setBar(i, cur.id); sfx('equip'); } }, skillIcon(q, 'ic'), h('span.key', key));
       b.addEventListener('dragover', (e) => e.preventDefault()); b.addEventListener('drop', (e) => { e.preventDefault(); const id2 = e.dataTransfer.getData('text/plain'); if (!SKILLS[id2]) return; if (i < 0) g.setBasic(id2); else g.setBar(i, id2); sfx('equip'); });
       if (q) U.tip(b, () => skillTip(q)); return b; };
-    sk.strip.put(mk(-1, 'X')); for (let i = 0; i < 8; i++) sk.strip.put(mk(i, String(i + 1)));
+    sk.strip.put(mk(-1, keyLabel('attack'))); for (let i = 0; i < 8; i++) sk.strip.put(mk(i, keyLabel('s' + (i + 1))));
   },
 });
