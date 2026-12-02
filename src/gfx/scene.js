@@ -101,8 +101,8 @@ function supports(S, M, th, r, tex, tsc0, own = false) {
     || S.chains.some(c => c.x > p.x1 - 2 && c.x < p.x2 + 2 && Math.abs(c.y2 - p.y) < 8) || S.sup.braces.some(b => b.x > p.x1 - 30 && b.x < p.x2 + 30 && Math.abs(b.y - (p.y + LEDGE_BAND - 10)) < 4);
   const cliff = (p, x, side) => geo.plats.some(q => q.ground && q.y <= p.y + 6 && (side < 0 ? Math.abs(q.x2 - x) < 14 : Math.abs(q.x1 - x) < 14));          // a ground mass that rises to it at that end
   // (a post is cut from the pier of the ledge it holds; a stone one goes on down behind a timber deck to stone or the ground)
-  const post = (p, x, b) => { const ref = p.kitRef, stone = S.kit && ref && S.kit.stoneRef(ref); while (stone && b && !b.ground && b.kitDeck === 'w') { const n = below(x, b.y); if (!n) break; b = n; }
-    const yU = p.y + LEDGE_BAND - 10, H = Math.round(b.y + 4 - p.y - 8), col = S.kit && (ref ? S.kit.post(H, ref) : S.kit.column(H)); S.sup.cols.push(col ? { x, y0: p.y + 8, y1: b.y + 4, art: col } : { x, y0: yU, y1: b.y + 4 }); };
+  const post = (p, x, b) => { const ref = p.kitRef, stone = S.kit && ref && S.kit.stoneRef(ref); while (stone && b && !b.ground && (b.kitDeck === 'w' || (b.kitDeep != null && b.kitDeep < 56))) { const n = below(x, b.y); if (!n) break; b = n; }
+    const yU = p.y + LEDGE_BAND - 10, H = Math.round(b.y + 4 - p.y - 8), col = S.kit && (S.kit.pillars.length ? S.kit.column(H) : null) || S.kit && (ref ? S.kit.post(H, ref) : S.kit.column(H)); S.sup.cols.push(col ? { x, y0: p.y + 8, y1: b.y + 4, art: col } : { x, y0: yU, y1: b.y + 4 }); };
   // The rule (both critics, and the owner's mark-ups): a ledge has a support within a stride of each end, and no stretch of it
   // runs more than about 380 between supports. Posts stand over a post of the tier below where one is near.
   S.sup.unheld = 0;
@@ -129,7 +129,7 @@ function supports(S, M, th, r, tex, tsc0, own = false) {
     const free = (x) => { if (x < p.x1 + 14 || x > p.x2 - 14) return null; const b = below(x, p.y); return b && b.y - p.y < 900 && (strict ? clear(x, p.y, b.y) : softClear(x, p.y, b.y) && !geo.ropes.some(o => Math.abs(o.x - x) < 26 && o.y2 > p.y - 20 && o.y1 < b.y + 20)) && !put.some(q => Math.abs(q - x) < 80) ? b : null; };
     for (const x0 of want) {
       let x = Math.round(x0 / AP) * AP, b = null;
-      const near = strict ? colXs().filter(cx => Math.abs(cx - x) < 56 && !put.includes(cx)).sort((u, v) => Math.abs(u - x) - Math.abs(v - x))[0] : null;          // (over a post of the tier below)
+      const near = strict ? colXs().filter(cx => Math.abs(cx - x) < 110 && !put.includes(cx)).sort((u, v) => Math.abs(u - x) - Math.abs(v - x))[0] : null;          // (over a post of the tier below)
       if (near != null && (b = free(near))) x = near;
       for (let d = 0; !b && d <= (strict ? Math.min(160, len / 2) : len / 2); d += 18) for (const sg of d ? [-1, 1] : [1]) { const xx = x + sg * d; if ((b = free(xx))) { x = xx; break; } }
       if (b) { post(p, x, b); put.push(x); continue; }
@@ -213,7 +213,7 @@ export async function buildScene(M) {
       if (p.small && under && under.y - p.y < 300) { p.block = under.y; blocks.push(p); continue; }          // (after the ledges: a block keeps clear of what stands beside it)
       // what a pier of it would stand on at x (the nearest foothold under it), and whether an exit stands there
       // (stone: a stone pier does not stop on a timber deck: it goes on down behind it to stone or to the ground)
-      const env = { full: under, room, under: (x, stone) => { let b = null; for (const q of geo.plats) if (q !== p && !q.art && x >= q.x1 - 2 && x <= q.x2 + 2 && q.y > p.y + 30 && !(stone && !q.ground && q.kitDeck === 'w') && (!b || q.y < b.y)) b = q; return b; },
+      const env = { full: under, room, under: (x, stone) => { let b = null; for (const q of geo.plats) if (q !== p && !q.art && x >= q.x1 - 2 && x <= q.x2 + 2 && q.y > p.y + 30 && !(stone && !q.ground && (q.kitDeck === 'w' || (q.kitDeep != null && q.kitDeep < 56))) && (!b || q.y < b.y)) b = q; return b; },          // (nor on a thin shelf: masonry bears on masonry or on the ground)
         portal: (x) => M.portals.some(po => Math.abs(po.x - x) < 74 && po.y > p.y && po.y - p.y < 640) };
       const cs = KS.ledge(p, env); if (cs) { p.kit = true; S.chunks.push(...cs); continue; }
     }
@@ -251,7 +251,8 @@ export async function buildScene(M) {
       if (c.x2 > x1 - 44 && c.x2 < x1 + 50 && c.x < x1) x1 = c.x2 - 16; else if (c.x < x2 + 44 && c.x > x2 - 50 && c.x2 > x2) x2 = c.x + 16; }          // (no slit between a block and the pier beside it: it runs in behind)
     const ch = kitBlock(at, KS, p, r, { bm: cmat || gmat || fill, sc: tsc(cmat ? th.cmat : gmat ? th.gmat : th.ground.fill), h: base - p.y, x1, x2 }); ch.block = true; blockChunks.push(ch);
   }
-  S.chunks.unshift(...blockChunks);          // (first: the ground's top band and the ledges are drawn over a block's foot and flanks)
+  S.chunks.unshift(...blockChunks);
+  { const g0 = S.chunks.filter(c => !c.ledge || c.block), led = S.chunks.filter(c => c.ledge && !c.block).sort((u, v) => u.y - v.y); S.chunks = [...g0, ...led]; }          // (upper ledges first: a pier that runs past a lower deck goes behind it)          // (first: the ground's top band and the ledges are drawn over a block's foot and flanks)
   // ---- the uneven kit art the layout placed by name (sagging bridges, stairs and ramps, lifts): drawn as it is, where
   // its footholds were laid; a stair's foot is sunk to the ground it stands on, a lift hangs by chains from what is over it
   for (const a of geo.arts || []) {
@@ -281,7 +282,7 @@ export async function buildScene(M) {
     { const d = g0.getImageData(0, 0, 1016, 420), a = d.data; for (let i = 0; i < a.length; i += 4) { a[i + 3] = a[i + 3] > 110 ? 255 : 0; a[i] = a[i + 1] = a[i + 2] = Math.min(255, Math.round(a[i] / 21) * 21); } g0.putImageData(d, 0, 0); }
     const c = c0;
     // aerial perspective: the farther a layer, the more of the horizon's light it takes (the nearest stays the darkest)
-    const sk = th.sky.top, fi = farList.filter(q => !q.sky).indexOf(f), fn = Math.max(1, farList.filter(q => !q.sky).length - 1), air = th.backwall || f.sky ? 0 : 0.4 - 0.28 * fi / fn;
+    const sk = th.sky.top, fi = farList.filter(q => !q.sky).indexOf(f), fn = Math.max(1, farList.filter(q => !q.sky).length - 1), air = th.backwall || f.sky ? 0 : 0.56 - 0.4 * fi / fn;
     const col = f.color.map((v, k) => Math.max(v, sk[k] * 1.25 + 0.05) * (1 - air) + (th.sky.mid[k] * 0.55 + th.sky.bot[k] * 0.45) * air);
     let glow = null; if (lit.length) { const [c2, g2] = mk(1016, 420); g2.fillStyle = '#fff'; for (const dx of [-1016, 0, 1016]) for (const [lx, ly, lw, lh] of lit) g2.fillRect(Math.round(lx + dx), Math.round(ly), lw, lh); glow = at.addCanvas(c2, 'map'); }
     S.far.push({ r: at.addCanvas(c, 'map'), color: f.sky ? f.color : col, parallax: f.parallax, height: f.height, glow, sky: !!f.sky }); }
@@ -489,7 +490,7 @@ function silhouette(g, kind, W, H, r, lit = []) {
   if (kind === 'cloudbank') {
     // high thin cloud: long streaks in three ranks, the sky showing between them (drawn behind every open-air skyline)
     const rr = rng(977 + Math.floor(r() * 99));
-    for (let k = 0; k < 3; k++) { const cx = (k + rr() * 0.8) * W / 3, yb = H * (0.74 + rr() * 0.14), big = 26 + rr() * 16, lobes = 5 + Math.floor(rr() * 3), wid = big * (3 + rr() * 2.5); g.fillStyle = 'rgb(225,225,225)';
+    for (let k = 0; k < 3; k++) { const cx = (k + rr() * 0.8) * W / 3, yb = H * (0.52 + rr() * 0.26), big = 40 + rr() * 30, lobes = 5 + Math.floor(rr() * 3), wid = big * (3 + rr() * 2.5); g.fillStyle = 'rgb(225,225,225)';
       wrap(() => { for (let q = 0; q < lobes; q++) { const u = q / (lobes - 1) - 0.5, rad = big * (0.45 + (1 - Math.abs(u) * 1.7) * 0.6 + rr() * 0.15); g.beginPath(); g.arc(cx + u * wid, yb - rad * 0.5, Math.max(6, rad), Math.PI, 0); g.fill(); } g.fillRect(cx - wid / 2 - big * 0.4, yb - big * 0.3, wid + big * 0.8, big * 0.36); }); }          // towering banks low in the sky
     for (const [y0, y2, n, shade] of [[H * 0.08, H * 0.3, 4, 215], [H * 0.3, H * 0.55, 5, 235], [H * 0.55, H * 0.8, 4, 255]]) {
       g.fillStyle = `rgb(${shade},${shade},${shade})`;
@@ -830,7 +831,7 @@ async function facades(S, M, th, r) {
       for (const cx of [X, X + w - 12]) { px(g, 'rgba(0,0,0,0.5)', cx, yG, 12, gh); for (let qy = yG + 4; qy < H - 6; qy += 22) px(g, 'rgba(255,236,200,0.09)', cx + 1, qy, 10, 10); }          // corner stones
     } else if (style === 'adobe') {
       // crisp courses over the soft plaster: bed joints a hand apart, perpends staggered, in the props' own pixel grain
-      for (let by = y1 + 8, k = 0; by < H - 4; by += 12, k++) { px(g, 'rgba(40,24,12,0.22)', X, by, w, 1); for (let bx = X + (k & 1 ? 14 : 0); bx < X + w; bx += 28) px(g, 'rgba(40,24,12,0.2)', bx, by + 1, 1, 11); }
+      for (let by = y1 + 8, k = 0; by < H - 4; by += 12, k++) { px(g, 'rgba(40,24,12,0.38)', X, by, w, 1); px(g, 'rgba(255,236,200,0.1)', X, by + 1, w, 1); for (let bx = X + (k & 1 ? 14 : 0); bx < X + w; bx += 28) px(g, 'rgba(40,24,12,0.32)', bx, by + 1, 1, 11); }
       for (const [dy, a] of [[0, 0.5], [6, 0.3], [14, 0.16], [24, 0.08]]) px(g, `rgba(0,0,0,${a})`, X, y1 + dy, w, 10);          // the parapet's deep shadow
       for (let bx = X + 22; bx < X + w - 22; bx += 46) { px(g, '#1d130a', bx, y1 + 12, 12, 12); px(g, '#4a3420', bx + 2, y1 + 14, 8, 8); px(g, 'rgba(0,0,0,0.35)', bx + 2, y1 + 24, 12, 16); }          // roof beam ends and their shadows
       px(g, 'rgba(0,0,0,0.28)', X, yG - 3, w, 5); px(g, 'rgba(255,236,200,0.1)', X, yG - 5, w, 2);                                                                                                  // a string course
@@ -886,12 +887,12 @@ async function facades(S, M, th, r) {
       for (let bx = X - 6; bx < X + w; bx += 64) { px(g, 'rgba(0,0,0,0)', bx, 0, 1, 1); }          // (a plain parapet: the walk is its top)
       for (const cx of [X - 6, X + w - 12]) { tile(g, wallT, cx, -16, 18, 18, WS, 7); px(g, 'rgba(8,6,14,0.3)', cx, -16, 18, 18); px(g, 'rgba(255,236,200,0.2)', cx, -16, 18, 2); }          // corner merlons
       // what rises behind the parapet, a different thing on each house (all of it thin and at the back: the parapet is the walk)
-      const v = (i + Math.floor(x / 97)) % 4, bx = Math.round(X + w * (i & 1 ? 0.3 : 0.68));
+      const v = i % 2, bx = Math.round(X + w * (i & 2 ? 0.3 : 0.68));          // (a dome or a wind tower on every house: the roofline is the town's skyline)
       const lump = (fn) => { g.save(); g.beginPath(); fn(); g.clip(); tile(g, wallT, 0, -T, CW, T + 4, WS, i * 11); px(g, 'rgba(8,6,14,0.34)', 0, -T, CW, T + 4); g.restore(); };
       if (v === 0) { lump(() => { g.arc(bx, 2, 66, Math.PI, 0); g.rect(bx - 70, -10, 140, 14); }); g.fillStyle = 'rgba(255,236,200,0.16)'; g.beginPath(); g.arc(bx - 14, -8, 44, Math.PI * 1.05, Math.PI * 1.5); g.arc(bx - 14, -3, 44, Math.PI * 1.5, Math.PI * 1.05, true); g.fill(); px(g, '#1a120b', bx - 1, -82, 3, 18); px(g, '#c9a24a', bx - 4, -86, 9, 6); }          // a dome and its finial
       else if (v === 1) { lump(() => g.rect(bx - 30, -108, 60, 112)); for (const sx of [-19, -6, 7]) { px(g, '#120c08', bx + sx, -96, 9, 34); px(g, '#120c08', bx + sx, -50, 9, 20); } px(g, 'rgba(255,236,200,0.2)', bx - 30, -108, 60, 2); px(g, 'rgba(0,0,0,0.4)', bx + 22, -108, 8, 112); px(g, '#2a1c10', bx - 35, -112, 70, 5); px(g, 'rgba(0,0,0,0.3)', bx - 30, -56, 60, 3); }          // a wind tower, slotted to the breeze
-      else if (v === 2) { for (const [dx, hh] of [[-60, 14], [-36, 28], [-12, 42], [12, 28], [36, 14]]) { lump(() => g.rect(bx + dx, -hh, 24, hh + 4)); px(g, 'rgba(255,236,200,0.2)', bx + dx, -hh, 24, 2); } }          // a stepped pediment
-      else { for (const dx of [-54, -18, 18, 54]) { px(g, '#1d130a', bx + dx - 2, -44, 5, 46); } const cols = [['#7a2d22', '#c9b48a'], ['#2f4f6a', '#c9b48a']][i & 1]; for (let k = -58; k < 58; k += 12) { const dip = Math.round(Math.sin((k + 58) / 116 * Math.PI) * 5); px(g, cols[((k + 58) / 12) & 1], bx + k, -50 + dip, 12, 9); px(g, 'rgba(0,0,0,0.3)', bx + k, -43 + dip, 12, 2); } }          // a roof loggia under a striped shade
+      if (w > 380) { const bx0 = bx; { const bx = Math.round(X + w * (i & 2 ? 0.74 : 0.24)); if (i % 3 === 0) { for (const [dx, hh] of [[-60, 14], [-36, 28], [-12, 42], [12, 28], [36, 14]]) { lump(() => g.rect(bx + dx, -hh, 24, hh + 4)); px(g, 'rgba(255,236,200,0.2)', bx + dx, -hh, 24, 2); } }          // a stepped pediment
+      else { for (const dx of [-54, -18, 18, 54]) { px(g, '#1d130a', bx + dx - 2, -44, 5, 46); } const cols = [['#7a2d22', '#c9b48a'], ['#2f4f6a', '#c9b48a']][i & 1]; for (let k = -58; k < 58; k += 12) { const dip = Math.round(Math.sin((k + 58) / 116 * Math.PI) * 5); px(g, cols[((k + 58) / 12) & 1], bx + k, -50 + dip, 12, 9); px(g, 'rgba(0,0,0,0.3)', bx + k, -43 + dip, 12, 2); } } } void bx0; }          // a roof loggia under a striped shade
       // a screened balcony under one upper window, and pale bands round the storey
       px(g, 'rgba(255,236,200,0.12)', X, y1 + 6, w, 3);
       { const bxx = Math.round(X + w * (i & 1 ? 0.72 : 0.24)), by = y1 + Math.round((yG - y1) * 0.52); px(g, 'rgba(0,0,0,0.42)', bxx - 30, by + 34, 64, 10); px(g, '#2a1a0e', bxx - 32, by, 64, 36); for (let q = 0; q < 6; q++) for (let t = 0; t < 3; t++) px(g, '#0d0805', bxx - 27 + q * 10, by + 5 + t * 10, 5, 5); px(g, '#5a3d22', bxx - 34, by - 3, 68, 4); px(g, '#5a3d22', bxx - 34, by + 34, 68, 4); }

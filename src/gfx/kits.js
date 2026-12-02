@@ -3,7 +3,7 @@
 // Feet stand on a piece's `top`, its DECK: rails, posts, lamps and statues rise behind the figures and are never walked.
 import { KITS } from '../data/kits.js';
 import { rng } from '../world/layout.js';
-import { PIERS, MOUNTS, POST, MAT, DECK, PMAT, POUR } from '../data/kitpiers.js';
+import { PIERS, MOUNTS, POST, MAT, DECK, PMAT, POUR, POSTS, BODY, COL, THICK } from '../data/kitpiers.js';
 
 const mk = (w, h) => { const c = new OffscreenCanvas(Math.max(1, Math.ceil(w)), Math.max(1, Math.ceil(h))); return [c, c.getContext('2d')]; };
 export const kitsOf = (th) => (th.kits || []).map(id => KITS[id]).filter(Boolean);
@@ -51,10 +51,12 @@ export class KitSet {
     // stone arcade never stands on a timber deck. The family with more pieces is the likelier; a map's seed decides.
     { const fam = (q) => MAT[q.id] || 's', nW = this.wholes.filter(q => fam(q) === 'w').length, nS = this.wholes.length - nW;
       if (nW >= 2 && nS >= 2) { const pick = this.r() < nW / (nW + nS) ? 'w' : 's'; this.family = pick; this.wholes = this.wholes.filter(q => fam(q) === pick);
-        const ms = this.mods.filter(m => fam(m.L) === pick); if (ms.length || pick === 'w') this.mods = ms; }
-      else if (nW && nS) { const pick = nW > nS ? 'w' : 's'; this.family = pick; const ws = this.wholes.filter(q => fam(q) === pick); if (ws.length >= 2) { this.wholes = ws; const ms = this.mods.filter(m => fam(m.L) === pick); if (ms.length) this.mods = ms; } } }
+        const ms = this.mods.filter(m => fam(m.L) === pick); if (ms.length || this.wholes.some(q => q.seg)) this.mods = ms; }
+      else if (nW && nS) { const pick = nW > nS ? 'w' : 's'; this.family = pick; const ws = this.wholes.filter(q => fam(q) === pick); if (ws.length >= 2) { this.wholes = ws; const ms = this.mods.filter(m => fam(m.L) === pick); if (ms.length || ws.some(q => q.seg)) this.mods = ms; } } }
     if (this.inside) this.stones = [];          // (a clod of earth and grass does not belong in a built room)
     // the kit's own post (its cleanest pier shaft): columns, stepping blocks and stair masses are cut from it
+    // every pier shaft of the map's kits, with its material and colour (data/kitpiers.js POSTS)
+    this.shafts = kits.flatMap(k => { const id = Object.keys(KITS).find(n => KITS[n] === k); return (POSTS[id] || []).map(P => ({ ...P, q: pieceById(P.id) })).filter(P => P.q); });
     this.post0 = null; for (const k of kits) { const id = Object.keys(KITS).find(n => KITS[n] === k), P = id && POST[id], q = P && pieceById(P.id); if (q) { this.post0 = { q, ...P }; break; } }
     this.ladders = all('ladders'); this.pillars = all('pillars').filter(q => q.seg); this.ropes = [...all('vines'), ...all('ropes')]; this.chains = all('chains');
   }
@@ -65,10 +67,23 @@ export class KitSet {
   }
   /** A piece's own pier as a post (the stoutest clean shaft it has), or null. */
   refOf(q) { let best = null; for (const [x, w, yb, sh, bh = 0] of q.feet || []) if (w >= 12 && w <= 60 && sh >= 12 && (!best || Math.min(sh, 48) - Math.abs(w - 28) > Math.min(best.sh, 48) - Math.abs(best.w - 28))) best = { q, x, w, y0: yb - bh - Math.min(sh, 64), yb: yb - bh, sh }; return best; }
+  /** What a pillar under piece q is cut from, so that it MATCHES it in style and colour: q's own pier; else a pier shaft of the map's
+   *  kits of the same material and nearly the same colour; else a block of q's own body; else the nearest shaft of its material. */
+  refFor(q) {
+    if (!q) return this.post0; if (this._rf?.has(q.id)) return this._rf.get(q.id); (this._rf ??= new Map());
+    const own = this.refOf(q), mat = MAT[q.id] || 's', col = COL[q.id] || [90, 90, 90], d = (c) => Math.abs(c[0] - col[0]) + Math.abs(c[1] - col[1]) + Math.abs(c[2] - col[2]);
+    let r = own && (PMAT[q.id] || mat) === mat ? own : null;
+    const same = this.shafts.filter(P => P.m === mat).sort((a, b) => d(a.c) - d(b.c) - (a.w - b.w) * 0.6);
+    if (!r && same.length && d(same[0].c) < 44) r = { ...same[0], sh: same[0].yb - same[0].y0 };
+    if (!r && BODY[q.id]) { const [x, w, y0, y1] = BODY[q.id]; r = { q, x, w, y0, yb: y1, sh: y1 - y0, body: true }; }
+    if (!r && same.length) r = { ...same[0], sh: same[0].yb - same[0].y0 };
+    if (!r) r = own || this.post0;
+    this._rf.set(q.id, r); return r;
+  }
   /** The post of this map: the pier of the piece most of its walks are made of (so posts, blocks and stairs match what is built
    *  here, timber under timber, stone under stone), else the kit's own. Settled once the ledges are laid. */
   get postRef() {
-    if (this._ref === undefined) { let best = null, n = 0; for (const [q, c] of this.used) { const r = q.id && this.refOf(q); if (r && c * 10 + q.w / 100 > n) { n = c * 10 + q.w / 100; best = r; } } this._ref = best || this.post0 || null; }
+    if (this._ref === undefined) { let best = null, n = 0; for (const [q, c] of this.used) { const r = q.id && q.top != null && this.refFor(q); if (r && c * 10 + q.w / 100 > n) { n = c * 10 + q.w / 100; best = r; } } this._ref = best || this.post0 || null; }
     return this._ref;
   }
   put(g, q, dx, dy, sx = 0, sw = q.w, sy = 0, sh = q.h) { const bm = this.bms.get(q.src); if (bm && sw > 0 && sh > 0) g.drawImage(bm, q.rect[0] + sx, q.rect[1] + sy, sw, sh, dx, dy, sw, sh); }
@@ -129,14 +144,14 @@ export class KitSet {
     }
     // What holds it. A pier of the piece's own plain kind is carried down as it is; under every other terminal (a statue pier, a tower
     // that ends in a pendant, a corbel, a bracket) a PILLAR stands, cut from the piece's own pier shaft, so it matches in style and colour.
-    const PR = this.refOf(q) || this.post0, PW = PR ? PR.w : 0, legs = [], pil = [], held = [], stone = PMAT[q.id] !== 'w'; let H = q.h;
-    p.kitDeck = DECK[q.id] || 's'; p.kitRef = PR;
+    const PR = this.refFor(q), PW = this.widthOf(PR), legs = [], pil = [], held = [], stone = PMAT[q.id] !== 'w'; let H = q.h;
+    p.kitDeck = DECK[q.id] || 's'; p.kitRef = PR; p.kitDeep = THICK[q.id] ?? q.h - q.top;
     const plain = (fw, sh) => sh >= 12 && !(stone && fw < 22) && (!PR || PR.q !== q || Math.abs(fw - PR.w) <= 8);          // (a thin stone pier is not carried on as a pencil: a stout pillar stands under it)
     for (const [sx, w, dx] of runs) for (const [fx, fw, yb, sh, bh = 0, bx = fx, bw = fw] of q.feet || []) {
       if (fx + fw / 2 < sx || fx + fw / 2 > sx + w) continue;
       const X = dx + fx - sx, wx = x0 + X + fw / 2, s = env.under(wx, stone); if (!s) continue; const ext = s.y - p.y - (yb - q.top) + 4;
       if (plain(fw, sh) && bx >= sx && bx + bw <= sx + w + 2) { legs.push([X, fx, fw, yb, sh, ext, [bh, bx, bw]]); held.push(wx); if (ext > 0) H = Math.max(H, yb + ext); }
-      else if (PW && ext > 6) { pil.push([X + fw / 2, yb, ext, 0, Math.max(PW, Math.min(bw, 64))]); held.push(wx); H = Math.max(H, yb + ext); }          // (as wide as the pier it carries on: an abutment stands on its full width)
+      else if (PW && ext > 6) { pil.push([X + fw / 2, yb, ext, 0, bw > PW + 14 ? Math.min(bw, 56) : PW]); held.push(wx); H = Math.max(H, yb + ext); }          // (as wide as the pier it carries on: an abutment stands on its full width)
     }
     if (PW) for (const [sx, w, dx] of runs) for (const [mx, myb, , front] of q.mounts || []) {
       if (mx < sx || mx > sx + w) continue; const X = dx + mx - sx, wx = x0 + X, s = env.under(wx, (MAT[q.id] || 's') === 's'); if (!s || env.portal(wx)) continue;
@@ -186,13 +201,13 @@ export class KitSet {
       parts.push([m.R, 0, m.R.w, end]);
     }
     const top = Math.max(...parts.map(q => q[0].top)), legY = []; let last = -1e9, H = top + Math.max(...parts.map(q => q[0].h - q[0].top));
-    p.kitDeck = DECK[m.L.id] || 's';
+    p.kitDeck = DECK[m.L.id] || 's'; p.kitDeep = THICK[m.L.id] ?? m.L.h - m.L.top;
     for (const [q, sx, w, dx] of parts) for (const [fx, fw, yb, sh, bh = 0, bx = fx, bw = fw] of q.feet || []) {
       const at = p.x1 - 5 + dx + fx - sx + fw / 2, s = env.under(at, PMAT[q.id] !== 'w'); if (!s) continue; const ext = s.y - p.y - (yb - q.top) + 4;
       if (ext < 4 || ext > 620 || Math.abs(at - last) < STRIDE || fx < sx || fx + fw > sx + w + 1 || env.portal(at)) continue;
       last = at; legY.push([q, dx + fx - sx, fx, fw, ext, yb, sh, [bh, bx, bw]]); H = Math.max(H, top - q.top + yb + ext);
     }
-    const PR = this.refOf(m.L) || this.refOf(m.R) || this.post0; p.kitRef = PR; const pil = [], PW = PR ? PR.w : 0, taken = legY.map(l => p.x1 - 5 + l[1] + l[3] / 2);
+    const PR = this.refFor(m.L); p.kitRef = PR; const pil = [], PW = PR ? PR.w : 0, taken = legY.map(l => p.x1 - 5 + l[1] + l[3] / 2);
     if (PW) for (const [q, sx, w, dx] of parts) for (const [mx, myb] of q.mounts || []) {
       if (mx < sx || mx > sx + w) continue; const X = dx + mx - sx, wx = p.x1 - 5 + X, s = env.under(wx); if (!s || env.portal(wx) || taken.some(t => Math.abs(t - wx) < STRIDE)) continue;
       const ext = s.y - p.y - (myb - q.top) + 4; if (ext < 10 || ext > 620) continue; taken.push(wx); pil.push([X, top - q.top + myb, ext, wx]); H = Math.max(H, top - q.top + myb + ext);
@@ -235,18 +250,24 @@ export class KitSet {
     return { r: this.at.addCanvas(c, 'map'), w: q.w, h: H };
   }
   /** The kit's post drawn into g: centred on x, from row y down for H. */
-  stoneRef(P) { return (MAT[P.q.id] || 's') === 's'; }
+  stoneRef(P) { return (P.m || MAT[P.q.id] || 's') === 's'; }
   /** A stone pier thinner than a hero's shoulders is doubled (two shafts back to back): heavy masonry does not stand on pencils. */
-  stout(P) { return !!P && (MAT[P.q.id] || 's') === 's' && P.w < 28; }
+  stout(P) { return !!P && (P.m || MAT[P.q.id] || 's') === 's' && P.w < 28; }
+  /** How wide a pillar cut from P stands: a stone one is never thinner than a hero's shoulders. */
+  widthOf(P) { return !P ? 0 : this.stoneRef(P) ? Math.max(36, P.w) : P.w; }
   postInto(g, x, y, H, P = this.postRef) {
+    if (H >= 40 && this.pillars.length) { const ok = this.pillars.filter(q => q.w <= 64 && q.h - (q.seg[1] - q.seg[0]) <= H); if (ok.length) { const q = ok.sort((a, b) => Math.abs(a.w - 40) - Math.abs(b.w - 40))[0], [s0, e0] = q.seg, end = H - (q.h - e0), X = Math.round(x - q.w / 2);
+      this.put(g, q, X, y, 0, q.w, 0, s0); for (let yy = s0; yy < end;) { const hh = Math.min(e0 - s0, end - yy); this.put(g, q, X, y + yy, 0, q.w, s0, hh); yy += hh; } this.put(g, q, X, y + end, 0, q.w, e0, q.h - e0); return; } }          // (the castle kit's own columns: capital, shaft, base)
     if (!P || H < 4) return;
-    if (this.stout(P)) { this.mass(g, Math.round(x - P.w), y, P.w * 2, H, 0, P); return; } const sh = P.yb - P.y0, base = Math.max(2, Math.min(9, sh >> 2));
+    if (this.widthOf(P) > P.w) { const W = this.widthOf(P); this.mass(g, Math.round(x - W / 2), y, W, H, 0, P); this.foot(g, Math.round(x - W / 2), y + H, W, P); return; } const sh = P.yb - P.y0, base = Math.max(2, Math.min(9, sh >> 2));
     this.leg(g, P.q, Math.round(x - P.w / 2), P.x, P.w, Math.max(1, H - base), y - (P.yb - base), P.yb, sh);
   }
+  /** A plinth under a built-up pillar: a course a little wider than the shaft, lit on top, so it stands on something. */
+  foot(g, X, yBot, W, P = this.postRef) { this.mass(g, X - 4, yBot - 10, W + 8, 10, 3, P); g.fillStyle = 'rgba(255,240,210,0.16)'; g.fillRect(X - 4, yBot - 10, W + 8, 2); g.fillStyle = 'rgba(0,0,0,0.34)'; g.fillRect(X, yBot - 12, W, 2); }
   /** A post H tall cut from the kit's own pier (data/kitpiers.js POST): its shaft repeated (mirrored every other time), its foot. */
   post(H, P = this.postRef) {
     if (!P || H < 6) return null;
-    if (this.stout(P)) { const [c, g] = mk(P.w * 2, H); g.imageSmoothingEnabled = false; this.mass(g, 0, 0, P.w * 2, H, 0, P); return { r: this.at.addCanvas(c, 'map'), w: P.w * 2, h: H }; }
+    if (this.widthOf(P) > P.w) { const W = this.widthOf(P), [c, g] = mk(W + 8, H); g.imageSmoothingEnabled = false; this.mass(g, 4, 0, W, H, 0, P); this.foot(g, 4, H, W, P); return { r: this.at.addCanvas(c, 'map'), w: W + 8, h: H }; }
     const { q, x, w, y0, yb } = P, [c, g] = mk(w, H), sh = yb - y0;
     g.imageSmoothingEnabled = false; g.translate(0, -(yb - Math.max(2, Math.min(9, sh >> 2)))); this.leg(g, q, 0, x, w, H - Math.max(2, Math.min(9, sh >> 2)), 0, yb, sh);
     return { r: this.at.addCanvas(c, 'map'), w, h: H };
