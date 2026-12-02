@@ -88,8 +88,20 @@ export class Director {
     // places you walked into on purpose are not left on auto: the Pit, the Breach
     const far = M.def.special === 'breach' && P.lvl > BEYOND;
     if (G.game.duel || (M.def.special === 'breach' && !far) || M.def.kind === 'arena') return this.grind(null, 'stay');
-    if (far && c.bag.length > c.bagMax - 4) { if (this.toMap(m => MAP_BY_ID.get(m)?.kind === 'town')) return; }          // to town to sell, then back
-    if (M.def.kind === 'town') { if (c.bag.length > c.bagMax - 8) G.game.sellJunk(true); }
+    // the bag: more room when gold allows (a reserve is kept for potions), to town when it is full, and there junk is sold and
+    // what is worth keeping but not wearing goes into the storage chest (enlarged in its turn when it fills)
+    const g = G.game, tight = c.bag.length > c.bagMax - 6;
+    if (tight) { const cost = g.bagCost(); if (cost && c.gold >= cost * 2 + 300) g.buyBag(true); }
+    if (M.def.kind !== 'town' && c.bag.length > c.bagMax - (far ? 4 : 2) && G.time > (this.townT || 0)) { if (this.toMap(m => MAP_BY_ID.get(m)?.kind === 'town')) return; }      // to town to sell and store, then back
+    if (M.def.kind === 'town') {
+      if (c.bag.length > c.bagMax - 8) { g.sellJunk(true); this.townT = G.time + 240; }          // (not straight back if the bag would not empty)
+      const ch = (M.chests || [])[0], sp = ch ? g.spare().length : 0;
+      if (sp && (sp >= 3 || c.bag.length > c.bagMax - 12)) {
+        let room = g.stashMax() - (c.stash || []).length;
+        if (room < sp) { const cost = g.stashCost(); if (cost && c.gold >= cost * 2 + 300 && g.buyStash(true)) room += g.STORE.chestStep; }
+        if (room > 0) return this.set('chest', { type: 'goto', x: ch.x + (P.x < ch.x ? -46 : 46), plat: ch.plat, tol: 30, then: () => { this.key = ''; g.useChest(ch); } });
+      }
+    }
     // potions
     if (c.potions.hp < 4 && c.gold >= 150) return this.npc('wren', () => { const s = G.game.shopStock('shop:potions', 'wren'); const hp = s.find(x => x.pot === 'hp'), mp = s.find(x => x.pot === 'mp'); const n = Math.max(1, Math.min(15, Math.floor(c.gold * 0.5 / hp.price))); G.game.buy(hp, n); if (P.cls !== 'barbarian' && c.potions.mp < 6) G.game.buy(mp, Math.max(1, Math.min(8, Math.floor(c.gold * 0.3 / mp.price)))); G.game.sellJunk(true); });
     // quests ready to hand in, then quests in progress, then new ones

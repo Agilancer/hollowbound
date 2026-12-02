@@ -32,6 +32,7 @@ import { Director } from './director.js';
 import { givePet, tickPet, drawPet } from './pet.js';
 import { activeEncounters } from './raid.js';
 import { demo3d } from '../gfx/fx3d.js';
+import { drawChest } from '../gfx/chest3d.js';
 export { givePet };
 
 const SAVE_KEY = 'velscour_hollowbound_v1', SLOT_PREFIX = SAVE_KEY + ':';
@@ -241,6 +242,7 @@ export const game = {
       }
     }
     for (const h of G.heroes) if (h.pet) tickPet(h, dt);
+    for (const ch of G.map.chests || []) { if (ch.t > 0 && (ch.t -= dt) <= 0) this.closeChest(); const to = ch.open ? 1 : 0; ch.k = clamp(ch.k + Math.sign(to - ch.k) * dt / 0.7, 0, 1); }      // the storage chest's lid
     for (let i = G.effects.length - 1; i >= 0; i--) { let alive = false; try { alive = G.effects[i].upd(dt); } catch (e) { console.error(e); } if (!alive) G.effects.splice(i, 1); }
     tickDrops(dt); tickCombo(dt); G.parts.update(dt); ambient(M, dt); tickLights(dt);
     tickFloaters(dt);
@@ -325,6 +327,7 @@ export const game = {
     const vis = G.actors.filter(a => a.x > vx0 && a.x < vx1);
     { const P = G.player, L = light, dark = M.scene.theme.backwall ? 0.2 : 0.1; rd.quad(SHAPES.glow, P.x - 240, P.cy - 220, 480, 440, [L[0], L[1] * 0.95, L[2] * 0.85, dark], null, 1); }        // the hero carries a little light
     for (const a of vis) if (!a.body.fly) drawShadow(rd, a);
+    for (const ch of M.chests || []) if (ch.x > vx0 && ch.x < vx1) drawChest(rd, ch, light);
     for (const d of G.drops) if (d.x > vx0 && d.x < vx1) drawDrop(rd, d);
     const order = { npc: 0, mob: 1, summon: 2, hero: 3 };
     vis.sort((p, q) => (p.isPlayer ? 9 : order[p.kind]) - (q.isPlayer ? 9 : order[q.kind]) || p.y - q.y);

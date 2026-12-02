@@ -14,6 +14,8 @@ import { Bot } from './brain.js';
 import { questWhere, questGuide } from './director.js';
 
 const stock = new Map();
+// storage: the bag starts at 40 and takes 8 more a purchase, the chest starts at 60 and takes 20 more
+const STORE = { bagStep: 8, bagMax: 10, bagBase: 400, bagRate: 1.6, chest: 60, chestStep: 20, chestMax: 12, chestBase: 500, chestRate: 1.5 };
 const HALL_UP = {
   hearth: { name: 'The Hearth', desc: '+3% experience per rank', base: 2500 }, armory: { name: 'The Armory', desc: '+2% damage per rank', base: 3000 },
   vault: { name: 'The Vault', desc: '+8 bag slots per rank', base: 2000 }, banner: { name: 'War Banners', desc: '+3% gold find per rank; rivals take notice', base: 1500 },
@@ -28,6 +30,7 @@ export const actions = {
     let best = null, bd = 150;
     for (const a of G.actors) { if (a === P || a.dead) continue; if (a.kind !== 'npc' && !(a.kind === 'hero' && a.fake)) continue; const d = Math.abs(a.x - P.x) + Math.abs(a.y - P.y) * 1.5 + (a.kind === 'hero' ? 40 : 0) - (a.kind === 'npc' && (a.mark === 'bulb' || a.mark === 'done') ? 110 : 0); if (d < bd) { bd = d; best = a; } }
     if (best && best.kind === 'npc') return this.talk(best);
+    const ch = this.chestNear(); if (ch) return this.openChest(ch);
     if (po) return this.usePortal(po);
     if (best) return emit('playerMenu', { hero: best, info: this.inspect(best) });
   },
@@ -103,8 +106,24 @@ export const actions = {
     c.gold -= cost; const n = makeGear({ slot: it.slot, cls: it.cls || c.cls, ilvl: it.ilvl, rarity: it.rarity }); const keep = {}; for (const k of ['dmg', 'armor', 'block']) if (it.stats[k]) keep[k] = it.stats[k];
     for (const k of ['dmg', 'armor', 'block']) delete n.stats[k]; it.stats = { ...keep, ...n.stats }; audio.sfx('cast_arcane'); G.player.recompute(); emit('bag'); return true;
   },
-  stash(id) { const c = G.char; c.stash = c.stash || []; const i = c.bag.findIndex(x => x.id === id); if (i < 0 || c.stash.length >= 60) return; c.stash.push(c.bag.splice(i, 1)[0]); emit('bag'); },
-  unstash(id) { const c = G.char; const i = (c.stash || []).findIndex(x => x.id === id); if (i < 0 || c.bag.length >= c.bagMax) return; c.bag.push(c.stash.splice(i, 1)[0]); emit('bag'); },
+  // ---------------------------------------------------------------- storage: one chest, opened in every town (and by the keepers); the bag and the chest grow for gold
+  STORE,
+  stashMax() { return STORE.chest + STORE.chestStep * (G.char.stashUp || 0); },
+  bagCost() { const n = G.char.bagUp || 0; return n >= STORE.bagMax ? 0 : Math.round(STORE.bagBase * Math.pow(STORE.bagRate, n)); },          // 0: no more to buy
+  stashCost() { const n = G.char.stashUp || 0; return n >= STORE.chestMax ? 0 : Math.round(STORE.chestBase * Math.pow(STORE.chestRate, n)); },
+  buyBag(quiet) { const c = G.char, cost = this.bagCost(); if (!cost) return false; if (c.gold < cost) { if (!quiet) emit('toast', { text: 'Not enough gold.' }); return false; } c.gold -= cost; c.bagUp = (c.bagUp || 0) + 1; c.bagMax += STORE.bagStep; audio.sfx('equip'); emit('bag'); emit('toast', { text: `Bag enlarged: ${c.bagMax} slots.` }); return true; },
+  buyStash(quiet) { const c = G.char, cost = this.stashCost(); if (!cost) return false; if (c.gold < cost) { if (!quiet) emit('toast', { text: 'Not enough gold.' }); return false; } c.gold -= cost; c.stashUp = (c.stashUp || 0) + 1; audio.sfx('equip'); emit('bag'); emit('toast', { text: `Storage chest enlarged: ${this.stashMax()} slots.` }); return true; },
+  /** What is worth keeping but not worth carrying: the bag's pieces that Sell junk leaves alone and that are no better than what is worn. */
+  spare() { const c = G.char; return c.bag.filter(it => it.type !== 'banner_kit' && (it.lock || it.ench || it.plus > 4 || it.rarity >= 4) && !(canEquip(it, c.cls) && itemScore(it) > itemScore(rivalOf(c.equip, it)))); },
+  stashSpare(quiet) { const c = G.char; c.stash = c.stash || []; let n = 0; for (const it of this.spare()) { if (c.stash.length >= this.stashMax()) break; c.stash.push(c.bag.splice(c.bag.indexOf(it), 1)[0]); n++; } if (n) { emit('bag'); emit('toast', { text: `Stored ${n} item${n > 1 ? 's' : ''} in your chest.` }); } else if (!quiet) emit('toast', { text: c.stash.length >= this.stashMax() ? 'Your chest is full.' : 'Nothing to store: only spare keepsakes go in at a stroke.' }); return n; },
+  /** The storage chest within reach (towns, the Charterhouse), or null. */
+  chestNear() { const P = G.player; for (const ch of G.map.chests || []) if (Math.abs(ch.x - P.x) < 78 && Math.abs(ch.y - P.y) < 40) return ch; return null; },
+  openChest(ch) { if (!ch) return; ch.open = true; ch.t = 0; audio.sfx('chest'); G.player.body.face = ch.x >= G.player.x ? 1 : -1; emit('dialog', { chest: ch, id: 'chest', name: 'Storage Chest', title: 'Yours, in every town', role: 'storage', text: '', offers: [], turnins: [], active: [] }); },
+  closeChest() { for (const ch of G.map.chests || []) if (ch.open) { ch.open = false; if (ch.k > 0.3) audio.sfx('door', { vol: 0.6 }); } },
+  /** Auto-play at the chest: the lid goes up, the spares go in, it shuts again. */
+  useChest(ch) { ch.open = true; ch.t = 1.6; audio.sfx('chest'); return this.stashSpare(true); },
+  stash(id) { const c = G.char; c.stash = c.stash || []; const i = c.bag.findIndex(x => x.id === id); if (i < 0) return; if (c.stash.length >= this.stashMax()) return emit('toast', { text: 'Your chest is full.' }); c.stash.push(c.bag.splice(i, 1)[0]); emit('bag'); },
+  unstash(id) { const c = G.char; const i = (c.stash || []).findIndex(x => x.id === id); if (i < 0) return; if (c.bag.length >= c.bagMax) return emit('toast', { text: 'Your bag is full.' }); c.bag.push(c.stash.splice(i, 1)[0]); emit('bag'); },
 
   // ---------------------------------------------------------------- gear
   equip(id, into) {
