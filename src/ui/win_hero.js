@@ -117,7 +117,7 @@ defineWin('inv', {
     const rule = c.lootRule || 0, RULES = [['Keep all', 0], ['Common', 1], ['Uncommon', 2], ['Rare', 3]];
     clear(bag.rule).put(h('span.lr-l', { title: 'Finds of that rarity and below are sold as you pick them up, at the price a shop pays. Anything better than what you wear is always kept.' }, 'Sell on sight'),
       h('div.seg', RULES.map(([l, v]) => h('button.tab' + (rule === v ? '.on' : ''), { type: 'button', style: v ? { color: rarityColor(v - 1) } : null, onclick: () => { g.setLootRule(v); sfx('ui_click'); } }, v ? '≤ ' + l : l))),
-      h('small.note', rule ? 'never an upgrade' : 'nothing is sold for you'));
+      h('small.note', rule ? 'upgrades are always kept' : 'nothing is sold for you'));
     clear(bag.etc); const names = Object.keys(c.etc || {});
     if (!names.length) bag.etc.put(h('span.note', 'Nothing. Quest spoils gather here.'));
     for (const k of names) bag.etc.put(h('span.etc-i', k, h('b', '×' + c.etc[k])));

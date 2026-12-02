@@ -100,7 +100,7 @@ export function drawFloaters(rd) {
  * triple) and any hit you take breaks it. A streak of 40+ that runs out on its own pays gold (G.combo, hud.js). */
 export function combo(n) {
   const C = G.combo || (G.combo = { n: 0, t: 0, best: 0 });
-  C.n += n; C.t = 2.6; C.best = Math.max(C.best, C.n); C.bump = G.time; if (C.n >= 50) top('streak', C.n);
+  C.n += n; C.t = 2.6; C.best = Math.max(C.best, C.n); C.bump = G.time; if (C.n >= 100) top('streak', C.n);
 }
 export function tickCombo(dt) {
   const C = G.combo; if (!C || C.t <= 0) return;
@@ -233,7 +233,7 @@ export function die(a, src, opts = {}) {
       dropLoot(a);
       G.game.onKill(a);
     } else if (root && root.fake) { const f = root.fake; f.kills = (f.kills || 0) + 1; if (f.q && a.def && a.def.id === f.q.mob) f.q.have++; }
-    if (a.spawn) { a.spawn.alive = false; a.spawn.t = a.spawn.respawn || rnd(3, 6); }
+    if (a.spawn) { a.spawn.alive = false; a.spawn.t = a.spawn.respawn || (a.def && G.game.questWants(a.def.id) ? rnd(1.5, 3) : rnd(3, 6)); }      // (what a quest sends you after comes back sooner)
   } else if (a.kind === 'hero') {
     sfxAt('die', a); G.parts.burst(a.x, a.cy, 16, { shape: 'smoke', speed: 70, life: 1, size: 40, size2: 80, col: [0.2, 0.2, 0.25], add: 0, a: 0.5 });
     for (const s of a.summons) if (!s.dead) die(s, null);
@@ -245,8 +245,8 @@ export function die(a, src, opts = {}) {
     else G.game.onHeroDied(a, root);
   } else if (a.kind === 'summon') { G.parts.burst(a.x, a.cy, 10, { shape: 'smoke', speed: 60, life: 0.7, size: 30, size2: 60, col: [0.3, 0.3, 0.4], add: 0, a: 0.5 }); }
 }
-// what you have outgrown teaches you little: full experience to two levels under you, then a steep fall (the road onward pays)
-export const lvlPenalty = (pl, ml) => (pl > ml + 2 ? Math.max(0.05, 1 - (pl - ml - 2) * 0.18) : 1);
+// what you have outgrown teaches you little: full experience to a level under you, then a steep fall (the road onward pays)
+export const lvlPenalty = (pl, ml) => (pl > ml + 1 ? Math.max(0.05, 1 - (pl - ml - 1) * 0.2) : 1);
 
 export function gainXp(p, amount) {
   const d = p.data; if (d.lvl >= MAX_LEVEL) return;

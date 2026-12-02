@@ -11,7 +11,7 @@ const PADX = { move: 'the left stick', up: '↑', down: '↓', skillkeys: 'B · 
 const cap = (x) => `<kbd class="ck">${esc(x)}</kbd>`;
 const KB = { move: () => [keyLabels('left').split(' / ')[0], keyLabels('right').split(' / ')[0]].filter(Boolean).map(cap).join(' '), skillkeys: () => cap(keyLabels('s1').split(' / ')[0]) + ' to ' + cap(keyLabels('s8').split(' / ')[0]) };
 let el = {}, queue = [], cur = null, life = 0;
-const LIFE = 13;
+const LIFE = 11;
 
 function words(text) {
   const touch = document.body.classList.contains('touch'), pad = !touch && lastDevice() === 'pad';

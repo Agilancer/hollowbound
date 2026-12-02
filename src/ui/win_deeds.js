@@ -30,6 +30,8 @@ defineWin('deeds', {
     let list = dw.cat === 'all' ? all : dw.cat === 'near' ? all.filter((x) => !x.done && x.have > 0).sort((a, b) => b.have / b.d.n - a.have / a.d.n).slice(0, 14) : all.filter((x) => x.d.cat === dw.cat);
     // of a ladder, show what is done and the next rung only: the far rungs wait their turn
     if (dw.cat !== 'near') { const next = new Set(); list = list.filter((x) => { if (x.done || x.d.tier == null) return true; const k = x.d.id.replace(/\d+$/, ''); if (next.has(k)) return false; next.add(k); return true; }); }
+    // what is under way first (the nearest to done on top), then what has not begun, then what is done
+    if (dw.cat !== 'near') { const rank = (x) => (x.done ? 2 : x.have > 0 ? 0 : 1); list = list.map((x, i) => [x, i]).sort((a, b) => rank(a[0]) - rank(b[0]) || (rank(a[0]) === 0 ? b[0].have / b[0].d.n - a[0].have / a[0].d.n : 0) || a[1] - b[1]).map((p) => p[0]); }
     clear(dw.list);
     if (!list.length) dw.list.put(h('p.note', 'Nothing under way here yet.'));
     for (const x of list) {

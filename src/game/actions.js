@@ -128,17 +128,17 @@ export const actions = {
   takeGem(g, t, n = 1) { const c = G.char, k = gemKey(g, t); if (!c.gems || !(c.gems[k] >= n)) return false; c.gems[k] -= n; if (!c.gems[k]) delete c.gems[k]; return true; },
   addScroll(id, n = 1) { const c = G.char; c.scrolls = c.scrolls || {}; c.scrolls[id] = (c.scrolls[id] || 0) + n; },
   /** A gem into an item's socket (the first empty one unless told which). What was in it goes back to the pouch. */
-  socket(id, g, t, at) {
+  socket(id, g, t, at, auto) {
     const it = this.findItem(id); if (!it || !it.sock || !it.sock.length) return false; let i = at ?? it.sock.indexOf(null); if (i < 0) { emit('toast', { text: 'Every socket is filled. Take a gem out first.' }); return false; }
     if (!this.takeGem(g, t)) return false; const old = it.sock[i]; if (old) this.addGem(old.g, old.t); it.sock[i] = { g, t };
-    bump('sock'); audio.sfx('equip'); this.reglow(); G.player.recompute(); emit('bag'); emit('toast', { text: `${gemName(g, t)} set: ${GEMS[g].says}.` }); return true;
+    if (!auto) bump('sock'); audio.sfx('equip'); this.reglow(); G.player.recompute(); emit('bag'); emit('toast', { text: `${gemName(g, t)} set: ${GEMS[g].says}.` }); return true;
   },
   unsocket(id, i) { const it = this.findItem(id), s = it && it.sock && it.sock[i]; if (!s) return false; it.sock[i] = null; this.addGem(s.g, s.t); audio.sfx('ui_click'); this.reglow(); G.player.recompute(); emit('bag'); return true; },
   pryAll(it) { if (it && it.sock) for (let i = 0; i < it.sock.length; i++) if (it.sock[i]) { this.addGem(it.sock[i].g, it.sock[i].t); it.sock[i] = null; } },
   /** Auto-equip keeps the gems: they move over, best first, and the rest go to the pouch. */
   moveGems(from, to) { const all = [...(from.sock || []).filter(Boolean)].sort((a, b) => b.t - a.t); if (!all.length) return; from.sock = from.sock.map(() => null); for (const s of all) { const i = to.sock ? to.sock.indexOf(null) : -1; if (i >= 0) to.sock[i] = s; else this.addGem(s.g, s.t); } this.reglow(); G.player.recompute(); },
   /** Auto-equip on: a found gem goes straight into an empty socket of what is worn. */
-  autoGem(g, t) { const c = G.char; if (!c.autoGear) return; for (const s of SLOTS) { const it = c.equip[s]; if (it && it.sock && it.sock.includes(null)) { this.socket(it.id, g, t); return; } } },
+  autoGem(g, t) { const c = G.char; if (!c.autoGear) return; for (const s of SLOTS) { const it = c.equip[s]; if (it && it.sock && it.sock.includes(null)) { this.socket(it.id, g, t, undefined, true); return; } } },
   combineGems(g, t) { if (t >= GEM_TOP || !this.takeGem(g, t, 3)) return false; this.addGem(g, t + 1); bump('comb'); audio.sfx('cast_arcane'); emit('bag'); emit('toast', { text: `Three into one: ${gemName(g, t + 1)}.` }); return true; },
   sellGem(g, t) { if (!this.takeGem(g, t)) return; G.char.gold += gemValue(t); audio.sfx('coin'); emit('bag'); },
   readScroll(id, sc) {

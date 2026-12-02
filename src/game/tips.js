@@ -26,14 +26,16 @@ export const TIPS = {
 export function tip(id) {
   const c = G.char; if (!c || !TIPS[id] || G.settings.hints === false) return false;
   const seen = c.tips || (c.tips = {}); if (seen[id]) return false;
-  seen[id] = 1; emit('tip', { id, head: TIPS[id][0], text: TIPS[id][1] }); return true;
+  seen[id] = 1; lastT = G.time; emit('tip', { id, head: TIPS[id][0], text: TIPS[id][1] }); return true;
 }
 /** A hero made before hints existed (or far along) has nothing to be taught. */
 export function tipsBegin() { const c = G.char; if (c && !c.tips && (c.lvl > 3 || (c.kills || 0) > 40)) { c.tips = {}; for (const k in TIPS) c.tips[k] = 1; } }
 export function tipsReset() { if (G.char) G.char.tips = {}; }
 
-// what the hero is near, looked at twice a second (game.js update)
-let t = 0;
+// what the hero is near, looked at twice a second (game.js update). Things that can wait (a ladder, a gate) keep their
+// distance from the last hint; what is happening to you now (a fight, a wound) does not.
+let t = 0, lastT = -99;
+const GAP = 22;
 export function tickTips(dt) {
   t -= dt; if (t > 0) return; t = 0.5;
   const c = G.char, P = G.player, M = G.map; if (!c || !P || P.dead || !M || G.settings.hints === false) return;
@@ -43,6 +45,7 @@ export function tickTips(dt) {
   if (!seen.attack || !seen.dodge) for (const a of G.actors) { if (a.kind !== 'mob' || a.dead || Math.abs(a.x - P.x) > 520 || Math.abs(a.y - P.y) > 200) continue; if (!seen.attack) { tip('attack'); return; } if (a.windup > 0 && a.aggro === P && c.kills >= 3) { tip('dodge'); return; } }
   if (!seen.dodge && c.kills >= 6 && P.hp < P.maxHp * 0.85) { tip('dodge'); return; }
   if (!seen.potion && P.hp < P.maxHp * 0.5 && c.potions.hp > 0) { tip('potion'); return; }
+  if (G.time - lastT < GAP) return;
   if (!seen.portal && seen.move && b.plat) { const po = G.game.portalNear(); if (po) { tip(po.dungeon ? 'dungeon' : 'portal'); return; } }
   if (!seen.dungeon && b.plat) { const po = G.game.portalNear(); if (po && po.dungeon) { tip('dungeon'); return; } }
   if (!seen.climb && seen.move && b.plat) for (const r of M.geo.ropes || []) if (Math.abs(r.x - P.x) < 40 && P.y > r.y1 + 20 && P.y < r.y2 + 70) { tip('climb'); return; }

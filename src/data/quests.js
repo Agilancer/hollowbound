@@ -69,7 +69,7 @@ export const QUESTS = [
       "Hm. Grave-dirt, a milk tooth and a goblin's knot. That's ditch-work. That's his shaman.",
       "Grubnash Rust-Crown's planting sentries in my rows. A king in a ditch, with ambitions. Go and see the Warden at the Crossing.",
     ],
-    steps: [ { t: "kill", mob: "the_wicker_child", n: 8 }, { t: "collect", item: "Wicker Heart", from: "the_wicker_child", n: 12, chance: 0.9 } ],
+    steps: [ { t: "kill", mob: "the_wicker_child", n: 8 }, { t: "collect", item: "Wicker Heart", from: "the_wicker_child", n: 6, chance: 0.9 } ],
     reward: rw(4, 1.0, gear("offhand", 1)) },
 
   { id: "q_crown_of_nails", name: "A Crown of Nails", giver: "brina", turnin: "tobin", level: 5, after: "q_wicker_hearts", area: "wilds", main: true,
@@ -110,7 +110,7 @@ export const QUESTS = [
       "Every one of these says the same thing. OPEN. Just that. Six times over.",
       "Right. Dain the mason's at the Barrow door, bricking and swearing. It's time someone went down and asked the Prior what he wants.",
     ],
-    steps: [ { t: "collect", item: "Barrow-Clay Token", from: "bluecrest_spear", n: 30, chance: 0.6 } ],
+    steps: [ { t: "collect", item: "Barrow-Clay Token", from: "bluecrest_spear", n: 6, chance: 0.6 } ],
     reward: rw(7, 0.9, "potions") },
 
   { id: "q_hollow_barrow", name: "The Hollow Barrow", giver: "kestrel", turnin: "kestrel", level: 8, after: "q_barrow_tokens", area: "forest", main: true,
@@ -249,7 +249,7 @@ export const QUESTS = [
       "Seal-stone. In their knuckles. So the fourth seal didn't break. It was eaten.",
       "That accounts for the lake, then. Sit by the lantern. I'll tell you about the lake, and then you'll wish I hadn't, and then you'll go anyway.",
     ],
-    steps: [ { t: "visit", map: "caves_2" }, { t: "collect", item: "Seal-Stone Shard", from: "de_milkvein_knuckler", n: 40, chance: 0.6 }, { t: "talk", npc: "halvard" } ],
+    steps: [ { t: "visit", map: "caves_2" }, { t: "collect", item: "Seal-Stone Shard", from: "de_milkvein_knuckler", n: 8, chance: 0.6 }, { t: "talk", npc: "halvard" } ],
     reward: rw(18, 1.0, gear("ring", 2)) },
 
   { id: "q_brine_testament", name: "Old Soundless", giver: "halvard", turnin: "thessaly", level: 20, after: "q_stone_stops", area: "caves", main: true,
@@ -438,7 +438,7 @@ export const QUESTS = [
       "That's Bess's bell. And Dot's. And the one I called Mutton, as a warning to the others.",
       "Thank you. I'll hang them on the fence. It's a very well-behaved flock, now.",
     ],
-    steps: [ { t: "collect", item: "Sheep Bell", from: "scrapknife_sneak", n: 12, chance: 0.9 } ],
+    steps: [ { t: "collect", item: "Sheep Bell", from: "scrapknife_sneak", n: 6, chance: 0.9 } ],
     reward: rw(2, 0.8) },
   { id: "q_w_crows", name: "They Sit Like They're Owed", giver: "rowena", turnin: "rowena", level: 2, after: "q_w_bells", area: "wilds",
     offer: [
@@ -498,7 +498,7 @@ export const QUESTS = [
       "Eight. Oh, that's beautiful. I'm going to bury them. Deep.",
       "Here, for your trouble. And if you ever take up the cymbals, we are no longer friends.",
     ],
-    steps: [ { t: "collect", item: "Dented Pan Lid", from: "panlid_duelist", n: 40, chance: 0.6 } ],
+    steps: [ { t: "collect", item: "Dented Pan Lid", from: "panlid_duelist", n: 8, chance: 0.6 } ],
     reward: rw(5, 0.9, gear("head", 1)) },
   { id: "q_w_orchard", name: "Is Any of That Food", giver: "greener", turnin: "gobble", level: 6, after: null, area: "wilds",
     offer: [
@@ -511,7 +511,7 @@ export const QUESTS = [
       "Apple. Apple apple apple apple. That's five. I can count when it's food.",
       "You can have this. I found it in my mouth. It's a coin. I don't like coins. They don't go down.",
     ],
-    steps: [ { t: "visit", map: "wilds_5" }, { t: "collect", item: "Unpicked Apple", from: "vine_whip_raider", n: 25, chance: 0.6 } ],
+    steps: [ { t: "visit", map: "wilds_5" }, { t: "collect", item: "Unpicked Apple", from: "vine_whip_raider", n: 5, chance: 0.6 } ],
     reward: rw(6, 1.0, gear("ring", 1)) },
 
   // ═════════════════════════════ THE DARK FOREST ═════════════════════════════
@@ -525,7 +525,7 @@ export const QUESTS = [
       "These'll do. That one's got a bit of a stare, but I'll put it on the inside.",
       "Coin, as agreed. And a tonic. You've a scratch that's thinking about becoming a personality.",
     ],
-    steps: [ { t: "collect", item: "Unmangy Pelt", from: "briar_wolf", n: 40, chance: 0.6 } ],
+    steps: [ { t: "collect", item: "Unmangy Pelt", from: "briar_wolf", n: 8, chance: 0.34 } ],
     reward: rw(5, 0.9, "potions") },
   { id: "q_f_archers", name: "The Path Was Here This Morning", giver: "kestrel", turnin: "kestrel", level: 7, after: null, area: "forest",
     offer: [
@@ -561,7 +561,7 @@ export const QUESTS = [
       "Lovely. See the grain on that? That'll hold a dead prior for, oh, days.",
       "Here's your cut. I've put it on the Hollow's bill. They'll never pay it, but it's the principle.",
     ],
-    steps: [ { t: "collect", item: "Kobold Sling-Stone", from: "yellow_sling_runner", n: 30, chance: 0.6 } ],
+    steps: [ { t: "collect", item: "Kobold Sling-Stone", from: "yellow_sling_runner", n: 6, chance: 0.6 } ],
     reward: rw(8, 0.8) },
   { id: "q_f_prior_owes", name: "The Prior Owes Me For Bricks", giver: "dain", turnin: "dain", level: 9, after: "q_hollow_barrow", area: "forest",
     offer: [
@@ -585,7 +585,7 @@ export const QUESTS = [
       "Look at that. You could hang a bishop from one thread of it. They did, once, I heard.",
       "Fair's fair. I'm a coward, not a cheat.",
     ],
-    steps: [ { t: "visit", map: "forest_4" }, { t: "collect", item: "Widow Silk", from: "stiltleg_spider", n: 30, chance: 0.6 } ],
+    steps: [ { t: "visit", map: "forest_4" }, { t: "collect", item: "Widow Silk", from: "stiltleg_spider", n: 6, chance: 0.6 } ],
     reward: rw(10, 1.0, gear("amulet", 1)) },
   { id: "q_f_huntsman", name: "Hob Carrow's Last Season", giver: "kestrel", turnin: "kestrel", level: 11, after: "q_f_gallowsman", area: "forest",
     offer: [
@@ -624,7 +624,7 @@ export const QUESTS = [
       "That's a week of wicks. Every flame's a soul at rest. Well. A soul being asked nicely.",
       "For your trouble. And a candle. Don't light it indoors; it's one of the strong ones.",
     ],
-    steps: [ { t: "collect", item: "Grave Tallow", from: "gravedigger", n: 40, chance: 0.6 } ],
+    steps: [ { t: "collect", item: "Grave Tallow", from: "gravedigger", n: 8, chance: 0.6 } ],
     reward: rw(8, 0.8, "potions") },
   { id: "q_g_moths", name: "After the Wick", giver: "quill", turnin: "quill", level: 9, after: "q_g_tallow", area: "graveyard",
     offer: [
@@ -648,7 +648,7 @@ export const QUESTS = [
       "That's it. That's Harold's hat. Oh, it still smells of him. Pipe smoke and disappointment.",
       "Bless you. Here's a copper a wail's worth, saved up. I've done a lot of wailing.",
     ],
-    steps: [ { t: "collect", item: "Edwin's Hat", from: "grinning_ghoul", n: 25, chance: 0.6 } ],
+    steps: [ { t: "collect", item: "Edwin's Hat", from: "grinning_ghoul", n: 1, chance: 0.1 } ],
     reward: rw(10, 1.0, gear("head", 1)) },
   { id: "q_g_paupers", name: "No Stones, No Names", giver: "marrow", turnin: "marrow", level: 10, after: "q_g_edwin", area: "graveyard",
     offer: [
@@ -672,7 +672,7 @@ export const QUESTS = [
       "Six. I shall set them on the Stair. Whoever comes up will at least see what they are climbing toward.",
       "The order's thanks. I am the order. So: my thanks.",
     ],
-    steps: [ { t: "collect", item: "Wandering Lantern", from: "pale_lanternwraith", n: 30, chance: 0.6 } ],
+    steps: [ { t: "collect", item: "Wandering Lantern", from: "pale_lanternwraith", n: 6, chance: 0.6 } ],
     reward: rw(12, 0.9, gear("offhand", 1)) },
   { id: "q_g_bell", name: "No Rope on That Bell", giver: "maeve", turnin: "maeve", level: 13, after: "q_g_lanterns", area: "graveyard",
     offer: [
@@ -722,7 +722,7 @@ export const QUESTS = [
       "Oh, that's rich stuff. Smell that. No, don't.",
       "Here's a few reds for your trouble. Fresh batch. New recipe. Entirely unrelated.",
     ],
-    steps: [ { t: "collect", item: "Rendered Tallow", from: "tallow_husk", n: 40, chance: 0.6 } ],
+    steps: [ { t: "collect", item: "Rendered Tallow", from: "tallow_husk", n: 8, chance: 0.6 } ],
     reward: rw(12, 0.9, "potions") },
   { id: "q_s_door", name: "Everything Under Four Inches Knows", giver: "bartholomew", turnin: "bartholomew", level: 13, after: null, area: "sewers",
     offer: [
@@ -746,7 +746,7 @@ export const QUESTS = [
       "Oh, look at them! Little darlings. Nell's a good girl. Smells like a harbour, but a good girl.",
       "Now, hold still. No, I'm joking, dear. These are for paying customers.",
     ],
-    steps: [ { t: "collect", item: "Porcelain Leech", from: "porcelain_leech", n: 30, chance: 0.6 }, { t: "talk", npc: "wren" } ],
+    steps: [ { t: "collect", item: "Porcelain Leech", from: "porcelain_leech", n: 6, chance: 0.6 }, { t: "talk", npc: "wren" } ],
     reward: rw(14, 0.9, "potions") },
   { id: "q_s_regent", name: "Don't Make Him Get Up", giver: "nell", turnin: "nell", level: 14, after: "q_drowned_cistern", area: "sewers",
     offer: [
@@ -809,7 +809,7 @@ export const QUESTS = [
       "Ten. Back in the wall with you. Out. Face OUT. There.",
       "That's another eight yards of Gallery I can turn my back on. Bless you for it.",
     ],
-    steps: [ { t: "collect", item: "Watching Skull", from: "crypt_cleaver_skeleton", n: 50, chance: 0.6 } ],
+    steps: [ { t: "collect", item: "Watching Skull", from: "crypt_cleaver_skeleton", n: 10, chance: 0.6 } ],
     reward: rw(14, 0.9, "potions") },
   { id: "q_c_incense", name: "Faith's Holding About Level", giver: "cassius", turnin: "cassius", level: 16, after: "q_c_skulls", area: "catacombs",
     offer: [
@@ -821,7 +821,7 @@ export const QUESTS = [
       "It'll serve. It smells of old grief, but so do I.",
       "For you. A knight-exorcist's blessing, and something more practical.",
     ],
-    steps: [ { t: "collect", item: "Censer Ash", from: "censer_friar", n: 30, chance: 0.6 } ],
+    steps: [ { t: "collect", item: "Censer Ash", from: "censer_friar", n: 6, chance: 0.6 } ],
     reward: rw(16, 1.0, gear("amulet", 2)) },
   { id: "q_c_rubbings", name: "Especially Rude Writing", giver: "thessaly", turnin: "thessaly", level: 16, after: null, area: "catacombs",
     offer: [
@@ -833,7 +833,7 @@ export const QUESTS = [
       "Oh. Oh, these are wonderful. 'Here lies the left hand of' and then it's been scratched out. From inside.",
       "Take this. A grant. From my own purse, the university having declined to believe me.",
     ],
-    steps: [ { t: "collect", item: "Reliquary Rubbing", from: "reliquary_bearer", n: 25, chance: 0.6 } ],
+    steps: [ { t: "collect", item: "Reliquary Rubbing", from: "reliquary_bearer", n: 5, chance: 0.6 } ],
     reward: rw(16, 1.0, gear("ring", 2)) },
   { id: "q_c_kneeling", name: "Do Not Help Him Up", giver: "anselm", turnin: "anselm", level: 17, after: "q_saint_ivo", area: "catacombs",
     offer: [
@@ -884,7 +884,7 @@ export const QUESTS = [
       "Feel that. Like butter. Butter that remembers being a hand.",
       "There's your pay, and a pot. I made that one. You can tell because it's a bit rubbish.",
     ],
-    steps: [ { t: "collect", item: "Remembering Clay", from: "de_wellhand", n: 40, chance: 0.6 } ],
+    steps: [ { t: "collect", item: "Remembering Clay", from: "de_wellhand", n: 8, chance: 0.6 } ],
     reward: rw(14, 0.8, "potions") },
   { id: "q_d_miners", name: "Told Not To Dig", giver: "halvard", turnin: "halvard", level: 14, after: null, area: "caves",
     offer: [
@@ -932,7 +932,7 @@ export const QUESTS = [
       "Six. That's a month of not being in the dark. I'd kiss you if you didn't smell of cave.",
       "Payment. And I've glazed you a little charm. It's meant to be a fish.",
     ],
-    steps: [ { t: "collect", item: "Lantern-Belly Oil", from: "de_navel_lantern", n: 30, chance: 0.6 } ],
+    steps: [ { t: "collect", item: "Lantern-Belly Oil", from: "de_navel_lantern", n: 6, chance: 0.6 } ],
     reward: rw(18, 0.9, gear("amulet", 2)) },
   { id: "q_d_pearls", name: "What the Dredgers Bring Up", giver: "marta", turnin: "marta", level: 20, after: "q_d_oil", area: "caves",
     offer: [
@@ -944,7 +944,7 @@ export const QUESTS = [
       "Oh, look at the depth on that. You could fall into that glaze.",
       "Here. And if you see the surface, tell it Marta's got a batch in and she'll be up after.",
     ],
-    steps: [ { t: "collect", item: "Black Lake-Pearl", from: "de_grief_dredger", n: 25, chance: 0.6 } ],
+    steps: [ { t: "collect", item: "Black Lake-Pearl", from: "de_grief_dredger", n: 5, chance: 0.6 } ],
     reward: rw(20, 1.0, gear("ring", 2)) },
   { id: "q_d_listening", name: "The Quiet Is Occupied", giver: "halvard", turnin: "halvard", level: 22, after: "q_brine_testament", area: "caves",
     offer: [
@@ -970,7 +970,7 @@ export const QUESTS = [
       "Eight pairs. Barely worn. Well. Worn by the dead, but they don't sweat.",
       "Coin. And don't tell the sergeant where they've been. Let him have this.",
     ],
-    steps: [ { t: "collect", item: "Dry-ish Stockings", from: "fen_crossbowman", n: 40, chance: 0.6 } ],
+    steps: [ { t: "collect", item: "Dry-ish Stockings", from: "fen_crossbowman", n: 8, chance: 0.6 } ],
     reward: rw(16, 0.8, "potions") },
   { id: "q_m_toads", name: "Squelch", giver: "bastian", turnin: "bastian", level: 16, after: null, area: "march",
     offer: [
@@ -1042,7 +1042,7 @@ export const QUESTS = [
       "Oh, my darlings. Look what they did to the nap. Never mind. Never mind. Mother's here.",
       "You've saved a business. It's a business in a swamp selling to corpses, but it's mine.",
     ],
-    steps: [ { t: "collect", item: "Bolt of Velvet", from: "rustblade_marauder", n: 30, chance: 0.6 } ],
+    steps: [ { t: "collect", item: "Bolt of Velvet", from: "rustblade_marauder", n: 6, chance: 0.6 } ],
     reward: rw(24, 1.0, gear("body", 3)) },
 
   // ═════════════════════════════ THORNWALL ═════════════════════════════
@@ -1056,7 +1056,7 @@ export const QUESTS = [
       "Nine, ten, eleven. Sign here to say you returned them. And here to say I received them. And here.",
       "Payment, less nothing. I'm in a good mood. Tell no one.",
     ],
-    steps: [ { t: "collect", item: "Unsigned-For Pike", from: "ck_rust_pike_revenant", n: 55, chance: 0.6 } ],
+    steps: [ { t: "collect", item: "Unsigned-For Pike", from: "ck_rust_pike_revenant", n: 11, chance: 0.6 } ],
     reward: rw(24, 0.9, "potions") },
   { id: "q_k_hounds", name: "Morale Is Complicated", giver: "vane", turnin: "vane", level: 24, after: null, area: "castle",
     offer: [
@@ -1104,7 +1104,7 @@ export const QUESTS = [
       "That's it. That's the spoon. Don't look at me like that; you've not seen an army try to share a ladle.",
       "I'm writing you into the ledger. Under 'Assets'. It's the highest honour I'm empowered to bestow.",
     ],
-    steps: [ { t: "collect", item: "The Spoon", from: "ck_keyring_imp", n: 25, chance: 0.6 } ],
+    steps: [ { t: "collect", item: "The Spoon", from: "ck_keyring_imp", n: 1, chance: 0.1 } ],
     reward: rw(26, 1.1, gear("ring", 3)) },
   { id: "q_k_slit", name: "Second Arrow-Slit From the Left", giver: "rosette", turnin: "rosette", level: 27, after: null, area: "castle",
     offer: [
@@ -1128,7 +1128,7 @@ export const QUESTS = [
       "Thornwall steel, eight bars, still warm. And stamped this month. They're keeping better books than the captain.",
       "Homunculus the Proud will weep when he sees these. Here's your share. I've rounded up. Don't make a thing of it.",
     ],
-    steps: [ { t: "visit", map: "castle_6" }, { t: "collect", item: "Thornwall Ingot", from: "ck_soot_smith", n: 40, chance: 0.6 } ],
+    steps: [ { t: "visit", map: "castle_6" }, { t: "collect", item: "Thornwall Ingot", from: "ck_soot_smith", n: 8, chance: 0.6 } ],
     reward: rw(29, 1.0, gear("head", 3)) },
   { id: "q_k_seneschal", name: "He Kept the Keys", giver: "elsabet", turnin: "elsabet", level: 30, after: "q_ossuarch", area: "castle",
     offer: [
@@ -1142,7 +1142,7 @@ export const QUESTS = [
       "Six keys, and an empty loop where the seventh hung. Worn bright. He gave it to someone, and recently.",
       "Then it is not over. It has barely been introduced. Keep your blade sharp and your guild close. Thornwall thanks you. So do I, which is rarer.",
     ],
-    steps: [ { t: "boss", mob: "ck_the_veiled_seneschal" }, { t: "collect", item: "Seneschal's Key-Ring", from: "ck_the_veiled_seneschal", n: 25, chance: 1 } ],
+    steps: [ { t: "boss", mob: "ck_the_veiled_seneschal" }, { t: "collect", item: "Seneschal's Key-Ring", from: "ck_the_veiled_seneschal", n: 1, chance: 1 } ],
     reward: rw(30, 1.2, gear("amulet", 3), 2) },
 
   // ── the old castle: two of the Household outside their wings ──
@@ -1316,7 +1316,7 @@ export const QUESTS = [
       "Lovely and thick. Hear that? It's still grumbling. That's quality.",
       "A few bottles for your trouble. Drink them before they drink you. I'm joking. Mostly.",
     ],
-    steps: [ { t: "collect", item: "Bramble Jelly", from: "crowmask_sneak", n: 12, chance: 0.9 } ],
+    steps: [ { t: "collect", item: "Bramble Jelly", from: "crowmask_sneak", n: 6, chance: 0.9 } ],
     reward: rw(1, 0.8, "potions") },
   { id: "q_e_wobbly", name: "The Wobbly Bit", giver: "gobble", turnin: "gobble", level: 1, after: null, area: "hollow",
     offer: [
@@ -1328,7 +1328,7 @@ export const QUESTS = [
       "Mmmf. Mmmmf. Good. Minty. Why is it minty?",
       "Here. I was keeping it in my cheek. It's shiny. You like shiny. Tall people like shiny.",
     ],
-    steps: [ { t: "collect", item: "Wobbly Bit", from: "scorpion_spearer", n: 12, chance: 0.9 } ],
+    steps: [ { t: "collect", item: "Wobbly Bit", from: "scorpion_spearer", n: 3, chance: 0.9 } ],
     reward: rw(1, 0.6) },
   { id: "q_e_billhook", name: "A Long Excuse", giver: "garrick", turnin: "rowena", level: 2, after: null, area: "hollow",
     offer: [
@@ -1352,7 +1352,7 @@ export const QUESTS = [
       "Look at that. Two rivets and a chin-strap and that's a helmet. Smells of stew, but so does half the militia.",
       "Your cut. And I'll knock a bit off your next purchase. Not literally. Well.",
     ],
-    steps: [ { t: "collect", item: "Dented Pot-Helm", from: "pothelm_clubber", n: 12, chance: 0.9 } ],
+    steps: [ { t: "collect", item: "Dented Pot-Helm", from: "pothelm_clubber", n: 5, chance: 0.9 } ],
     reward: rw(3, 0.8, gear("head", 0)) },
   { id: "q_e_crate", name: "I've Decided It's a Clock", giver: "ulf", turnin: "lily", level: 3, after: null, area: "hollow",
     offer: [
@@ -1388,7 +1388,7 @@ export const QUESTS = [
       "Good shanks. Bit of sorrow in the meat, but that cooks out.",
       "Bowl's on the house. Bed's still four gold.",
     ],
-    steps: [ { t: "collect", item: "Goat Shank", from: "mourner_s_goat", n: 25, chance: 0.6 } ],
+    steps: [ { t: "collect", item: "Goat Shank", from: "mourner_s_goat", n: 4, chance: 0.6 } ],
     reward: rw(5, 0.8, "potions") },
   { id: "q_e_amulet", name: "Under-Explained", giver: "jamie", turnin: "thessaly", level: 6, after: null, area: "hollow",
     offer: [
@@ -1412,7 +1412,7 @@ export const QUESTS = [
       "Kobold iron! Crude, but sincere. Like my singing!",
       "Thy reward, friend. The voice in the axe calls you 'adequate'. From a saint, that's practically a sonnet.",
     ],
-    steps: [ { t: "collect", item: "Kobold Spearhead", from: "bluecrest_spear", n: 25, chance: 0.6 } ],
+    steps: [ { t: "collect", item: "Kobold Spearhead", from: "bluecrest_spear", n: 5, chance: 0.6 } ],
     reward: rw(7, 0.8, gear("weapon", 1)) },
   { id: "q_e_tapers", name: "A Candle for Every Grave", giver: "agatha", turnin: "quill", level: 8, after: null, area: "hollow",
     offer: [

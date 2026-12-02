@@ -4,9 +4,10 @@
 export const DEED_CATS = [['journey', 'The Road'], ['battle', 'Battle'], ['bestiary', 'Bestiary'], ['fortune', 'Fortune'], ['company', 'Company'], ['grave', 'Misfortune']];
 
 const out = [];
+const nice = (v) => { const k = v < 100 ? 5 : v < 1000 ? 50 : v < 10000 ? 500 : 5000; return Math.round(v / k) * k; };      // purses in round numbers
 /** A ladder of the same deed: rungs [[n, name, title?], ...]. */
 function ladder(id, cat, desc, of, rungs, gold = 40) {
-  rungs.forEach(([n, name, title, extra], i) => out.push({ id: id + (i + 1), cat, name, desc: n === 1 ? desc.replace(/# ((?:\w+ )?\w+?)s\b/, 'one $1').replace('#', '1') : desc.replace('#', n.toLocaleString('en-US')), n, of, gold: Math.round(gold * Math.pow(2.6, i)), title: title || null, tier: i, ...(extra || {}) }));
+  rungs.forEach(([n, name, title, extra], i) => out.push({ id: id + (i + 1), cat, name, desc: n === 1 ? desc.replace(/# ((?:\w+ )?\w+?)s\b/, 'one $1').replace('#', '1') : desc.replace('#', n.toLocaleString('en-US')), n, of, gold: nice(gold * Math.pow(2.6, i)), title: title || null, tier: i, ...(extra || {}) }));
 }
 const one = (id, cat, name, desc, of, gold, title, extra) => out.push({ id, cat, name, desc, n: 1, of, gold, title: title || null, ...(extra || {}) });
 
@@ -27,10 +28,10 @@ one('st_end', 'journey', 'He Cannot Truly Die', 'Finish what Old Tobin started.'
 
 // ------------------------------------------------------------------ battle
 ladder('kill', 'battle', 'Slay # creatures.', (v) => v.kills, [[100, 'Fence Post No More'], [1000, 'A Thousand Graves', 'Gravefiller'], [5000, 'The Wilds Go Quiet'], [25000, 'Butcher\'s Arithmetic', 'the Butcher'], [100000, 'Extinction, Pending', 'World-Ender', { metal: 10 }]], 60);
-ladder('hand', 'battle', 'Slay # creatures by your own hand, auto-play off.', (v) => v.st.hand || 0, [[50, 'Hands On'], [500, 'No Strings', 'Own-Handed'], [5000, 'Nobody Plays Me', 'the Unpuppeted', { metal: 4 }]], 120);
+ladder('hand', 'battle', 'Slay # creatures by your own hand, auto-play off.', (v) => v.st.hand || 0, [[150, 'Hands On'], [1500, 'No Strings', 'Own-Handed'], [15000, 'Nobody Plays Me', 'the Unpuppeted', { metal: 4 }]], 120);
 ladder('boss', 'battle', 'Bring down # great foes.', (v) => v.st.boss || 0, [[1, 'It Had a Name'], [10, 'Lord-Killer'], [50, 'Court Emptier', 'Lordsbane'], [200, 'They Send Regrets', 'the Dreaded', { metal: 6 }]], 150);
 ladder('elite', 'battle', 'Slay # elite creatures.', (v) => v.st.elite || 0, [[10, 'The Gold Ones Bleed Too'], [100, 'Pick of the Litter'], [1000, 'Gilded Graveyard', 'Gildsbane']], 100);
-ladder('streak', 'battle', 'Land a flawless streak of # blows without being struck.', (v) => v.st.streak || 0, [[50, 'Untouched'], [100, 'Not a Scratch', 'the Untouched'], [250, 'Spotless'], [500, 'They Never Laid a Claw', 'Flawless', { metal: 3 }]], 120);
+ladder('streak', 'battle', 'Land a flawless streak of # blows without being struck.', (v) => v.st.streak || 0, [[150, 'Untouched'], [400, 'Not a Scratch', 'the Untouched'], [1000, 'Spotless'], [2500, 'They Never Laid a Claw', 'Flawless', { metal: 3 }]], 120);
 ladder('perfect', 'battle', 'Dodge through # blows at the last instant.', (v) => v.st.perfect || 0, [[1, 'Where You Were'], [25, 'Light on Your Feet', 'Lightfoot'], [100, 'A Rumour of Wind'], [500, 'Never There', 'the Unstruck', { metal: 4 }]], 100);
 ladder('dng', 'battle', 'Clear # strongholds with a party.', (v) => v.st.dng || 0, [[1, 'Five Went In'], [10, 'Door-Kicker'], [50, 'Stronghold Breaker', 'Keepsbane', { metal: 3 }]], 300);
 ladder('raid', 'battle', 'Win # raids.', (v) => v.st.raid || 0, [[1, 'Twenty Went In', 'Raider'], [10, 'Standing Order', 'Warleader', { metal: 6 }]], 2500);
@@ -44,9 +45,9 @@ export const FAMILY = { set1: ['Old Foes', 'Old Acquaintances'], set2: ['The Res
   breach: ['The Breach', 'Through the Tear'], phobos: ['Phobos', 'Citizens of Phobos'], sand: ['The Sands', 'Sand in Everything'], sand2: ['Deep Sands', 'Deeper Sand'], sea_of_sand: ['Sea of Sand', 'The Dry Sea'], heavenly: ['The Heavens', 'Looked Up Once'], air: ['Things of the Air', 'Things with Wings'] };
 
 // ------------------------------------------------------------------ fortune
-ladder('gold', 'fortune', 'Gather # gold, all told.', (v) => v.st.gold || 0, [[1000, 'Jingling'], [25000, 'Comfortable'], [250000, 'Wren Knows Your Order', 'the Moneyed'], [2500000, 'Buy the Hollow', 'Goldhand', { metal: 5 }]], 0);
+ladder('gold', 'fortune', 'Gather # gold, all told.', (v) => v.st.gold || 0, [[10000, 'Jingling'], [150000, 'Comfortable'], [1500000, 'Wren Knows Your Order', 'the Moneyed'], [15000000, 'Buy the Hollow', 'Goldhand', { metal: 5 }]], 0);
 ladder('plus', 'fortune', 'Temper a piece of gear to +#.', (v) => v.st.plus || 0, [[5, 'Warm from the Forge'], [10, 'Starmetal Hungry', 'Temperer'], [15, 'It Hums', 'Starforged', { metal: 5 }]], 400);
-ladder('sock', 'fortune', 'Socket # gems.', (v) => v.st.sock || 0, [[1, 'Zafir Approves'], [10, 'Glitter Habit'], [50, 'A Walking Chandelier', 'the Glittering']], 120);
+ladder('sock', 'fortune', 'Socket # gems with your own hands at the bench.', (v) => v.st.sock || 0, [[1, 'Zafir Approves'], [15, 'Glitter Habit'], [60, 'A Walking Chandelier', 'the Glittering']], 120);
 ladder('comb', 'fortune', 'Combine gems # times.', (v) => v.st.comb || 0, [[1, 'Three into One'], [20, 'Lapidary', 'Lapidary']], 200);
 ladder('ench', 'fortune', 'Read # scrolls onto your gear.', (v) => v.st.ench || 0, [[1, 'Small Print'], [10, 'Well Read', 'the Lettered']], 300);
 one('full', 'fortune', 'Fully Dressed', 'Wear something in all fifteen slots.', (v) => (v.worn >= 15 ? 1 : 0), 600);

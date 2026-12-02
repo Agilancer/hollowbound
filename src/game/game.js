@@ -121,7 +121,7 @@ export const game = {
     await this.begin(c);
   },
   async begin(c) {
-    timers.length = 0; G.char = c; c._t0 = G.time; tipsBegin(); G._sold = null; G.combo = null; this._gold = c.gold;
+    timers.length = 0; G.char = c; c._t0 = G.time; tipsBegin(); G._sold = null; G.combo = null;
     if (!c.gems) { c.gems = {}; c.scrolls = c.scrolls || {}; c.metal = c.metal || 0; const a = GEM_IDS.slice().sort(() => Math.random() - 0.5); for (let i = 0; i < 3; i++) c.gems[a[i] + ':0'] = 1; c.scrolls[SCROLL_IDS[Math.floor(Math.random() * SCROLL_IDS.length)]] = 1; this.later(14, () => emit('toast', { text: "Zafir's gift: three gems and a scroll. Open your bag, then Gems & upgrades.", kind: 'quest' })); }
     for (const f of G.roster) if (f.name.toLowerCase() === c.name.toLowerCase()) f.name = 'x' + f.name.slice(0, 13) + 'x';      // nobody else answers to your name
     const P = G.player = new Hero(c, 0, 0); P.isPlayer = true; P.guild = c.guild ? c.guild.name : ''; P.guildColor = '#7ae0a0'; P.bot = new Bot(P); P.director = new Director(P);
@@ -208,6 +208,7 @@ export const game = {
     if (m.boss) { emit('bossDown', { name: m.name }); S.partyLine('win', {}); if (G.map.instance && G.map.def.id === G.map.instance.rooms.at(-1)) { const id = G.map.instance.id, lv = G.map.instance.level; const raid = !!G.map.instance.raid; this.later(1.5, () => { Q.onDungeon(id); bump(raid ? 'raid' : 'dng'); emit('dungeonDone', { dungeon: DUNGEON_BY_ID.get(id) }); G.char.gold += 150 * lv; emit('bag'); }); } }
   },
   questDrops: (m) => Q.questDrops(m),
+  questWants: (id) => Q.wants(id),
   onCollect: (n) => Q.onCollect(n),
   onLevel(lvl) {
     Q.onLevel(); S.react('levelup', G.player); this.save(); if (!G.char.autoSkills && !G.auto) tip('level');

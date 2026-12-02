@@ -58,9 +58,13 @@ export function onKill(m) {
 export function questDrops(m) {
   const out = [];
   for (const q of activeList()) { const s = stepOf(q); if (!s || s.t !== 'collect') continue; const f = s.from; const ok = typeof f === 'string' ? f === m.def.id : f && f.area ? G.map.def.area === f.area : true; if (!ok) continue;
-    const pending = G.drops.filter(d => d.kind === 'etc' && d.name === s.item).length; if ((G.char.etc[s.item] || 0) + pending >= s.n) continue; if (chance(s.chance || 0.45)) out.push({ item: s.item, quest: q.id }); }
+    const pending = G.drops.filter(d => d.kind === 'etc' && d.name === s.item).length; if ((G.char.etc[s.item] || 0) + pending >= s.n) continue;
+    // every miss makes the next one likelier, so a rare find is a hunt and never a drought
+    const a = st().active[q.id], p = s.chance || 0.45; if (chance(Math.min(1, p * (1 + (a.miss || 0) * 0.4)))) { a.miss = 0; out.push({ item: s.item, quest: q.id }); } else a.miss = (a.miss || 0) + 1; }
   return out;
 }
+/** Is this creature what an active quest sends you after? (its kind comes back sooner: combat.js die) */
+export function wants(id) { for (const q of activeList()) { const s = stepOf(q); if (s && ((s.t === 'kill' || s.t === 'boss') && s.mob === id || s.t === 'collect' && s.from === id)) return true; } return false; }
 export function onCollect() { for (const q of activeList()) check(q); }
 export function onMap() { for (const q of activeList()) check(q); refreshMarks(); }
 export function onLevel() { for (const q of activeList()) check(q); refreshMarks(); }
