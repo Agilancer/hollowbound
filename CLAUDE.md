@@ -193,6 +193,7 @@ draws to a texture and reads it back onto a 2D canvas (`src/gpu/renderer.js`); l
   modular run; a ledge no piece of the kit fits is a plain `slab` cut from the map's own courses with its deck on top (never the theme's
   topper beside kit art). A timber piece takes a pillar only from timber (`BODY[id][4]` is the block's own material: w, s or x mixed).
   In the last pass a pier of the tier above that lands in mid span gets a post right under it, and no run between supports is over ~380.
+  A pillar block is cut clear of cloth (no banner or pennant in a shaft); pendants in a close row take a pillar a stride apart, as corbels do.
   Sunken lanes and pits (`p.sunk`, `p.pit`) get an earth backing so nothing of the far band shows floating in them; stepping blocks draw before the ground band.
 - Nothing hangs in the air (`scene.js supports`, last pass): a ledge the layout's own support left unheld (earth and rock clods included) gets,
   in order, a brace where its end is built into a wall or cliff, posts to what lies beneath wherever one stands clear, chains from the ledge
