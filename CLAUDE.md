@@ -182,6 +182,14 @@ draws to a texture and reads it back onto a 2D canvas (`src/gpu/renderer.js`); l
   mostly made of (`postRef`, `post`, `mass`), in the ledge's own light, so timber stands on timber and gothic stone on gothic stone. `GROUNDED`
   pieces (the mill's waterwheel deck) are used standing on the ground only. A block stops short of a structure whose art reaches into it.
   After a kit re-bake: `piers.py OUT` and look at the sheets (green = piers, blue = pillar seats, yellow = the kit's post).
+  Matching, as the owner marked it (style AND colour): `piers.py` also measures each piece's material (`MAT` deck and body, `LOW` what it is under
+  its deck with its colour, `PMAT` its piers), body colour `COL`, a solid block of its body (`BODY`), its thickness and every usable shaft of a kit
+  (`POSTS`). `KitSet` keeps a map to ONE family (timber or stone; hybrids such as a stone arch under a plank deck leave when pure pieces remain) and
+  to one colour of it, and `refFor(q)` gives a piece its pillar: its own pier, else its own body, else the kit's nearest shaft of the same material.
+  Stone pillars are at least 36 wide and stand on a plinth. Masonry bears only on the ground, on an arcade of three piers or on a ledge with a pier
+  of its own under the spot (`carries` in scene.js): through a plank deck or a thin shelf a stone pillar passes down to what can take it.
+  `BANKED` pieces (built into a bank at both ends) are bridges only; `GROWN` clods and `GROUNDED` pieces stand on ground only.
+  Sunken lanes and pits (`p.sunk`, `p.pit`) get an earth backing so nothing of the far band shows floating in them; stepping blocks draw before the ground band.
 - Nothing hangs in the air (`scene.js supports`, last pass): a ledge the layout's own support left unheld (earth and rock clods included) gets,
   in order, a brace where its end is built into a wall or cliff, posts to what lies beneath wherever one stands clear, chains from the ledge
   above or an interior's ceiling, and failing those a post under its middle; a deck between two banks at its own level is a span.
