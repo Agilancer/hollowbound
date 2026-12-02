@@ -520,31 +520,6 @@ input[type=range]::-moz-range-thumb{width:14px;height:14px;border-radius:50%;bac
 .fatal{max-width:520px;padding:14px 18px;border:1px solid #8a3a30;border-radius:5px;background:rgba(40,8,6,.8)}.fatal h3{color:#ff9a8a;margin-bottom:6px}.fatal p{margin:0;color:var(--parch)}
 .title-select{position:relative;width:min(1180px,100%);height:100%;display:flex;flex-direction:column;padding:calc(14px + var(--st)) calc(16px + var(--sr)) calc(14px + var(--sb)) calc(16px + var(--sl));min-height:0}
 .title-select h2{margin:0 0 10px;text-align:center;font:700 clamp(18px,2.6vw,28px) var(--head);letter-spacing:.2em;text-transform:uppercase;color:var(--gold);text-shadow:0 2px 8px #000}
-.cs-main{flex:1;min-height:0;display:grid;grid-template-columns:1fr 390px;gap:18px}
-.cs-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(98px,1fr));gap:8px;align-content:start;padding:2px 4px 2px 2px}
-.cs-card{position:relative;aspect-ratio:3/4;border:1px solid var(--edge2)!important;border-radius:5px;background:radial-gradient(ellipse at 50% 70%,color-mix(in srgb,var(--cc) 20%,#17151c),#0d0c11 75%)!important;overflow:hidden;transition:transform .12s}
-.cs-card img{position:absolute;left:50%;bottom:17%;height:76%;transform:translateX(-50%);filter:drop-shadow(0 4px 5px #000)}
-.cs-card span{position:absolute;left:0;right:0;bottom:0;padding:3px 2px 4px;font:700 10.5px var(--head);letter-spacing:.03em;text-align:center;background:rgba(6,5,9,.82);color:var(--parch);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.cs-card:hover{transform:translateY(-2px);border-color:var(--cc)!important}
-.cs-card.on{border-color:var(--gold)!important;box-shadow:0 0 0 1px var(--gold),0 0 18px color-mix(in srgb,var(--cc) 60%,transparent)}.cs-card.on span{color:var(--gold)}
-.cs-det{display:flex;flex-direction:column;align-items:center;min-height:0;padding:12px 14px;border:1px solid var(--edge);border-radius:5px;background:linear-gradient(180deg,rgba(32,29,38,.92),rgba(14,12,18,.94));box-shadow:0 0 0 1px #000,0 10px 30px rgba(0,0,0,.6);overflow:auto}
-.cs-art{flex:1 1 120px;min-height:90px;max-height:300px;object-fit:contain;filter:drop-shadow(0 10px 12px #000);max-width:100%}
-.cs-info{width:100%;text-align:center}
-.cs-info h3{font-size:25px;letter-spacing:.1em;text-transform:uppercase;text-shadow:0 2px 6px #000}
-.cs-role{display:flex;flex-wrap:wrap;gap:5px;justify-content:center;margin:0 0 8px}.cs-role span{padding:2px 9px;border-radius:3px;background:rgba(240,165,58,.12);border:1px solid rgba(240,165,58,.35);font:700 11.5px var(--head);letter-spacing:.06em;color:var(--parch)}.cs-diff b{color:var(--ember);letter-spacing:.1em}
-.cs-card .cs-first{position:absolute;top:4px;left:4px;right:4px;z-index:1;padding:1px 0;border-radius:3px;background:linear-gradient(90deg,#a8742a,#6e4514);font:700 9px/14px var(--head);font-style:normal;letter-spacing:.04em;color:#fff3d6;text-align:center}
-.cs-prim{font-size:12.5px;color:var(--dim);margin-bottom:6px}
-.cs-info p{margin:0 0 9px;color:var(--parch);font-size:14.5px}
-.cs-trees{display:flex;flex-wrap:wrap;gap:5px;justify-content:center;margin-bottom:12px}.cs-trees span{padding:2px 10px;border:1px solid var(--edge);border-radius:11px;background:#0e0d12;font-size:12.5px;color:var(--bone)}
-.cs-go{display:flex;gap:8px;justify-content:center;margin-bottom:8px}.cs-name{width:170px;height:44px;text-align:center;font:700 16px var(--head)!important;letter-spacing:.04em}
-.cs-info .row{justify-content:center}
-.cs-info .row{gap:8px}
-.cs-card .hc-lv{position:absolute;top:4px;right:4px;z-index:1;padding:0 6px;border:1px solid var(--edge2);border-radius:9px;background:rgba(6,5,9,.85);font:700 10.5px/16px var(--head);font-style:normal;color:var(--gold)}
-.cs-card.hc img{bottom:25%;height:68%}
-.cs-card.hc span b{display:block;font:700 11.5px var(--head);color:var(--bone);overflow:hidden;text-overflow:ellipsis}.cs-card.hc.on span b{color:var(--gold)}
-.cs-card.hc span small{display:block;font:500 10px var(--body);color:var(--dim);overflow:hidden;text-overflow:ellipsis}
-.cs-card.hc-new{border-style:dashed!important;background:#0d0c11!important}.cs-card.hc-new i{position:absolute;left:0;right:0;top:22%;font:400 54px/1 var(--head);font-style:normal;text-align:center;color:var(--edge)}.cs-card.hc-new:hover i{color:var(--gold)}
-.hc-stats{display:grid;grid-template-columns:auto 1fr;gap:3px 14px;max-width:320px;margin:4px auto 14px;text-align:left;font-size:14px}.hc-stats dt{color:var(--dim)}.hc-stats dd{margin:0;color:var(--bone)}
 
 /* ============================================================== touch controls */
 #stick,#pad{display:none}
@@ -651,19 +626,11 @@ body.touch #dialog{bottom:calc(var(--xph) + 44px + var(--sb))}
   .settings{grid-template-columns:1fr}.storage{grid-template-columns:1fr}
   .stats2{grid-template-columns:1fr}.attrs{grid-template-columns:repeat(2,1fr)}
   .be-grid{grid-template-columns:repeat(auto-fill,minmax(104px,1fr))}
-  .cs-main{grid-template-columns:1fr;grid-template-rows:auto minmax(0,1fr);gap:10px}.cs-grid{max-height:50dvh}
-  .cs-grid{grid-template-columns:repeat(auto-fill,minmax(64px,1fr));gap:5px}.cs-card span{font-size:8.5px}
-  .cs-art{max-height:150px;flex-basis:70px}.cs-info h3{font-size:20px}.cs-info p{font-size:13.5px}
-  .cs-card.hc span b{font-size:9.5px}.cs-card.hc span small{font-size:8.5px}.cs-card .hc-lv{font-size:9px;line-height:13px;padding:0 4px}.hc-stats{font-size:13px;margin-bottom:10px}
   .title-select h2{margin-bottom:6px}
 }
 @media (max-height:520px){
   .title-logo{max-height:44vh}.title-main{gap:6px;padding-bottom:22px}.title-copy{font-size:10px;bottom:calc(4px + var(--sb))}.title-actions{flex-direction:row;flex-wrap:wrap;justify-content:center}.tbtn{width:auto;min-width:230px;padding:6px 18px 7px!important}.tbtn b{font-size:16px}
   .title-select{padding-top:calc(8px + var(--st));padding-bottom:calc(8px + var(--sb))}.title-select h2{display:none}
-  .cs-main{grid-template-columns:1fr 46%;gap:10px}.cs-grid{grid-template-columns:repeat(auto-fill,minmax(66px,1fr));gap:5px}.cs-card span{font-size:8.5px}
-  .cs-det{flex-direction:row;align-items:center;gap:8px;padding:8px 10px}.cs-art{flex:0 0 27%;width:27%;min-width:0;max-height:96%;height:auto}.cs-info{flex:1;min-width:0}.cs-info h3{font-size:19px}.cs-info p{font-size:12.5px;margin-bottom:6px}.cs-prim{font-size:11px;margin-bottom:3px}
-  .cs-card.hc span b{font-size:9.5px}.cs-card.hc span small{font-size:8.5px}.cs-card .hc-lv{font-size:9px;line-height:13px;padding:0 4px}.hc-stats{font-size:12px;gap:1px 10px;margin-bottom:6px}
-  .cs-trees{margin-bottom:7px;gap:3px}.cs-trees span{font-size:11px;padding:1px 7px}.cs-name{width:130px;height:38px}.cs-go .btn.big{min-height:38px;padding:4px 18px!important}
   .inv{grid-template-columns:240px 1fr}.sk-main{grid-template-columns:auto 1fr}
   .sk-cell{height:74px}.sk-cell .skicon{width:38px;height:38px}.sk-grid{grid-template-columns:34px repeat(3,88px);gap:5px}
   .sheet-art{height:110px}
@@ -852,9 +819,6 @@ body.bossfight:not(.touch) #menu{opacity:0;transition:opacity .25s}body.bossfigh
 @media (max-width:760px){.fg-l{min-width:0}.forge{grid-template-columns:minmax(0,1fr);gap:8px}.fg-list{display:flex;overflow-x:auto;overflow-y:hidden;flex:none;max-height:none;gap:4px;padding-bottom:4px}.fg-it{width:auto!important;flex:none}.fg-it>span{display:none}.fg-r .tabs{flex-wrap:nowrap}.fg-r .tab{padding:6px 8px!important;font-size:12px;flex:1}.fg-head{margin-bottom:4px}.fg-socks{flex-wrap:wrap;justify-content:space-around}.fg-sock{width:80px}
 .inv-l{grid-template-columns:228px minmax(0,1fr);gap:8px}.doll{padding:10px 2px;gap:8px 2px}.forge-b .btn,.forge-b button{width:100%}}
 /* the title's hero select: the hero in their gear (gfx/sprites.js heroPicture), and the class beside the name */
-.cs-card.hc img.hero-look{bottom:24%;height:70%;max-width:94%;object-fit:contain;image-rendering:auto}
-.cs-art.hero-look{max-height:340px}
-.cs-info h3 .hc-cls{display:block;margin-top:2px;font:600 .55em var(--head);letter-spacing:.06em;text-transform:uppercase;color:var(--parch);opacity:.85}
 .hero-look.px{image-rendering:pixelated}
 
 /* ---------------------------------------------------------------- the dodge roll, playing by hand */
@@ -926,20 +890,7 @@ body.touch #coach{bottom:auto;top:calc(88px + var(--st));max-width:min(520px,cal
 .loot-rule{margin-top:8px;align-items:center;gap:8px}.lr-l{font-weight:700;color:var(--parch);border-bottom:1px dotted var(--edge)}.loot-rule .seg .tab{padding:3px 9px!important;font-size:11.5px!important}.loot-rule .note{margin:0;font-size:12px}
 
 /* ---------------------------------------------------------------- class select: what the calling can do */
-.cs-skills{margin:0 0 10px;text-align:left}
-.cs-skills .cs-trees{margin-bottom:8px;gap:4px}
-.cs-trees .tab{padding:3px 11px!important;border:1px solid var(--edge2)!important;border-radius:11px!important;font-size:11.5px!important;background:#0e0d12!important;color:var(--parch)!important}
-.cs-trees .tab.on{border-color:var(--gold)!important;color:var(--gold)!important;background:linear-gradient(180deg,#34291a,#1c1820)!important}
-.cs-rows{display:flex;flex-direction:column;gap:5px;align-items:center}
-.cs-row{display:flex;align-items:center;gap:6px}.cs-row small{width:36px;text-align:right;font:700 10.5px var(--head);letter-spacing:.06em;color:var(--dim)}
-.cs-sk{position:relative;padding:0!important;border-radius:6px;opacity:.78}.cs-sk .skicon{width:40px;height:40px;display:block}
-.cs-sk:hover,.cs-sk.on{opacity:1}.cs-sk.on .skicon{box-shadow:0 0 0 1px #000,0 0 0 2px var(--gold),0 0 10px rgba(246,207,106,.6)}
-.cs-sk.start{opacity:1}.cs-sk.start:after{content:"★";position:absolute;right:-4px;top:-6px;font-size:12px;color:var(--gold);text-shadow:0 0 3px #000,0 1px 0 #000}
-.cs-say{margin-top:8px;min-height:74px;padding:7px 10px;border:1px solid var(--edge2);border-radius:4px;background:rgba(0,0,0,.3);text-align:left}
-.cs-say b{font:700 14px var(--head);color:#fff3c9;letter-spacing:.03em}.cs-say small{color:var(--dim);font-size:12px}
-.cs-info .cs-say p{margin:3px 0 0;font-size:13.5px;color:var(--parch)}.cs-say p b{font:inherit;font-weight:700;color:var(--bone)}.cs-say p i{color:#c9b27a}
 .title-link{pointer-events:auto;color:var(--gold)!important;text-decoration:underline;text-underline-offset:3px;letter-spacing:.06em}.title-link:hover{color:#fff3c9!important}
-@media (max-width:760px),(max-height:520px){ .cs-sk .skicon{width:32px;height:32px} .cs-say{min-height:0} }
 
 /* ============================================================== the phone HUD (landscape only)
    What research on touch action games agrees on: keep the middle of the screen for the game and put controls at the edges;
@@ -1034,5 +985,78 @@ body.touch .fl-title{font-size:clamp(17px,3.3vw,30px);letter-spacing:.1em}body.t
 #coach{bottom:calc(var(--xph) + 146px + var(--sb))}
 body.touch #coach{bottom:auto}
 /* a short screen (a phone on its side): Begin stays in reach while the calling's skills scroll under it */
-@media (max-height:520px){ .cs-det .cs-go{position:sticky;bottom:-12px;z-index:2;padding:8px 0 10px;margin-top:6px;background:linear-gradient(180deg,rgba(16,14,20,0),rgba(16,14,20,.96) 28%)} .title-select h2{display:none} }
 .bag-more{min-width:24px;padding:0 7px;line-height:20px;height:22px;font-weight:700}.store-acts{gap:8px;margin:0 0 10px;align-items:center}
+
+/* ---------------------------------------------------------------- hero select and class select (ui/title.js)
+   A grid of cards beside a sheet. The sheet is art, a head, a body that scrolls and a foot that never does, so the
+   name and Begin / Play are always in reach. title.js sizes the cards so the whole grid shows where it can (--cw),
+   and runs any name too long for its place back and forth (.mq). Three shapes: wide, short (a phone on its side:
+   art beside the words) and narrow (a phone upright: the cards become one strip that scrolls sideways). */
+.cs-main{flex:1;min-height:0;display:grid;grid-template-columns:minmax(0,1fr) minmax(340px,420px);gap:14px;padding:12px}
+.cs-grid{--cw:112px;--lh:28px;--ch:calc(var(--cw)*1.2 + var(--lh));display:grid;grid-template-columns:repeat(auto-fill,var(--cw));grid-auto-rows:var(--ch);gap:8px;justify-content:center;align-content:start;min-width:0;min-height:0;padding:3px;scrollbar-gutter:stable}
+.cs-grid.hg{--lh:44px}
+.cs-card{position:relative;width:var(--cw);height:var(--ch);padding:0!important;border:1px solid var(--edge2)!important;background:radial-gradient(ellipse at 50% 60%,color-mix(in srgb,var(--cc) 22%,#17151c),#0d0c11 78%)!important;overflow:hidden;transition:transform .12s}
+.cs-card img{position:absolute;left:50%;top:5px;height:calc(100% - var(--lh) - 8px);max-width:96%;object-fit:contain;transform:translateX(-50%);filter:drop-shadow(0 4px 5px #000)}
+.cs-card img.hero-look{image-rendering:auto}
+.cs-lbl{position:absolute;left:0;right:0;bottom:0;height:var(--lh);padding:0 5px;display:flex;flex-direction:column;justify-content:center;background:rgba(6,5,9,.9);border-top:1px solid rgba(123,106,76,.35);text-align:center}
+.cs-lbl b{font:700 12px/17px var(--head);letter-spacing:.03em;color:var(--bone)}
+.cs-lbl small{font:500 11.5px/15px var(--body);color:var(--parch)}
+.cs-card:hover{transform:translateY(-2px);border-color:var(--cc)!important}
+.cs-card.on{border-color:var(--gold)!important;box-shadow:0 0 0 1px var(--gold),0 0 18px color-mix(in srgb,var(--cc) 60%,transparent)}.cs-card.on .cs-lbl b{color:var(--gold)}
+.cs-card .cs-first{position:absolute;top:4px;left:4px;right:4px;z-index:1;background:linear-gradient(90deg,#a8742a,#6e4514);font:700 11px/17px var(--head);font-style:normal;letter-spacing:.04em;color:#fff3d6;text-align:center;text-shadow:0 1px 2px #000}
+.cs-card .hc-lv{position:absolute;top:4px;right:4px;z-index:1;padding:0 6px;border:1px solid var(--edge2);background:rgba(6,5,9,.9);font:700 11.5px/18px var(--head);font-style:normal;color:var(--gold)}
+.cs-card.hc-new{border-style:dashed!important;background:#0d0c11!important}.cs-card.hc-new>i{position:absolute;left:0;right:0;top:calc((100% - var(--lh))/2 - 27px);font:400 54px/1 var(--head);font-style:normal;text-align:center;color:var(--parch);opacity:.7}.cs-card.hc-new:hover>i{color:var(--gold);opacity:1}
+/* a name too long for its place runs to its end and back (title.js fitNames sets .run, --mqd and --mqt) */
+.mq{display:block;overflow:hidden;white-space:nowrap;max-width:100%}
+.mq>i{display:inline-block;font-style:normal;vertical-align:top}
+.mq.run{text-align:left;-webkit-mask-image:linear-gradient(90deg,transparent,#000 6px,#000 calc(100% - 6px),transparent);mask-image:linear-gradient(90deg,transparent,#000 6px,#000 calc(100% - 6px),transparent)}
+.mq.run>i{padding:0 7px;animation:mqrun var(--mqt,4s) ease-in-out infinite alternate}
+@keyframes mqrun{0%,22%{transform:translateX(0)}78%,100%{transform:translateX(var(--mqd,0))}}
+/* the sheet */
+.cs-det{display:grid;grid-template-columns:minmax(0,1fr);grid-template-rows:auto auto minmax(0,1fr) auto;gap:8px;min-width:0;min-height:0;padding:12px 14px;border:1px solid var(--edge);background:linear-gradient(180deg,rgba(32,29,38,.95),rgba(14,12,18,.97));box-shadow:0 0 0 1px #000,0 10px 30px rgba(0,0,0,.6);overflow:hidden}
+.cs-art{justify-self:center;height:clamp(96px,23vh,250px);max-width:100%;min-height:0;object-fit:contain;filter:drop-shadow(0 10px 12px #000)}
+.cs-head{min-width:0;text-align:center}
+.cs-head h3{font-size:25px;line-height:1.2;letter-spacing:.1em;text-transform:uppercase;color:color-mix(in srgb,var(--cc,#f6cf6a) 62%,#fff);text-shadow:0 2px 6px #000}
+.cs-prim{font-size:13.5px;color:var(--parch);text-align:center}
+.cs-role{display:flex;flex-wrap:wrap;gap:5px;justify-content:center;margin:6px 0 8px}.cs-role span{padding:2px 9px;background:rgba(240,165,58,.12);border:1px solid rgba(240,165,58,.35);font:700 12px var(--head);letter-spacing:.06em;color:var(--bone)}.cs-diff b{color:var(--ember);letter-spacing:.1em}
+.cs-body{min-height:0;min-width:0;padding-right:4px}
+.cs-body>p{margin:0 0 10px;color:var(--bone);font-size:14.5px;text-align:center}
+.hc-stats{display:grid;grid-template-columns:auto minmax(0,1fr);gap:4px 14px;max-width:330px;margin:4px auto;text-align:left;font-size:14.5px}.hc-stats dt{color:var(--parch)}.hc-stats dd{margin:0;color:var(--bone);overflow-wrap:anywhere}
+.cs-foot{min-width:0;padding-top:10px;border-top:1px solid rgba(123,106,76,.45)}
+.cs-bar{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.cs-bar .btn.big{flex:1 1 104px;padding:8px 18px!important}
+@media (min-height:521px){ .cs-det.hd .cs-art{height:clamp(96px,36vh,340px)} }
+.cs-name{flex:2 1 130px;min-width:0;height:44px;text-align:center;font:700 16px var(--head)!important;letter-spacing:.04em}.cs-name::placeholder{color:var(--parch);opacity:.8;font-weight:500;font-size:13px;letter-spacing:.02em}
+.cs-name.bad{box-shadow:0 0 0 1px #ff7a66,0 0 12px rgba(255,90,60,.45),inset 0 2px 5px #000!important;animation:csshake .32s}
+.cs-warn{display:none;margin:0 0 8px;font:600 14px var(--body);color:#ffb0a2;text-align:center}.cs-warn.show{display:block}
+@keyframes csshake{20%{transform:translateX(-5px)}45%{transform:translateX(5px)}70%{transform:translateX(-3px)}90%{transform:translateX(2px)}}
+/* what the calling can do: its schools, the nine skills of the one picked, and the skill pointed at in its own words beside them */
+.cs-trees{display:flex;flex-wrap:wrap;gap:5px;justify-content:center;margin-bottom:9px}
+.cs-trees .tab{padding:3px 11px!important;border:1px solid var(--edge2)!important;font-size:12px!important;background:#0e0d12!important;color:var(--bone)!important}
+.cs-trees .tab.on{border-color:var(--gold)!important;color:var(--gold)!important;background:linear-gradient(180deg,#34291a,#1c1820)!important}
+.cs-pre{display:grid;grid-template-columns:auto minmax(0,1fr);gap:10px;align-items:stretch}
+.cs-rows{display:flex;flex-direction:column;gap:5px}
+.cs-row{display:flex;align-items:center;gap:5px}.cs-row small{flex:none;width:38px;white-space:nowrap;text-align:right;font:700 11.5px var(--head);letter-spacing:.04em;color:var(--parch)}
+.cs-sk{position:relative;padding:0!important;opacity:.8}.cs-sk .skicon{width:40px;height:40px;display:block}
+.cs-sk:hover,.cs-sk.on,.cs-sk.start{opacity:1}.cs-sk.on .skicon{box-shadow:0 0 0 1px #000,0 0 0 2px var(--gold),0 0 10px rgba(246,207,106,.6)}
+.cs-sk.start:after{content:"★";position:absolute;right:-4px;top:-6px;font-size:12px;color:var(--gold);text-shadow:0 0 3px #000,0 1px 0 #000}
+.cs-say{min-width:0;padding:7px 10px;border:1px solid var(--edge2);background:rgba(0,0,0,.34);text-align:left}
+.cs-say b{display:block;font:700 14px var(--head);color:#fff3c9;letter-spacing:.03em}.cs-say small{display:block;color:var(--parch);font-size:12px}
+.cs-say p{margin:4px 0 0;font-size:13.5px;line-height:1.35;color:var(--bone)}.cs-say p b{display:inline;font:inherit;font-weight:700;color:#fff}.cs-say p i{color:#d9c48c}
+@media (max-height:520px){
+  .cs-main{grid-template-columns:minmax(0,4fr) minmax(0,7fr);gap:8px;padding:8px}
+  .cs-grid{gap:6px}
+  .cs-det{grid-template-columns:23% minmax(0,1fr);grid-template-rows:auto minmax(0,1fr) auto;gap:6px 10px;padding:8px 10px}
+  .cs-art{grid-column:1;grid-row:1/3;align-self:center;width:100%;height:auto;max-height:100%}
+  .cs-head,.cs-body{grid-column:2}.cs-foot{grid-column:1/3;padding-top:7px}
+  .cs-head h3{font-size:20px}.cs-role{margin:4px 0 6px}.cs-body>p{font-size:13.5px;margin-bottom:7px}
+  .cs-bar{flex-wrap:nowrap;gap:6px}.cs-bar .btn{flex-shrink:1;min-width:0}.cs-bar .btn.sm{padding:2px 8px!important}.cs-name{flex:1 1 0;min-width:96px}.cs-bar .btn.big{flex:0 1 auto}
+  .cs-sk .skicon{width:34px;height:34px}
+  .cs-name{height:40px}.cs-bar .btn.big{min-height:40px;padding:6px 14px!important}.cs-warn{margin-bottom:6px}
+}
+@media (max-width:760px) and (min-height:521px){
+  .cs-main{grid-template-columns:minmax(0,1fr);grid-template-rows:auto minmax(0,1fr);gap:10px;padding:10px}
+  .cs-grid{--cw:92px;grid-template-columns:none;grid-auto-flow:column;grid-auto-columns:var(--cw);grid-template-rows:var(--ch);grid-auto-rows:auto;justify-content:start;overflow-x:auto;overflow-y:hidden;padding-bottom:6px;scrollbar-gutter:auto}
+  .cs-art{height:clamp(90px,19vh,190px)}.cs-head h3{font-size:22px}
+}
+@media (max-width:400px){ .cs-pre{grid-template-columns:minmax(0,1fr)}.cs-rows{align-items:center} }
