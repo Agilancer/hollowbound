@@ -226,7 +226,7 @@ export const game = {
     S.react('death', h);
     if (h.inParty || h.companion) { this.later(G.map.instance ? 9 : 6, () => { if (!G.actors.includes(h)) return; h.dead = false; h.deadT = 0; h.hp = h.maxHp * 0.6; h.alpha = 1; h.inv = 2; const L = G.player; h.body.place(G.map.geo, L.x - 40, L.y - 10); levelFx(h); }); if (G.map.instance) S.partyLine('wipe', {}); }
     else if (h.team === 2) { this.duelCheck(); }
-    else this.later(7, () => { if (!G.actors.includes(h)) return; h.dead = false; h.deadT = 0; h.hp = h.maxHp; h.alpha = 1; const po = G.map.portals.slice().sort((a, b) => Math.abs(a.x - h.x) - Math.abs(b.x - h.x))[0]; h.body.place(G.map.geo, po ? po.x : 200, po ? po.y - 10 : null); h.spawnT = 0.3; });
+    else { S.release(h); this.later(S.folkDied(h) ? 20 : 7, () => { if (!G.actors.includes(h) || !h.dead) return; h.dead = false; h.deadT = 0; h.hp = h.maxHp; h.alpha = 1; const po = G.map.portals.slice().sort((a, b) => Math.abs(a.x - h.x) - Math.abs(b.x - h.x))[0]; h.body.place(G.map.geo, po ? po.x : 200, po ? po.y - 10 : null); h.spawnT = 0.3; }); }      // (a stranger who fell: what hunted it goes home; a healer may come (folk.js), else back at a door)
   },
   async respawn() {
     const P = G.player, c = G.char; c.deaths++; tip('death');

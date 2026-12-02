@@ -128,6 +128,7 @@ export function hit(src, tgt, amount, opts = {}) {
   if (tgt.inv > 0 && !opts.dot) { if (tgt.isPlayer && tgt.dodgeT > 0 && !tgt.dodgeHit && src && src !== tgt && tgt.enemyOf(src.owner || src)) perfectDodge(tgt, src); return 0; }
   // a boss behind a warder's ward (game/raid.js) shrugs it off
   if (tgt.immune) { if (!opts.dot && (src === G.player || src?.owner === G.player) && G.time - (tgt._immT || 0) > 1.8 && near(tgt)) { tgt._immT = G.time; G.floaters.push({ x: tgt.x, y: tgt.cy - tgt.h * 0.5, word: 'Immune', color: '#ffd86a', t: 0, scale: 1 }); } return 0; }
+  if (tgt.act && tgt.act.k === 'down' && (opts.dot || opts.ff || tgt.act.t < 0.6)) return 0;      // a heap of bones shrugs off splash and ticks: a deliberate blow breaks it (game/mobplay.js)
   const el = opts.el || 'phys';
   let amt = amount;
   if (opts.raw) { /* raid mechanics: a share of the hero's life, past block and armour */ }
@@ -143,8 +144,11 @@ export function hit(src, tgt, amount, opts = {}) {
   if (opts.floor && tgt.kind === 'hero') amt = Math.max(amt, tgt.maxHp * opts.floor);      // (a field knight's signature move: brain.js)
   if (tgt.status.amp > 0) amt *= 1.3;
   if (tgt.takeMul) amt *= tgt.takeMul;                                                    // exposed (raid.js burn windows)
+  if (tgt.recoverT > 0) amt *= 1.25;
+  if (tgt.kind === 'mob' && src && !G.map.instance && G.mobHooks) { const r = src.owner || src; if (r.fake && !r.inParty && !r.companion && r.team !== 2) amt *= 0.5; }      // (a stranger's kill takes a few blows: their fights play out, and they leave you some)                                                      // a creature slumped after its blow (game/mobplay.js): the opening
   if (src && tgt.kind === 'hero' && (src.kind === 'hero' || (src.owner && src.owner.kind === 'hero'))) amt *= 0.4;      // duels last longer than a blink
   amt = Math.max(1, Math.round(amt));
+  if (G.tallyHurt && tgt.isPlayer && src && (src.kind === 'mob' || src.owner?.kind === 'mob')) { const k = opts.dot ? 'dot' : (src.boss || src.owner?.boss) ? 'boss' : opts.mv || src.mvNow || src.owner?.mvNow || 'other'; G.tallyHurt[k] = (G.tallyHurt[k] || 0) + amt / tgt.maxHp; }      // (tools/check_mobs.mjs: what the life went to)
   tgt.hp -= amt; tgt.barT = 3; tgt.flash = opts.dot ? 0.2 : opts.crit ? 0.6 : 0.42;
   if (tgt.boss) { if (G.time - (tgt._flT || 0) < 0.25) tgt.flash = Math.min(tgt.flash, 0.05); else { tgt._flT = G.time; tgt.flash = 0.12; } }      // twenty attackers must not bleach the boss
   if (tgt.isPlayer && !opts.dot && amt > 0 && G.combo && G.combo.n > 0) { if (G.combo.n >= 10) emit('comboBreak', { n: G.combo.n }); G.combo.n = 0; G.combo.t = 0; }      // the streak is hits landed without being hit tgt.flashCol = el === 'phys' || opts.dot ? null : elemCore(el); tgt.hurtT = Math.max(tgt.hurtT, opts.dot ? 0.2 : 0.7);
@@ -172,7 +176,7 @@ export function hit(src, tgt, amount, opts = {}) {
   const kb = opts.kb ?? (opts.dot ? 0 : 0.5);
   if (kb > 0 && !tgt.body.rope) {
     const dir = opts.dir || (src ? Math.sign(tgt.x - src.x) || 1 : 1);
-    if (tgt.kind === 'mob') { if (!tgt.boss && !(tgt.poiseT > G.time)) { tgt.body.vx = dir * 260 * kb * (tgt.elite ? 0.4 : 1); tgt.stagger = tgt.elite ? 0.2 : 0.3; tgt.poiseT = G.time + tgt.stagger + POISE * (tgt.elite ? 1.5 : 1); } tgt.squash = Math.min(tgt.squash || 0, tgt.boss ? -0.05 : -0.13); }
+    if (tgt.kind === 'mob') { if (!tgt.boss && !(tgt.poiseT > G.time) && !(tgt.act && tgt.act.fixed)) { tgt.body.vx = dir * 260 * kb * (tgt.elite ? 0.4 : 1) * (tgt.heavy ? 0.5 : 1); tgt.stagger = tgt.elite ? 0.2 : 0.3; tgt.poiseT = G.time + tgt.stagger + POISE * (tgt.elite ? 1.5 : 1); } tgt.squash = Math.min(tgt.squash || 0, tgt.boss ? -0.05 : -0.13); }
     else if (tgt.isPlayer || tgt.kind === 'hero') { if (!opts.noHop && src && src.kind === 'mob') { tgt.body.knock(dir, 0.75); tgt.inv = tgt.isPlayer ? 1.3 : 0.5; tgt.hurtInv = true; } }
   }
   if (tgt.kind === 'mob' && src) {
@@ -192,6 +196,7 @@ export function hit(src, tgt, amount, opts = {}) {
   }
   if (mine && tgt.kind === 'mob' && amt > 0 && !opts.dot) combo(tgt.hp <= 0 ? 3 : 1);              // the hit counter (HUD)
   if (tgt.raid) tgt.raid.onHit(src, amt, opts);                                          // break bars of great casts
+  if (tgt.kind === 'mob' && G.mobHooks) G.mobHooks.hurt(tgt, src, amt, opts);             // creature life (game/mobplay.js): a mend broken, a fuse lit, a cower
   if (tgt.hp <= 0) die(tgt, src, opts);
   return amt;
 }
@@ -212,7 +217,7 @@ export function heal(a, amount, quiet) {
 }
 export function tickDots(a, dt) {
   for (let i = a.dots.length - 1; i >= 0; i--) {
-    const d = a.dots[i]; d.t -= dt; d.tick -= dt;
+    const d = a.dots[i]; if (!d) continue; d.t -= dt; d.tick -= dt;      // (a blow can clear the list mid-loop: a skeleton falling to its bones)
     if (d.tick <= 0) { d.tick += 0.5; hit(d.src, a, d.dmg, { dot: true, el: d.el, kb: 0 }); if (a.dead) return; }
     if (d.t <= 0) a.dots.splice(i, 1);
   }
@@ -220,11 +225,12 @@ export function tickDots(a, dt) {
 
 export function die(a, src, opts = {}) {
   if (a.dead) return;
+  if (a.kind === 'mob' && G.mobHooks && G.mobHooks.cheat(a, src, opts)) return;           // a skeleton falls to a heap of bones instead (game/mobplay.js)
   a.dead = true; a.deadT = 0; a.hp = 0; a.buffs.length = 0; a.dots.length = 0; a.say = null;
   const root = src ? src.owner || src : null;
   if (a.kind === 'mob') {
     if (root) sigKill(root, a);
-    if (a.def && G.char) { const root = src && (src.owner || src); if (root && (root.isPlayer || root.inParty)) { const sn = G.char.seen || (G.char.seen = {}); sn[a.def.id] = (sn[a.def.id] || 0) + 1; } }      // the bestiary fills as you slay
+    if (a.def && G.char && !a.child) { const root = src && (src.owner || src); if (root && (root.isPlayer || root.inParty)) { const sn = G.char.seen || (G.char.seen = {}); sn[a.def.id] = (sn[a.def.id] || 0) + 1; } }      // the bestiary fills as you slay
     sfxAt(a.boss ? 'boss_roar' : 'mob_die_' + bodyOf(a.def), a, 0.9);
     a.body.vx = (opts.dir || (src ? Math.sign(a.x - src.x) : 1)) * 120; if (!a.body.fly) { a.body.vy = -260; a.body.plat = null; }
     const c = a.def && a.def.undead ? [0.85, 0.8, 0.68] : [0.55, 0.03, 0.05];
@@ -244,11 +250,11 @@ export function die(a, src, opts = {}) {
       const share = 1;      // party kills pay in full: grinding together is the point
       const hand = byHand();
       gainXp(G.player, a.xp * share * lvlPenalty(G.player.lvl, a.lvl) * (hand ? HAND.xp : 1));
-      if (hand) bump('hand'); if (a.boss) { bump('boss'); audio.sting('triumph'); } else if (a.elite) bump('elite');
-      dropLoot(a);
-      G.game.onKill(a);
-    } else if (root && root.fake) { const f = root.fake; f.kills = (f.kills || 0) + 1; if (f.q && a.def && a.def.id === f.q.mob) f.q.have++; }
+      if (hand && !a.child) bump('hand'); if (a.boss) { bump('boss'); audio.sting('triumph'); } else if (a.elite) bump('elite');
+      if (!a.child) { dropLoot(a); G.game.onKill(a); }                                    // (a slime's leftovers carry nothing and count for nothing)
+    } else if (root && root.fake && !a.child) { const f = root.fake; f.kills = (f.kills || 0) + 1; if (f.q && a.def && a.def.id === f.q.mob) f.q.have++; if (root.brain && root.brain.onKill) root.brain.onKill(a); }
     if (a.spawn) { a.spawn.alive = false; a.spawn.t = a.spawn.respawn || (a.def && G.game.questWants(a.def.id) ? rnd(1.5, 3) : rnd(3, 6)); }      // (what a quest sends you after comes back sooner)
+    if (G.mobHooks) G.mobHooks.died(a, src, opts);                                       // remains for the scavengers, an elite's fall, a beetle's pop, a slime's split
   } else if (a.kind === 'hero') {
     sfxAt('die', a); G.parts.burst(a.x, a.cy, 16, { shape: 'smoke', speed: 70, life: 1, size: 40, size2: 80, col: [0.2, 0.2, 0.25], add: 0, a: 0.5 });
     for (const s of a.summons) if (!s.dead) die(s, null);
