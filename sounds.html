@@ -1,0 +1,57 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Hollowbound: the sound board</title>
+<style>
+  :root { color-scheme: dark; }
+  body { margin: 0; padding: 24px 16px 60px; background: #14110f; color: #e8dcc6; font: 15px/1.5 Georgia, 'Times New Roman', serif; }
+  main { max-width: 980px; margin: 0 auto; }
+  h1 { font-size: 26px; margin: 0 0 4px; letter-spacing: .04em; }
+  h2 { font-size: 13px; text-transform: uppercase; letter-spacing: .14em; color: #b89a62; margin: 26px 0 8px; border-bottom: 1px solid #3a3027; padding-bottom: 4px; }
+  p { margin: 4px 0 12px; color: #b5a892; max-width: 70ch; }
+  .row { display: flex; flex-wrap: wrap; gap: 8px; }
+  button { font: inherit; color: #e8dcc6; background: #2a231d; border: 1px solid #54463a; border-radius: 4px; padding: 9px 14px; min-height: 44px; cursor: pointer; }
+  button:hover { background: #3a3027; } button:active { background: #54463a; }
+  button.on { border-color: #d9b56a; color: #ffe2a0; }
+  button small { display: block; font-size: 11px; color: #9a8c76; }
+  .keys button { min-width: 44px; padding: 9px 6px; }
+</style>
+</head>
+<body>
+<main>
+  <h1>The sound board</h1>
+  <p>Every sound the game makes, one button each. Press one again for another take: most have three. Pick a place first and the same sound rings in that room.</p>
+  <h2>The place</h2><div class="row" id="rooms"></div>
+  <div id="groups"></div>
+  <h2>The harpsichord (the Bard, and the game's own answers)</h2>
+  <div class="row" id="touch"></div>
+  <div class="row keys" id="keys" style="margin-top:8px"></div>
+</main>
+<script type="module">
+import { audio } from './src/core/audio.js';
+const GROUPS = [
+  ['The interface: oak, parchment, a quill', ['ui_click', 'ui_open', 'ui_close', 'ui_error', 'equip', 'chat', 'shout', 'warn']],
+  ['Answered on the harpsichord, in D', ['quest_accept', 'quest_done', 'levelup', 'loot_rare', 'chord']],
+  ['Spoils and omens', ['coin', 'loot', 'potion', 'chest', 'bell', 'die']],
+  ['How creatures fall', ['mob_die_bone', 'mob_die_flesh', 'mob_die_stone', 'mob_die_spirit', 'mob_die_metal', 'mob_die_chitin', 'mob_die_beast', 'mob_die_slime', 'boss_roar']],
+  ['Steel and bodies', ['swing', 'swing_heavy', 'hit', 'hit_heavy', 'crit', 'block', 'shoot', 'explode', 'dash', 'jump', 'land', 'step', 'hurt', 'rope', 'door', 'gate']],
+  ['Magic: breath, glass and throats', ['cast', 'cast_fire', 'cast_cold', 'cast_light', 'cast_holy', 'cast_shadow', 'cast_poison', 'cast_arcane', 'heal', 'buff', 'summon', 'portal', 'thunder']],
+];
+const el = (tag, props, ...kids) => { const e = Object.assign(document.createElement(tag), props || {}); e.append(...kids); return e; };
+audio.init();
+const rooms = [['Open air', 'wilds'], ['Town street', 'town'], ['Stone hall', 'castle'], ['Cave', 'caves'], ['Sewer', 'sewers']];
+let room = 'castle';
+const paintRooms = () => { const r = document.getElementById('rooms'); r.replaceChildren(...rooms.map(([label, k]) => el('button', { className: k === room ? 'on' : '', onclick: () => { room = k; audio.init(); audio.scene(k); paintRooms(); } }, label))); };
+paintRooms(); audio.scene(room);
+const groups = document.getElementById('groups');
+for (const [title, names] of GROUPS) groups.append(el('h2', {}, title), el('div', { className: 'row' }, ...names.map((n) => el('button', { onclick: () => { audio.init(); audio.scene(room); audio.sfx(n); } }, n.replace(/_/g, ' ')))));
+let touch = 'normal';
+const paintTouch = () => document.getElementById('touch').replaceChildren(...[['Rings', 'held'], ['Plain', 'normal'], ['Accent', 'marcato'], ['Plucked', 'staccato']].map(([label, k]) => el('button', { className: k === touch ? 'on' : '', onclick: () => { touch = k; paintTouch(); } }, label)));
+paintTouch();
+const NAMES = ['G', 'A', 'B', 'D', 'E', 'G', 'A', 'B', 'D', 'E'], SCALE = [0, 2, 4, 7, 9, 12, 14, 16, 19, 21];
+document.getElementById('keys').append(...SCALE.map((s, i) => el('button', { onclick: () => { audio.init(); audio.sfx('note', { rate: Math.pow(2, s / 12), touch }); } }, NAMES[i])));
+</script>
+</body>
+</html>
