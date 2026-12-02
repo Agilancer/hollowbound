@@ -247,7 +247,8 @@ draws to a texture and reads it back onto a 2D canvas (`src/gpu/renderer.js`); l
   the tallies in `char.st` kept with `bump()` / `top()`, the bestiary by family). Earned ones are `char.deeds` (id -> when), the title worn is
   `char.title` (a deed id; `P.title` is drawn under the name). Ids are saved: never rename one. A hero from before deeds is paid for the past in one line.
 - Hints (`src/game/tips.js` `tip(id)`, `tickTips`; `src/ui/coach.js`): a card the first time something comes up, once a hero (`char.tips`), naming the
-  controls in hand (`{action}` in the text: keys as bound, pad glyphs or the touch controls). The HUD's menu row grows with the hero (`MENU` in hud.js:
+  controls in hand (`{action}` in the text: keys as bound, pad glyphs or the touch controls). A tap anywhere on the card puts it away, and the
+  next waiting card comes `GAP` seconds later (at once, it looked like the tap had missed). The HUD's menu row grows with the hero (`MENU` in hud.js:
   a button appears when its window first has something to say and glows NEW until opened; the keys always work).
 - Loot: quest spoils fly to the hero from anywhere, and on auto-play so does everything in sight (`tickDrops`: a ranged hero never walks over what
   falls on the next ledge, and unpicked spoils used to stall collect quests). `char.lootRule` (bag window, Sell on sight; 1 for new heroes) sells finds
@@ -314,6 +315,8 @@ draws to a texture and reads it back onto a 2D canvas (`src/gpu/renderer.js`); l
   take (`body.can-act`). Fight controls are 44px or more with 8px between them; Menu > Touch button size scales them (`settings.touchScale`).
   Held upright the game stops under a turn-your-device screen (`G.rotated`, `#rotate`); the manifest asks for landscape and the first touch tries
   full screen and an orientation lock where the browser allows.
+  The top row slides down under the notice bar and back (`--tkh`): for `SLIDE_MS` after a slide, a tap on the bare world where a button just was
+  presses that button (`slide` in touch.js), and the browser's own click for it is swallowed.
 - Sound (`src/core/audio.js`; hear it all at `/sounds.html`, the sound board): Velscour's recordings where it has them, the rest is this game's
   own and none of it is an oscillator beep. `src/core/foley.js` makes each sound from a small physical model (struck oak, iron, bone, a cast
   bell, parchment, throats with formants) as plain arithmetic on sample arrays, rendered once into a buffer (`FOLEY[name]` = takes and peak
