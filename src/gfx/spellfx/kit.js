@@ -11,6 +11,7 @@
 // Rules the looks follow (Velscour's docs/SPELL_FX.md): three beats, value before colour (white only in thin cores,
 // additive bodies in the deep colour, a dark underlay under a glow), explosion order, lightning on ones, fire licks
 // and rolls, void is dark, one hostile red-orange for everything a monster does, a footprint is its hitbox.
+import { FK } from '../../gpu/fxshader.js';
 import { G, rnd, clamp } from '../../state.js';
 import { SHAPES, fxQ } from '../fx.js';
 import { light, flashLight, pulse } from '../light.js';
@@ -73,6 +74,7 @@ export const N = (n, k = 1) => Math.max(1, Math.round(n * k * fxQ() * (phone() ?
 export const seen = (x, pad = 200) => Math.abs(x - G.cam.cx) < G.cam.viewW * 0.5 + pad;
 
 // ------------------------------------------------------------------ drawing
+export { FK };
 const M6 = [1, 0, 0, 1, 0, 0], T4 = [0, 0, 0, 0];
 /** A sprite centred on (x, y). col [r,g,b], a alpha, add 1 additive .. 0 normal blend. */
 export function spr(rd, sh, x, y, w, h, rot, col, a = 1, add = 1) {
@@ -82,6 +84,27 @@ export function spr(rd, sh, x, y, w, h, rot, col, a = 1, add = 1) {
   M6[0] = c; M6[1] = s; M6[2] = -s; M6[3] = c; M6[4] = x; M6[5] = y;
   T4[0] = col[0]; T4[1] = col[1]; T4[2] = col[2]; T4[3] = a > 1 ? 1 : a;
   rd.affine(sh, M6, -w / 2, -h / 2, w, h, T4, null, add);
+}
+/** A procedural effect (gpu/fxshader.js) centred on (x, y): kind FK.fire | puff | sigil | blast | frost | wall | orb | ring.
+ *  prm: the kind's own parameter (a blast's age 0..1, a frost's growth 0..1); seed: its own noise; col2: a second colour.
+ *    fire   a tongue, root at the bottom of w x h, tip up (turn it with rot)      wall   a body of fire standing on the bottom edge
+ *    blast  a fireball by age: swelling, torn open, gone to soot                  orb    a swirling heart in a bright skin
+ *    frost  a six-armed crystal burst growing from its middle                     ring   a torn shock front
+ *    sigil  an engraved circle with its turning star (add 0 = its ink)           puff   a rolling lump of fire (add 1) or smoke (add 0) */
+export function shade(rd, kind, x, y, w, h, rot, col, a = 1, add = 1, prm = 0, seed = 0, col2 = null) {
+  if (a <= 0.004) return;
+  if (add > 0) { if (G.frame !== budF) refresh(); a *= 1 - add * (1 - BUD) * 0.6; }
+  rd.fx(kind, x, y, w, h, rot, col, a, add, prm, seed, col2);
+}
+/** A fireball that lives out its life at (x, y): r its radius at full size. o: { life, col, rise, delay, layer, add } */
+export function fireball(x, y, r, o = {}) {
+  const seed = Math.random() * 20, col = o.col || PAL.fire.body, life = o.life || 0.85;
+  return fx({ t: -(o.delay || 0), life, layer: o.layer, paint(rd, e, u) { shade(rd, FK.blast, x, y - (o.rise ?? r * 0.35) * u * u, r * 2.5, r * 2.5, 0, col, Math.min(1, (1 - u) * 6), o.add ?? 0.75, u, seed); } });
+}
+/** Frost growing out over the floor (flat) or in the air (sq 1): a six-armed crystal burst. o: { life, grow, col, sq, layer, a } */
+export function frostBurst(x, y, r, o = {}) {
+  const seed = Math.random() * 20, col = o.col || PAL.cold.core, life = o.life || 1.6, gt = o.grow || 0.3, sq = o.sq ?? 0.22;
+  return fx({ life, layer: o.layer ?? 'mid', paint(rd, e, u) { shade(rd, FK.frost, x, y, r * 2, r * 2 * sq, 0, col, (o.a ?? 0.9) * Math.min(1, (1 - u) * 3), 1, easeOut3(Math.min(1, e.t / gt)), seed); } });
 }
 /** A sprite under a free 2x2 (skews, mirrors): axis X = (ax, ay), axis Y = (bx, by), centred on (x, y). */
 export function sprM(rd, sh, x, y, ax, ay, bx, by, col, a = 1, add = 1, flipU = false) {
@@ -168,12 +191,12 @@ export function boltFx(x0, y0, x1, y1, o = {}) {
 }
 
 // ------------------------------------------------------------------ effects
-/** Add a look to the world: { life, layer: 'back' | 'mid' | 'top' (default) | 'over', tick?(e, dt) -> false to end,
- *  paint(rd, e, u) }. e.t is its age, u = t / life. Layers: back = behind the terrain, mid = on the floor behind the
+/** Add a look to the world: { life, layer: 'sky' | 'back' | 'mid' | 'top' (default) | 'over', tick?(e, dt) -> false to end,
+ *  paint(rd, e, u) }. e.t is its age, u = t / life. Layers: sky = behind the world, back = on the terrain (under the floor marks' feet), mid = on the floor behind the
  *  fighters, top = over them, over = after the light pass (hostile warnings). */
 export function fx(e) {
   e.fx = true; e.t = e.t || 0; if (e.life == null) e.life = 1;
-  if (e.layer === 'back') e.back = true; else if (e.layer === 'mid') e.mid = true; else if (e.layer === 'over') e.over = true;
+  if (e.layer === 'back') e.back = true; else if (e.layer === 'sky') e.sky = true; else if (e.layer === 'mid') e.mid = true; else if (e.layer === 'over') e.over = true;
   e.upd = (dt) => { e.t += dt; if (e.tick && e.t >= 0 && e.tick(e, dt) === false) return false; return e.t < e.life; };
   e.draw = (rd) => { if (e.t >= 0 && e.paint) e.paint(rd, e, Math.min(1, e.t / e.life)); };
   G.effects.push(e); return e;

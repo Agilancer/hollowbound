@@ -1,0 +1,31 @@
+<!doctype html>
+<meta charset="utf-8"><title>Hollowbound: the effects board</title>
+<style>html,body{margin:0;background:#111;color:#ccc;font:13px Georgia,serif}canvas{display:block;width:1280px;height:720px}p{margin:6px 10px}</style>
+<canvas id="c" width="1280" height="720"></canvas>
+<p>The spell shaders (src/gpu/fxshader.js) on their own: fire, lumps of fire and smoke, engraved circles, explosions by age, frost, a wall of fire, orbs, a shock front, ice. <code>?bg=0.5</code> a lighter ground, <code>?t=2</code> freeze the clock.</p>
+<script type="module">
+import { Renderer } from './src/gpu/renderer.js';
+import { FK } from './src/gpu/fxshader.js';
+import { bakeShapes, SHAPES } from './src/gfx/fx.js';
+const q = new URLSearchParams(location.search), bg = +(q.get('bg') || 0.06), tfix = q.get('t');
+const rd = await Renderer.create(document.getElementById('c')); rd.resize(1280, 720, 1); bakeShapes(rd.atlas);
+rd.sky = { ...rd.sky, top: [bg, bg, bg * 1.2], mid: [bg, bg, bg * 1.3], bot: [bg * 1.2, bg, bg], fog: [0, 0, 0, 0], stars: 0, vignette: 0, orb: [2, 2, 0.01, 0] }; rd.post.vignette = 0;
+const F = [1, 0.62, 0.16], C = [0.55, 0.85, 1], V = [0.75, 0.4, 1], W = 1280, H = 720, c = (i, n) => W * (i + 0.5) / n;
+window.LAB = { rd, frames: 0 };
+function frame(ms) {
+  const t = tfix != null ? +tfix : ms / 1000;
+  rd.begin(); rd.camera(0, 0, 1);
+  const y1 = H * 0.18, y2 = H * 0.5, y3 = H * 0.82;
+  rd.fx(FK.fire, c(0, 8), y1, 60, 120, 0, F, 1, 1, 0, 1); rd.fx(FK.fire, c(1, 8), y1, 110, 200, 0, [0.4, 1, 0.3], 1, 1, 0, 2); rd.fx(FK.fire, c(2, 8) - 30, y1, 30, 60, 0.4, F, 1, 1, 0, 3); rd.fx(FK.fire, c(2, 8) + 30, y1, 44, 88, 0, [0.5, 0.7, 1], 1, 1, 0, 4);
+  rd.fx(FK.puff, c(3, 8), y1, 110, 110, 0, F, 1, 1, 0, 1); rd.fx(FK.puff, c(4, 8), y1, 120, 120, 0, [0.3, 0.27, 0.25], 0.8, 0, 0, 2);
+  rd.fx(FK.sigil, c(5, 8), y1, 170, 170, 0, V, 1, 1, 0, 0); rd.fx(FK.sigil, c(6, 8), y1 - 40, 190, 44, 0, [1, 0.8, 0.3], 1, 1, 0, 0.9); rd.fx(FK.sigil, c(6, 8), y1 + 40, 150, 36, 0, [0.5, 0.02, 0.05], 0.8, 0, 0, 0); rd.fx(FK.sigil, c(7, 8), y1, 150, 150, t, [0.4, 1, 0.5], 1, 1, 0, 0.9);
+  for (let i = 0; i < 5; i++) rd.fx(FK.blast, c(i, 8), y2, 180, 180, 0, F, 1, 1, tfix != null ? [0.05, 0.2, 0.4, 0.65, 0.85][i] : (t * 0.6 + i * 0.2) % 1, 3 + i);
+  rd.fx(FK.frost, c(5, 8), y2, 170, 170, 0, C, 1, 1, 1, 1); rd.fx(FK.frost, c(6, 8), y2, 200, 50, 0, C, 1, 1, 0.6, 2); rd.fx(FK.orb, c(7, 8), y2, 120, 120, 0, C, 1, 1, 0, 1);
+  rd.fx(FK.pillar, c(0, 8) - 40, y3, 60, 220, 0, [1, 0.85, 0.4], 1, 1, 0, 1); rd.fx(FK.wall, c(1, 8) + 30, y3, 300, 150, 0, F, 1, 1, 0, 1); rd.fx(FK.ring, c(3, 8), y3, 160, 140, 0, F, 1, 1, 0, 1); rd.fx(FK.orb, c(4, 8), y3, 90, 90, 0, V, 1, 1, 0, 2, [0.4, 1, 1]);
+  let i = 0; for (const n of ['crystal', 'splinter', 'spike', 'shard']) { const s = SHAPES[n], k = n === 'spike' ? 1.3 : 2.2; rd.quad(s, c(5, 8) + i * 90 - 40, y3 - s.h * k / 2, s.w * k, s.h * k, [0.7, 0.92, 1, 1], null, 0.25); i++; }
+  rd.camera(0, 0, 1); rd.batches[rd.batches.length - 1].post = true; rd.rect(-10, -10, 1, 1, [0, 0, 0, 0]);
+  rd.end(t, 0, 0); window.LAB.frames++;
+  requestAnimationFrame(frame);
+}
+requestAnimationFrame(frame);
+</script>

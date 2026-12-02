@@ -30,6 +30,8 @@ import { TAUNTS, MILESTONES } from '../data/velscour/taunts.js';
 import { actions } from './actions.js';
 import { Director } from './director.js';
 import { givePet, tickPet, drawPet } from './pet.js';
+import { tickCritters, drawCritters } from './critters.js';
+import { tickSpecials, specialKill } from './specials.js';
 import { activeEncounters } from './raid.js';
 import { demo3d } from '../gfx/fx3d.js';
 import { tickDeeds, deedsBegin, bump } from './deeds.js';
@@ -205,7 +207,7 @@ export const game = {
 
   // ---------------------------------------------------------------- hooks from combat
   onKill(m) {
-    const c = G.char; c.kills++; G.map.kills++; Q.onKill(m);
+    const c = G.char; c.kills++; G.map.kills++; Q.onKill(m); specialKill(m);
     if (G.map.def.special === 'breach' && G.map.kills % 40 === 0) { const lords = G.map.kills % 120 === 0 ? G.map.breachBosses.filter(x => x.knight) : [], d = pick(lords.length ? lords : G.map.breachBosses), s = {      // (every third thing through the Breach is one of the fifty boss knights)
        mob: d.id, x: clamp(G.player.x + 400, 200, G.map.geo.w - 200), y: G.player.y, plat: G.player.body.plat || G.map.geo.plats[0], boss: true, respawn: Infinity }; G.map.spawns.push(s); import('../world/map.js').then(mm => mm.spawnAt(G.map, s)); emit('toast', { text: 'The Breach tears wider. Something vast steps through.', kind: 'boss' }); }
     if (m.boss) { emit('bossDown', { name: m.name }); S.partyLine('win', {}); if (G.map.instance && G.map.def.id === G.map.instance.rooms.at(-1)) { const id = G.map.instance.id, lv = G.map.instance.level; const raid = !!G.map.instance.raid; this.later(1.5, () => { Q.onDungeon(id); bump(raid ? 'raid' : 'dng'); emit('dungeonDone', { dungeon: DUNGEON_BY_ID.get(id) }); G.char.gold += 150 * lv; emit('bag'); }); } }
@@ -276,6 +278,7 @@ export const game = {
       }
     }
     for (const h of G.heroes) if (h.pet) tickPet(h, dt);
+    tickCritters(dt); tickSpecials(dt);
     for (const ch of G.map.chests || []) { if (ch.t > 0 && (ch.t -= dt) <= 0) this.closeChest(); const to = ch.open ? 1 : 0; ch.k = clamp(ch.k + Math.sign(to - ch.k) * dt / 0.7, 0, 1); }      // the storage chest's lid
     for (let i = G.effects.length - 1; i >= 0; i--) { let alive = false; try { alive = G.effects[i].upd(dt); } catch (e) { console.error(e); } if (!alive) G.effects.splice(i, 1); }
     tickDrops(dt); tickCombo(dt); this.soldNote(dt); tickTips(dt); tickDeeds(dt); G.parts.update(dt); ambient(M, dt); tickLights(dt);
@@ -375,11 +378,14 @@ export const game = {
     const st = G.time * 61, sk = G.settings.shake === false ? 0 : cam.shake, sx = sk ? (Math.sin(st) * 0.6 + Math.sin(st * 1.73 + 1.3) * 0.4) * sk * 0.6 : 0, sy = sk ? (Math.sin(st * 1.31 + 2.1) * 0.6 + Math.sin(st * 2.17) * 0.4) * sk * 0.6 : 0;
     rd.camera(cam.x + sx, cam.y + sy, cam.zoom);
     const light = M.scene.light, vx0 = cam.x - 300, vx1 = cam.x + cam.viewW + 300;
+    rd.fxShade = G.settings.spellFx !== false; rd.fxLow = !(G.settings.quality >= 1);
     rd.addK = G.bossFight ? 0.45 : 1;                                   // a boss fight's effects stay out of the way of the boss
     drawBack(rd, M);
+    for (const e of G.effects) if (e.sky) e.draw(rd);                 // (moons and shafts of light in the far air: the only things behind the world)
+    drawTerrain(rd, M);
+    // everything a spell lays down (circles, scorches, frost, low smoke) lies ON the masonry and the platforms, never behind them
     for (const e of G.effects) if (e.back) e.draw(rd);
     G.parts.draw(rd, false, vx0, vx1);
-    drawTerrain(rd, M);
     for (const e of G.effects) if (e.mid) e.draw(rd);                 // boss telegraphs on the floor, in front of the terrain, behind the fighters
     const vis = G.actors.filter(a => a.x > vx0 && a.x < vx1);
     { const P = G.player, L = light, dark = M.scene.theme.backwall ? 0.2 : 0.1; rd.quad(SHAPES.glow, P.x - 240, P.cy - 220, 480, 440, [L[0], L[1] * 0.95, L[2] * 0.85, dark], null, 1); }        // the hero carries a little light
@@ -390,9 +396,10 @@ export const game = {
     vis.sort((p, q) => (p.isPlayer ? 9 : order[p.kind]) - (q.isPlayer ? 9 : order[q.kind]) || p.y - q.y);
     for (const a of vis) if (a.pet && a.kind === 'hero' && !a.dead) drawPet(rd, a, light);
     for (const a of vis) { if (a.kind === 'npc' && !a.sprite) { a.cls = a.heroSpec; a.equip = a.equip || kitFor(a.cls, 12); a.kind = 'hero'; heroSprite(a); a.kind = 'npc'; } drawActor(rd, a, light); }
-    for (const e of G.effects) if (!e.back && !e.mid && !e.over) e.draw(rd);
+    drawCritters(rd);
+    drawFront(rd, M);                                                 // (foreground dressing first: a spell is never hidden behind it)
+    for (const e of G.effects) if (!e.back && !e.mid && !e.over && !e.sky) e.draw(rd);
     G.parts.draw(rd, true, vx0, vx1);
-    drawFront(rd, M);
     // the light pass (gfx/light.js): what spells, blasts and lamps light up, then back to plain drawing for labels
     rd.camera(cam.x + sx, cam.y + sy, cam.zoom).lit = true; drawLights(rd, M);
     rd.camera(cam.x + sx, cam.y + sy, cam.zoom);

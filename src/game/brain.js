@@ -405,6 +405,7 @@ export class Bot {
   pickTarget(range = 900) {
     const h = this.h, g = this.goal, f = g.filter, zone = g.zone, P = G.player; let best = null, bs = 1e9;
     const loner = h.fake && !h.inParty && h.team !== 2;             // another player out on their own business
+    const wide = g.type === 'grind' && !G.map.instance && G.map.def.kind !== 'arena';      // out in the open the whole map is hunted, ledges and all
     const others = loner ? G.actors.filter(a => a !== h && a.kind === 'hero' && !a.dead && a.target) : null;
     const help = this.folk && this.folk.k === 'help' && this.folk.who;                // answering a call for help (folk.js)
     for (const o of G.actors) {
@@ -412,7 +413,8 @@ export class Bot {
       if (f && !f(o) && !onMe) continue;
       if (zone && !onMe && (o.x < zone[0] || o.x > zone[1])) continue;                 // their own stretch of the map
       const dx = Math.abs(o.x - h.x), dy = Math.abs(o.y - h.y); if (dx > range) continue;
-      let s = dx + dy * 2.2;
+      let s = dx + dy * (wide ? 1.2 : 2.2);
+      if (wide && !onMe && o.body.plat && o.body.plat !== h.body.plat) s -= this.stale(o.body.plat) * (o.body.plat.ground ? 3 : 7);      // the ledges nobody has been up to lately
       if (loner && !onMe) {
         if (g.prefer && o.def && o.def.id === g.prefer) s -= 380;                      // what their quest wants
         if (others.some(a => a.target === o)) s += 600;                                // someone is already on it
@@ -492,6 +494,8 @@ export class Bot {
   tick(dt) {
     const h = this.h, g = this.goal; this.move = 0; this.want = {}; this.t -= dt; if (this.t < -1) this.t = rnd(0.5, 1.5);
     if (h.dead) return;
+    if (this.seenNav !== G.map.nav) { this.seenNav = G.map.nav; this.seen = new Map(); this.exTo = null; this.exT = null; }
+    if (h.body.plat) this.seen.set(h.body.plat, G.time);
     this.potions();
     const own = h.fake && !h.inParty && h.team !== 2 && !h.companion && folkTick(h, this, dt);      // a stranger's own business: typing, resting, AFK, a revive (folk.js)
     if (!own && this.wait > 0) { this.wait -= dt; if (h.fake && G.actors.some(o => o.aggro === h && !o.dead && Math.abs(o.x - h.x) < 300 && Math.abs(o.y - h.y) < 120)) this.wait = 0; }
@@ -503,7 +507,16 @@ export class Bot {
       if (gone && tg && tg.dead && h.fake && !h.inParty && chance(FOLK.rest ? 0.8 : 0.45)) { this.wait = (FOLK.rest ? rnd(1.2, 5.5) : rnd(0.5, 3.2)) * (g.pace || 1); h.target = null; tg = null; }   // a breath between pulls, like a person
       if (this.wait > 0) { /* resting */ }
       else if (gone || (this.scan <= 0 && this.lockT <= 0)) { this.scan = 0.6; const n = this.pickTarget(g.range || 1400); if (n && n !== tg && (gone || (n.aggro === h && tg.aggro !== h) || Math.abs(n.x - h.x) + 260 < Math.abs(tg.x - h.x))) { tg = n; this.lockT = 2; } if (tg && (tg.dead || tg.remove)) tg = null; h.target = tg; }
-      if (tg) this.fight(tg);
+      // every so often, up a ladder to a ledge not stood on lately (and the hunt goes on from there)
+      const free = g.type === 'grind' && !g.home && !foc && !(tg && tg.boss) && !G.map.instance && G.map.def.kind !== 'arena' && !(this.wait > 0);
+      if (!free) this.exTo = null;
+      else if (!this.exTo) { this.exT = (this.exT ?? rnd(5, 12)) - dt; if (this.exT <= 0 && h.body.plat && (!tg || this.exT < -6)) { this.exTo = this.vantage(g.zone); this.exEnd = 24; if (!this.exTo) this.exT = 10; } }
+      if (this.exTo) {
+        const b = !h.body.rope && h.body.plat ? this.blocker() : null; h.target = b;
+        if (b) this.fight(b);
+        else if (this.go(this.exTo.x, this.exTo.plat, 40) || (this.exEnd -= dt) <= 0) { this.exTo = null; this.exT = rnd(10, 20) * (h.fake ? 1.8 : 1); this.scan = 0; this.lockT = 0; }
+      }
+      else if (tg) this.fight(tg);
       else if (g.home) { if (this.go(g.home.x, g.home.plat, 60)) { if (chance(0.01)) g.home = this.roam(); } }
       else if (this.wait > 0) { /* resting */ }
       else { this.roamT = (this.roamT || 0) - dt; if (!this.roamTo || this.roamT <= 0) { this.roamTo = this.roam(false, g.zone); this.roamT = rnd(5, 11); } if (this.go(this.roamTo.x, this.roamTo.plat, 50)) this.roamTo = null; }
@@ -552,6 +565,21 @@ export class Bot {
     const W = this.tele || (this.tele = new WeakMap()); let s = W.get(e);
     if (s === undefined) { const on = MOBPLAY.tokens && !G.map.instance; s = on && h.hp > h.maxHp * 0.6 && chance(0.2) ? -1 : G.time + (on ? (h.hp < h.maxHp * 0.35 ? rnd(0.15, 0.3) : rnd(0.25, 0.45)) : rnd(0.15, 0.3)); W.set(e, s); }
     return s >= 0 && G.time >= s;
+  }
+  /** Seconds since this hero stood on a foothold (60 = long ago or never). */
+  stale(p) { const t = this.seen && this.seen.get(p); return t == null ? 60 : Math.min(60, G.time - t); }
+  /** A foothold worth a climb: off the ground, not stood on lately, on another level than this one. Null when there is none to reach. */
+  vantage(zone) {
+    const M = G.map, nav = M.nav, h = this.h, cur = h.body.plat; if (!nav || !cur) return null; let best = null, bs = 0;
+    for (const p of M.geo.plats) {
+      if (p === cur || p.small || p.x2 - p.x1 < 110 || !nav.ix.has(p)) continue;
+      if (zone && (p.x2 - 60 < zone[0] || p.x1 + 60 > zone[1])) continue;
+      const dx = Math.max(0, p.x1 - h.x, h.x - p.x2), s = this.stale(p) * (p.ground ? 0.5 : 1.5) + Math.min(300, Math.abs(p.y - cur.y)) * 0.1 - dx * 0.012 + rnd(25);
+      if (s > bs + (best ? 0 : 30)) { bs = s; best = p; }
+    }
+    if (!best || !nextLink(nav, nav.ix.get(cur), nav.ix.get(best), h.x)) return null;
+    const x1 = Math.max(best.x1 + 50, zone ? zone[0] : -1e9), x2 = Math.min(best.x2 - 50, zone ? zone[1] : 1e9);
+    return { x: x2 > x1 ? rnd(x1, x2) : (best.x1 + best.x2) / 2, plat: best };
   }
   /** Somewhere to wander to: inside zone if given, and of a few spots, the one furthest from other players. */
   roam(town, zone) {

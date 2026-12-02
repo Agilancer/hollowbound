@@ -5,7 +5,7 @@ import { G } from '../state.js';
 import { keyLabels, PAD_GLYPH, lastDevice } from '../core/input.js';
 import { h, U, esc, sfx, setCls } from './dom.js';
 
-const TOUCH = { move: 'the stick', up: 'stick up', down: 'stick down', jump: 'Jump', attack: 'Attack', dodge: 'Roll', interact: 'the hand button', potion: 'the red flask', mpotion: 'the blue flask', auto: 'AUTO',
+const TOUCH = { move: 'the stick', up: 'stick up', down: 'stick down', jump: 'Jump', attack: 'Attack', dodge: 'Roll', interact: 'the hand button', potion: 'the red flask', mpotion: 'the blue flask', auto: 'AUTO', madness: 'the skull button', smite: 'the lightning button', hearth: 'the hearthstone button',
   skillkeys: 'the skill ring', inv: 'the bag button', skills: 'the book button', deeds: 'the Deeds button' };
 const PADX = { move: 'the left stick', up: '↑', down: '↓', skillkeys: 'B · RB · RT · LT (hold LB for four more)', inv: 'Start', skills: 'Start', deeds: 'Start', dodge: 'the right stick ← →' };
 const cap = (x) => `<kbd class="ck">${esc(x)}</kbd>`;

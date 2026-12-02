@@ -22,10 +22,15 @@ node tools/check_knights.mjs OUT [sheet]         # the 100 Hulking Castle Knight
 node tools/check_banner.mjs OUT [map]             # the Lancer's cloth banner: art, hang, trail, fall, blink, cost; shots (needs the server)
 PORT=8240 node tools/check_bling.mjs OUT [sheets]  # gear rules (15 slots, sockets, scrolls, +15, locked looks, cap) and sheets: scrolls,gems,plus,rank,classes,street,ui; BLING=0 for a 'before'
 PORT=8240 node tools/check_levels.mjs [levels] [s] # heroes past the last road on auto-play: kills, deaths, pace (the Breach)
+PORT=8200 node tools/check_roam.mjs [cls:lvl:map,..] [s] [keep|done]  # auto-play's use of a map: time off the ground, climbs a minute, footholds stood on, quests held
 PORT=8200 node tools/check_hires.mjs OUT [classes|all] [noshots|shots]  # high-res heroes: every armor and helmet lines up with the pixel art; line-ups in both arts
 node tools/heldhd/bake.mjs /path/to/velscour [sets]   # held gear at 4x for the high-res heroes (about 2 min for all; a fresh checkout of Velscour's tools/, src/, materials)
 PORT=8200 node tools/check_storage.mjs OUT        # storage chests: one in every town, the rules and prices, auto-play stores and buys room; shots of the lid (needs the server)
 python3 tools/props3d/chest.py /path/to/bm        # the storage chest's model from bm (assets/game/items/chest.glb), colour map only, 512 px
+python3 tools/ui/forge.py /path/to/bm [OUT]   # the interface's metalwork (assets/ui/hb) re-cut from bm's UI sheets: thinned, regraded, kit-bashed; OUT: a check sheet
+node tools/shots/ui.mjs OUT [names] [w] [h]    # the interface for style review: title, hud, every window, talk, shop, confirm, phone (needs the server)
+python3 tools/critters/bake.py /path/to/velscour [OUT]   # the vermin's sheet (assets/fx/critters) from Velscour's gilded critters, charred
+node tools/check_specials.mjs [OUT]             # Madness, Smite, the Hearthstone and the vermin driven for real (needs the server); OUT: shots
 python3 tools/icon/make_icon.py         # app icon, favicons and the link-preview card (assets/ui/icon*.png, favicon.ico, og.jpg) from the title logo
 python3 tools/extract_newgfx.py          # cut assets/newgfx sheets into assets/env/new (sprites.json, tiles.json); needs numpy, scipy, Pillow
 python3 tools/themes_new/gen.py          # spec.py + base.json -> assets/env/px/*.webp + src/data/themes.js (~2 min; needs numpy, Pillow)
@@ -92,6 +97,16 @@ draws to a texture and reads it back onto a 2D canvas (`src/gpu/renderer.js`); l
   `src/gfx/totem3d.js` the Totem Master's great totem (Velscour's mesh built in code per face order, top face first; wings are two hinged nodes, it rises by being
   drawn sunk with `floor`), drawn by his signature in sigs.js. `src/gfx/runeblade3d.js` the Death Knight's five Runeblade skins built at load time from Velscour's
   painted views (`assets/fx/runeblade/`), worn by his Rune Weapon summons (`runeweapon`; skin by his level / 10, palette every 50). `chakram` is a mesh in meshes3d.js.
+- Spell shaders (`src/gpu/fxshader.js`, inside the one sprite pipeline; see them all at `/fxlab.html`, the effects board): an instance whose `add`
+  is `FXS` or more is a procedural effect worked out per pixel, kind `FK.*`: `fire` (a tongue), `wall` (a body of fire on the quad's bottom edge),
+  `blast` (a fireball by age: swelling, torn open, soot), `puff` (a rolling lump: fire drawn additive, smoke drawn as matter), `sigil` (an engraved
+  circle with a turning star; add 0 = its ink), `frost` (a six-armed burst that grows), `orb`, `ring` (a torn shock front), `pillar`, `ice` (reads
+  the baked shape as its cut and facets: depth, fractures, trapped air, a glint; only for cold tints, the same cuts are stone and bone).
+  Old shapes are rerouted by name (`SHADE` in gfx/fx.js sets `region.shade`; `rd._shade`), so every look that draws a tongue, puff, rune circle,
+  crystal or pillar gets the shader; new looks call kit.js `shade(rd, FK.x, x, y, w, h, rot, col, a, add, prm, seed, col2)`, `fireball()`,
+  `frostBurst()`. Settings > Spell effects off (or `rd.fxShade = false`) draws the baked shapes; Low quality keeps puffs baked (`rd.fxLow`).
+  Draw order (game.js render): sky, far, `sky` effects, terrain, `back` effects and back particles (so circles, scorches and frost lie ON the
+  platforms), `mid`, actors, front props, then the `top` effects and front particles (never hidden by foreground dressing), light pass, `over`.
 - `src/gfx/doll.js` Settings > Paper dolls (`G.settings.paperDoll`, ON by default; `dollOn()`): painted figures (heroes, monsters, NPCs, sprite pets)
   are cards that swing about their upright axis when they turn (`dollTurn`: a spring on the angle, kept in `a._an`; the x scale is its cosine, the
   skew `PITCH` of a card seen from above its sine), all inside the one affine of `drawActor`, so outlines, afterimages and gear effects follow.
@@ -243,6 +258,11 @@ draws to a texture and reads it back onto a 2D canvas (`src/gpu/renderer.js`); l
   defaults; print a key with `keyLabel(action)` / the HUD's `keyCap(action)` (never a literal letter), and call `U.paintKeys()` after a change.
   Heroes travel as files: `game.exportHero(slot)` / `game.importHero(text)` (Menu, the title's hero list and its Import a hero link). `actions.respec()`
   gives back every spent skill point (free once, then gold).
+- Auto-play roams (brain.js, director.js; measure with `check_roam.mjs`: about 2-4 climbs a minute, a third of the time off the ground). The Bot remembers
+  when it last stood on each foothold (`seen`, `stale(p)`): out in the open `pickTarget` is drawn to quarry on ledges not visited lately, and every
+  10-20 s a hunting hero climbs to one (`vantage`, `exTo`; fake players too, less often; never in dungeons, the arena or a boss fight). Crossing a
+  field map the Director sometimes goes up for a look first (`look`). Quests: what can be done on the map in hand comes first (hand in, take
+  EVERY quest on offer there, work the steps that are here), then the same further afield; there is no limit to the quests held.
 - Creature life (`src/game/mobplay.js`, `src/data/gaits.js`; called from brain.js `tickMob`; open-world creatures only: not bosses or their adds,
   not the Hulking Knights, not dungeons or raids; every system has a switch in `MOBPLAY`, `?mobplay=0` / `?mobplay=-toss,-burrow`). The governor first:
   a hero hands out attack tokens (`token`: two blows, two shots, one heavy move at a time, two heavies once three hunt one hero; an elite has a lane of its own;
@@ -270,6 +290,23 @@ draws to a texture and reads it back onto a 2D canvas (`src/gpu/renderer.js`); l
   hits cannot hold it helpless and it gets its own blows in; a draught cannot be drunk again for `POTION_CD` seconds (game.js; the HUD sweeps it).
   After changing any of the three: `check_raid.mjs`, `check_levels.mjs`, and an auto-play run at a few levels counting deaths (`check_mobs.mjs`; before the
   creature-life pass 97% of what an own-level hero lost was touch damage; now most of it is telegraphed blows).
+- The skin (`css/skin.css`, loaded after `game.css`: game.css is where things are, skin.css what they are made of). The metal is bm's painted UI
+  kit re-forged by `tools/ui/forge.py` into `assets/ui/hb` (never hand-edit those): every frame rebuilt from a strip of its own edge with rows
+  cut out of the band (`cut`, `mitre`), brass regraded to the logo's tarnished bronze and garnets to embers (`regrade`), the divider's star stud
+  reused as THE ornament. The look's rules head skin.css; keep them: a frame is a 7px lip and bead line (`--hb`, `--hb-plain`, `--hb-grand` with the
+  fleuron for modals and talk), a button is a chamfered plate (`plate` / `plate_on` lit / `plate_red`), whatever holds a picture is a riveted
+  socket (`slot`), round things are the spiked `ring` or the gemmed `boss`, a switch is a socket with or without an ember, parchment (`paper`) is
+  only for words handed to you (the hint card). No pills, no rounded corners, no glow that is only a CSS shadow. After a change: `tools/shots/ui.mjs`.
+- The specials (`src/game/specials.js`, `src/ui/specials.js`; after Velscour's MADNESS, SMITE and Hearthstone): three round buttons over the menu
+  row (actions `madness` R, `smite` Y, `hearth` U; shown from level 3). Madness fills with kills and time in the wilds (`char.madness`), then 30 s of
+  double damage and half again the speed (buff `_madness`). Smite fills with kills (`char.smite`); arm it and click or tap where it falls (pressed
+  twice: on your target), a share of a creature's life (`SMITE.pct`). The Hearthstone (`char.hearth`, a new hero's is ready): stand still 1.8 s and
+  you are in the last town you walked through (`char.hearthHome`), and from there once back to where you left (`char.hearthBack`, ten minutes).
+  Auto-play never presses them, as it never rolls. The canvas `pointerdown` in ui/specials.js is the one place the world is clicked.
+- Vermin (`src/game/critters.js`; Velscour's gilded critters turned: `tools/critters/bake.py`): at most two a map, one every 50-95 s, never in
+  town. Charred black with coals that beat red, they scuttle the ledges in fits and starts, make for the nearest ladder or rope and climb it
+  (`ropesOn`, `walkNext`), bolt from the hero and are gone in half a minute. A click or tap catches one from anywhere; so does running it down by
+  hand (never on auto-play). The Cinder Mite pays gold, the Gravetick and the Widow Moth a share of a level. `loose(key)` puts one beside the hero.
 - The phone HUD (`src/ui/touch.js`, the last block of css/game.css; landscape only): edges only, the middle is the game. Top-left the status plate
   (the desktop `#bar` moved there), top-right the minimap with gold, chat, AUTO and one menu button (`#ttop`, class `tq`; `.tt` is the tooltip) that
   opens the HUD's menu row as a sheet of labelled tiles (`body.menu-open`); chat is hidden until asked for; bottom-left the floating stick; bottom-right

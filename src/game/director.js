@@ -57,7 +57,18 @@ export class Director {
   /** Walk to the portal that leads toward `path[1]`, and take it. */
   hop(path) {
     const M = G.map, next = path[1], po = M.portals.find(p => p.to === next); if (!po) return this.grind();
+    if (this.look()) return;
     this.set('hop:' + next, { type: 'goto', x: po.x, plat: po.plat, tol: 30, then: () => { this.key = ''; G.game.usePortal(po); } });
+  }
+  /** Passing through open country, now and then up to a ledge for a look round before going on. True while on the way up. */
+  look() {
+    const M = G.map, c = G.char, k = M.def.kind;
+    if (this.lookMap !== M) { this.lookMap = M; this.lookN = k === 'field' && !M.def.special && chance(0.6) ? 1 : 0; this.lookEnd = G.time + 40; }
+    if (this.lookN <= 0 || G.time > this.lookEnd || c.potions.hp < 4 || c.bag.length > c.bagMax - 4) return false;
+    if (this.key === 'look') return true;
+    const to = this.h.bot.vantage(); if (!to || to.plat.ground) { this.lookN = 0; return false; }
+    this.set('look', { type: 'goto', x: to.x, plat: to.plat, tol: 40, then: () => { this.key = ''; this.lookN--; } });
+    return true;
   }
   grind(filter, key = 'grind') { this.set(key + G.map.def.id, { type: 'grind', filter, range: 6000 }); }
   toMap(ok) { const path = route(G.map.def.id, ok); if (!path) return false; if (path.length > 1) { this.hop(path); return true; } return false; }
@@ -104,20 +115,28 @@ export class Director {
     }
     // potions
     if (c.potions.hp < 4 && c.gold >= 150) return this.npc('wren', () => { const s = G.game.shopStock('shop:potions', 'wren'); const hp = s.find(x => x.pot === 'hp'), mp = s.find(x => x.pot === 'mp'); const n = Math.max(1, Math.min(15, Math.floor(c.gold * 0.5 / hp.price))); G.game.buy(hp, n); if (P.cls !== 'barbarian' && c.potions.mp < 6) G.game.buy(mp, Math.max(1, Math.min(8, Math.floor(c.gold * 0.3 / mp.price)))); G.game.sellJunk(true); });
-    // quests ready to hand in, then quests in progress, then new ones
-    const act = Q.activeList().sort((a, b) => (b.main ? 1 : 0) - (a.main ? 1 : 0));
-    const done = act.find(q => Q.complete(q)); if (done) return this.npc(done.turnin || done.giver, (a) => { a.speak(pick(done.done || ['Well done.']), 'npc', 5); a.sayDur = 5; G.game.turnInQuest(done.id); });
-    for (const q of act) {
-      const o = Q.objective(q); if (!o) continue;
-      if (o.npc) return this.npc(o.npc, (a) => { a.speak(pick(q.progress || ['...']), 'npc', 4); a.sayDur = 4; Q.onTalk(o.npc); });
-      if (o.map) { const tl = MAP_BY_ID.get(o.map)?.level || 1; if (tl > P.lvl + 4) continue; if (this.toMap(m => m === o.map)) return; continue; }
-      if (o.mob) { const maps = mobMaps.get(o.mob) || []; if (!maps.length) continue; const lv = MAP_BY_ID.get(maps[0]).level || 1; if (lv > P.lvl + 3) continue; if (!maps.includes(M.def.id)) { if (this.toMap(m => maps.includes(m))) return; continue; } return this.grind(a => a.def && a.def.id === o.mob, 'q' + o.mob); }
-      if (o.area) { if (M.def.area !== o.area || M.def.kind !== 'field') { const L = P.lvl; if (this.toMap(m => { const d = MAP_BY_ID.get(m); return d.area === o.area && d.kind === 'field' && !d.special && (d.level || 1) <= L + 2; }) ) return; if (o.area === 'breach' && this.toMap(m => m === 'breach')) return; continue; } return this.grind(); }
-      if (o.dungeon) { const D = DUNGEONS.find(d => d.id === o.dungeon); if (!D || D.level > P.lvl + 2) continue; if (M.def.id !== D.entrance) { if (this.toMap(m => m === D.entrance)) return; continue; } const po = M.portals.find(p => p.dungeon === D.id); if (!po) continue; return this.set('dg' + D.id, { type: 'goto', x: po.x, plat: po.plat, tol: 30, then: () => { this.key = ''; G.game.enterDungeon(D.id); } }); }
-    }
+    // quests. What can be done on this map comes first: hand in, take every quest on offer here (no limit to how many are
+    // held), work the ones whose next step is here. Then the same further afield, the main quest ahead of the rest.
+    const act = Q.activeList().sort((a, b) => (b.main ? 1 : 0) - (a.main ? 1 : 0)), here = (id) => M.npcs.some(n => n.npcId === id);
+    const handIn = (q) => this.npc(q.turnin || q.giver, (a) => { a.speak(pick(q.done || ['Well done.']), 'npc', 5); a.sayDur = 5; G.game.turnInQuest(q.id); });
+    const take = (id) => this.npc(id, (a) => { const qs = Q.offersOf(id); if (!qs.length) return; a.speak(pick(qs[0].offer || ['I have work for you.']), 'npc', 5); a.sayDur = 5; for (const q of qs) G.game.acceptQuest(q.id); });
+    const done = act.filter(q => Q.complete(q)), dh = done.find(q => here(q.turnin || q.giver)); if (dh) return handIn(dh);
+    const oh = M.npcs.find(n => Q.offersOf(n.npcId).length); if (oh) return take(oh.npcId);
+    const work = (q) => {
+      const o = Q.objective(q); if (!o) return false;
+      if (o.npc) { this.npc(o.npc, (a) => { a.speak(pick(q.progress || ['...']), 'npc', 4); a.sayDur = 4; Q.onTalk(o.npc); }); return true; }
+      if (o.map) { const tl = MAP_BY_ID.get(o.map)?.level || 1; if (tl > P.lvl + 4) return false; return this.toMap(m => m === o.map); }
+      if (o.mob) { const maps = mobMaps.get(o.mob) || []; if (!maps.length) return false; const lv = MAP_BY_ID.get(maps[0]).level || 1; if (lv > P.lvl + 3) return false; if (!maps.includes(M.def.id)) return this.toMap(m => maps.includes(m)); this.grind(a => a.def && a.def.id === o.mob, 'q' + o.mob); return true; }
+      if (o.area) { if (M.def.area !== o.area || M.def.kind !== 'field') { const L = P.lvl; if (this.toMap(m => { const d = MAP_BY_ID.get(m); return d.area === o.area && d.kind === 'field' && !d.special && (d.level || 1) <= L + 2; })) return true; return o.area === 'breach' && this.toMap(m => m === 'breach'); } this.grind(); return true; }
+      if (o.dungeon) { const D = DUNGEONS.find(d => d.id === o.dungeon); if (!D || D.level > P.lvl + 2) return false; if (M.def.id !== D.entrance) return this.toMap(m => m === D.entrance); const po = M.portals.find(p => p.dungeon === D.id); if (!po) return false; this.set('dg' + D.id, { type: 'goto', x: po.x, plat: po.plat, tol: 30, then: () => { this.key = ''; G.game.enterDungeon(D.id); } }); return true; }
+      return false;
+    };
+    const open = act.filter(q => !Q.complete(q));
+    for (const q of open) { const t = questTarget(q); if (t && t.ok(M.def.id) && work(q)) return; }
+    if (done.length) return handIn(done[0]);
+    for (const q of open) if (work(q)) return;
     const offers = QUESTS.filter(q => Q.canOffer(q) && npcMap.has(q.giver) && (q.level || 1) <= P.lvl + 1).sort((a, b) => (b.main ? 1 : 0) - (a.main ? 1 : 0) || (a.level || 1) - (b.level || 1));
-    const off = offers.find(q => q.main) || (act.length < 4 ? offers[0] : null);
-    if (off && (act.length < 5)) return this.npc(off.giver, (a) => { a.speak(pick(off.offer || ['I have work for you.']), 'npc', 5); a.sayDur = 5; G.game.acceptQuest(off.id); });
+    if (offers.length) return take(offers[0].giver);
     this.hunt();
   }
 }
