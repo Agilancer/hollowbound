@@ -83,7 +83,7 @@ export class KitSet {
     const [mat, col] = LOW[q.id] || [MAT[q.id] || 's', COL[q.id] || [90, 90, 90]], d = (c) => Math.abs(c[0] - col[0]) + Math.abs(c[1] - col[1]) + Math.abs(c[2] - col[2]);
     const own = this.refOf(q), same = this.shafts.filter(P => P.m === mat).sort((a, b) => d(a.c) - d(b.c) - (a.w - b.w) * 0.6);
     let r = own && (PMAT[q.id] || mat) === mat ? { ...own, m: mat } : null;
-    if (!r && BODY[q.id] && (MAT[q.id] || 's') === mat) { const [x, w, y0, y1] = BODY[q.id]; r = { q, x, w, y0, yb: y1, sh: y1 - y0, body: true, m: mat }; }          // (its own ashlar, its own timber)
+    if (!r && BODY[q.id] && (MAT[q.id] || 's') === mat && (mat !== 'w' || BODY[q.id][4] === 'w')) { const [x, w, y0, y1] = BODY[q.id]; r = { q, x, w, y0, yb: y1, sh: y1 - y0, body: true, m: mat }; }          // (its own ashlar, its own timber)
     if (!r && same.length) r = { ...same[0], sh: same[0].yb - same[0].y0 };
     if (!r) r = own || this.post0;
     this._rf.set(q.id, r); return r;
@@ -129,13 +129,26 @@ export class KitSet {
     if (whole.length && (!mod.length || this.r() < 0.72)) return [this.sliced(p, this.pick(whole, q => Math.abs(q.w - L - 10) * 0.6 - (q.feet ? 30 : 0) + bad(q)), 0, env)];
     // a long walk: a whole span drawn longer at its least visible join, as often as the plain modular run
     const long = L < 360 ? [] : this.wholes.filter(q => q.seg && q.w > 250 && q.seg[1] - q.seg[0] >= 70 && (q.cost || 0) < 9 && q.w - (q.seg[1] - q.seg[0]) <= L - 30 && L <= q.w * 2.1 && fits(q));
-    if (long.length && (!mod.length || this.r() < 0.62)) return [this.sliced(p, this.pick(long, q => Math.abs(q.w - L) * 0.12 + (q.cost || 0) * 3 + bad(q)), L, env)];
+    if (long.length && (!mod.length || this.r() < 0.62 || room < 260)) return [this.sliced(p, this.pick(long, q => Math.abs(q.w - L) * 0.12 + (q.cost || 0) * 3 + bad(q)), L, env)];
     if (mod.length) return this.modular(p, this.pick(mod, m => ((m.L.h - m.L.top) < drop - 4 || !floor ? 0 : 60)), env);
     // nothing the length: a whole piece with its middle shortened (or repeated) at its least visible join
     const cut = this.wholes.filter(q => q.seg && q.w - (q.seg[1] - q.seg[0]) <= L + 10 && fits(q));
     if (cut.length) return [this.sliced(p, this.pick(cut, q => Math.abs(q.w - L) * 0.2 + (q.cost || 0) * 3 + bad(q)), L, env)];
     const m = this.mods.length ? this.pick(this.mods, o => Math.abs(o.L.w + o.R.w - L)) : null;
-    return m ? this.modular(p, m, env) : null;
+    if (m) return this.modular(p, m, env);
+    const sl = this.slab(p); return sl ? [sl] : null;
+  }
+  /** Nothing of the kit comes in this length: a plain slab of the map's own stone or timber (courses of the pier its walks stand on,
+   *  their deck on top), so the odd landing is still this builder's work. The scene's last pass stands it on posts of the same. */
+  slab(p) {
+    const q = [...this.used.keys()].filter(o => o.id && o.seg && o.top != null).sort((a, b) => this.used.get(b) - this.used.get(a))[0] || this.wholes.find(o => o.seg) || this.wholes[0], P = q && this.refFor(q);
+    if (!P) return null;
+    const W = p.x2 - p.x1 + 8, x0 = p.x1 - 4, wk = 4, H = 28, [c, g] = mk(W, H + wk); g.imageSmoothingEnabled = false;
+    if (!this.mass(g, 0, wk, W, H, x0, P)) return null;
+    for (let i = 0; i < 3; i++) { g.fillStyle = `rgba(0,0,0,${0.5 - i * 0.14})`; g.fillRect(W - (i + 1) * 3, wk, 3, H); } g.fillStyle = 'rgba(255,240,210,0.1)'; g.fillRect(0, wk, 2, H);
+    this.deckTop(g, W, wk, 18, q); g.fillStyle = 'rgba(0,0,0,0.4)'; g.fillRect(0, wk + 16, W, 3); g.fillStyle = 'rgba(0,0,0,0.5)'; g.fillRect(0, wk + H - 3, W, 3);
+    p.kitQ = 'slab'; p.kitDeck = (P.m || MAT[q.id] || 's') === 'w' ? 'w' : 's'; p.kitRef = P; p.kitDeep = H;
+    return { r: this.at.addCanvas(c, 'map'), x: x0, y: p.y - wk, w: W, h: H + wk, x2: x0 + W, ledge: true, rise: wk };
   }
   /** Nothing of a piece shows below the surface it stands on or hangs over: column by column, what is under that line is cut away. */
   clip(g, W, H, x0, yLine, env) {
@@ -154,7 +167,7 @@ export class KitSet {
     // What holds it. A pier of the piece's own plain kind is carried down as it is; under every other terminal (a statue pier, a tower
     // that ends in a pendant, a corbel, a bracket) a PILLAR stands, cut from the piece's own pier shaft, so it matches in style and colour.
     const PR = this.refFor(q), PW = this.widthOf(PR), legs = [], pil = [], held = [], stone = PMAT[q.id] !== 'w'; let H = q.h;
-    p.kitDeck = DECK[q.id] || 's'; p.kitRef = PR; p.kitDeep = THICK[q.id] ?? q.h - q.top;
+    p.kitQ = q.id; p.kitDeck = DECK[q.id] || 's'; p.kitRef = PR; p.kitDeep = THICK[q.id] ?? q.h - q.top;
     const plain = (fw, sh) => sh >= 12 && !(stone && fw < 22) && (!PR || PR.q !== q || Math.abs(fw - PR.w) <= 8);          // (a thin stone pier is not carried on as a pencil: a stout pillar stands under it)
     for (const [sx, w, dx] of runs) for (const [fx, fw, yb, sh, bh = 0, bx = fx, bw = fw] of q.feet || []) {
       if (fx + fw / 2 < sx || fx + fw / 2 > sx + w) continue;
@@ -210,7 +223,7 @@ export class KitSet {
       parts.push([m.R, 0, m.R.w, end]);
     }
     const top = Math.max(...parts.map(q => q[0].top)), legY = []; let last = -1e9, H = top + Math.max(...parts.map(q => q[0].h - q[0].top));
-    p.kitDeck = DECK[m.L.id] || 's'; p.kitDeep = THICK[m.L.id] ?? m.L.h - m.L.top;
+    p.kitQ = m.L.id; p.kitDeck = DECK[m.L.id] || 's'; p.kitDeep = THICK[m.L.id] ?? m.L.h - m.L.top;
     for (const [q, sx, w, dx] of parts) for (const [fx, fw, yb, sh, bh = 0, bx = fx, bw = fw] of q.feet || []) {
       const at = p.x1 - 5 + dx + fx - sx + fw / 2, s = env.under(at, PMAT[q.id] !== 'w'); if (!s) continue; const ext = s.y - p.y - (yb - q.top) + 4;
       if (ext < 4 || ext > 620 || Math.abs(at - last) < STRIDE || fx < sx || fx + fw > sx + w + 1 || env.portal(at)) continue;
@@ -234,10 +247,10 @@ export class KitSet {
     return out;
   }
   /** The walked top of a solid block or stair tread: the upper `h` rows of a deck across canvas width W, walk line at y = wk. */
-  deckTop(g, W, wk, h) {
+  deckTop(g, W, wk, h, q0 = null) {
     // (the top of a block is the deck of what the map is built of: the piece its post comes from, else a modular middle)
     const ms = this.mods; this.deck ??= ms.length ? Math.floor(this.r() * ms.length) : 0;
-    const main = this.postRef && this.postRef.q.seg ? this.postRef.q : null, m = main ? null : ms[this.deck], q = main || (m ? m.M[0] : this.wholes.find(o => o.seg)); if (!q) return false;
+    const main = q0 && q0.seg ? q0 : this.postRef && this.postRef.q.seg ? this.postRef.q : null, m = main ? null : ms[this.deck], q = main || (m ? m.M[0] : this.wholes.find(o => o.seg)); if (!q) return false;
     const s = m ? 2 : q.seg[0], sw = m ? q.w - 4 : q.seg[1] - s, up = Math.min(3, q.top);
     for (let x = 0; x < W; x += sw) this.put(g, q, x, wk - up, s, Math.min(sw, W - x), q.top - up, Math.min(h, q.h - q.top + up));
     return true;

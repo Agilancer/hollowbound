@@ -143,7 +143,11 @@ for b, k in K.items():
                 hb = 0
                 while y0b + hb < a0.shape[0] and hb < 40 and a0[y0b + hb, x0b:x0b + 24].all(): hb += 1
                 if hb >= 12 and (bb is None or hb > bb[3] - bb[2]): bb = [x0b, 24, y0b, y0b + hb]
-        if bb: BODY[r['id']] = [int(v) for v in bb]
+        if bb:
+            # (what the block itself is: all timber, all stone, or a mix such as a stone coping on a timber beam, which is no pillar)
+            blk = np.zeros_like(a0); blk[bb[2]:bb[3], bb[0]:bb[0] + 24] = True; wf = float(wood[blk].mean())
+            bm_ = 'w' if wf >= 0.6 else 's' if wf <= 0.2 else 'x'
+            BODY[r['id']] = [int(v) for v in bb] + [bm_] + [int(v) for v in im0[..., :3][blk].mean(0)]
         cloth = (R_ > 1.4 * G_) & (R_ > 70) & (R_ / np.maximum(1, G_) > 1.25 * dk[0] / max(1, dk[1]))          # banners and pennants
         water = (B_ > R_ * 1.45) & (B_ >= G_ * 0.98) & (B_ > 130) & (R_ * 0.3 + G_ * 0.59 + B_ * 0.11 > 105)        # a spout's falling water (bright and blue: not blue-grey stone)
         lum_ = R_ * 0.3 + G_ * 0.59 + B_ * 0.11; mx_ = np.maximum(np.maximum(R_, G_), B_); mn_ = np.minimum(np.minimum(R_, G_), B_)

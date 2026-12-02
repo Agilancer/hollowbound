@@ -114,21 +114,28 @@ function supports(S, M, th, r, tex, tsc0, own = false) {
     else {
       if (have[0] - p.x1 > 120 && !(p.attach === 'left' || cliff(p, p.x1, -1))) want.push(p.x1 + END);
       if (p.x2 - have[have.length - 1] > 120 && !(p.attach === 'right' || cliff(p, p.x2, 1))) want.push(p.x2 - END);
-      for (let k = 0; k < have.length - 1; k++) { const gap = have[k + 1] - have[k]; if (gap > 430) { const n = Math.ceil(gap / 380); for (let q = 1; q < n; q++) want.push(have[k] + gap * q / n); } }
+      // (what stands ON it: a pier of the tier above that comes down in mid span gets a post right under it)
+      const hold = have.slice(), exact = [];
+      for (const c of S.sup.cols) if (c.x > p.x1 + 14 && c.x < p.x2 - 14 && Math.abs(c.y1 - (p.y + 4)) < 8 && c.y0 < p.y - 60) { const near = Math.min(...hold.map(h => Math.abs(h - c.x)));
+        if (near > 56 && ((p.kitFeet || []).length < 3 || near > 150) && !exact.some(e => Math.abs(e - c.x) < 90)) { exact.push(c.x); hold.push(c.x); } }
+      const all = [...hold, ...want].sort((u, v) => u - v);
+      for (let k = 0; k < all.length - 1; k++) { const gap = all[k + 1] - all[k]; if (gap > 430) { const n = Math.ceil(gap / 380); for (let q = 1; q < n; q++) want.push(all[k] + gap * q / n); } }
+      want.unshift(...exact); want.exact = exact.length;
     }
     return { have, want, len }; };
   const ledges = geo.plats.filter(p => !(p.ground || p.roof || p.block || p.art));
   // pass 1: posts, wherever one can stand clear (a rope or an exit in the way moves it along the ledge)
   const softClear = (x, y0, y1) => !M.portals.some(po => Math.abs(po.x - x) < 64 && po.y > y0 && po.y - 220 < y1);
-  for (const strict of [true, false]) for (const p of strict ? ledges : ledges.slice().sort((u, v) => u.y - v.y)) { /* the second pass runs from the top down: what a chain hangs from is settled first */
+  for (const strict of [true, false, false]) for (const p of strict ? ledges : ledges.slice().sort((u, v) => u.y - v.y)) { /* the second pass runs from the top down: what a chain hangs from is settled first */
     if (span(p)) continue; const { have, want, len } = wants(p), put = have.slice(), yU = p.y + LEDGE_BAND - 10;
     if (strict && !S.kit && !have.length) {          // (no kit: a brace where its end is built into a wall or a cliff)
       if (p.attach === 'left' || p.x1 < 100 || cliff(p, p.x1, -1)) S.sup.braces.push({ x: p.x1 + 4, y: yU, f: 1 });
       if (p.attach === 'right' || p.x2 > geo.w - 100 || cliff(p, p.x2, 1)) S.sup.braces.push({ x: p.x2 - 4, y: yU, f: -1 });
     }
     const free = (x) => { if (x < p.x1 + 14 || x > p.x2 - 14) return null; const b = below(x, p.y); return b && b.y - p.y < 900 && (strict ? clear(x, p.y, b.y) : softClear(x, p.y, b.y) && !geo.ropes.some(o => Math.abs(o.x - x) < 26 && o.y2 > p.y - 20 && o.y1 < b.y + 20)) && !put.some(q => Math.abs(q - x) < 80) ? b : null; };
-    for (const x0 of want) {
+    let wi = 0; for (const x0 of want) {
       let x = Math.round(x0 / AP) * AP, b = null;
+      if (wi++ < (want.exact || 0)) { for (const d of [0, -12, 12, -24, 24]) if ((b = free(x + d))) { x += d; break; } if (b) { post(p, x, b); put.push(x); } continue; }          /* under the pier it carries, or not at all */
       const near = strict ? colXs().filter(cx => Math.abs(cx - x) < 110 && !put.includes(cx)).sort((u, v) => Math.abs(u - x) - Math.abs(v - x))[0] : null;          // (over a post of the tier below)
       if (near != null && (b = free(near))) x = near;
       for (let d = 0; !b && d <= (strict ? Math.min(160, len / 2) : len / 2); d += 18) for (const sg of d ? [-1, 1] : [1]) { const xx = x + sg * d; if ((b = free(xx))) { x = xx; break; } }
