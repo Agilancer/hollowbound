@@ -34,7 +34,7 @@ export async function loadMap(id, from, inst) {
   (def.npcs || []).forEach((n, ni) => {
     const N = NPCS[n.id]; if (!N) return;
     const pos = A.npcs[ni]; M.npcSpots.push(pos.x);
-    const a = new Actor('npc', pos.x, pos.y); a.npcId = n.id; a.N = N; a.name = N.name; a.title = N.title || ''; a.body.plat = pos.plat; a.h = 112; a.w = 50;
+    const a = new Actor('npc', pos.x, pos.y); a.npcId = n.id; a.N = N; a.name = N.name; a.title = N.title || ''; a.body.plat = pos.plat; a.h = 108; a.w = 50;
     a.body.face = pos.x > geo.w / 2 ? -1 : 1; a.spec = N.sprite || {}; a.barkT = rnd(6, 40);
     M.npcs.push(a);
   });

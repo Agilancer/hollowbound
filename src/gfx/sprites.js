@@ -2,7 +2,7 @@
 // in recycled atlas slots (a hero image is redrawn only when its gear changes).
 import { G } from '../state.js';
 import { SlotPool } from '../gpu/atlas.js';
-import { loadLook, loadHiRes, composeHero, designsFor, FH, FHX, FEET, HD4 } from './herolook.js';
+import { loadLook, loadHiRes, composeHero, designsFor, FH, FHX, FEET, HEAD_TOP, HD4 } from './herolook.js';
 import { lookOf, lookKey, shownEquip } from '../game/items.js';
 import { MW, MH } from './blingmask.js';
 import { asset } from '../core/paths.js';
@@ -179,6 +179,8 @@ export function sweepLooks() {
 }
 /** NPC art: { va } vendor portraits, { people } townsfolk strips, { sheet } a character's own painted poses
  *  (assets/sprites/npc/<sheet>.webp + .json, Velscour's cut), { mob } a creature, { hero } an adventurer. */
+/** Townsfolk, vendors and painted characters stand exactly as tall as a hero: sole to crown of the hero's frame (108). */
+export const NPC_H = FEET - HEAD_TOP;
 let peopleMeta = null, vaMeta = null;
 const sheetMeta = {};
 export async function loadNpcMeta() {
@@ -189,18 +191,18 @@ export async function loadNpcMeta() {
 }
 export function npcSprite(spec, scope = 'map') {
   const at = G.rd.atlas;
-  if (spec.sheet && sheetMeta[spec.sheet]) {   // stand = the figure's painted height; draw him as tall as a vendor (118) and a touch more
+  if (spec.sheet && sheetMeta[spec.sheet]) {   // stand = the figure's painted height; drawn as tall as a hero
     const m = sheetMeta[spec.sheet], [w, h] = m.cell, url = asset('sprites/npc/' + spec.sheet + '.webp');
     const idle = spec.idle || [Object.keys(m.poses)[0]];
-    const sp = { sheet: true, url, poses: m.poses, idle, emo: spec.emo || {}, w, h, ax: w / 2, ay: h, k: (spec.ht || 124) / m.stand, cells: {}, scope };
+    const sp = { sheet: true, url, poses: m.poses, idle, emo: spec.emo || {}, w, h, ax: w / 2, ay: h, k: (spec.ht || NPC_H) / m.stand, cells: {}, scope };
     sp.r = sheetPose(sp, idle[0]);
     return ground(sp, url, (m.poses[idle[0]] || 0) * w, 0, w, h);
   }
-  if (spec.va && vaMeta && vaMeta[spec.va]) { const c = vaMeta[spec.va]; return ground({ r: at.cell(asset('sprites/replacements/atlas.webp'), c.x, c.y, c.w, c.h, scope), w: c.w, h: c.h, ax: c.w / 2, ay: c.h, k: 118 / c.h }, asset('sprites/replacements/atlas.webp'), c.x, c.y, c.w, c.h, c); }
+  if (spec.va && vaMeta && vaMeta[spec.va]) { const c = vaMeta[spec.va]; return ground({ r: at.cell(asset('sprites/replacements/atlas.webp'), c.x, c.y, c.w, c.h, scope), w: c.w, h: c.h, ax: c.w / 2, ay: c.h, k: NPC_H / (c.stand || c.h) }, asset('sprites/replacements/atlas.webp'), c.x, c.y, c.w, c.h, c); }
   if (spec.people && peopleMeta) {
     const sh = peopleMeta.sheets.find(s => s.id === spec.people) || peopleMeta.sheets[0];
     const url = asset('sprites/people/' + sh.id + '.webp'), frames = sh.frames || peopleMeta.standardFrames, idleH = sh.idleH || 170;
-    const sp = { people: true, url, frames, w: 256, h: 200, ax: 128, ay: 194, k: (sh.kind === 'animal' ? 60 : 112) / idleH, cells: {}, scope };
+    const sp = { people: true, url, frames, w: 256, h: 200, ax: 128, ay: 194, k: (sh.kind === 'animal' ? 60 : NPC_H) / idleH, cells: {}, scope };
     sp.r = at.cell(url, 0, 0, 256, 200, scope); sp.cells.idle = sp.r;
     return ground(sp, url, 0, 0, 256, 200);
   }
