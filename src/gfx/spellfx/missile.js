@@ -12,6 +12,7 @@ import { defShape } from './shapes.js';
 import { explode, KIND } from './elem.js';
 import { drawMesh } from '../fx3d.js';
 import { drawShield3D } from '../shields3d.js';
+import { drawSteel } from '../machines3d.js';
 
 // ------------------------------------------------------------------ textures (pointing right, painted in their own colours)
 const INKC = 'rgba(10,8,14,0.95)';
@@ -75,6 +76,7 @@ function rim(rd, e, r, T) { if (!T.hostile) return; spr(rd, S.arc, e.x, e.y, r *
 function rimL(rd, e, a, L, w, T) { if (!T.hostile) return; const c = Math.cos(a), s = Math.sin(a); spr(rd, S.streak, e.x - c * L * 0.45 - s * w, e.y - s * L * 0.45 + c * w, L * 1.1, 4, a, HOSTILE, 0.9, 1); spr(rd, S.streak, e.x - c * L * 0.45 + s * w, e.y - s * L * 0.45 - c * w, L * 1.1, 4, a, HOSTILE, 0.9, 1); }
 // a 3D mesh, at most a few a frame (each is its own little render): false = draw the sprite
 let mF = -1, mN = 0;
+function steel(rd, kind, x, y, o) { if (G.frame !== mF) { mF = G.frame; mN = 0; } if (mN >= 6 || phone() || crowded()) return false; if (!drawSteel(rd, kind, x, y, o)) return false; mN++; return true; }
 function mesh(rd, name, x, y, o) { if (G.frame !== mF) { mF = G.frame; mN = 0; } if (mN >= 6 || phone() || crowded()) return false; if (!drawMesh(rd, name, x, y, o)) return false; mN++; return true; }
 // impact bits are rate-limited: a volley landing is one picture, not twelve
 let bF = -1, bN = 0;
@@ -393,7 +395,7 @@ function chain(o, e, T) {
       for (let i = 0; i < n; i++) { const u = (i + 0.5) / n, x = hx + dx * u, y = hy + dy * u + Math.sin(u * PI) * sag + Math.sin(u * 18 - e2.t * 30) * 2.4 * (1 - u); if (i % 2) spr(rd, S.ms_link, x, y, 15 * s, 9 * s, la, col, 1, 0); else spr(rd, S.ms_link, x, y, 15 * s, 4 * s, la, mul(col, 0.8), 1, 0); }
       const k = (e2.t * 2.4) % 1; glow(rd, hx + dx * k, hy + dy * k, 7 * s, PAL.shadow.rim, 0.8 * Math.sin(k * PI));      // a cold glint running up the links
       under(rd, e2.x, e2.y, 20 * s, 20 * s, 0.6, INK); glow(rd, e2.x, e2.y, 26 * s, pl.deep, 0.6);
-      along(rd, S.ms_hook, e2.x + Math.cos(la) * 8 * s, e2.y + Math.sin(la) * 8 * s, 40 * s, 40 * s, la, col, 1, 0);
+      if (!steel(rd, 'hook', e2.x, e2.y, { len: 54 * s, ang: la, roll: e2.t * 3, pitch: 0.2 })) along(rd, S.ms_hook, e2.x + Math.cos(la) * 8 * s, e2.y + Math.sin(la) * 8 * s, 40 * s, 40 * s, la, col, 1, 0);
       spr(rd, S.arc, e2.x, e2.y, 44 * s, 44 * s, e2.t * 12, PAL.shadow.rim, 0.6, 1);
       rim(rd, e2, 16 * s, T); light(e2.x, e2.y, 130 * s, pl.body, 0.4);
     },
@@ -596,6 +598,8 @@ const SPIN = {
 function spin3d(rd, kind, x, y, s, rot, e2, k) {
   if (kind === 'tshield') return drawShield3D(rd, 'round', x, y, { k: 1.15 * s, yaw: rot * 0.6, tilt: 0.15 });
   if (kind === 'pshield') return drawShield3D(rd, 'round', x, y, { k: 1.25 * s, yaw: 0, tilt: 1.05, rot: [0, 0, rot], bones: { root: { sz: 0.5 } }, glow: k === 'holy' ? [0.35, 0.3, 0.12] : null });
+  if (kind === 'shuriken') return steel(rd, 'shuriken', x, y, { len: 50 * s, spin: rot, tint: k === 'dark' ? [0.7, 0.62, 0.9] : null });      // Velscour's steel (gfx/machines3d.js)
+  if (kind === 'chakram') return mesh(rd, 'chakram', x, y, { scale: 30 * s, rot: [0, 0, rot], tilt: 0.8, yaw: 0.25 });
   if (kind === 'hammer') return drawMesh(rd, 'hammer', x, y, { k: 2.3 * s, yaw: 0.35, tilt: 0.2, rot: [0, 0, -rot], glow: [1, 0.85, 0.4] });
   return false;
 }
@@ -631,7 +635,7 @@ function dagger(o, e, T) {
       const s = SZ(e2, T), a = AN(e2), rot = a + (e2.t * 26 + ph) * dir, L = 52 * s, c = Math.cos(rot), sn = Math.sin(rot);
       rb.draw(rd, e2.x, e2.y, 12 * s, el ? pl.deep : STEEL_BODY, el ? 0.55 : 0.35); rb.draw(rd, e2.x, e2.y, 3.4 * s, el ? pl.body : STEEL, 0.6);
       spr(rd, S.arc, e2.x, e2.y, L * 1.15, L * 1.15, rot + 0.6, el ? pl.body : STEEL, 0.4, 1);
-      spr(rd, S.ms_dagger, e2.x + 1, e2.y + 2, L, L * 0.25, rot, INK, 0.4, 0); spr(rd, S.ms_dagger, e2.x, e2.y, L, L * 0.25, rot, T.hostile ? HOSTILE_HOT : WHITE, 1, 0);
+      if (T.hostile || !steel(rd, 'dagger', e2.x, e2.y, { len: L, ang: rot, roll: 0.5, pitch: 0.25 })) { spr(rd, S.ms_dagger, e2.x + 1, e2.y + 2, L, L * 0.25, rot, INK, 0.4, 0); spr(rd, S.ms_dagger, e2.x, e2.y, L, L * 0.25, rot, T.hostile ? HOSTILE_HOT : WHITE, 1, 0); }
       if (el) { spr(rd, S.streak, e2.x + c * L * 0.2, e2.y + sn * L * 0.2, L * 0.7, 5 * s, rot, pl.body, 0.7, 1); glow(rd, e2.x, e2.y, 16 * s, pl.deep, 0.5); }
       glow(rd, e2.x + c * L * 0.46, e2.y + sn * L * 0.46, 3.4 * s, el ? pl.core : WHITE, 0.9);
       rim(rd, e2, 13 * s, T);
@@ -649,7 +653,7 @@ function kunai(o, e, T) {
       if (el) { tracer(rd, e2.x, e2.y, a, L * 2.6, 13 * s, pl.deep, 0.5); tracer(rd, e2.x, e2.y, a, L * 1.6, 5.4 * s, pl.body, 0.75); } else tracer(rd, e2.x, e2.y, a, L * 1.8, 5 * s, STEEL_BODY, 0.4);
       if (k === 'fire') for (let i = 0; i < 2; i++) { const len = (30 + 22 * noise1(e2.t * 11, seed + i * 3)) * s, d = L * (0.5 + i * 0.4); spr(rd, S['tongue' + i], e2.x - c * (d + len * 0.3), e2.y - sn * (d + len * 0.3) - i * 2, len * 0.5, len, a - PI / 2, i ? pl.body : pl.core, 0.8, 1); }      // the paper tag burning off its ring
       seg(rd, S.soft, hx - c * L * 0.5, hy - sn * L * 0.5 + 2, hx + c * L * 0.4, hy + sn * L * 0.4 + 2, 5 * s, INK, 0.4, 0);
-      along(rd, S.ms_kunai, hx, hy, L, L * 0.25, a, T.hostile ? HOSTILE_HOT : WHITE, 1, 0);
+      if (T.hostile || !steel(rd, 'kunai', e2.x - c * L * 0.1, e2.y - sn * L * 0.1, { len: L, ang: a, roll: e2.t * 9 + seed, pitch: 0.2 })) along(rd, S.ms_kunai, hx, hy, L, L * 0.25, a, T.hostile ? HOSTILE_HOT : WHITE, 1, 0);
       if (el) { spr(rd, S.streak, e2.x - c * L * 0.2, e2.y - sn * L * 0.2, L * 0.7, 6 * s, a, pl.body, 0.6, 1); hot(rd, e2.x, e2.y, 7 * s, pl.body, 0.9, pl.hot); light(e2.x, e2.y, 100 * s, pl.body, 0.4); }
       rimL(rd, e2, a, L, 5 * s, T);
     },
@@ -697,7 +701,7 @@ export function rangLook(o, e, T, skin, gcol, size, paint) {
       spr(rd, S.glow, x, y, R * 3.4, R * 3.4 * SQ, 0, deep, 0.45, 1);
       for (let i = 0; i < 3; i++) disc(rd, S.arc, x, y, R * (1.22 - i * 0.17) * pu, SQ, sp * (0.72 - i * 0.1) + i * 2.1, i === 1 ? hotc : gcol, 0.55 - i * 0.13, 1);      // the smear disc: three nested arcs chasing each other
       disc(rd, S.arc, x, y, R * 1.22 * pu, SQ, sp * 0.72 + PI, hotc, 0.26, 1);
-      if (skin.shape || !mesh(rd, 'boomerang', x, y, { scale: R * 0.95, rot: [0, 0, sp], tint, glow: skin.glow ? mul(skin.glow, 0.5) : null, tilt: Math.acos(SQ), yaw: 0.25 })) paint(rd, x, y, K * 1.05, sp, SQ);
+      if ((skin.shape && skin.shape !== 'chakram') || !mesh(rd, skin.shape === 'chakram' ? 'chakram' : 'boomerang', x, y, { scale: R * 0.95, rot: [0, 0, sp], tint, glow: skin.glow ? mul(skin.glow, 0.5) : null, tilt: Math.acos(SQ), yaw: 0.25 })) paint(rd, x, y, K * 1.05, sp, SQ);
       const gl = Math.max(0, Math.sin(sp * 2)); if (gl > 0.5) flare(rd, x + Math.cos(sp) * R * 0.8, y + Math.sin(sp) * R * 0.8 * SQ, R * 0.55 * gl, WHITE, gl, 0.4, 0.6);      // an edge catching the light
       light(x, y, 190 * K, gcol, 0.55);
     },

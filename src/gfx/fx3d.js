@@ -5,7 +5,7 @@
 //                                 the per-mesh defaults below; returns false when 3D is unavailable (draw a sprite).
 //   spawnMesh(o) -> effect        a mesh that flies by itself: pushed into G.effects, returned so the caller can steer
 //                                 it (e.x, e.y, e.vx, e.vy, e.scale, e.dead = true ...). o: {
-//       mesh: 'meteor' | 'boulder' | 'shard' | 'crystal' | 'blade' | 'boomerang' | 'ring' | 'bone', or a model id
+//       mesh: 'meteor' | 'boulder' | 'shard' | 'crystal' | 'blade' | 'boomerang' | 'chakram' | 'ring' | 'bone', or a model id
 //             ('dragon', 'dragon_frost', 'dragon_wyvern', 'phoenix', 'raven', 'voodoodoll', 'skulllantern', ...),
 //       x, y, vx, vy (world units / s), g (gravity), drag, life (seconds, default 1),
 //       scale (world units per model unit: the radius of a procedural mesh), scale2 (its size at the end of its life),
@@ -35,6 +35,7 @@ export const MESH_DEF = {
   crystal: { yaw: 0.5, tilt: 0.2, fallback: 'shard' },
   blade: { yaw: 0.3, tilt: 0.95, spin: [0, 0, 16], fallback: 'ring' },
   boomerang: { yaw: 0.3, tilt: 0.95, spin: [0, 0, 14], fallback: 'ring' },
+  chakram: { yaw: 0.3, tilt: 0.95, spin: [0, 0, 18], fallback: 'ring' },
   ring: { yaw: 0, tilt: 0.32, fallback: 'ring' },
   bone: { yaw: 0, tilt: 0.2, spin: [0, 5, 9], fallback: 'dot' },
   hammer: { yaw: 0, tilt: 0.2, spin: [0, 0, 12], fallback: 'dot' },
