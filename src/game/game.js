@@ -375,11 +375,14 @@ export const game = {
     const st = G.time * 61, sk = G.settings.shake === false ? 0 : cam.shake, sx = sk ? (Math.sin(st) * 0.6 + Math.sin(st * 1.73 + 1.3) * 0.4) * sk * 0.6 : 0, sy = sk ? (Math.sin(st * 1.31 + 2.1) * 0.6 + Math.sin(st * 2.17) * 0.4) * sk * 0.6 : 0;
     rd.camera(cam.x + sx, cam.y + sy, cam.zoom);
     const light = M.scene.light, vx0 = cam.x - 300, vx1 = cam.x + cam.viewW + 300;
+    rd.fxShade = G.settings.spellFx !== false; rd.fxLow = !(G.settings.quality >= 1);
     rd.addK = G.bossFight ? 0.45 : 1;                                   // a boss fight's effects stay out of the way of the boss
     drawBack(rd, M);
+    for (const e of G.effects) if (e.sky) e.draw(rd);                 // (moons and shafts of light in the far air: the only things behind the world)
+    drawTerrain(rd, M);
+    // everything a spell lays down (circles, scorches, frost, low smoke) lies ON the masonry and the platforms, never behind them
     for (const e of G.effects) if (e.back) e.draw(rd);
     G.parts.draw(rd, false, vx0, vx1);
-    drawTerrain(rd, M);
     for (const e of G.effects) if (e.mid) e.draw(rd);                 // boss telegraphs on the floor, in front of the terrain, behind the fighters
     const vis = G.actors.filter(a => a.x > vx0 && a.x < vx1);
     { const P = G.player, L = light, dark = M.scene.theme.backwall ? 0.2 : 0.1; rd.quad(SHAPES.glow, P.x - 240, P.cy - 220, 480, 440, [L[0], L[1] * 0.95, L[2] * 0.85, dark], null, 1); }        // the hero carries a little light
@@ -390,9 +393,9 @@ export const game = {
     vis.sort((p, q) => (p.isPlayer ? 9 : order[p.kind]) - (q.isPlayer ? 9 : order[q.kind]) || p.y - q.y);
     for (const a of vis) if (a.pet && a.kind === 'hero' && !a.dead) drawPet(rd, a, light);
     for (const a of vis) { if (a.kind === 'npc' && !a.sprite) { a.cls = a.heroSpec; a.equip = a.equip || kitFor(a.cls, 12); a.kind = 'hero'; heroSprite(a); a.kind = 'npc'; } drawActor(rd, a, light); }
-    for (const e of G.effects) if (!e.back && !e.mid && !e.over) e.draw(rd);
+    drawFront(rd, M);                                                 // (foreground dressing first: a spell is never hidden behind it)
+    for (const e of G.effects) if (!e.back && !e.mid && !e.over && !e.sky) e.draw(rd);
     G.parts.draw(rd, true, vx0, vx1);
-    drawFront(rd, M);
     // the light pass (gfx/light.js): what spells, blasts and lamps light up, then back to plain drawing for labels
     rd.camera(cam.x + sx, cam.y + sy, cam.zoom).lit = true; drawLights(rd, M);
     rd.camera(cam.x + sx, cam.y + sy, cam.zoom);

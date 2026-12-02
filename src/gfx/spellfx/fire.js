@@ -5,7 +5,7 @@
 // build on. Looks only: nothing here deals damage.
 import { G, rnd, clamp, S, TAU, pal, PAL, spr, sprM, seg, glow, hot, under, flare, disc, mix, mul, ramp, WHITE, INK, SOOT, STEEL,
   fx, after, Ribbon, sparks, embers, tongues, puffs, smoke, debris, motes, dust, groundAt, onPlat, mark, seeded, light, flashLight,
-  flash, hitStop, shake, shockwave, N, easeOut, easeOut3, easeIn, lerp, sstep, noise1, crowded } from './kit.js';
+  flash, hitStop, shake, shockwave, N, easeOut, easeOut3, easeIn, lerp, sstep, noise1, crowded , shade, fireball, FK } from './kit.js';
 import { defShape } from './shapes.js';
 import { tagOf } from './spellfx.js';
 import { explode, shockRing, pop, heroMark, KIND } from './elem.js';
@@ -185,6 +185,7 @@ function nukeBlast(o, e, T) {
   if (o.aftershock) { if (gy0 != null) { debris(x, gy - 6, 3 * W.n, { col: BASALT, floor: gy, speed: r * 4, size: 10 }); dust(x, gy, 4 * W.n, 0, { speed: r * 2.2, size: r * 0.3 }); tongues(x, gy - 3, 4 * W.n, { r: r * 0.5, h: r * 0.8, rise: 220, life: 0.45, ramp: R }); } return true; }
   const Hc = Math.min(r * 1.0, 390), cw = Math.min(r * 0.56, 250), sw = cw * 0.2;
   pop(x, gy - 30, r * 0.5, P.core, 0.6, 0.06); flash(0.16, P.core); if (T.mine) hitStop(0.06); shake(13); shockwave(x, gy - 30, P.core, 1);
+  fireball(x, gy - r * 0.2, r * 0.62, { life: 1.3, col: P.body, rise: r * 0.5 });
   puffs(x, gy - r * 0.1, 9 * W.n, { r: r * 0.3, flat: 0.3, size: r * 0.3, grow: 1.5, speed: r * 0.8, life: 0.55, ramp: R, a: 0.48, g: -60 });      // the fireball at the foot
   fronts(x, gy, r * 0.94, W, R, { life: 0.8, run: 0.36, h: 62 });
   dust(x, gy, 14 * W.n, 0, { speed: r * 2.6, size: r * 0.14 + 16, life: 1.1, a: 0.42 }); after(0.3, () => dust(x, gy, 8 * W.n, 0, { speed: r * 1.3, size: r * 0.18 + 16, life: 1.5, a: 0.32 }));      // the dust skirt
@@ -374,6 +375,8 @@ function fireNova(o, T) {
   const W = T.W, r = o.r, x = o.x, gy = floorOf(x, o.y, 220), R = o.el === 'blood' ? BLOODFIRE : FR;
   if (gy == null) return false;
   fronts(x, gy, r, W, R, { life: 0.72, run: 0.3, h: 92 });
+  { const sd = rnd(0, 20); fx({ life: 0.7, paint(rd, e, u) { const q = easeOut3(Math.min(1, u / 0.45)), a = Math.min(1, (1 - u) * 2.2), H = (110 - 50 * u) * W.k;      // a ring of fire racing out along the floor
+    for (const s of [-1, 1]) shade(rd, FK.wall, x + s * r * q * 0.62, gy - H * 0.5 + 2, r * (0.5 + 0.5 * q), H, 0, R[2], a, 0.75, 0, sd + s); } }); }
   sparks(x, gy - 10, 8 * W.n, { col: R[1], cool: R[3], speed: r * 3.2, arc: 2.6, floor: gy, life: 0.5 });
   embers(x, gy - 20, 8 * W.n, { r: r * 0.7, flat: 0.15, rise: 170, ramp: R.slice(1) });
   after(0.3, () => smoke(x, gy - 30, 4 * W.n, { r: r * 0.8, flat: 0.1, size: 44, life: 1.5, a: 0.3, rise: 60 }));
@@ -392,6 +395,7 @@ function fireField(o, e, T) {
     draw(rd, e2, fade) {
       const gy = e2.y, t = e2.t, grow = Math.min(1, t * 2.5);
       spr(rd, S.scorch, e2.x, gy + 2, rx * 2.2, 22, 0, SOOT, 0.85 * fade, 0); spr(rd, S.seams, e2.x, gy + 3, rx * 1.9, 16, 0, R[2], (0.3 + 0.25 * Math.sin(t * 2.3)) * fade, 1);      // charred blotches, embers breathing in them
+      { const H = (follow ? 54 : 84) * W.k * grow; shade(rd, FK.wall, e2.x, gy - H * 0.5 + 2, rx * 2.15, H, 0, R[2], 0.9 * fade, 0.75, 0, spots[0][2]); }      // the ground itself alight, edge to edge
       for (const sp of spots) flame(rd, sp[2] | 0, e2.x + sp[0] * rx * 0.92, gy, (follow ? 36 : 60) * W.k * sp[1] * grow * (1 - 0.35 * Math.abs(sp[0])), 0, R, 0.85 * fade, t + sp[2]);      // standing flame patches
       spr(rd, S.glow, e2.x, gy - 10, rx * 2.1, 46, 0, R[3], 0.25 * fade, 1); light(e2.x, gy - 30, rx * 1.8, R[2], 0.42 * fade);
     } };
@@ -402,8 +406,10 @@ function fireWall(o, e, T) {
     tick(e2, dt) { const g = Math.min(1, e2.t * 2.2); e2.acc = (e2.acc || 0) + dt * 22; while (e2.acc > 1) { e2.acc--; const x = e2.x + rnd(-rx, rx) * g, q = Math.random(), h = (1 - Math.abs(x - e2.x) / rx * 0.45) * 130 * W.k; if (q < 0.5) tongues(x, e2.y - h * 0.5, 1, { r: 6, h: h * 0.5, rise: 190, life: 0.4 }); else if (q < 0.8) embers(x, e2.y - h * 0.6, 1, { r: 10, rise: 220 }); else smoke(e2.x + rnd(-rx, rx) * 0.4 * g, e2.y - 150 * W.k, 1, { size: 44, life: 1.5, a: 0.36, rise: 100 }); } },
     draw(rd, e2, fade) {
       const gy = e2.y, t = e2.t, g = Math.min(1, t * 2.2);      // it grows from its middle out, tallest in the middle
-      spr(rd, S.scorch, e2.x, gy + 2, rx * 2.25 * g, 20, 0, SOOT, 0.85 * fade, 0); spr(rd, S.glow, e2.x, gy - 24, rx * 2.2 * g, 80, 0, R[3], 0.3 * fade, 1);
-      for (let i = 0; i < ns; i++) { const u = (i + 0.5) / ns * 2 - 1, au = Math.abs(u), k = clamp((g - au) * 4 + 0.15, 0, 1); if (k <= 0.16 && au > g) continue; flame(rd, i, e2.x + u * rx, gy, (158 - 64 * au) * W.k * k, u * 0.12, R, fade, t + sd + i * 2.3); }
+      spr(rd, S.scorch, e2.x, gy + 2, rx * 2.25 * g, 20, 0, SOOT, 0.85 * fade, 0); spr(rd, S.glow, e2.x, gy - 24, rx * 2.2 * g, 80, 0, R[3], 0.18 * fade, 1);
+      { const H = 210 * W.k, w = rx * 2.3 * g; under(rd, e2.x, gy - H * 0.3, w * 0.5, H * 0.42, 0.4 * fade);      // one body of fire the whole width (fxshader.js), dark behind it so it reads on any wall
+        shade(rd, FK.wall, e2.x, gy - H * 0.5 + 3, w, H, 0, R[2], fade, 0.7, 0, sd); }
+      for (let i = 0; i < ns; i += 2) { const u = (i + 0.5) / ns * 2 - 1, au = Math.abs(u), k = clamp((g - au) * 4 + 0.15, 0, 1); if (k <= 0.16 && au > g) continue; flame(rd, i, e2.x + u * rx, gy, (150 - 64 * au) * W.k * k, u * 0.12, R, 0.45 * fade, t + sd + i * 2.3); }
       light(e2.x, gy - 60, rx * 2.3, R[2], 0.5 * fade);
     } };
 }

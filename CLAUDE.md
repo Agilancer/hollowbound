@@ -88,6 +88,16 @@ draws to a texture and reads it back onto a 2D canvas (`src/gpu/renderer.js`); l
   `src/gfx/totem3d.js` the Totem Master's great totem (Velscour's mesh built in code per face order, top face first; wings are two hinged nodes, it rises by being
   drawn sunk with `floor`), drawn by his signature in sigs.js. `src/gfx/runeblade3d.js` the Death Knight's five Runeblade skins built at load time from Velscour's
   painted views (`assets/fx/runeblade/`), worn by his Rune Weapon summons (`runeweapon`; skin by his level / 10, palette every 50). `chakram` is a mesh in meshes3d.js.
+- Spell shaders (`src/gpu/fxshader.js`, inside the one sprite pipeline; see them all at `/fxlab.html`, the effects board): an instance whose `add`
+  is `FXS` or more is a procedural effect worked out per pixel, kind `FK.*`: `fire` (a tongue), `wall` (a body of fire on the quad's bottom edge),
+  `blast` (a fireball by age: swelling, torn open, soot), `puff` (a rolling lump: fire drawn additive, smoke drawn as matter), `sigil` (an engraved
+  circle with a turning star; add 0 = its ink), `frost` (a six-armed burst that grows), `orb`, `ring` (a torn shock front), `pillar`, `ice` (reads
+  the baked shape as its cut and facets: depth, fractures, trapped air, a glint; only for cold tints, the same cuts are stone and bone).
+  Old shapes are rerouted by name (`SHADE` in gfx/fx.js sets `region.shade`; `rd._shade`), so every look that draws a tongue, puff, rune circle,
+  crystal or pillar gets the shader; new looks call kit.js `shade(rd, FK.x, x, y, w, h, rot, col, a, add, prm, seed, col2)`, `fireball()`,
+  `frostBurst()`. Settings > Spell effects off (or `rd.fxShade = false`) draws the baked shapes; Low quality keeps puffs baked (`rd.fxLow`).
+  Draw order (game.js render): sky, far, `sky` effects, terrain, `back` effects and back particles (so circles, scorches and frost lie ON the
+  platforms), `mid`, actors, front props, then the `top` effects and front particles (never hidden by foreground dressing), light pass, `over`.
 - `src/gfx/doll.js` Settings > Paper dolls (`G.settings.paperDoll`, ON by default; `dollOn()`): painted figures (heroes, monsters, NPCs, sprite pets)
   are cards that swing about their upright axis when they turn (`dollTurn`: a spring on the angle, kept in `a._an`; the x scale is its cosine, the
   skew `PITCH` of a card seen from above its sine), all inside the one affine of `drawActor`, so outlines, afterimages and gear effects follow.

@@ -228,7 +228,7 @@ function inkWave(x, y, R, W, o = {}) {
     } });
   if (o.feathers) flakes(x, gy - 110, 12 * W.n, { shape: 'feather', col: [0.06, 0.05, 0.09], add: 0, r: R * 0.7, flat: 0.5, fall: 110, size: 9, life: 1.5, floor: gy, curl: 90 });
   if (o.smoke) after(0.15, () => smoke(x, gy - 40, 7 * W.n, { r: R * 0.5, size: 70, life: 2.2, rise: 24, col: [0.1, 0.09, 0.13], a: 0.5, front: true }));
-  if (o.moon) { const my = gy - 250 * W.k, mr = 34 * W.k; fx({ life: 1.4, layer: 'back', paint(rd, e, u) { const a = Math.min(1, e.t * 5, (1 - u) * 3), yy = my - 20 * easeOut(u); glow(rd, x, yy, mr * 2.6, [0.75, 0.6, 1], 0.5 * a); flare(rd, x, yy, mr * 3.4, [0.9, 0.85, 1], 0.6 * a, 0.3 + e.t * 0.2, 0.7); spr(rd, S.dot, x, yy, mr * 2.7, mr * 2.7, 0, BLACK, a, 0); spr(rd, S.moon, x + 2, yy - 1, mr * 2.4, mr * 2.4, 2.4, VRIM, 0.5 * a, 1); } }); }
+  if (o.moon) { const my = gy - 250 * W.k, mr = 34 * W.k; fx({ life: 1.4, layer: 'sky', paint(rd, e, u) { const a = Math.min(1, e.t * 5, (1 - u) * 3), yy = my - 20 * easeOut(u); glow(rd, x, yy, mr * 2.6, [0.75, 0.6, 1], 0.5 * a); flare(rd, x, yy, mr * 3.4, [0.9, 0.85, 1], 0.6 * a, 0.3 + e.t * 0.2, 0.7); spr(rd, S.dot, x, yy, mr * 2.7, mr * 2.7, 0, BLACK, a, 0); spr(rd, S.moon, x + 2, yy - 1, mr * 2.4, mr * 2.4, 2.4, VRIM, 0.5 * a, 1); } }); }
   flashLight(x, gy - 40, R * 1.3, rim, 0.4, 0.3);
 }
 
