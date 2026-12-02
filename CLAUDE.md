@@ -23,6 +23,10 @@ PORT=8200 node tools/check_hires.mjs OUT [classes|all] [noshots|shots]  # high-r
 node tools/heldhd/bake.mjs /path/to/velscour [sets]   # held gear at 4x for the high-res heroes (about 2 min for all; a fresh checkout of Velscour's tools/, src/, materials)
 PORT=8200 node tools/check_storage.mjs OUT        # storage chests: one in every town, the rules and prices, auto-play stores and buys room; shots of the lid (needs the server)
 python3 tools/props3d/chest.py /path/to/bm        # the storage chest's model from bm (assets/game/items/chest.glb), colour map only, 512 px
+python3 tools/ui/forge.py /path/to/bm [OUT]   # the interface's metalwork (assets/ui/hb) re-cut from bm's UI sheets: thinned, regraded, kit-bashed; OUT: a check sheet
+node tools/shots/ui.mjs OUT [names] [w] [h]    # the interface for style review: title, hud, every window, talk, shop, confirm, phone (needs the server)
+python3 tools/critters/bake.py /path/to/velscour [OUT]   # the vermin's sheet (assets/fx/critters) from Velscour's gilded critters, charred
+node tools/check_specials.mjs [OUT]             # Madness, Smite, the Hearthstone and the vermin driven for real (needs the server); OUT: shots
 python3 tools/icon/make_icon.py         # app icon, favicons and the link-preview card (assets/ui/icon*.png, favicon.ico, og.jpg) from the title logo
 python3 tools/extract_newgfx.py          # cut assets/newgfx sheets into assets/env/new (sprites.json, tiles.json); needs numpy, scipy, Pillow
 python3 tools/themes_new/gen.py          # spec.py + base.json -> assets/env/px/*.webp + src/data/themes.js (~2 min; needs numpy, Pillow)
@@ -259,6 +263,23 @@ draws to a texture and reads it back onto a 2D canvas (`src/gpu/renderer.js`); l
   typical hero's life (`mobDamage` in data/game.js); a creature that has been staggered keeps its feet for `POISE` seconds (combat.js), so a hail of
   hits cannot hold it helpless and it gets its own blows in; a draught cannot be drunk again for `POTION_CD` seconds (game.js; the HUD sweeps it).
   After changing any of the three: `check_raid.mjs`, `check_levels.mjs`, and an auto-play run at a few levels counting deaths.
+- The skin (`css/skin.css`, loaded after `game.css`: game.css is where things are, skin.css what they are made of). The metal is bm's painted UI
+  kit re-forged by `tools/ui/forge.py` into `assets/ui/hb` (never hand-edit those): every frame rebuilt from a strip of its own edge with rows
+  cut out of the band (`cut`, `mitre`), brass regraded to the logo's tarnished bronze and garnets to embers (`regrade`), the divider's star stud
+  reused as THE ornament. The look's rules head skin.css; keep them: a frame is a 7px lip and bead line (`--hb`, `--hb-plain`, `--hb-grand` with the
+  fleuron for modals and talk), a button is a chamfered plate (`plate` / `plate_on` lit / `plate_red`), whatever holds a picture is a riveted
+  socket (`slot`), round things are the spiked `ring` or the gemmed `boss`, a switch is a socket with or without an ember, parchment (`paper`) is
+  only for words handed to you (the hint card). No pills, no rounded corners, no glow that is only a CSS shadow. After a change: `tools/shots/ui.mjs`.
+- The specials (`src/game/specials.js`, `src/ui/specials.js`; after Velscour's MADNESS, SMITE and Hearthstone): three round buttons over the menu
+  row (actions `madness` R, `smite` Y, `hearth` U; shown from level 3). Madness fills with kills and time in the wilds (`char.madness`), then 30 s of
+  double damage and half again the speed (buff `_madness`). Smite fills with kills (`char.smite`); arm it and click or tap where it falls (pressed
+  twice: on your target), a share of a creature's life (`SMITE.pct`). The Hearthstone (`char.hearth`, a new hero's is ready): stand still 1.8 s and
+  you are in the last town you walked through (`char.hearthHome`), and from there once back to where you left (`char.hearthBack`, ten minutes).
+  Auto-play never presses them, as it never rolls. The canvas `pointerdown` in ui/specials.js is the one place the world is clicked.
+- Vermin (`src/game/critters.js`; Velscour's gilded critters turned: `tools/critters/bake.py`): at most two a map, one every 50-95 s, never in
+  town. Charred black with coals that beat red, they scuttle the ledges in fits and starts, make for the nearest ladder or rope and climb it
+  (`ropesOn`, `walkNext`), bolt from the hero and are gone in half a minute. A click or tap catches one from anywhere; so does running it down by
+  hand (never on auto-play). The Cinder Mite pays gold, the Gravetick and the Widow Moth a share of a level. `loose(key)` puts one beside the hero.
 - The phone HUD (`src/ui/touch.js`, the last block of css/game.css; landscape only): edges only, the middle is the game. Top-left the status plate
   (the desktop `#bar` moved there), top-right the minimap with gold, chat, AUTO and one menu button (`#ttop`, class `tq`; `.tt` is the tooltip) that
   opens the HUD's menu row as a sheet of labelled tiles (`body.menu-open`); chat is hidden until asked for; bottom-left the floating stick; bottom-right

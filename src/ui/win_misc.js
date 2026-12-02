@@ -54,7 +54,7 @@ defineWin('bestiary', {
 // ------------------------------------------------------------------ settings
 // [what it does, the actions on that row]: each is a button showing its keys; click it and press the key you want
 const KEYS = [['Move', ['left', 'right']], ['Climb, enter gates', ['up']], ['Down (with Jump: drop through)', ['down']], ['Jump', ['jump']], ['Attack', ['attack']], ['Dodge roll', ['dodge']],
-  ['Skills 1 – 4', ['s1', 's2', 's3', 's4']], ['Skills 5 – 8', ['s5', 's6', 's7', 's8']], ['Potions: life · mana', ['potion', 'mpotion']], ['Talk, use', ['interact']], ['Pick up loot', ['loot']], ['Auto-play', ['auto']], ['Chat', ['chat']],
+  ['Skills 1 – 4', ['s1', 's2', 's3', 's4']], ['Skills 5 – 8', ['s5', 's6', 's7', 's8']], ['Potions: life · mana', ['potion', 'mpotion']], ['Talk, use', ['interact']], ['Pick up loot', ['loot']], ['Auto-play', ['auto']], ['Madness · Smite · Hearthstone', ['madness', 'smite', 'hearth']], ['Chat', ['chat']],
   ['Bag · Hero · Skills', ['inv', 'char', 'skills']], ['Quests · Map · Party', ['quests', 'map', 'party']], ['Guild · Bestiary · Deeds', ['guild', 'bestiary', 'deeds']], ['Character outlines', ['outlines']]];
 const FIXED = [['Zoom', 'Mouse wheel / pinch'], ['Close / Menu', 'Esc']];
 /** Save text as a file the browser downloads. */

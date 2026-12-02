@@ -13,6 +13,7 @@ const DEFAULT_KEYS = {
   KeyZ: 'loot', KeyF: 'interact', Enter: 'chat',
   Digit1: 's1', Digit2: 's2', Digit3: 's3', Digit4: 's4', Digit5: 's5', Digit6: 's6', Digit7: 's7', Digit8: 's8',
   KeyQ: 'potion', KeyE: 'mpotion', KeyT: 'auto',
+  KeyR: 'madness', KeyY: 'smite', KeyU: 'hearth',
   KeyI: 'inv', KeyC: 'char', KeyV: 'skills', KeyL: 'quests', KeyM: 'map', KeyG: 'guild', KeyP: 'party', KeyB: 'bestiary', KeyH: 'deeds', KeyO: 'outlines',
   Escape: 'menu', Tab: 'map',
 };

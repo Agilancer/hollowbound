@@ -30,6 +30,8 @@ import { TAUNTS, MILESTONES } from '../data/velscour/taunts.js';
 import { actions } from './actions.js';
 import { Director } from './director.js';
 import { givePet, tickPet, drawPet } from './pet.js';
+import { tickCritters, drawCritters } from './critters.js';
+import { tickSpecials, specialKill } from './specials.js';
 import { activeEncounters } from './raid.js';
 import { demo3d } from '../gfx/fx3d.js';
 import { tickDeeds, deedsBegin, bump } from './deeds.js';
@@ -205,7 +207,7 @@ export const game = {
 
   // ---------------------------------------------------------------- hooks from combat
   onKill(m) {
-    const c = G.char; c.kills++; G.map.kills++; Q.onKill(m);
+    const c = G.char; c.kills++; G.map.kills++; Q.onKill(m); specialKill(m);
     if (G.map.def.special === 'breach' && G.map.kills % 40 === 0) { const lords = G.map.kills % 120 === 0 ? G.map.breachBosses.filter(x => x.knight) : [], d = pick(lords.length ? lords : G.map.breachBosses), s = {      // (every third thing through the Breach is one of the fifty boss knights)
        mob: d.id, x: clamp(G.player.x + 400, 200, G.map.geo.w - 200), y: G.player.y, plat: G.player.body.plat || G.map.geo.plats[0], boss: true, respawn: Infinity }; G.map.spawns.push(s); import('../world/map.js').then(mm => mm.spawnAt(G.map, s)); emit('toast', { text: 'The Breach tears wider. Something vast steps through.', kind: 'boss' }); }
     if (m.boss) { emit('bossDown', { name: m.name }); S.partyLine('win', {}); if (G.map.instance && G.map.def.id === G.map.instance.rooms.at(-1)) { const id = G.map.instance.id, lv = G.map.instance.level; const raid = !!G.map.instance.raid; this.later(1.5, () => { Q.onDungeon(id); bump(raid ? 'raid' : 'dng'); emit('dungeonDone', { dungeon: DUNGEON_BY_ID.get(id) }); G.char.gold += 150 * lv; emit('bag'); }); } }
@@ -276,6 +278,7 @@ export const game = {
       }
     }
     for (const h of G.heroes) if (h.pet) tickPet(h, dt);
+    tickCritters(dt); tickSpecials(dt);
     for (const ch of G.map.chests || []) { if (ch.t > 0 && (ch.t -= dt) <= 0) this.closeChest(); const to = ch.open ? 1 : 0; ch.k = clamp(ch.k + Math.sign(to - ch.k) * dt / 0.7, 0, 1); }      // the storage chest's lid
     for (let i = G.effects.length - 1; i >= 0; i--) { let alive = false; try { alive = G.effects[i].upd(dt); } catch (e) { console.error(e); } if (!alive) G.effects.splice(i, 1); }
     tickDrops(dt); tickCombo(dt); this.soldNote(dt); tickTips(dt); tickDeeds(dt); G.parts.update(dt); ambient(M, dt); tickLights(dt);
@@ -393,6 +396,7 @@ export const game = {
     vis.sort((p, q) => (p.isPlayer ? 9 : order[p.kind]) - (q.isPlayer ? 9 : order[q.kind]) || p.y - q.y);
     for (const a of vis) if (a.pet && a.kind === 'hero' && !a.dead) drawPet(rd, a, light);
     for (const a of vis) { if (a.kind === 'npc' && !a.sprite) { a.cls = a.heroSpec; a.equip = a.equip || kitFor(a.cls, 12); a.kind = 'hero'; heroSprite(a); a.kind = 'npc'; } drawActor(rd, a, light); }
+    drawCritters(rd);
     drawFront(rd, M);                                                 // (foreground dressing first: a spell is never hidden behind it)
     for (const e of G.effects) if (!e.back && !e.mid && !e.over && !e.sky) e.draw(rd);
     G.parts.draw(rd, true, vx0, vx1);
