@@ -1,0 +1,52 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Hollowbound Level Editor</title>
+<link rel="icon" href="assets/ui/favicon.ico" sizes="any">
+<link rel="stylesheet" href="css/editor.css">
+</head>
+<body>
+<canvas id="game"></canvas>
+<canvas id="ov"></canvas>
+<header id="bar">
+  <div class="grp">
+    <input id="mapq" list="maplist" placeholder="Map id or name…" spellcheck="false" title="Open a map (type to search)">
+    <datalist id="maplist"></datalist>
+    <button id="prev" title="Previous map ([)">◀</button><button id="next" title="Next map (])">▶</button>
+    <select id="edited" title="Maps with edits"></select>
+  </div>
+  <div class="grp tools">
+    <button data-tool="select" title="Select and drag (V)">Select <kbd>V</kbd></button>
+    <button data-tool="ledge" title="Draw a ledge: drag across (L)">Ledge <kbd>L</kbd></button>
+    <button data-tool="rope" title="Hang a rope or ladder from a ledge: click the ledge (R)">Rope <kbd>R</kbd></button>
+    <button data-tool="prop" title="Place set dressing (O)">Prop <kbd>O</kbd></button>
+    <button data-tool="spawn" title="Place a spawn point (M)">Spawn <kbd>M</kbd></button>
+  </div>
+  <div class="grp">
+    <button id="undo" title="Undo (Ctrl+Z)">Undo</button><button id="redo" title="Redo (Ctrl+Shift+Z)">Redo</button>
+    <button id="play" class="hot" title="Play the map from the middle of the view; P or Esc to come back (P)">Play <kbd>P</kbd></button>
+    <button id="check" title="Run the layout checks on this map (C)">Check <kbd>C</kbd></button>
+  </div>
+  <div class="grp">
+    <label title="Footholds, ropes and art pieces"><input type="checkbox" id="showGeo" checked> Lines</label>
+    <label title="Exits, townsfolk, spawns, boss"><input type="checkbox" id="showMarks" checked> Markers</label>
+    <label title="Boxes round every piece of set dressing"><input type="checkbox" id="showProps"> Props</label>
+    <label title="Dim the art so the lines stand out"><input type="checkbox" id="dim"> Dim</label>
+  </div>
+  <div class="grp">
+    <button id="save" class="hot" title="Write src/data/edits.js (Ctrl+S)">Save</button>
+    <button id="export" title="Download edits.js">Export</button>
+    <button id="help" title="Keys and how it works (?)">?</button>
+  </div>
+</header>
+<aside id="side"><div id="insp"></div><div id="issues"></div></aside>
+<aside id="pal" hidden><div class="head"><input id="palq" placeholder="Filter…" spellcheck="false"></div><div id="palList"></div></aside>
+<footer id="foot"><span id="coords"></span><span id="msg"></span></footer>
+<div id="notice" hidden></div>
+<div id="helpBox" hidden></div>
+<div id="busy" hidden>Building…</div>
+<script type="module" src="src/editor/editor.js"></script>
+</body>
+</html>

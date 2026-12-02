@@ -5,6 +5,7 @@ import { G, emit, rnd, ri, pick, chance, clamp } from '../state.js';
 import { MAPS, AREAS, DUNGEONS } from '../data/world.js';
 import { NPCS } from '../data/npcs.js';
 import { buildFor, anchorsFor, spawnPlan, rng, hashStr } from './layout.js';
+import { editOf, standAt } from './edits.js';
 import { buildNav } from '../game/brain.js';
 import { Actor, Mob } from '../game/actor.js';
 import { mobDef, BEST, isEnemy } from '../game/bestiary.js';
@@ -46,7 +47,8 @@ export async function loadMap(id, from, inst) {
   const place = (mobId, opts = {}) => { const q = plan.find(k => k.elite) || plan[0]; if (!q) return null; const s = { mob: mobId, x: q.x, y: q.y, plat: q.plat, alive: false, t: 0, respawn: inst ? Infinity : 0, ...opts }; M.spawns.push(s); return s; };
   if (def.special === 'breach') { M.breachPool = BEST.list.filter(d => isEnemy(d) && !d.boss && !d.slime); M.breachBosses = BEST.list.filter(d => isEnemy(d) && d.boss); }
   if (def.elite && mobDef(def.elite)) { const s = place(def.elite, { elite: true }); if (s) { s.respawn = 75; if (!inst && chance(0.55)) s.t = rnd(15, 60); } }
-  if (def.boss && mobDef(def.boss.id)) { const g0 = geo.plats.filter(p => p.ground).sort((a, b) => (b.x2 - b.x1) - (a.x2 - a.x1))[0]; M.spawns.push({ mob: def.boss.id, x: inst ? geo.w * 0.62 : (g0.x1 + g0.x2) / 2, y: g0.y, plat: g0, alive: false, t: 0, boss: true, name: def.boss.name, respawn: inst ? Infinity : def.boss.respawn || 180,
+  if (def.boss && mobDef(def.boss.id)) { const g0 = geo.plats.filter(p => p.ground).sort((a, b) => (b.x2 - b.x1) - (a.x2 - a.x1))[0], eb = editOf(def.id)?.boss, bp = eb && standAt(geo, eb[0], eb[1]);      // (bp: a spot set in the editor)
+    M.spawns.push({ mob: def.boss.id, x: bp ? bp.x : inst ? geo.w * 0.62 : (g0.x1 + g0.x2) / 2, y: bp ? bp.y : g0.y, plat: bp ? bp.plat : g0, alive: false, t: 0, boss: true, name: def.boss.name, respawn: inst ? Infinity : def.boss.respawn || 180,
     ...(def.boss.rota && !inst ? { rota: def.boss.rota.filter(b => mobDef(b.id)), ri: Math.floor(Date.now() / 3600000) } : {}) }); }          // (rota: the lords of a court hold it in turn, a new one each time it is won, and a different first one by the hour)
   G.map = M;
   G.actors = G.actors.filter(a => a === G.player || (a.kind === 'hero' && a.inParty)); G.drops.length = 0; G.effects.length = 0; G.floaters.length = 0;

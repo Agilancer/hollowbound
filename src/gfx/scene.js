@@ -5,6 +5,7 @@ import { G, clamp } from '../state.js';
 import { THEMES } from '../data/themes.js';
 import { AREA_BANNERS, BANNER_IX, bannerProp } from '../data/banners.js';
 import { rng, hashStr, kitsFor } from '../world/layout.js';
+import { editOf, refOf, propKey } from '../world/edits.js';
 import { KITWALK } from '../data/kitwalk.js';
 import { asset } from '../core/paths.js';
 import { KitSet, dressOf, kitTex, pieceById } from './kits.js';
@@ -259,7 +260,8 @@ export async function buildScene(M) {
   // ---- props (their sheets first: pixel-grid art is enlarged onto the atlas as it is placed)
   const sheets = new Map(); for (const src of new Set((th.props || []).filter(d => d.up > 1).map(d => d.src))) sheets.set(src, await page(src));
   if (housesOf(M).length || M.def.flags) { const src = bannerProp('order', 'wall').src; sheets.set(src, await page(src)); }
-  placeProps(S, M, th, r, sheets);
+  const H = placeProps(S, M, th, r, sheets);
+  await propEdits(S, M, th, H, sheets, page);
   // ---- portal frames + rune disc
   const doors = th.doors || [];
   for (const po of M.portals) { po.door = null; po.doorH = 0; }
@@ -556,16 +558,18 @@ function placeProps(S, M, th, r, sheets) {
   const hitsDoor = (B) => (S.doors || []).some(d => B.x2 > d.x - 48 && B.x1 < d.x + 48);
   const hitsStairs = (B) => S.stairs.some(st => B.x2 > st.x - 150 && B.x1 < st.x + 150);
   const floorUnder = (x, y) => { let gy = null; for (const q of geo.plats) if (x > q.x1 && x < q.x2 && q.y > y + 8 && q.y - y < 280 && (gy == null || q.y < gy)) gy = q.y; return gy; };
+  const lightOf = (e) => {      // the light sits on the flame (gen.py measured it), and knows the floor beneath it
+    const { d, x, y, flip } = e, kk = k(d), b = d.box || [0, 0, d.rect[2], d.rect[3]], f = d.flame || [(b[0] + b[2]) / 2, b[1] + (b[3] - b[1]) * 0.3, 8];
+    const lx = x + (flip ? -1 : 1) * (f[0] - d.anchor[0]) * kk, ly = y + (f[1] - d.anchor[1]) * kk;
+    e.lt = { x: lx, y: ly, col: d.light, r: clamp(f[2] * kk * 3.4, 30, 64), R: clamp(d.h * 0.95, 105, 175), gy: floorUnder(lx, ly), seed: r() * 9 }; S.lights.push(e.lt);
+  };
   const put = (layer, d, x, y, flip, B) => {
     placed.push(B); last.set(d, x);
     const e = { s: sp(d), x, y, flip, d, B }; S.props[layer].push(e);
-    if (d.light) {      // the light sits on the flame (gen.py measured it), and knows the floor beneath it
-      const kk = k(d), b = d.box || [0, 0, d.rect[2], d.rect[3]], f = d.flame || [(b[0] + b[2]) / 2, b[1] + (b[3] - b[1]) * 0.3, 8];
-      const lx = x + (flip ? -1 : 1) * (f[0] - d.anchor[0]) * kk, ly = y + (f[1] - d.anchor[1]) * kk;
-      S.lights.push({ x: lx, y: ly, col: d.light, r: clamp(f[2] * kk * 3.4, 30, 64), R: clamp(d.h * 0.95, 105, 175), gy: floorUnder(lx, ly), seed: r() * 9 });
-    }
+    if (d.light) lightOf(e);
     return e;
   };
+  const H = { sp, boxAt, put, lightOf };          // (for the hand edits after this pass: propEdits)
   const clone = (d, x) => last.has(d) && Math.abs(last.get(d) - x) < 1000;     // the same big piece twice on one screen reads as a copy
   // back-wall architecture may run up behind a ledge if the ledge hides its whole top (it reads as built under it)
   const tucked = (B, self) => { const qs = geo.plats.filter(q => q !== self && !q.roof && B.x2 > q.x1 - 6 && B.x1 < q.x2 + 6 && B.y2 > q.y - 6 && B.y1 < q.y + LEDGE_BAND);
@@ -711,7 +715,7 @@ function placeProps(S, M, th, r, sheets) {
     return put('back', d, x, y, false, B); };
   const pole = (id, x, p, dir, reach = 4) => near(def(id, 'pole'), x, p, dir, { portal: true, twin: true, flip: false, gap: 12 }, reach, 22);
   for (const f of M.def.flags || []) { const x = f.at * geo.w, p = lane(x) || grounds[0]; if (p && f.banner in BANNER_IX) { if (f.on === 'pole') pole(f.banner, x, p, 0); else hangAt(f.banner, x, p, f.up); } }
-  if (!ids.length) return;
+  if (!ids.length) return H;
   const off = (R() * ids.length) | 0, house = (n) => ids[(off + n) % ids.length]; let n = 0;
   if (inside) for (const p of geo.plats) {
     if (p.small || p.block || p.roof || (!p.ground && (p.x2 - p.x1 < 360 || !['gallery', 'floor', 'slab', 'lane', 'balcony', 'wallwalk'].includes(p.role || 'lane')))) continue;
@@ -722,6 +726,30 @@ function placeProps(S, M, th, r, sheets) {
     A.doors.forEach((dr, i) => { const p = i % 2 ? null : lane(dr.x); if (p && pole(house(n), dr.x + (R() < 0.5 ? -100 : 100), p, 0, 2)) n++; });
     const every = { castle: 900, march: 1500 }[M.area.theme];
     if (every) for (const p of grounds) { const len = p.x2 - p.x1, c = Math.round(len / every); for (let i = 0; i < c; i++) if (pole(house(n), p.x1 + (i + 0.5) * len / c, p, 0, 3)) n++; }
+  }
+  return H;
+}
+
+// ---- hand edits to the dressing (the level editor; world/edits.js): every piece the pass above placed gets a key from
+// where it stood, then the map's edit takes pieces away, moves them, and adds pieces from the theme's own sets or the
+// banners. S.palette is what may be added (the editor's list), S.props[layer][i].key what may be moved or removed.
+const EDIT_LAYERS = ['back', 'mid', 'front'];
+async function propEdits(S, M, th, H, sheets, page) {
+  const pal = S.palette = new Map(), addTo = (d) => { if (d && d.rect && d.anchor && !pal.has(refOf(d))) pal.set(refOf(d), d); };
+  for (const d of th.props || []) addTo(d);
+  for (const id in BANNER_IX) { addTo(bannerProp(id, 'wall')); addTo(bannerProp(id, 'pole')); }
+  for (const L of EDIT_LAYERS) for (const e of S.props[L]) { addTo(e.d); e.key = propKey(L, e); if (!e.B && e.d.rect && e.d.anchor) e.B = H.boxAt(e.d, e.x, e.y, e.flip); }
+  const ed = editOf(M.def.id)?.props; if (!ed) return;
+  const del = new Set(ed.del || []), mv = ed.move || {}, unlight = (e) => { if (e.lt) { const i = S.lights.indexOf(e.lt); if (i >= 0) S.lights.splice(i, 1); e.lt = null; } };
+  for (const L of EDIT_LAYERS) S.props[L] = S.props[L].filter(e => {
+    if (del.has(e.key)) { unlight(e); return false; }
+    const m = mv[e.key]; if (m) { e.x = m[0]; e.y = m[1]; e.flip = !!m[2]; e.B = H.boxAt(e.d, e.x, e.y, e.flip); if (e.lt) { unlight(e); H.lightOf(e); } }
+    return true;
+  });
+  for (const [i, a] of (ed.add || []).entries()) {
+    const d = pal.get(a.ref); if (!d || !EDIT_LAYERS.includes(a.layer)) { console.warn('edits.js: no piece', a.ref, 'for', M.def.id); continue; }
+    if (d.up > 1 && !sheets.has(d.src)) sheets.set(d.src, await page(d.src));
+    const e = H.put(a.layer, d, a.x, a.y, !!a.flip, H.boxAt(d, a.x, a.y, !!a.flip)); e.key = 'add:' + i;
   }
 }
 

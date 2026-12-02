@@ -7,6 +7,7 @@ GitHub Pages serves `main` at https://agilancer.github.io/hollowbound/.
 ## Run / test
 ```bash
 python3 -m http.server 8200              # from the repo root
+node tools/editor_server.mjs [port]      # the same, plus the level editor's Save: http://localhost:8200/editor.html
 # http://localhost:8200/?cls=wizard&lvl=12&map=forest_2&auto=1&speed=4   (dev: start straight into a hero)
 node tools/check_content.mjs -v          # world / npc / quest data cross-checks
 node tools/check_nav.mjs                 # every foothold of every map reachable
@@ -115,6 +116,13 @@ draws to a texture and reads it back onto a 2D canvas (`src/gpu/renderer.js`); l
   them with this game's numbers (levels, monster scaling). `world.js` maps/areas/dungeons, `npcs.js`,
   `quests.js`, `themes.js`, `chatter_solo.js`, `chatter_convo.js`.
 - `src/world/layout.js` seeded foothold generator (town/field/tiers/tower/cavern/arena/hall), `map.js` map runtime.
+- The level editor (`editor.html`, `src/editor/editor.js`, `css/editor.css`): the real game draws a map frozen, a 2D canvas over it
+  shows and edits footholds, ropes, art pieces, exits, townsfolk, spawns, the boss spot and set dressing; P plays it in place, C runs
+  `src/world/navcheck.js` (the checks of `check_nav.mjs`). Hand edits live in `src/data/edits.js` (written by the editor's Save through
+  `tools/editor_server.mjs`, or Export): one record per map, laid over the generator's output where the game reads it (`world/edits.js`:
+  `buildFor` swaps in a layout snapshot unless `{ raw: true }`, `anchorsFor` exits / NPCs, `spawnPlan` spawns, `loadMap` the boss,
+  scene.js `propEdits` after `placeProps`: prop keys are layer|src#rect@h|x|y as dressed). The tools see edited maps as the game does.
+  `base` is the generator's layout hash an edit was made on: a mismatch only warns. Never hand-edit edits.js; open the map in the editor.
 - `src/game/` `body.js` foothold physics, `actor.js` Hero/Mob, `combat.js`, `effects.js` + `skillrun.js`
   (the 23 skill kinds in side view), `brain.js` (monster AI, platform graph, hero Bot), `director.js`
   (auto-play), `social.js` (the 250 simulated players, guilds, chatter), `quests.js`, `items.js`,

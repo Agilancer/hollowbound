@@ -61,6 +61,7 @@ import { THEMES } from '../data/themes.js';
 import { KITWALK, WALK_STEP } from '../data/kitwalk.js';
 import { KITS } from '../data/kits.js';
 import { STAIR } from '../game/body.js';
+import { editOf, applyGeoEdit, portalKey, standAt } from './edits.js';
 
 export function rng(seed) {
   let s = (seed >>> 0) || 1;
@@ -481,8 +482,9 @@ export function build(desc) {
   else sideways(b, d, defaultPlan(shape, th, r, !!desc.boss));
   return finish(b, tiers, shape, th);
 }
-/** The layout of a map from world.js (its area gives the theme). */
-export function buildFor(def) { return build({ id: def.id, w: def.w, shape: def.shape, tiers: def.tiers, seed: def.seed, plan: def.plan, open: def.open, portals: def.portals, npcs: def.npcs, boss: def.boss, theme: def.theme || (AREAS[def.area] || {}).theme, kits: kitsFor(def) }); }
+/** The layout of a map from world.js (its area gives the theme), with its hand edits (src/data/edits.js) unless o.raw. */
+export function buildFor(def, o = {}) { const geo = buildRaw(def); return o.raw ? geo : applyGeoEdit(geo, def); }
+function buildRaw(def) { return build({ id: def.id, w: def.w, shape: def.shape, tiers: def.tiers, seed: def.seed, plan: def.plan, open: def.open, portals: def.portals, npcs: def.npcs, boss: def.boss, theme: def.theme || (AREAS[def.area] || {}).theme, kits: kitsFor(def) }); }
 
 function finish(b, tiers, shape, th) {
   const w = b.w; let P = b.P.filter(p => p && p.x2 - p.x1 >= 2);
@@ -508,8 +510,7 @@ function finish(b, tiers, shape, th) {
     ropes.push(rp);
   }
   P.sort((a, c) => c.y - a.y || a.x1 - c.x1);
-  // walk neighbours: what you step onto walking off an end (same level, or one stair step up or down)
-  for (const p of P) for (const [k, x] of [['nl', p.x1 - 1], ['nr', p.x2 + 1]]) { let best = null; for (const q of P) { if (q === p || x < q.x1 || x > q.x2) continue; const dy = Math.abs(q.y - p.y), bd = best ? Math.abs(best.y - p.y) : 1e9; if (dy <= STAIR && (dy < bd - 0.5 || (dy < bd + 0.5 && q.y < best.y))) best = q; } p[k] = best; }
+  linkWalks(P);
   const stairs = b.S.map(s => { const t = s.treads; return { treads: t, dir: t[0].x1 < t[t.length - 1].x1 ? 1 : -1, x1: Math.min(...t.map(p => p.x1)), x2: Math.max(...t.map(p => p.x2)), yTop: y0 - s.eT, yBot: y0 - s.eF }; });
   const geo = { w, h, groundY, lowY, plats: P, ropes, stairs, tiers, shape, inside: th.inside, earthy: th.earthy, climb: th.climb, arts: b.A.map(a => ({ ...a, y: y0 - a.eTop, cut: a.cut == null ? null : y0 - a.cut })) };
   // the top of the climb: where a 'top' exit stands
@@ -517,6 +518,11 @@ function finish(b, tiers, shape, th) {
   let top = b.top && P.includes(b.top) ? b.top : null; if (!top) top = ledges.sort((a, c) => a.y - c.y || Math.abs((a.x1 + a.x2) / 2 - w / 2) - Math.abs((c.x1 + c.x2) / 2 - w / 2))[0] || null;
   geo.pads = { top };
   return geo;
+}
+
+/** Walk neighbours: what you step onto walking off an end (same level, or one stair step up or down). */
+export function linkWalks(P) {
+  for (const p of P) for (const [k, x] of [['nl', p.x1 - 1], ['nr', p.x2 + 1]]) { let best = null; for (const q of P) { if (q === p || x < q.x1 || x > q.x2) continue; const dy = Math.abs(q.y - p.y), bd = best ? Math.abs(best.y - p.y) : 1e9; if (dy <= STAIR && (dy < bd - 0.5 || (dy < bd + 0.5 && q.y < best.y))) best = q; } p[k] = best; }
 }
 
 // ------------------------------------------------------------------ anchors
@@ -563,8 +569,9 @@ export function anchor(geo, at, tier, o = {}) {
 /** Where every exit and NPC of a map stands. */
 export function anchorsFor(geo, def) {
   const taken = [], portals = [], npcs = [];
-  for (const po of def.portals || []) { const pos = anchor(geo, po.at, po.tier, { taken, clear: 300, apart: 320 }); taken.push(pos); portals.push(pos); }
-  for (const n of def.npcs || []) { const pos = anchor(geo, n.at, def.kind === 'town' ? 0 : n.tier, { taken, clear: 140, apart: 90, margin: 70 }); taken.push(pos); npcs.push(pos); }
+  const ed = editOf(def.id), at = (v) => (v ? standAt(geo, v[0], v[1]) : null);         // (a spot set by hand in the editor)
+  for (const [i, po] of (def.portals || []).entries()) { const pos = at(ed && ed.portals && ed.portals[portalKey(po, i)]) || anchor(geo, po.at, po.tier, { taken, clear: 300, apart: 320 }); taken.push(pos); portals.push(pos); }
+  for (const n of def.npcs || []) { const pos = at(ed && ed.npcs && ed.npcs[n.id]) || anchor(geo, n.at, def.kind === 'town' ? 0 : n.tier, { taken, clear: 140, apart: 90, margin: 70 }); taken.push(pos); npcs.push(pos); }
   return { portals, npcs };
 }
 
@@ -575,6 +582,8 @@ export function anchorsFor(geo, def) {
  * o: { scale, info(mobId) -> { ai, w, fly } | null, breach }. Returns [{ mob, x, y, plat, elite?, breach? }].
  */
 export function spawnPlan(geo, def, A, o = {}) {
+  const ed = editOf(def.id);
+  if (ed && ed.spawns && !o.breach) return ed.spawns.map(s => { const q = standAt(geo, s.x, s.y); return q && (!o.known || o.known(s.mob)) ? { mob: s.mob, x: q.x, y: q.y, plat: q.plat, ...(s.elite ? { elite: true } : {}) } : null; }).filter(Boolean);      // (set by hand in the editor)
   const r = rng(hashStr(def.id) + 17), scale = o.scale ?? 1.6, info = o.info || (() => null), out = [];
   const lanes = geo.plats.filter(p => !p.small && p.role !== 'stair' && p.x2 - p.x1 >= 240);
   if (!lanes.length) return out;

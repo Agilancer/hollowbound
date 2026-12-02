@@ -50,3 +50,15 @@ python3 -m http.server 8200
 ```
 
 Then open http://localhost:8200. See `CLAUDE.md` for the layout of the code and the tests.
+
+## Level editor
+
+```
+node tools/editor_server.mjs
+```
+
+Then open http://localhost:8200/editor.html. The game still generates every map; the editor keeps your hand changes to a map
+(footholds, ropes and ladders, exits, townsfolk, spawn points, the boss's spot, set dressing) in `src/data/edits.js`, which the
+game lays over the generated map when it loads. Every change rebuilds the map exactly as the game does; P plays it in place, C runs
+the layout checks, Ctrl+S saves the file (commit it to keep the edits). Press ? in the editor for all the keys. Served any other way,
+the editor works the same but Save downloads `edits.js` for you to put in `src/data/`.
