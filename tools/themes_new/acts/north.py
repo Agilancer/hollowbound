@@ -1,7 +1,7 @@
 NEW_THEMES = {
  # BELLMOURN: the bell-founders' town under snow. Snowy cobbles, pines, the great Mourning Bell, a foundry's castings, warm lamps.
  'bellmourn': _b(('s_072', 's_077'), None, '71_09 72_15', '87_19', '83_01', 'village chapel', '',
-  """d38#3 480 back floor 1 tag=landmark|e20#0 380 back floor 3 tag=tree|e20#1 250 back floor 1 tag=tree|e20#13 400 back floor 1 tag=set|e02#6 290 back floor 1 warm tag=set
+  """d38#3 240 back floor 1 tag=set|e20#0 380 back floor 3 tag=tree|e20#1 250 back floor 1 tag=tree|e20#13 400 back floor 1 tag=set|e02#6 290 back floor 1 warm tag=set
    e12#3 240 back floor 1 tag=set|x021#2 180 back floor 1 tag=set|e20#14 235 back floor 1 tag=gate|e20#12 225 back floor 1 tag=gate|e20#9 110 back ground 2 tag=bound
    e02#1 190 back floor 2 warm tag=stall|e01#0 185 back floor 1 tag=well|e02#12 170 back floor 1 tag=board|e20#2 150 mid ground 1 tag=sign
    x070#3 172 mid ground 3 warm tag=lamp|d19#5 165 mid ground 2 warm tag=lamp|e20#3 180 back floor 1 warm tag=lone|x071#3 135 mid ground 1 pale tag=lone

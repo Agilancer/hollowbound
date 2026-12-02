@@ -243,7 +243,7 @@ THEMES.update({
   """e16#0 300 back floor 2|e16#12 220 back floor 2|e16#13 200 back floor 1|e16#14 170 back floor 1|e17#12 230 back floor 1 tag=gate|e17#2 170 back floor 1|e17#5 190 back floor 1|e15#0 110 back floor 1 tag=lone warm
    e16#8 80 back ground 2|e16#4 165 mid ground 3 fire|e16#2 130 mid ground 1|e16#1 80 mid ground 2|d23#3 70 mid ground 1|d23#4 100 mid ground 2 fire|e17#1 110 mid ground 2|e16#3 100 mid ground 2|d04#3 130 mid ground 1|e05#0 70 mid ground 1|e16#3 45 front ground 1"""),
  'glacial': _b(('s_020', 's_013'), None, '75_16', '87_11', '87_16', 'glacial', '',
-  """e20#0 340 back floor 3 tag=tree|e20#1 260 back floor 1 tag=tree|e20#12 220 back floor 2 tag=gate|e20#13 240 back floor 1 tag=set|e20#14 220 back floor 1 tag=set|d18#0 170 back floor 1 tag=set|d17#3 180 back floor 1 tag=set|d20#3 170 back floor 1 tag=set|x071#2 100 back floor 1 tag=lone
+  """e20#0 340 back floor 3 tag=tree|e20#1 260 back floor 1 tag=tree|e20#12 220 back floor 2 tag=gate|e20#13 240 back floor 1 tag=set|e20#14 220 back floor 1 tag=set|d18#0 170 back floor 1 tag=set|d17#3 180 back floor 1 tag=set|d20#3 170 back floor 1 tag=set|x071#2 65 back floor 1 tag=lone
    e20#9 90 back ground 3 tag=bound|e20#3 160 mid ground 2 amber tag=lamp|d19#5 150 mid ground 3 amber tag=lamp|e20#2 130 mid ground 1 tag=sign|d18#5 130 mid ground 2 warm tag=fire|e20#4 130 mid ground 2 tag=lone|d17#5 150 mid ground 2 tag=lone|x071#3 120 mid ground 1 crystal tag=work
    d20#4 90 mid ground 2 tag=plant|d20#5 80 mid ground 2 tag=rubble|d19#3 80 mid ground 1 tag=cart|d18#2 80 mid ground 1 tag=seat|x067#3 100 mid ground 1 tag=work|d20#4 50 front ground 1 tag=plant"""),
  'thornwood': _b(('s_022', 's_021'), None, '71_11 71_12', '81_18', '81_14', 'thornwood', 'thornwood',
