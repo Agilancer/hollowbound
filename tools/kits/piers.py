@@ -138,10 +138,12 @@ for b, k in K.items():
         COL[r['id']] = [int(v) for v in im0[..., :3][body].mean(0)] if body.any() else [90, 90, 90]
         # a solid block of its own body under the deck (a pillar of the very same stone or timber can be cut from it)
         bb = None
+        # (never through a banner or a pennant: a pillar cut from it would carry the cloth down its middle)
+        red0 = (R_ > 1.9 * G_) & (R_ > 1.9 * B_) & (R_ > 95)          # vivid cloth red only (ember-lit stone and red timber are not cloth)
         for y0b in range(tp + 5, min(a0.shape[0] - 12, tp + 46), 3):
             for x0b in range(6, a0.shape[1] - 30, 6):
                 hb = 0
-                while y0b + hb < a0.shape[0] and hb < 40 and a0[y0b + hb, x0b:x0b + 24].all(): hb += 1
+                while y0b + hb < a0.shape[0] and hb < 40 and a0[y0b + hb, x0b:x0b + 24].all() and not red0[y0b + hb, x0b:x0b + 24].any(): hb += 1
                 if hb >= 12 and (bb is None or hb > bb[3] - bb[2]): bb = [x0b, 24, y0b, y0b + hb]
         if bb:
             # (what the block itself is: all timber, all stone, or a mix such as a stone coping on a timber beam, which is no pillar)

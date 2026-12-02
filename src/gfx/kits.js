@@ -179,7 +179,7 @@ export class KitSet {
       if (mx < sx || mx > sx + w) continue; const X = dx + mx - sx, wx = x0 + X, s = env.under(wx, (MAT[q.id] || 's') === 's'); if (!s || env.portal(wx)) continue;
       const atEnd = X < 70 || X > W - 70;          // (the end of the piece: it is never left hanging)
       if (!front && held.some(t => Math.abs(t - wx) < (atEnd ? PW + 8 : STRIDE - 20))) continue;          // (corbels in a close row: a pillar every stride, not a cage)
-      if (front && held.some(t => Math.abs(t - wx) < PW)) continue;
+      if (front && held.some(t => Math.abs(t - wx) < (atEnd ? PW : STRIDE - 20))) continue;          // (pendants in a close row: a pillar under every other one, as under corbels)
       const ext = s.y - p.y - (myb - q.top) + 4; if (ext < 10 || ext > 620) continue; held.push(wx); pil.push([X, myb, ext, front]); H = Math.max(H, myb + ext);
     }
     for (const [sx, w, dx] of runs) for (const [wx, ww, wyb] of POUR[q.id] || []) { if (wx < sx || wx + ww > sx + w) continue; const s2 = env.under(x0 + dx + wx - sx + ww / 2); if (s2) { const ext = s2.y - p.y - (wyb - q.top) + 2; if (ext > 4 && ext < 620) H = Math.max(H, wyb + ext); } }
