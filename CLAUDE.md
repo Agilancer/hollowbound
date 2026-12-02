@@ -18,6 +18,7 @@ node tools/check_knights.mjs OUT [sheet]         # the 100 Hulking Castle Knight
 node tools/check_banner.mjs OUT [map]             # the Lancer's cloth banner: art, hang, trail, fall, blink, cost; shots (needs the server)
 PORT=8240 node tools/check_bling.mjs OUT [sheets]  # gear rules (15 slots, sockets, scrolls, +15, locked looks, cap) and sheets: scrolls,gems,plus,rank,classes,street,ui; BLING=0 for a 'before'
 PORT=8240 node tools/check_levels.mjs [levels] [s] # heroes past the last road on auto-play: kills, deaths, pace (the Breach)
+PORT=8200 node tools/check_roam.mjs [cls:lvl:map,..] [s] [keep|done]  # auto-play's use of a map: time off the ground, climbs a minute, footholds stood on, quests held
 PORT=8200 node tools/check_hires.mjs OUT [classes|all] [noshots|shots]  # high-res heroes: every armor and helmet lines up with the pixel art; line-ups in both arts
 node tools/heldhd/bake.mjs /path/to/velscour [sets]   # held gear at 4x for the high-res heroes (about 2 min for all; a fresh checkout of Velscour's tools/, src/, materials)
 PORT=8200 node tools/check_storage.mjs OUT        # storage chests: one in every town, the rules and prices, auto-play stores and buys room; shots of the lid (needs the server)
@@ -249,6 +250,11 @@ draws to a texture and reads it back onto a 2D canvas (`src/gpu/renderer.js`); l
   defaults; print a key with `keyLabel(action)` / the HUD's `keyCap(action)` (never a literal letter), and call `U.paintKeys()` after a change.
   Heroes travel as files: `game.exportHero(slot)` / `game.importHero(text)` (Menu, the title's hero list and its Import a hero link). `actions.respec()`
   gives back every spent skill point (free once, then gold).
+- Auto-play roams (brain.js, director.js; measure with `check_roam.mjs`: about 2-4 climbs a minute, a third of the time off the ground). The Bot remembers
+  when it last stood on each foothold (`seen`, `stale(p)`): out in the open `pickTarget` is drawn to quarry on ledges not visited lately, and every
+  10-20 s a hunting hero climbs to one (`vantage`, `exTo`; fake players too, less often; never in dungeons, the arena or a boss fight). Crossing a
+  field map the Director sometimes goes up for a look first (`look`). Quests: what can be done on the map in hand comes first (hand in, take
+  EVERY quest on offer there, work the steps that are here), then the same further afield; there is no limit to the quests held.
 - Danger (tuned so a hero left on auto-play at its own level dies now and then; measure before changing): a plain creature's blow is a tenth of a
   typical hero's life (`mobDamage` in data/game.js); a creature that has been staggered keeps its feet for `POISE` seconds (combat.js), so a hail of
   hits cannot hold it helpless and it gets its own blows in; a draught cannot be drunk again for `POTION_CD` seconds (game.js; the HUD sweeps it).
