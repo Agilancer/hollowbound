@@ -189,6 +189,10 @@ draws to a texture and reads it back onto a 2D canvas (`src/gpu/renderer.js`); l
   Stone pillars are at least 36 wide and stand on a plinth. Masonry bears only on the ground, on an arcade of three piers or on a ledge with a pier
   of its own under the spot (`carries` in scene.js): through a plank deck or a thin shelf a stone pillar passes down to what can take it.
   `BANKED` pieces (built into a bank at both ends) are bridges only; `GROWN` clods and `GROUNDED` pieces stand on ground only.
+  A tier that carries another (something stands on it within a storey: `room < 260` in `KitSet.ledge`) is an arcaded piece, never the thin
+  modular run; a ledge no piece of the kit fits is a plain `slab` cut from the map's own courses with its deck on top (never the theme's
+  topper beside kit art). A timber piece takes a pillar only from timber (`BODY[id][4]` is the block's own material: w, s or x mixed).
+  In the last pass a pier of the tier above that lands in mid span gets a post right under it, and no run between supports is over ~380.
   Sunken lanes and pits (`p.sunk`, `p.pit`) get an earth backing so nothing of the far band shows floating in them; stepping blocks draw before the ground band.
 - Nothing hangs in the air (`scene.js supports`, last pass): a ledge the layout's own support left unheld (earth and rock clods included) gets,
   in order, a brace where its end is built into a wall or cliff, posts to what lies beneath wherever one stands clear, chains from the ledge
