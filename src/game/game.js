@@ -305,7 +305,7 @@ export const game = {
     if (geo.lowGround == null) geo.lowGround = Math.max(...geo.plats.filter(p => p.ground).map(p => p.y));
     const bottom = Math.min(geo.h - 60, geo.lowGround + 46 + (G.hudPx || 100) / (cam.cssZoom || 1));
     cam.y = clamp(cam.y, Math.min(0, bottom - cam.viewH), bottom - cam.viewH);
-    if (G.bossFight) cam.y = Math.min(bottom - cam.viewH, Math.max(cam.y, geo.lowGround - cam.viewH + ((G.hudPx || 100) + 60) / (cam.cssZoom || 1)));      // (the arena floor and its warnings stay clear of the hotbar) cam.cx = cam.x + cam.viewW / 2;
+    if (G.bossFight) cam.y = Math.min(bottom - cam.viewH, Math.max(cam.y, Math.min(geo.lowGround, Math.max(geo.groundY, G.player.y)) - cam.viewH + ((G.hudPx || 100) + 60) / (cam.cssZoom || 1)));      // (the arena floor and its warnings stay clear of the hotbar) cam.cx = cam.x + cam.viewW / 2;
   },
 
   render() {
