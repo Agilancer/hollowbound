@@ -571,7 +571,9 @@ export function anchorsFor(geo, def) {
   const taken = [], portals = [], npcs = [];
   for (const po of def.portals || []) { const pos = anchor(geo, po.at, po.tier, { taken, clear: 300, apart: 320, over: 1300 }); /* an exit stands in the open, never under a ledge */ taken.push(pos); portals.push(pos); }
   for (const n of def.npcs || []) { const pos = anchor(geo, n.at, def.kind === 'town' ? 0 : n.tier, { taken, clear: 140, apart: 90, margin: 70 }); taken.push(pos); npcs.push(pos); }
-  return { portals, npcs };
+  // the storage chest of a town (map.js): on the street near its middle, or where the map's `chest: { at }` says
+  const chest = def.kind === 'town' || def.chest ? anchor(geo, def.chest?.at ?? 0.44, 0, { taken, clear: 140, apart: 150, margin: 90 }) : null;
+  return { portals, npcs, chest };
 }
 
 /**

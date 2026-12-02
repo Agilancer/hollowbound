@@ -38,6 +38,9 @@ export async function loadMap(id, from, inst) {
     a.body.face = pos.x > geo.w / 2 ? -1 : 1; a.spec = N.sprite || {}; a.barkT = rnd(6, 40);
     M.npcs.push(a);
   });
+  // the storage chest (towns, and maps that ask for one): game/actions.js openChest, gfx/chest3d.js
+  M.chests = A.chest ? [{ x: A.chest.x, y: A.chest.y, plat: A.chest.plat, k: 0, open: false, t: 0 }] : [];
+  for (const ch of M.chests) M.npcSpots.push(ch.x);
   // spawn points (layout.js spawnPlan): packs on lanes sized for them, away from the doors, the NPCs and the ropes
   const scale = inst ? (inst.raid ? 1.5 : 1.15) : 1.6;
   const info = (id) => { const d = mobDef(id); return d ? { ai: d.ai, w: d.hw || d.w || 0, ww: d.ww || 0, fly: !!d.fly } : null; };

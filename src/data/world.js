@@ -381,7 +381,7 @@ export const MAPS = [
     portals: [ { at: "left", to: "hh_east", style: "breach" } ] },
 
   // ───────────────────────────── Guild hall & arena ─────────────────────────────
-  { id: "guild_hall", area: "guildhall", name: "The Charterhouse", street: "Chapel Row", kind: "hall", shape: "hall", w: 3200, tiers: 1,
+  { id: "guild_hall", area: "guildhall", name: "The Charterhouse", street: "Chapel Row", kind: "hall", shape: "hall", w: 3200, tiers: 1, chest: { at: 0.3 },
     portals: [ { at: "left", to: "hh_east", style: "door" } ] },
   { id: "pit", area: "pit", name: "The Pit of Small Mercies", street: "Chapel Row", kind: "arena", shape: "arena", w: 3000, tiers: 1,
     portals: [ { at: "left", to: "hh_east", style: "door" } ] },
