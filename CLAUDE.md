@@ -9,6 +9,7 @@ GitHub Pages serves `main` at https://agilancer.github.io/hollowbound/.
 python3 -m http.server 8200              # from the repo root
 # http://localhost:8200/?cls=wizard&lvl=12&map=forest_2&auto=1&speed=4   (dev: start straight into a hero)
 node tools/check_content.mjs -v          # world / npc / quest data cross-checks
+node tools/check_sounds.mjs [OUT]        # every made sound rendered and measured (silence, clipping, clicks, cost); OUT: a WAV of each take
 node tools/check_nav.mjs                 # every foothold of every map reachable
 node tools/check_bot.mjs [mapId]         # the hero Bot walks/jumps/climbs to every foothold and back with the real physics
 node tools/check_raid.mjs [ids] [shots] [field]  # every scripted boss with a party on auto-play (needs the server): kill time, deaths and their causes, phases, abilities
@@ -249,6 +250,15 @@ draws to a texture and reads it back onto a 2D canvas (`src/gpu/renderer.js`); l
   take (`body.can-act`). Fight controls are 44px or more with 8px between them; Menu > Touch button size scales them (`settings.touchScale`).
   Held upright the game stops under a turn-your-device screen (`G.rotated`, `#rotate`); the manifest asks for landscape and the first touch tries
   full screen and an orientation lock where the browser allows.
+- Sound (`src/core/audio.js`; hear it all at `/sounds.html`, the sound board): Velscour's recordings where it has them, the rest is this game's
+  own and none of it is an oscillator beep. `src/core/foley.js` makes each sound from a small physical model (struck oak, iron, bone, a cast
+  bell, parchment, throats with formants) as plain arithmetic on sample arrays, rendered once into a buffer (`FOLEY[name]` = takes and peak
+  level) and played like a recording; the same code runs in node for `check_sounds.mjs`. The palette is the game's voice, keep to it: the
+  interface is dry oak and parchment, coin and steel are small iron, omens are one bell in D, magic is breath, glass and throats.
+  `src/core/sampler.js` is the harpsichord (`assets/audio/inst`): the Bard's notes (`sfx('note', { rate, touch })`) and the game's answers to
+  quests, levels and rare finds (`SEQ` in audio.js, in D: minor while there is work, major when it is done). `audio.scene(kind)` (map.js) picks
+  the room every world sound rings in (one convolver: open / hall / cave; a sound's share is `rv`, the interface stays dry) and what `step`
+  lands on. A creature falls with the sound of what it is made of (`bodyOf` in combat.js: `mob_die_bone|flesh|stone|spirit|metal|chitin|beast|slime`).
 - Music (`src/core/audio.js`, after bm's `src/music.js`; files `assets/audio/music`, bm's whole pack plus Velscour's four songs, listed in
   `assets/audio/audio.json`): `MUSIC_FOR` maps an area kind to a set in `SETS` (town, open, wood, fells, grim, castle, under, abyss; `title` loops
   "Frozen Hearts"), played a track at a time, shuffled, with a 7-20 s quiet between and kept across maps of the same set. `game.danger()` feeds

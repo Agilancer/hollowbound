@@ -24,6 +24,18 @@ const HEAL_COL = [0.35, 1, 0.5];
 export const elemRgb = (el) => { const e = ELEM[el] || ELEM.phys; return e._g || (e._g = hexRgb(e.glow)); };
 export const elemCore = (el) => { const e = ELEM[el] || ELEM.phys; return e._c || (e._c = hexRgb(e.core)); };
 const near = (a) => Math.abs(a.x - G.cam.cx) < G.cam.viewW * 0.7;
+// what a creature is made of, for the sound it makes falling: read off its temperament and name
+const BODY = [[/skeleton|bone|skull|lich|ossu/, 'bone'], [/wraith|ghost|shade|spirit|djinn|spectre|phantom|banshee|eye/, 'spirit'], [/golem|gargoyle|statue|elemental|colossus|titan/, 'stone'],
+  [/knight|man_at_arms|halberdier|lancer|maulman|bulwark|arbalester|duelist|flailman|raider|bandit|archer|velscour/, 'metal'],
+  [/spider|scorpion|beetle|locust|moth|crab|worm/, 'chitin'], [/slime|shroom|ooze|jelly/, 'slime'], [/hound|jackal|hyena|bat|vulture|roc|hawk|viper|wolf|imp|demon|dragon|wyrm|hydra/, 'beast']];
+const bodies = {};
+function bodyOf(def) {
+  if (!def) return 'flesh';
+  if (bodies[def.id]) return bodies[def.id];
+  const arch = String(def.arch || '').toLowerCase(), key = `${def.id || ''} ${def.name || ''}`.toLowerCase();
+  const hit = BODY.find(([re]) => re.test(arch)) || BODY.find(([re]) => re.test(key));      // its temperament first, then its name
+  return (bodies[def.id] = hit ? hit[1] : 'flesh');
+}
 export function sfxAt(name, a, vol = 1) { if (!a || near(a)) audio.sfx(name, { vol: vol * (a && !a.isPlayer && a.kind === 'hero' ? 0.45 : 1), pan: a ? clamp((a.x - G.cam.cx) / (G.cam.viewW * 0.6), -1, 1) : 0 }); }
 
 /** Damage of one hit of a hero's skill. Returns { amount, crit }. */
@@ -213,7 +225,7 @@ export function die(a, src, opts = {}) {
   if (a.kind === 'mob') {
     if (root) sigKill(root, a);
     if (a.def && G.char) { const root = src && (src.owner || src); if (root && (root.isPlayer || root.inParty)) { const sn = G.char.seen || (G.char.seen = {}); sn[a.def.id] = (sn[a.def.id] || 0) + 1; } }      // the bestiary fills as you slay
-    sfxAt(a.boss ? 'boss_roar' : 'mob_die', a, 0.9);
+    sfxAt(a.boss ? 'boss_roar' : 'mob_die_' + bodyOf(a.def), a, 0.9);
     a.body.vx = (opts.dir || (src ? Math.sign(a.x - src.x) : 1)) * 120; if (!a.body.fly) { a.body.vy = -260; a.body.plat = null; }
     const c = a.def && a.def.undead ? [0.85, 0.8, 0.68] : [0.55, 0.03, 0.05];
     if (near(a)) {

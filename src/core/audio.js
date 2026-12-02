@@ -1,17 +1,22 @@
-// Sound, ported from Velscour's src/core/audio.js: its samples (assets/audio/sfx, decoded lazily and cached) with
-// procedural Web Audio layers and fallbacks for everything that has no sample, plus streamed music and ambience beds
-// that crossfade between two <audio> decks routed into the Web Audio graph (so songs are never fully decoded).
+// Sound. Velscour's recordings (assets/audio/sfx, decoded lazily and cached) where it has them; everything else is this
+// game's own: sounds made from little physical models (src/core/foley.js: oak, iron, a cast bell, parchment, throats),
+// the harpsichord (src/core/sampler.js) for the Bard and for the game's answers to quests and levels, and one room
+// reverb that changes with the place. Music and ambience beds are streamed and crossfade between two <audio> decks
+// routed into the Web Audio graph (so songs are never fully decoded).
 //   audio.init()            build the graph (idempotent); the context resumes on the first pointerdown/keydown
 //   audio.setVolume(k, v)   'master' | 'music' | 'sfx' | 'amb', 0..1
 //   audio.music(id)         crossfade to a set of tracks (a MUSIC_FOR kind, a SETS key, or one track id, looped); null stops
 //   audio.combat(o)         each frame: { threat, hp, paused } of the hero (null off the field): brings fight music in and out
 //   audio.sting(kind)       'found' | 'fell' | 'triumph' | 'bells' over the music, which ducks under it
 //   audio.ambience(id)      crossfade to a looping bed (an id from audio.json, or an AMB_FOR key); null stops
-//   audio.sfx(name, opts)   one-shot, opts { vol = 1, rate = 1, pan = 0 }; unknown names are silent
+//   audio.sfx(name, opts)   one-shot, opts { vol = 1, rate = 1, pan = 0, touch }; unknown names are silent
+//   audio.scene(kind)       the place (an area kind): its room, and what the hero's boots land on
 //   audio.list()            { music, amb, sfx }
 //   audio.hush(on)          silence sfx() (the background catch-up in core/loop.js)
 // Nothing here throws: a missing file, a blocked autoplay or a suspended context just means silence.
 import { asset } from './paths.js';
+import { render, impulse, FOLEY, SR } from './foley.js';
+import { sampler } from './sampler.js';
 
 const AUDIO = 'audio/';
 const MAX_VOICES = 24;          // simultaneous one-shots; the oldest is faded out past this
@@ -81,7 +86,7 @@ const LEVEL = { track: 0.8, combat: 0.75, stinger: 0.8 };
 const GAP = [7, 20];                 // the quiet between one track of a set and the next (s)
 const AMB_LEVEL = 0.7, AMB_DUCK = 0.6;   // beds sit lower while a song plays
 
-let ac = null, master, comp, sfxBus, musicBus, ambBus, noiseBuf, pulseWave;
+let ac = null, master, comp, sfxBus, musicBus, ambBus, rev = null, revOut;
 let hooked = false, unlocked = false;
 let manifest = null, manifestAsked = false;
 const vols = { master: 0.9, music: 0.6, sfx: 0.8, amb: 0.5 };
@@ -138,13 +143,10 @@ function build() {
   sfxBus = c.createGain(); sfxBus.connect(comp);
   musicBus = c.createGain(); musicBus.connect(master);
   ambBus = c.createGain(); ambBus.connect(master);
-  noiseBuf = c.createBuffer(1, Math.floor(c.sampleRate * 1.5), c.sampleRate);
-  const d = noiseBuf.getChannelData(0);
-  for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
-  // 25% pulse, the classic arcade lead
-  const n = 32, re = new Float32Array(n), im = new Float32Array(n);
-  for (let k = 1; k < n; k++) im[k] = (2 / (k * Math.PI)) * Math.sin(k * Math.PI * 0.25);
-  pulseWave = c.createPeriodicWave(re, im);
+  try {   // the room (see scene())
+    rev = c.createConvolver(); revOut = c.createGain(); revOut.gain.value = 0;
+    rev.connect(revOut); revOut.connect(sfxBus);
+  } catch (e) { rev = null; }
   ac = c;
   applyVolumes();
   musicBus.song = c.createGain(); musicBus.song.connect(musicBus);   // the place's and the fight's tracks (ducked by stingers, dropped while paused)
@@ -153,6 +155,7 @@ function build() {
   setInterval(tick, 250);
   decks.amb = [new Deck(ambBus), new Deck(ambBus)];
   loadManifest();
+  sampler.init(c); wantSeqs(); warm(); scene(pendingScene);
   if ('music' in pending) { const m = pending.music; delete pending.music; music(m); }
   if ('amb' in pending) { const a = pending.amb; delete pending.amb; ambience(a); }
 }
@@ -179,125 +182,91 @@ function loadManifest() {
   }).catch(() => {});   // no manifest: every file is simply tried
 }
 
-// ------------------------------------------------------------------ procedural sounds (Velscour's synth voices)
+// ------------------------------------------------------------------ made sounds (src/core/foley.js), played as recordings
 let out = null, vEnd = 0;   // the voice being built: where its nodes connect, and when its last node falls silent
-
-function env(g, t, a, peak, dec, sus = 0.0001) {
-  g.gain.setValueAtTime(0.0001, t);
-  g.gain.exponentialRampToValueAtTime(Math.max(peak, 0.0002), t + a);
-  g.gain.exponentialRampToValueAtTime(sus, t + a + dec);
+const made = {};            // 'name:take' -> AudioBuffer
+function take(name, v) {
+  const key = name + ':' + v;
+  if (made[key] !== undefined) return made[key];
+  let b = null;
+  try { const x = render(name, v); if (x) { b = ac.createBuffer(1, x.length, SR); b.getChannelData(0).set(x); } } catch (e) { b = null; }
+  return (made[key] = b);
+}
+/** One take of a made sound into the voice being built, at pitch p. */
+function syn(name, t, p) {
+  const f = FOLEY[name]; if (!f) return false;
+  const b = take(name, Math.floor(Math.random() * f.n)); if (!b) return false;
+  const src = ac.createBufferSource(); src.buffer = b; src.playbackRate.value = p;
+  src.connect(out); src.start(t);
+  vEnd = Math.max(vEnd, t + b.duration / p + 0.02);
+  return true;
+}
+// make them a few at a time while nothing else is happening, so the first blow of a fight never waits on one
+let warmQ = null;
+function warm() {
+  if (warmQ) return;
+  warmQ = []; for (const name in FOLEY) for (let v = 0; v < FOLEY[name].n; v++) warmQ.push([name, v]);
+  warmQ.sort((a, b) => a[1] - b[1]);                      // every sound's first take before anyone's second
+  const step = () => { const t0 = performance.now(); while (warmQ.length && performance.now() - t0 < 6) { const [n, v] = warmQ.shift(); take(n, v); } if (warmQ.length) setTimeout(step, 40); };
+  setTimeout(step, 300);
 }
 
-function noise(t, dur, { type = 'lowpass', f0 = 1000, f1 = f0, q = 1, vol = 0.5, a = 0.005 } = {}) {
-  const src = ac.createBufferSource(); src.buffer = noiseBuf;
-  src.playbackRate.value = 0.8 + Math.random() * 0.4;
-  const filt = ac.createBiquadFilter(); filt.type = type; filt.Q.value = q;
-  filt.frequency.setValueAtTime(Math.min(20000, f0), t); filt.frequency.exponentialRampToValueAtTime(Math.min(20000, Math.max(20, f1)), t + dur);
-  const g = ac.createGain(); env(g, t, a, vol, dur);
-  src.connect(filt); filt.connect(g); g.connect(out);
-  src.start(t, Math.random() * 0.5); src.stop(t + a + dur + 0.05);
-  vEnd = Math.max(vEnd, t + a + dur + 0.05);
+// ------------------------------------------------------------------ the harpsichord
+/** A note at `midi` into the voice being built; the plucked-string stand-in while its sample is on the way. */
+function harp(midi, t, touch, vol) {
+  const len = sampler.play(midi, t, { touch, vol }, out);
+  if (len) { vEnd = Math.max(vEnd, t + len + 0.02); return; }
+  sampler.want(touch || 'normal', 43, 91);                 // somebody is playing: bring the instrument in
+  const b = take('note', 0); if (!b) return;
+  const src = ac.createBufferSource(), g = ac.createGain(), rate = Math.pow(2, (midi - 67) / 12);
+  src.buffer = b; src.playbackRate.value = rate; g.gain.value = vol * 0.8; src.connect(g); g.connect(out); src.start(t);
+  vEnd = Math.max(vEnd, t + b.duration / rate + 0.02);
 }
-
-function tone(t, dur, { wave = 'sine', f0 = 440, f1 = f0, vol = 0.3, a = 0.005, detune = 0 } = {}) {
-  const o = ac.createOscillator(); o.detune.value = detune;
-  if (wave === 'pulse') o.setPeriodicWave(pulseWave); else o.type = wave;
-  o.frequency.setValueAtTime(Math.min(20000, f0), t); o.frequency.exponentialRampToValueAtTime(Math.min(20000, Math.max(20, f1)), t + dur);
-  const g = ac.createGain(); env(g, t, a, vol, dur);
-  o.connect(g); g.connect(out);
-  o.start(t); o.stop(t + a + dur + 0.05);
-  vEnd = Math.max(vEnd, t + a + dur + 0.05);
-}
-
-const SYN = {
-  // --- combat
-  swing: (t, p) => noise(t, 0.14, { type: 'bandpass', f0: 3000 * p, f1: 600, q: 2, vol: 0.25 }),
-  whoosh: (t, p) => { noise(t, 0.3, { type: 'bandpass', f0: 1500 * p, f1: 240, q: 1.6, vol: 0.32, a: 0.03 }); tone(t, 0.22, { wave: 'triangle', f0: 130 * p, f1: 55, vol: 0.14, a: 0.02 }); },
-  hit: (t, p) => { noise(t, 0.09, { f0: 1800 * p, f1: 300, vol: 0.35 }); tone(t, 0.1, { f0: 160 * p, f1: 60, vol: 0.3 }); },
-  thud: (t, p) => { tone(t, 0.25, { f0: 110 * p, f1: 35, vol: 0.5, wave: 'triangle' }); noise(t, 0.25, { f0: 700, f1: 60, vol: 0.4 }); },
-  hit_heavy: (t, p) => { SYN.hit(t, p * 0.8); SYN.thud(t, p); },
-  critping: (t) => { tone(t, 0.08, { wave: 'square', f0: 1400, f1: 700, vol: 0.06 }); tone(t + 0.03, 0.16, { f0: 2100, f1: 2000, vol: 0.05 }); },
-  crit: (t, p) => { SYN.hit(t, p); SYN.critping(t); },
-  shoot: (t, p) => { tone(t, 0.12, { wave: 'triangle', f0: 320 * p, f1: 180, vol: 0.2 }); noise(t, 0.08, { type: 'bandpass', f0: 2000, f1: 900, q: 3, vol: 0.15 }); },
-  block: (t, p) => { tone(t, 0.12, { wave: 'square', f0: 900 * p, f1: 600, vol: 0.08 }); noise(t, 0.06, { type: 'highpass', f0: 3000, vol: 0.2 }); },
-  explode: (t, p) => { noise(t, 0.7, { f0: 1600 * p, f1: 60, vol: 0.7, a: 0.004 }); tone(t, 0.5, { f0: 90 * p, f1: 30, vol: 0.5, wave: 'triangle' }); },
-  dash: (t, p) => { noise(t, 0.2, { type: 'bandpass', f0: 900 * p, f1: 5200 * p, q: 1.4, vol: 0.3, a: 0.02 }); noise(t + 0.05, 0.16, { type: 'highpass', f0: 5000, f1: 2200, vol: 0.1, a: 0.02 }); },
-  // --- magic: one voice per element
-  cast: (t, p) => { noise(t, 0.34, { type: 'bandpass', f0: 420 * p, f1: 2300 * p, q: 3, vol: 0.24, a: 0.07 }); tone(t, 0.3, { wave: 'triangle', f0: 330 * p, f1: 880 * p, vol: 0.08, a: 0.04 }); },
-  fire: (t, p) => { noise(t, 0.35, { f0: 2400 * p, f1: 300, vol: 0.35, a: 0.03 }); tone(t, 0.3, { wave: 'triangle', f0: 140 * p, f1: 60, vol: 0.12, a: 0.03 }); },
-  cold: (t, p) => { tone(t, 0.25, { f0: 2200 * p, f1: 3400 * p, vol: 0.07 }); noise(t, 0.2, { type: 'highpass', f0: 5000, f1: 2500, vol: 0.18 }); for (let i = 0; i < 3; i++) tone(t + 0.05 + i * 0.045, 0.07, { f0: R(3200, 5200) * p, vol: 0.035 }); },
-  light: (t, p) => {
-    const o = ac.createOscillator(); o.type = 'sawtooth';
-    const g = ac.createGain(); env(g, t, 0.003, 0.12, 0.2);
-    for (let i = 0; i < 8; i++) o.frequency.setValueAtTime(R(150, 1800) * p, t + i * 0.02);
-    o.connect(g); g.connect(out); o.start(t); o.stop(t + 0.25); vEnd = Math.max(vEnd, t + 0.3);
-    noise(t, 0.15, { type: 'highpass', f0: 3000, vol: 0.2 });
-  },
-  thunder: (t, p) => { SYN.light(t, p); noise(t, 1.2, { f0: 1400 * p, f1: 60, vol: 0.22, a: 0.004 }); tone(t, 0.9, { f0: 55, f1: 28, vol: 0.16 }); },
-  holy: (t, p) => { [523, 659, 784].forEach((f, i) => tone(t + i * 0.02, 0.5, { f0: f * p, vol: 0.07, a: 0.03 })); tone(t + 0.06, 0.6, { f0: 1568 * p, vol: 0.03, a: 0.08 }); noise(t, 0.45, { type: 'highpass', f0: 6000, vol: 0.05, a: 0.12 }); },
-  shadow: (t, p) => { tone(t, 0.4, { wave: 'sawtooth', f0: 220 * p, f1: 55, vol: 0.12 }); tone(t, 0.4, { wave: 'sawtooth', f0: 233 * p, f1: 58, vol: 0.06 }); noise(t, 0.3, { f0: 600, f1: 100, vol: 0.2 }); },
-  poison: (t, p) => { for (let i = 0; i < 5; i++) tone(t + i * 0.04, 0.06, { f0: R(200, 500) * p, f1: R(400, 800), vol: 0.07 }); },
-  acid: (t, p) => { noise(t, 0.25, { type: 'bandpass', f0: 500 * p, f1: 200, q: 8, vol: 0.4 }); SYN.poison(t, p * 0.7); },
-  arcane: (t, p) => { tone(t, 0.3, { f0: 500 * p, f1: 1400 * p, vol: 0.12 }); tone(t, 0.3, { f0: 750 * p, f1: 2100 * p, vol: 0.06, wave: 'triangle' }); },
-  arcane_full: (t, p) => { SYN.arcane(t, p); noise(t, 0.12, { type: 'bandpass', f0: 2600, f1: 1200, q: 4, vol: 0.12 }); },
-  // the Bard's lute: one plucked string at 392 Hz x rate (rate carries the pitch), and a rolled chord
-  note: (t, p) => { tone(t, 0.5, { wave: 'triangle', f0: 392 * p, vol: 0.2, a: 0.004 }); tone(t, 0.22, { wave: 'sawtooth', f0: 392 * p, vol: 0.05, a: 0.002 }); tone(t, 0.3, { f0: 784 * p, vol: 0.05, a: 0.004 }); noise(t, 0.03, { type: 'bandpass', f0: 2600, q: 2, vol: 0.07, a: 0.001 }); },
-  chord: (t, p) => { [1, 1.26, 1.498, 2].forEach((k, i) => SYN.note(t + i * 0.045, p * k)); },
-  heal: (t, p) => { [660, 880, 1100].forEach((f, i) => tone(t + i * 0.07, 0.4, { f0: f * p, vol: 0.07 })); },
-  buff: (t, p) => { tone(t, 0.5, { f0: 300 * p, f1: 900 * p, vol: 0.1, a: 0.05 }); noise(t, 0.4, { type: 'highpass', f0: 4000, vol: 0.08, a: 0.1 }); },
-  summon: (t, p) => { noise(t, 0.5, { type: 'bandpass', f0: 300 * p, f1: 1500 * p, q: 4, vol: 0.3, a: 0.1 }); tone(t, 0.4, { f0: 200 * p, f1: 600 * p, vol: 0.06 }); tone(t + 0.3, 0.5, { wave: 'sawtooth', f0: 82 * p, f1: 62 * p, vol: 0.07, a: 0.1 }); },
-  portal: (t, p) => { noise(t, 1.0, { type: 'bandpass', f0: 200 * p, f1: 2400 * p, q: 3, vol: 0.4, a: 0.2 }); tone(t, 1.0, { f0: 200 * p, f1: 800 * p, vol: 0.08, a: 0.2 }); },
-  // --- bodies
-  jump: (t, p) => { tone(t, 0.13, { f0: 250 * p, f1: 540 * p, vol: 0.1, a: 0.01 }); noise(t, 0.1, { type: 'bandpass', f0: 700, f1: 1900, q: 1.5, vol: 0.09, a: 0.01 }); },
-  land: (t, p) => { tone(t, 0.12, { wave: 'triangle', f0: 95 * p, f1: 40, vol: 0.28 }); noise(t, 0.1, { f0: 800 * p, f1: 120, vol: 0.2 }); },
-  step: (t, p) => noise(t, 0.05, { f0: 700 * p, f1: 200, vol: 0.06 }),
-  hurt: (t, p) => { tone(t, 0.15, { wave: 'square', f0: 220 * p, f1: 140 * p, vol: 0.08 }); noise(t, 0.1, { f0: 1200, f1: 300, vol: 0.2 }); },
-  die: (t, p) => { tone(t, 1.4, { wave: 'sawtooth', f0: 300 * p, f1: 40, vol: 0.25 }); noise(t, 1.0, { f0: 1000, f1: 50, vol: 0.3 }); },
-  squish: (t, p) => { noise(t, 0.22, { f0: 900 * p, f1: 120, q: 4, vol: 0.4 }); tone(t, 0.18, { f0: 90, f1: 40, vol: 0.2, wave: 'triangle' }); },
-  bones: (t, p) => { for (let i = 0; i < 4; i++) tone(t + i * 0.035, 0.05, { wave: 'square', f0: R(700, 1300) * p, f1: 300, vol: 0.06 }); },
-  mob_die: (t, p) => { SYN.squish(t, p); SYN.bones(t + 0.06, p); },
-  boss_roar: (t, p) => {
-    tone(t, 1.2, { wave: 'sawtooth', f0: 90 * p, f1: 40, vol: 0.3, a: 0.1 }); noise(t, 1.2, { f0: 800, f1: 100, vol: 0.4, a: 0.1 });
-    tone(t + 0.05, 0.9, { wave: 'sawtooth', f0: 140 * p, f1: 70, vol: 0.18, a: 0.08 }); noise(t + 0.05, 0.9, { type: 'bandpass', f0: 520, f1: 240, q: 2, vol: 0.3, a: 0.08 });
-  },
-  // --- loot, rewards
-  coin: (t) => { for (let i = 0; i < 3; i++) tone(t + i * 0.05, 0.12, { f0: R(2400, 3600), vol: 0.06, wave: 'triangle' }); },
-  loot: (t, p) => { tone(t, 0.07, { f0: 660 * p, vol: 0.12 }); tone(t + 0.07, 0.1, { f0: 990 * p, vol: 0.12 }); },
-  loot_rare: (t, p) => { SYN.loot(t, p); [784, 988, 1175, 1568].forEach((f, i) => tone(t + 0.16 + i * 0.06, 0.4, { f0: f * p, vol: 0.07, wave: 'triangle' })); noise(t + 0.16, 0.5, { type: 'highpass', f0: 6000, vol: 0.05, a: 0.1 }); },
-  potion: (t, p) => { for (let i = 0; i < 4; i++) tone(t + i * 0.06, 0.08, { f0: R(300, 600) * p, f1: R(150, 300), vol: 0.12 }); },
-  chest: (t, p) => { SYN.thud(t, 1.4 * p); SYN.loot(t + 0.1, p); },
-  // the triumphant arpeggio over Velscour's level-up toll: sub boom, a cracked low bell
-  levelup: (t) => {
-    noise(t, 0.3, { type: 'bandpass', f0: 160, f1: 1200, q: 2, vol: 0.16, a: 0.2 });
-    [392, 523, 659, 784, 1046].forEach((f, i) => tone(t + i * 0.09, 0.5, { f0: f, vol: 0.12, wave: 'triangle' }));
-    const ts = t + 0.45;
-    tone(ts, 1.0, { f0: 70, f1: 30, vol: 0.4, a: 0.003 });
-    [[1, 0.1], [2, 0.07], [2.74, 0.04], [4, 0.035], [5.4, 0.02]].forEach(([m, v], i) => tone(ts, 2.2 - i * 0.3, { f0: 196 * m, f1: 196 * m * 0.99, vol: v, a: 0.004, detune: i % 2 ? 6 : -6 }));
-    [523, 784, 1046].forEach((f) => tone(ts, 1.4, { f0: f, vol: 0.05, a: 0.05 }));
-  },
-  quest_accept: (t) => { tone(t, 0.14, { wave: 'triangle', f0: 392, vol: 0.12 }); tone(t + 0.11, 0.3, { wave: 'triangle', f0: 587, vol: 0.12 }); tone(t + 0.11, 0.4, { f0: 1174, vol: 0.03, a: 0.03 }); },
-  quest_done: (t) => { [523, 659, 784, 1046].forEach((f, i) => tone(t + i * 0.05, 0.45, { f0: f, vol: 0.09, wave: 'triangle' })); [523, 659, 784].forEach((f) => tone(t + 0.3, 0.9, { f0: f * 2, vol: 0.04, a: 0.04 })); },
-  bell: (t, p) => { [[1, 0.16, 2.4], [2.0, 0.09, 1.6], [2.76, 0.07, 1.2], [5.4, 0.04, 0.7], [0.5, 0.06, 2.8]].forEach(([k, v, d]) => tone(t, d, { wave: 'sine', f0: 392 * k * p, f1: 392 * k * p * 0.995, vol: v, a: 0.004 })); },
-  // --- interface
-  ui_click: (t, p) => tone(t, 0.05, { wave: 'triangle', f0: 900 * p, f1: 700 * p, vol: 0.1 }),
-  ui_open: (t, p) => { tone(t, 0.09, { wave: 'triangle', f0: 520 * p, f1: 880 * p, vol: 0.09 }); noise(t, 0.07, { type: 'highpass', f0: 4000, vol: 0.03 }); },
-  ui_close: (t, p) => { tone(t, 0.09, { wave: 'triangle', f0: 820 * p, f1: 440 * p, vol: 0.09 }); noise(t, 0.06, { f0: 1200, f1: 300, vol: 0.03 }); },
-  warn: (t, p) => { for (let i = 0; i < 2; i++) { tone(t + i * 0.16, 0.14, { wave: 'sawtooth', f0: 740 * p, f1: 700 * p, vol: 0.06 }); tone(t + i * 0.16, 0.14, { wave: 'square', f0: 370 * p, f1: 350 * p, vol: 0.05 }); } },
-  ui_error: (t, p) => { tone(t, 0.18, { wave: 'square', f0: 130 * p, f1: 110 * p, vol: 0.08 }); tone(t + 0.09, 0.14, { wave: 'square', f0: 104 * p, f1: 92 * p, vol: 0.07 }); },
-  equip: (t, p) => { tone(t, 0.07, { wave: 'square', f0: 1100 * p, f1: 700, vol: 0.05 }); noise(t, 0.08, { type: 'bandpass', f0: 2400, f1: 900, q: 3, vol: 0.2 }); },
-  chat: (t, p) => { tone(t, 0.05, { f0: 1050 * p, vol: 0.06 }); tone(t + 0.045, 0.07, { f0: 1400 * p, vol: 0.05 }); },
-  shout: (t, p) => { tone(t, 0.2, { wave: 'pulse', f0: 392 * p, vol: 0.07, a: 0.01 }); tone(t + 0.1, 0.32, { wave: 'pulse', f0: 587 * p, vol: 0.07, a: 0.01 }); },
-  rope: (t, p) => { noise(t, 0.12, { type: 'bandpass', f0: 520 * p, f1: 340 * p, q: 9, vol: 0.3, a: 0.02 }); tone(t, 0.1, { wave: 'triangle', f0: 170 * p, f1: 130 * p, vol: 0.06, a: 0.02 }); },
-  door: (t, p) => SYN.thud(t, 0.7 * p),
-  gate: (t, p) => { tone(t, 0.8, { wave: 'sawtooth', f0: 70 * p, f1: 50, vol: 0.12 }); noise(t, 0.8, { type: 'bandpass', f0: 900, f1: 400, q: 6, vol: 0.2 }); },
+// the game's own answers, all in D: [seconds, midi, touch, level]. D minor while there is work to do, D major when it is done.
+const roll = (notes, at, gap, touch, lv) => notes.map((m, i) => [at + i * gap, m, touch, lv]);
+const SEQ = {
+  quest_accept: [[0, 50, 'normal', 0.8], [0, 62, 'normal', 0.9], [0.13, 69, 'held', 1]],                                        // an open fifth: a question
+  quest_done: [...roll([69, 74, 77, 81], 0, 0.055, 'staccato', 0.8), ...roll([50, 62, 66, 69, 74], 0.3, 0.028, 'held', 0.9)],   // up the minor chord, home on the major
+  levelup: [...roll([62, 64, 66, 69, 74, 76, 78, 81, 86], 0, 0.05, 'marcato', 0.85), ...roll([38, 50, 57, 62, 66, 74], 0.5, 0.022, 'held', 1)],
+  loot_rare: [...roll([81, 82, 81, 79, 81], 0, 0.045, 'staccato', 0.7), [0.25, 86, 'held', 0.9], [0.25, 74, 'normal', 0.6]],    // a turn and a leap
+  chord: roll([55, 62, 67, 71, 74, 79], 0, 0.03, 'held', 0.9),
 };
+function wantSeqs() { for (const k in SEQ) for (const [, m, touch] of SEQ[k]) sampler.want(touch, m, m); }
+
+// ------------------------------------------------------------------ the room
+// Every sound of the world also goes, by its own share (`rv`), to one reverb: a stone hall, a cave or the open air,
+// chosen by where the hero stands. The interface stays dry and close; the world answers from the walls.
+const ROOMS = { open: 0.45, hall: 1, cave: 1.15 };
+const ROOM_OF = { town: 'open', wilds: 'open', forest: 'open', march: 'open', graveyard: 'open', coast: 'open', heights: 'open',
+  castle: 'hall', catacombs: 'hall', hall: 'hall', dungeon: 'hall', raid: 'hall', boss: 'hall', breach: 'hall', arena: 'hall', works: 'hall', title: 'hall',
+  caves: 'cave', sewers: 'cave' };
+const GROUND_OF = { town: 'stone', castle: 'stone', catacombs: 'stone', hall: 'stone', dungeon: 'stone', raid: 'stone', boss: 'stone', breach: 'stone',
+  arena: 'stone', works: 'stone', sewers: 'water', caves: 'stone' };
+const irs = {};
+let room = null, ground = 'dirt', pendingScene = 'title';
+/** Where the hero is (an area kind, as for MUSIC_FOR): sets the room every sound rings in and what is underfoot. */
+function scene(kind) {
+  try {
+    pendingScene = kind;
+    ground = GROUND_OF[kind] || 'dirt';
+    if (!ac || !rev) return;
+    const r = ROOM_OF[kind] || 'open';
+    if (r === room) return;
+    room = r;
+    if (!irs[r]) { const ch = impulse(r), b = ac.createBuffer(2, ch[0].length, SR); b.getChannelData(0).set(ch[0]); b.getChannelData(1).set(ch[1]); irs[r] = b; }
+    rev.buffer = irs[r];
+    revOut.gain.setTargetAtTime(ROOMS[r], ac.currentTime, 0.2);
+  } catch (e) { /* a dry world */ }
+}
 
 // ------------------------------------------------------------------ the sound table
 const n3 = (base, n) => Array.from({ length: n }, (_, i) => `${base}_${i + 1}`);
 const STEP = (kind) => ({ s: [...n3(`${kind}_walk`, 5), ...n3(`${kind}_run`, 5)], v: 0.2, max: 2, syn: 'step' });
 // name -> { s: sample slugs (one at random), v: sample gain, r: sample base rate, smax: voices of the sample itself,
-//           layer: SYN voice played on top of the sample, lv: its gain, syn: SYN voice while there is no sample
-//           (default: the layer, or the SYN of the same name), max: voices of this name, fixed: no pitch jitter }
+//           layer: made sound played on top of the sample, lv: its gain, syn: made sound while there is no sample
+//           (default: the layer, or the made sound of the same name), max: voices of this name, fixed: no pitch jitter,
+//           seq: a figure on the harpsichord (SEQ; `tune`: the caller's rate transposes it), harp: one note of it,
+//           rv: its share of the room (default 0.22; the interface is dry) }
 const DEFS = {
   hit: { s: [...n3('sword_impact_hit', 3), ...n3('bow_impact_hit', 3), ...n3('torch_impact', 2)], v: 0.55 },
   hit_heavy: { s: n3('sword_impact_hit', 3), v: 0.7, r: 0.72, layer: 'thud', lv: 0.7 },
@@ -316,7 +285,7 @@ const DEFS = {
   cast_shadow: { syn: 'shadow' },
   cast_poison: { s: n3('waterspray', 2), v: 0.3, r: 1.25, smax: 2, layer: 'poison', lv: 1, syn: 'acid' },
   cast_arcane: { s: n3('spell_impact', 3), v: 0.5, layer: 'arcane', lv: 0.6, syn: 'arcane_full' },
-  note: { max: 8, fixed: true }, chord: { max: 2, fixed: true },
+  note: { max: 8, fixed: true, harp: true }, chord: { max: 2, fixed: true, seq: 'chord', tune: true },
   heal: { max: 3 },
   buff: { s: n3('firebuff', 2), v: 0.35, smax: 1, layer: 'buff', lv: 0.8, max: 3 },
   summon: { s: n3('rock_wall', 2), v: 0.25, smax: 1, layer: 'summon', lv: 1, max: 3 },
@@ -332,11 +301,11 @@ const DEFS = {
   warn: { max: 1, fixed: true },
   coin: {},
   loot: {},
-  loot_rare: { max: 2 },
+  loot_rare: { max: 2, fixed: true, seq: 'loot_rare', sv: 0.55 },
   potion: { max: 2 },
-  levelup: { max: 1, fixed: true },
-  quest_accept: { max: 1, fixed: true },
-  quest_done: { max: 1, fixed: true },
+  levelup: { max: 1, fixed: true, seq: 'levelup', sv: 0.6 },
+  quest_accept: { max: 1, fixed: true, seq: 'quest_accept', sv: 0.6 },
+  quest_done: { max: 1, fixed: true, seq: 'quest_done', sv: 0.6 },
   ui_click: { fixed: true },
   ui_open: { max: 2, fixed: true },
   ui_close: { max: 2, fixed: true },
@@ -352,7 +321,11 @@ const DEFS = {
   gate: { s: ['gate_open', 'gate_close'], v: 0.7, max: 1 },
   thunder: { s: ['thunder_crack'], v: 0.6, max: 1 },
 };
-for (const k in DEFS) { const d = DEFS[k]; if (!d.syn) d.syn = d.layer && !d.s ? d.layer : (SYN[k] ? k : d.layer); }
+for (const k of ['bone', 'flesh', 'stone', 'spirit', 'metal', 'chitin', 'beast', 'slime']) DEFS['mob_die_' + k] = { rv: 0.3 };
+for (const k in DEFS) { const d = DEFS[k]; if (!d.syn && !d.harp && !(d.seq && !FOLEY[k])) d.syn = d.layer && !d.s ? d.layer : (FOLEY[k] ? k : d.layer); }
+const DRY = 0.03, WET = 0.22;
+for (const k of ['ui_click', 'ui_open', 'ui_close', 'ui_error', 'equip', 'chat', 'coin', 'loot', 'potion', 'quest_accept', 'quest_done', 'loot_rare', 'step', 'step_stone', 'step_dirt', 'step_water', 'step_wood', 'jump', 'rope']) DEFS[k].rv = DEFS[k].rv ?? (k.startsWith('ui') || k === 'chat' || k === 'equip' ? DRY : 0.1);
+for (const k of ['bell', 'levelup', 'die', 'boss_roar', 'thunder', 'cast_holy', 'cast_shadow', 'summon', 'portal', 'explode', 'warn', 'shout', 'heal', 'note', 'chord', 'gate']) DEFS[k].rv = DEFS[k].rv ?? 0.45;
 
 // ------------------------------------------------------------------ samples: fetched and decoded on first use
 function loadSample(slug) {
@@ -371,7 +344,7 @@ function loadSample(slug) {
 function endVoice(v) {
   const i = live.indexOf(v);
   if (i >= 0) live.splice(i, 1);
-  try { v.g.disconnect(); if (v.pan) v.pan.disconnect(); } catch (e) { /* gone */ }
+  try { v.g.disconnect(); if (v.pan) v.pan.disconnect(); if (v.send) v.send.disconnect(); } catch (e) { /* gone */ }
 }
 function steal(v) {   // fade the voice out in 30 ms and unplug it
   const i = live.indexOf(v);
@@ -380,11 +353,12 @@ function steal(v) {   // fade the voice out in 30 ms and unplug it
     const t = ac.currentTime;
     v.g.gain.cancelScheduledValues(t); v.g.gain.setValueAtTime(v.g.gain.value, t); v.g.gain.linearRampToValueAtTime(0, t + 0.03);
   } catch (e) { /* ignore */ }
-  setTimeout(() => { try { v.g.disconnect(); if (v.pan) v.pan.disconnect(); } catch (e) { /* gone */ } }, 80);
+  setTimeout(() => { try { v.g.disconnect(); if (v.pan) v.pan.disconnect(); if (v.send) v.send.disconnect(); } catch (e) { /* gone */ } }, 80);
 }
 
 function sfx(name, opts) {
   try {
+    if (name === 'step') name = 'step_' + ground;
     if (hushed || !ac || !Object.prototype.hasOwnProperty.call(DEFS, name)) return;
     const d = DEFS[name];
     if (d.s) for (const k of d.s) loadSample(k);           // first call: start decoding (the synth voice covers it)
@@ -409,7 +383,10 @@ function sfx(name, opts) {
     const g = ac.createGain(); g.gain.value = vol;
     let pn = null;
     if (pan && ac.createStereoPanner) { pn = ac.createStereoPanner(); pn.pan.value = pan; g.connect(pn); pn.connect(sfxBus); } else g.connect(sfxBus);
-    const v = { name, g, pan: pn, end: now + 0.1, sampleEnd: 0 };
+    let send = null;
+    const share = (d.rv ?? WET) * (room ? 1 : 0);
+    if (rev && share > 0) { send = ac.createGain(); send.gain.value = share; g.connect(send); send.connect(rev); }
+    const v = { name, g, pan: pn, send, end: now + 0.1, sampleEnd: 0 };
     const prevOut = out, prevEnd = vEnd;
     out = g; vEnd = now;
     try {
@@ -428,13 +405,20 @@ function sfx(name, opts) {
           vEnd = Math.max(vEnd, v.sampleEnd + 0.05);
           played = true;
         }
-        if (d.layer && SYN[d.layer]) {
+        if (d.layer && FOLEY[d.layer]) {
           const lg = ac.createGain(); lg.gain.value = d.lv ?? 0.6; lg.connect(g); out = lg;
-          SYN[d.layer](now, p);
+          syn(d.layer, now, p);
           out = g; played = true;
         }
       }
-      if (!played && SYN[d.syn]) SYN[d.syn](now, p);
+      if (d.harp) { harp(67 + 12 * Math.log2(rate), now, o.touch, 0.5); played = true; }
+      if (d.seq) {
+        const up = d.tune ? Math.round(12 * Math.log2(rate)) : 0;
+        for (const [at, m, touch, lv] of SEQ[d.seq]) harp(m + up, now + at, touch, lv * (d.sv ?? 0.5));
+        if (FOLEY[name] && !d.tune) syn(name, now, 1);      // the bell or the glitter under the figure
+        played = true;
+      }
+      if (!played && d.syn) syn(d.syn, now, p);
       v.end = vEnd + 0.05;
     } finally { out = prevOut; vEnd = prevEnd; }
     live.push(v);
@@ -657,7 +641,7 @@ function list() {
 let hushed = false;
 function hush(on) { hushed = !!on; }
 
-export const audio = { init, setVolume, music, combat, sting, ambience, sfx, list, hush };
+export const audio = { init, setVolume, music, combat, sting, ambience, sfx, scene, list, hush };
 
 /** For tests and tooling: what is loaded and playing, and which files the tables above reference. */
 export function audioDebug() {
@@ -667,13 +651,13 @@ export function audioDebug() {
     decoded: Object.keys(buffers).filter((k) => buffers[k]).sort(),
     failed: Object.keys(buffers).filter((k) => buffers[k] === null),
     loading: Object.keys(loading).length,
-    voices: live.length,
+    voices: live.length, room, ground, made: Object.keys(made).length,
     music: { set: ms.set, fight: ms.inFight, threat: ms.threat,
       track: ms.area && { id: ms.area.name, paused: ms.area.el.paused, parked: ms.area.parked, t: ms.area.el.currentTime, gain: ms.area.g.gain.value },
       combat: ms.fight && { id: ms.fight.name, paused: ms.fight.el.paused, t: ms.fight.el.currentTime, gain: ms.fight.g.gain.value } },
     amb: cur.amb && { id: cur.amb.id, paused: cur.amb.deck.el.paused, t: cur.amb.deck.el.currentTime, gain: cur.amb.deck.g.gain.value },
     manifest: !!manifest,
-    defs: Object.fromEntries(Object.entries(DEFS).map(([k, d]) => [k, { samples: d.s || [], layer: d.s ? d.layer || null : null, synth: d.syn || null }])),
+    defs: Object.fromEntries(Object.entries(DEFS).map(([k, d]) => [k, { samples: d.s || [], layer: d.s ? d.layer || null : null, synth: d.syn || null, seq: d.seq || null }])),
     files: {
       sfx: sfxFiles.map((k) => `sfx/${k}.mp3`),
       music: [...new Set([...Object.values(SETS).flat(), ...COMBAT, ...Object.values(STINGERS)])].sort().map((k) => `music/${k}.mp3`),

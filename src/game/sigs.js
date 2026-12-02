@@ -72,12 +72,14 @@ const gl = (g) => GMAP[g] || g;
 const CADENCE_POWER = 1.5, SPB = 0.26;        // (Velscour's is 6 on skills tuned for it; here a bar replays at about its own worth)
 const SCALE = [0, 2, 4, 7, 9, 12, 14, 16, 19, 21];
 const semi = (n) => Math.pow(2, n / 12);
+// the harpsichord's touch for a written note: long notes ring, short ones are plucked (the bar is replayed marcato)
+const touchOf = (g) => { const b = NOTES[g] ? NOTES[g].beats : 1; return b >= 2 ? 'held' : b >= 1 ? 'normal' : 'staccato'; };
 function pluck(a, s, note, vol = 0.5) {
   if (!seen(a) || loud(a) !== 1) return;
   if (NOTES[note.g].rest) return;
   s.step = clamp((s.step ?? 4) + pick([-2, -1, -1, 1, 1, 2]), 0, SCALE.length - 1);
   note.pitch = SCALE[s.step] + (s.key === 'bass' ? -12 : 0);
-  audio.sfx('note', { vol: vol * (a.isPlayer ? 1 : 0.4), rate: semi(note.pitch), pan: clamp((a.x - G.cam.cx) / (G.cam.viewW * 0.6), -1, 1) });
+  audio.sfx('note', { vol: vol * (a.isPlayer ? 1 : 0.4), rate: semi(note.pitch), touch: touchOf(note.g), pan: clamp((a.x - G.cam.cx) / (G.cam.viewW * 0.6), -1, 1) });
 }
 function discord(a, s) {
   const [cx, cy] = head(a);
@@ -112,7 +114,7 @@ function cadence(a, s, mul, perfect, label) {
       const fl = near(a, a.x, a.cy, 9).sort((p, q) => Math.abs(p.x - a.x) - Math.abs(q.x - a.x)), t = fl.length ? fl[i % fl.length] : null;
       const ang = t ? Math.atan2(t.cy - y, t.x - x) : -Math.PI / 2 + a.face * rnd(0.6, 1.3), d = n.dmg * 0.5 * K * H;
       noteProj({ owner: a, x, y, vx: Math.cos(ang) * 620, vy: Math.sin(ang) * 620, dmg: () => ({ amount: d * rnd(0.9, 1.1), crit: false }), el: n.el, hopts: { sig: true, kb: 0.3 }, range: 9 * TILE, home: 7, target: t, glyph: gl(n.g), tierCol: NOTE_TIERS[Math.min(4, n.tier)], ...T, fx: 'n_' + n.g });
-      if (n.pitch != null && seen(a) && loud(a) === 1) audio.sfx('note', { vol: a.isPlayer ? 0.6 : 0.25, rate: semi(n.pitch) });
+      if (n.pitch != null && seen(a) && loud(a) === 1) audio.sfx('note', { vol: a.isPlayer ? 0.6 : 0.25, rate: semi(n.pitch), touch: 'marcato' });
     }, a));
     after(land * SPB, () => { const [cx, cy] = head(a); noteBurst(cx, cy - 10, 5, col, notes.map(n => gl(n.g))); soundRing(a.x, a.cy - 10, 150, col, { n: 2 }); if (seen(a) && loud(a) === 1) audio.sfx('chord', { vol: a.isPlayer ? 0.6 : 0.25 }); }, a);
   }
