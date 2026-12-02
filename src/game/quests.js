@@ -31,7 +31,7 @@ export function turnIn(q) {
   if (r.item === 'potions') { c.potions.hp += 5; c.potions.mp += 3; }
   else if (r.item && typeof r.item === 'object') { const it = makeGear({ slot: r.item.slot, rarity: r.item.rarity ?? 1, ilvl: Math.max(1, q.level || c.lvl), cls: c.cls }); c.bag.push(it); emit('gotItem', { item: it }); G.game.autoEquip(it); }
   if (r.skillPoint) c.sp = (c.sp || 0) + r.skillPoint;
-  audio.sfx('quest_done'); emit('quest', { q, what: 'done' }); emit('toast', { text: 'Quest complete: ' + q.name, kind: 'quest' });
+  audio.sfx('quest_done'); audio.sting('triumph'); emit('quest', { q, what: 'done' }); emit('toast', { text: 'Quest complete: ' + q.name, kind: 'quest' });
   G.floaters.push({ x: G.player.x, y: G.player.y - 170, word: 'QUEST COMPLETE', color: '#ffd24a', t: 0, scale: 1.3, slow: true });
   if (r.xp) gainXp(G.player, r.xp);
   emit('bag'); refreshMarks();

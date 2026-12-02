@@ -159,7 +159,7 @@ export const game = {
     for (const t0 = performance.now(); G.rd.atlas.loading > 0 && performance.now() - t0 < 4000;) { G.rd.post.dark = 1; await new Promise(r => setTimeout(r, 30)); }
     G.rd.post.dark = 1;
     G.loading = false; emit('loading', { on: false }); audio.sfx('portal');
-    if (!inst) { G.char.map = id; G.char.from = from || null; const v = G.char.visited = G.char.visited || []; if (!v.includes(id)) v.push(id); this.save(); }
+    if (!inst) { G.char.map = id; G.char.from = from || null; const v = G.char.visited = G.char.visited || []; if (!v.includes(id)) { if (v.length) audio.sting(M.def.kind === 'town' ? 'bells' : 'found'); v.push(id); } this.save(); }
     if (M.def.kind === 'town') { const P = G.player; P.hp = P.maxHp; if (P.cls !== 'barbarian') P.mp = P.maxMp; }
     return M;
   },
@@ -241,10 +241,18 @@ export const game = {
     c.potions[kind]--; P[cdK] = POTION_CD[kind]; audio.sfx('potion'); emit('bag'); return true;
   },
 
+  /** For the music: how many foes are on the hero (or its party) near by (a boss engaged counts two), its life, paused. */
+  danger() {
+    const P = G.player; let n = 0;
+    if (!P.dead) for (const a of G.actors) if (a.kind === 'mob' && !a.dead && a.aggro && (a.aggro === P || a.aggro.inParty) && Math.abs(a.x - P.x) < (a.boss ? 1400 : 650) && Math.abs(a.y - P.y) < 360) n += a.boss ? 2 : 1;
+    return { threat: n, hp: P.hp / (P.maxHp || 1), paused: !!(G.paused || G.rotated) };
+  },
+
   // ---------------------------------------------------------------- frame
   update(dt) {
     G.dt = dt; G.time += dt; G.frame++;
     pollPad();
+    audio.combat(G.mode === 'play' && !G.loading && G.map && G.player ? this.danger() : null);
     for (let i = timers.length - 1; i >= 0; i--) { const t = timers[i]; t.t -= dt; if (t.t <= 0) { timers.splice(i, 1); try { t.fn(); } catch (e) { console.error(e); } } }
     if (G.mode !== 'play' || G.loading || !G.map) { endFrame(); return; }
     const M = G.map, P = G.player, geo = M.geo;

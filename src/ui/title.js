@@ -6,6 +6,7 @@ import { download } from './win_misc.js';
 import { ATTRS } from '../data/velscour/classes.js';
 import { h, U, A, portrait, clear, sfx, btn, fmt } from './dom.js';
 import { titleFx } from './titlefx.js';
+import { audio } from '../core/audio.js';
 import { heroPicture } from '../gfx/sprites.js';
 
 // how each calling plays, for someone choosing their first: [role, range, difficulty 1-3]
@@ -51,9 +52,10 @@ export function initTitle(root) {
   addEventListener('keydown', skip, { once: true }); el.root.addEventListener('pointerdown', skip, { once: true });
   addEventListener('pointermove', (e) => { if (G.mode !== 'title') return; el.root.style.setProperty('--px', (e.clientX / innerWidth - 0.5) * 2); el.root.style.setProperty('--py', (e.clientY / innerHeight - 0.5) * 2); }, { passive: true });
   try { fx = titleFx(el.bg, el.logo); fx.run(true); } catch (e) { console.warn('title fx', e); }
+  audio.music('title');   // Bellmourn's "Frozen Hearts" (starts with the first click or key where the browser holds autoplay back)
   // toTitle(deleted, toHeroes): back from the game; toHeroes opens the hero select straight away
   U.toTitle = (deleted, toHeroes) => {
-    if (deleted) G.char = null; G.mode = 'title'; G.paused = false; U.hudShow(false); U.chatShow(false); el.root.classList.remove('hide', 'out'); fx && fx.run(true);
+    if (deleted) G.char = null; G.mode = 'title'; G.paused = false; U.hudShow(false); U.chatShow(false); el.root.classList.remove('hide', 'out'); fx && fx.run(true); audio.music('title'); audio.ambience(null);
     showMain(); if (toHeroes && G.game.hasSave()) showHeroes();
   };
 }

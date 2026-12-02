@@ -249,6 +249,12 @@ draws to a texture and reads it back onto a 2D canvas (`src/gpu/renderer.js`); l
   take (`body.can-act`). Fight controls are 44px or more with 8px between them; Menu > Touch button size scales them (`settings.touchScale`).
   Held upright the game stops under a turn-your-device screen (`G.rotated`, `#rotate`); the manifest asks for landscape and the first touch tries
   full screen and an orientation lock where the browser allows.
+- Music (`src/core/audio.js`, after bm's `src/music.js`; files `assets/audio/music`, bm's whole pack plus Velscour's four songs, listed in
+  `assets/audio/audio.json`): `MUSIC_FOR` maps an area kind to a set in `SETS` (town, open, wood, fells, grim, castle, under, abyss; `title` loops
+  "Frozen Hearts"), played a track at a time, shuffled, with a 7-20 s quiet between and kept across maps of the same set. `game.danger()` feeds
+  `audio.combat()` every frame: two foes on the hero (or one and it was struck; a boss counts two) bring in the action tracks over the place's
+  track, which parks and resumes where it was 7 s after the fight. Stingers `audio.sting()`: `found` a new map, `bells` a new town (the bells are
+  "Orthodox Church Bells Ringing", Free Sounds Library, CC BY 4.0), `fell` the hero's death, `triumph` a boss felled or a quest done.
 - `src/core/loop.js` the frame loop: fixed 1/120 steps on requestAnimationFrame; a Web Worker ticker keeps stepping
   (without drawing) when the tab is hidden or minimised, and time the page spent frozen (mobile background, sleep)
   is replayed fast with sfx hushed (`G.clock.away`, HUD "Catching up" with Skip, capped at 30 min).
