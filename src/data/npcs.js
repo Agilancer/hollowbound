@@ -288,7 +288,7 @@ export const NPCS = {
   // wall. He has not noticed. His 30 painted poses are Velscour's own (assets/sprites/npc/homunculus.webp);
   // a line may carry the pose he strikes while saying it.
   homunculus: { name: "Homunculus the Proud", title: "Blacksmith & Paladin of the Light",
-    sprite: { sheet: "homunculus", ht: 128,
+    sprite: { sheet: "homunculus",
       idle: ["confident", "confident", "relieved", "determined", "focused", "thoughtful", "curious", "defiant", "winking", "sleepy", "exhausted"],
       emo: { happy: "relieved", point: "confident", thinking: "focused", curious: "curious", proud: "determined", worried: "worried",
         cheer: "overjoyed", sad: "disappointed", angry: "annoyed", surprised: "surprised", think: "thoughtful", wave: "overjoyed", bow: "humble" } },
