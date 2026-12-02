@@ -19,6 +19,8 @@ PORT=8240 node tools/check_bling.mjs OUT [sheets]  # gear rules (15 slots, socke
 PORT=8240 node tools/check_levels.mjs [levels] [s] # heroes past the last road on auto-play: kills, deaths, pace (the Breach)
 PORT=8200 node tools/check_hires.mjs OUT [classes|all] [noshots|shots]  # high-res heroes: every armor and helmet lines up with the pixel art; line-ups in both arts
 node tools/heldhd/bake.mjs /path/to/velscour [sets]   # held gear at 4x for the high-res heroes (about 2 min for all; a fresh checkout of Velscour's tools/, src/, materials)
+PORT=8200 node tools/check_storage.mjs OUT        # storage chests: one in every town, the rules and prices, auto-play stores and buys room; shots of the lid (needs the server)
+python3 tools/props3d/chest.py /path/to/bm        # the storage chest's model from bm (assets/game/items/chest.glb), colour map only, 512 px
 python3 tools/icon/make_icon.py         # app icon, favicons and the link-preview card (assets/ui/icon*.png, favicon.ico, og.jpg) from the title logo
 python3 tools/extract_newgfx.py          # cut assets/newgfx sheets into assets/env/new (sprites.json, tiles.json); needs numpy, scipy, Pillow
 python3 tools/themes_new/gen.py          # spec.py + base.json -> assets/env/px/*.webp + src/data/themes.js (~2 min; needs numpy, Pillow)
@@ -133,6 +135,13 @@ draws to a texture and reads it back onto a 2D canvas (`src/gpu/renderer.js`); l
   is the total. `data/bling.js` has the 12 gems x 5 grades, 12 scrolls, the tempering steps and the radiance thresholds; pouch `c.gems`, `c.scrolls`,
   `c.metal`; looks `c.skins[slot]` (a kept item, or `hide`; `live` = the worn piece's effects). Draw a hero from `shownEquip(data)`, never from `equip`.
   The bench is `ui/win_forge.js` (`U.openForge(id, tab)`).
+- Storage: `c.stash` is ONE chest, opened at the storage chest that stands in every town and the Charterhouse (`M.chests`, placed by
+  `anchorsFor` in layout.js; a map's `chest: { at }` asks for one or moves it) and by the three keepers (NPC role `storage`). The chest is bm's
+  animated model (`src/gfx/chest3d.js`, `assets/models/props/chest.glb`, clip `chest_lidAction` driven by `ch.k`; a plain box without 3D).
+  F at it: `actions.openChest` -> the dialog's storage view. Both grow for gold (`STORE` in actions.js: bag +8 a purchase, ten times, from 400;
+  chest +20, twelve times, from 500; `c.bagUp`, `c.stashUp`, `stashMax()`; the bag's `+` button works anywhere). `spare()` is what Sell junk
+  keeps that is no better than what is worn; `stashSpare` stores it. Auto-play (director.js): buys bag room when the bag is tight and gold
+  allows, goes to town when it is full, sells junk, walks to the chest and stores its spares (`useChest`), enlarging the chest when it fills.
 - Gear effects (`gfx/bling.js`): shader layers (`gpu/blingshader.js`, one instance a layer, code = kind, part, channel, strength) over each piece's
   distance field (`gfx/blingmask.js`, made with the hero's sprite), then stateless sparkle patterns on the piece's spots (`PATTERNS`, one per
   gem), then radiance (rings, orbs, crown) from the whole outfit. They are overlays: the recoloured gear art itself is untouched. A layer covers

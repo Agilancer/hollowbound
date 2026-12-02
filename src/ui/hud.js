@@ -235,7 +235,9 @@ function findHint() {
   let best = null, bd = 150;
   for (const a of G.actors) { if (a === P || a.dead) continue; if (a.kind !== 'npc' && !(a.kind === 'hero' && a.fake)) continue; const d = Math.abs(a.x - P.x) + Math.abs(a.y - P.y) * 1.5 + (a.kind === 'hero' ? 40 : 0) - (a.kind === 'npc' && (a.mark === 'bulb' || a.mark === 'done') ? 110 : 0); if (d < bd) { bd = d; best = a; } }      // someone with a quest for you wins over a passer-by
   const po = G.game.portalNear();
+  const ch = G.game.chestNear();
   if (best && best.kind === 'npc') hintTarget = { a: best, text: 'Talk', key: keyLabel('interact'), sub: best.name };
+  else if (ch) hintTarget = { a: { x: ch.x, y: ch.y, h: 62 }, text: 'Open', key: keyLabel('interact'), sub: 'Storage chest' };
   else if (po) hintTarget = { po, text: po.dungeon ? 'Enter' : 'Enter', key: keyLabel('up'), sub: po.label, portal: true };
   else if (best && bd < 90 && !G.actors.some(m => m.kind === 'mob' && !m.dead && m.aggro === P)) hintTarget = { a: best, text: 'Greet', key: keyLabel('interact'), sub: best.name };      // no small talk mid-fight
 }
@@ -358,6 +360,7 @@ function drawMinimap() {
   const g = cv.getContext('2d'), X = mm.X, Y = mm.Y; g.clearRect(0, 0, W, H); g.drawImage(mm.st, 0, 0);
   const pulse = 0.6 + 0.4 * Math.sin(performance.now() / 260);
   for (const po of M.portals) { const c = po.color || [0.45, 0.62, 1], col = `rgb(${c.map((v) => Math.round(v * 255)).join(',')})`; g.fillStyle = col; g.globalAlpha = 0.35; g.beginPath(); g.arc(X(po.x), Y(po.y) - 7, 9 + pulse * 2, 0, 7); g.fill(); g.globalAlpha = 1; g.beginPath(); g.arc(X(po.x), Y(po.y) - 7, 5, 0, 7); g.fill(); }
+  for (const ch of M.chests || []) { const x = X(ch.x), y = Y(ch.y); g.fillStyle = '#3a2412'; g.fillRect(x - 5, y - 9, 10, 8); g.fillStyle = '#e8b64a'; g.fillRect(x - 4, y - 8, 8, 6); g.fillStyle = '#3a2412'; g.fillRect(x - 4, y - 6, 8, 1.5); }      // the storage chest
   let me = null;
   for (const a of G.actors) {
     if (a.dead) continue; const x = X(a.x), y = Y(a.y) - 5;

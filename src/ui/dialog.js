@@ -24,7 +24,7 @@ export function initDialog(root) {
   U.closeDialog = closeDialog;
 }
 function closeDialog() {
-  if (!D) return; D = null; el.root.classList.add('hide'); U.popLayer('dialog');
+  if (!D) return; if (D.chest) G.game.closeChest(); D = null; el.root.classList.add('hide'); U.popLayer('dialog');
   if (U.shop || U.storage) { U.shop = null; U.storage = false; U.refreshWin('inv'); }
 }
 function openDialog(e) {
@@ -32,7 +32,8 @@ function openDialog(e) {
   el.name.textContent = e.name; el.title.textContent = e.title || '';
   el.root.classList.remove('hide'); el.root.style.zIndex = U.nextZ(); U.pushLayer({ id: 'dialog', close: closeDialog, block: true });
   const t = Q.turninsOf(e.id), o = Q.offersOf(e.id);
-  if (t.length) { D.view = 'quest'; D.q = t[0]; D.mode = 'turnin'; }
+  if (e.chest) { D.view = 'service'; U.storage = true; U.refreshWin('inv'); }          // a storage chest opens straight onto what is in it
+  else if (t.length) { D.view = 'quest'; D.q = t[0]; D.mode = 'turnin'; }
   else if (o.length && !SERVICE[e.role] && !e.role.startsWith('dungeon:')) { D.view = 'quest'; D.q = o[0]; D.mode = 'offer'; }
   render();
 }
@@ -80,7 +81,7 @@ function questView(b) {
 // ------------------------------------------------------------------ services
 function serviceView(b) {
   const g = G.game, c = G.char, r = D.role;
-  const head = (t, note) => b.put(h('div.sv-head', btn('‹ Back', () => go('main'), 'sm'), h('h4', t), h('span.grow'), h('span.goldline', h('img', { src: ICON('gold') }), h('b', fmt(c.gold)))), note ? h('p.d-note', note) : null);
+  const head = (t, note) => b.put(h('div.sv-head', D.chest ? btn('Close', () => { closeDialog(); sfx('ui_close'); }, 'sm') : btn('‹ Back', () => go('main'), 'sm'), h('h4', t), h('span.grow'), h('span.goldline', h('img', { src: ICON('gold') }), h('b', fmt(c.gold)))), note ? h('p.d-note', note) : null);
   if (isShop(r)) {
     head(SERVICE[r], r === 'gamble' ? 'Unidentified wares. What you get is what you get.' : 'Open your bag to sell: right-click or tap an item there.');
     if (r === 'innkeeper') { const cost = 10 + c.lvl * 3; b.put(h('div.shop-row.rest', h('div.iticon.bed', '☾'), h('div.sr-t', h('b', 'Rest by the fire'), h('small', 'Restores life and mana. Kindled: +10% experience for ten minutes.')), h('span.price', fmt(cost)), dis(btn('Rest', () => g.rest(), 'sm primary'), c.gold < cost))); }
@@ -106,11 +107,16 @@ function serviceView(b) {
     }
     b.put(list);
   } else if (r === 'storage') {
-    head('Strongbox', 'Click an item to move it. The strongbox holds sixty.');
+    const cap = g.stashMax(), bc = g.bagCost(), sc = g.stashCost();
+    head(D.chest ? 'Storage chest' : 'Strongbox', 'Click an item to move it. What you store is there in every town\'s chest. Both the bag and the chest can be enlarged for gold.');
     const stash = c.stash || [], bg = h('div.bag-grid'), sg = h('div.bag-grid');
+    b.put(h('div.row.wrap.store-acts',
+      dis(btn(bc ? `Enlarge bag +${g.STORE.bagStep} · ${fmt(bc)}g` : 'Bag at its largest', () => g.buyBag(), 'sm'), !bc || c.gold < bc),
+      dis(btn(sc ? `Enlarge chest +${g.STORE.chestStep} · ${fmt(sc)}g` : 'Chest at its largest', () => g.buyStash(), 'sm'), !sc || c.gold < sc),
+      h('span.grow'), dis(btn('Store spares', () => g.stashSpare(), 'sm primary'), !g.spare().length)));
     for (let i = 0; i < Math.max(c.bagMax, c.bag.length); i++) bg.put(itemSlot(c.bag[i], { mark: true, onUse: (x) => g.stash(x.id), onMore: (x) => itemCard(x, 'bag') }));
-    for (let i = 0; i < 60; i++) sg.put(itemSlot(stash[i], { onUse: (x) => g.unstash(x.id), onMore: (x) => itemCard(x, 'stash') }));
-    b.put(h('div.storage', h('div', h('div.sec-h', `Bag ${c.bag.length} / ${c.bagMax}`), bg), h('div', h('div.sec-h', `Strongbox ${stash.length} / 60`), sg)));
+    for (let i = 0; i < Math.max(cap, stash.length); i++) sg.put(itemSlot(stash[i], { onUse: (x) => g.unstash(x.id), onMore: (x) => itemCard(x, 'stash') }));
+    b.put(h('div.storage', h('div', h('div.sec-h', `Bag ${c.bag.length} / ${c.bagMax}`), bg), h('div', h('div.sec-h', `${D.chest ? 'Chest' : 'Strongbox'} ${stash.length} / ${cap}`), sg)));
   } else if (r === 'guild') {
     head('The Charter Desk');
     if (c.guild) b.put(h('p.d-say', `<${c.guild.name}> is on the rolls: level ${c.guild.level}, renown ${fmt(c.guild.renown || 0)}. The Charterhouse door is two along.`), h('div.row.end', btn('Open guild ledger', () => U.openWin('guild'), 'primary')));
@@ -174,7 +180,7 @@ export function dialogEvent(e) {
 }
 let chk = 0;
 export function dialogFrame(dt) {
-  if (D) { chk += dt; if (chk > 0.25) { chk = 0; const P = G.player, n = D.npc; if (!n || !G.actors.includes(n) || Math.abs(n.x - P.x) > 420 || Math.abs(n.y - P.y) > 300 || P.dead) closeDialog(); } }
+  if (D) { chk += dt; if (chk > 0.25) { chk = 0; const P = G.player, n = D.chest || D.npc; if (!n || (!D.chest && !G.actors.includes(n)) || Math.abs(n.x - P.x) > 420 || Math.abs(n.y - P.y) > 300 || P.dead) closeDialog(); } }
   if (dead) {
     dead.t += dt;
     if (!dead.shown && dead.t > 1.1) buildDeath();

@@ -84,11 +84,11 @@ let bag = {};
 defineWin('inv', {
   title: 'Bag & Equipment', icon: 'pack', pos: [0.74, 0.42], on: ['bag', 'gotItem', 'started'],
   build(body) {
-    bag.doll = h('div.doll'); bag.grid = h('div.bag-grid'); bag.count = h('span'); bag.gold = h('b'); bag.etc = h('div.etc'); bag.pots = h('div.bag-pots'); bag.sum = h('div.doll-sum'); bag.ctx = h('div.bag-ctx'); bag.rule = h('div.row.wrap.loot-rule');
+    bag.doll = h('div.doll'); bag.grid = h('div.bag-grid'); bag.count = h('span'); bag.more = btn('+', () => { const g = G.game, cost = g.bagCost(); if (cost) U.confirm({ title: 'Enlarge your bag?', text: `${g.STORE.bagStep} more slots for ${fmt(cost)} gold.`, yes: 'Enlarge' }, () => g.buyBag()); }, 'sm bag-more'); bag.gold = h('b'); bag.etc = h('div.etc'); bag.pots = h('div.bag-pots'); bag.sum = h('div.doll-sum'); bag.ctx = h('div.bag-ctx'); bag.rule = h('div.row.wrap.loot-rule');
     body.put(h('div.inv',
       h('div.inv-l', bag.doll, h('div.row.wrap.forge-b', btn('Gems & upgrades', () => U.openForge(), 'primary sm'), btn('Appearance', () => U.openForge(null, 'look'), 'sm')), bag.sum),
       h('div.inv-r',
-        h('div.sec-h', 'Bag ', bag.count, h('span.grow'), h('span.goldline', h('img', { src: ICON('gold') }), bag.gold)),
+        h('div.sec-h', 'Bag ', bag.count, bag.more, h('span.grow'), h('span.goldline', h('img', { src: ICON('gold') }), bag.gold)),
         bag.grid, bag.ctx,
         h('div.row.wrap', bag.pots, h('span.grow'), toggle('Auto-equip better gear', () => G.char.autoGear, (v) => { G.char.autoGear = v; })),
         bag.rule,
@@ -108,10 +108,10 @@ defineWin('inv', {
       const it = c.bag[i];
       bag.grid.put(itemSlot(it, { mark: true, hint: U.shop ? 'Click: equip · Right-click: sell, drop' : 'Click: equip · Right-click: more', onUse: (x) => { if (x.type === 'banner_kit' && c.cls === 'lancer') U.openBanner(x.id); else if (canEquip(x, c.cls)) g.equip(x.id); else itemCard(x, 'bag'); }, onMore: (x) => itemCard(x, 'bag') }));
     }
-    bag.count.textContent = `${c.bag.length} / ${c.bagMax}`; bag.gold.textContent = fmt(c.gold);
+    bag.count.textContent = `${c.bag.length} / ${c.bagMax}`; { const cost = g.bagCost(); bag.more.classList.toggle('hide', !cost); bag.more.disabled = c.gold < cost; bag.more.title = cost ? `Enlarge your bag: +${g.STORE.bagStep} slots for ${fmt(cost)} gold` : ''; } bag.gold.textContent = fmt(c.gold);
     clear(bag.ctx);
     if (U.shop) bag.ctx.put(h('span.note', 'Trading: right-click or tap an item to sell it.'), btn('Sell junk', () => { if (!g.sellJunk()) U.toast('Nothing worth less than what you wear.'); }));
-    else if (U.storage) bag.ctx.put(h('span.note', 'Storage open: right-click or tap an item to stash it.'));
+    else if (U.storage) bag.ctx.put(h('span.note', 'Storage open: right-click or tap an item to stash it.'), btn('Store spares', () => g.stashSpare()));
     clear(bag.pots).put(h('span.potline', h('img', { src: A('ui/potion_red.png') }), `Blood Draught ×${c.potions.hp || 0}`), h('span.potline', h('img', { src: A('ui/potion_blue.png') }), `Wit Tincture ×${c.potions.mp || 0}`));
     // the loot rule: plain finds that are no upgrade turn to gold where they fall
     const rule = c.lootRule || 0, RULES = [['Keep all', 0], ['Common', 1], ['Uncommon', 2], ['Rare', 3]];
