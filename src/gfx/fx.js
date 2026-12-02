@@ -4,6 +4,7 @@
 // sprite pipeline.
 import { G } from '../state.js';
 import { bakeFxShapes } from './spellfx/shapes.js';
+import { FK } from '../gpu/fxshader.js';
 const TAU = Math.PI * 2;
 export const SHAPES = {};
 /** Called once a frame with dt from Particles.update (the spell effects' per-frame work: statuses, deaths). */
@@ -130,6 +131,11 @@ export function bakeShapes(atlas) {
   SHAPES.done = mark('?', '#ffe36a', '#d98a08', '#4a2a00');
   SHAPES.book = mark('?', '#d9d9d9', '#7c7c7c', '#262626');
   bakeFxShapes(atlas, SHAPES);      // the spell effects' textures (gfx/spellfx/shapes.js)
+  // shapes that are drawn by a shader now (gpu/fxshader.js): every look that uses them gets living fire, rolling smoke,
+  // engraved circles and real ice. The baked picture stays as the cut (ice) and for anything that reads its size.
+  const SHADE = { flame: FK.fire, tongue0: FK.fire, tongue1: FK.fire, tongue2: FK.fire, puff0: FK.puff, puff1: FK.puff, puff2: FK.puff, puff3: FK.puff,
+    rune: FK.sigil, glyph: FK.sigil, pillar: FK.pillar, crystal: FK.ice, splinter: FK.ice, spike: FK.ice, shard: FK.ice };
+  for (const k in SHADE) if (SHAPES[k]) SHAPES[k].shade = SHADE[k];
 }
 
 // Particles live in one dense array (swap-removed when they die), so a quiet screen costs nothing and a busy one
@@ -156,7 +162,7 @@ export class Particles {
     p.life = p.max = o.life || 0.5; p.s0 = o.size || 10; p.s1 = o.size2 ?? p.s0; p.rot = o.rot || 0; p.spin = o.spin || 0;
     p.r = o.col ? o.col[0] : 1; p.gc = o.col ? o.col[1] : 1; p.b = o.col ? o.col[2] : 1; p.a = o.a ?? 1; p.add = o.add ?? 1; p.drag = o.drag || 0;
     p.orient = !!o.orient; p.asp = o.asp || (p.shape ? p.shape.h / p.shape.w : 1); p.front = o.front !== false; p.floor = o.floor ?? null; p.flick = o.flick || 0;
-    p.rp = o.ramp || null; p.fin = o.fin || 0; p.curl = o.curl || 0; p.str = o.str || 0; p.bn = o.bounce ?? 0.35; p.seed = o.curl ? Math.random() * 40 : 0;
+    p.rp = o.ramp || null; p.fin = o.fin || 0; p.curl = o.curl || 0; p.str = o.str || 0; p.bn = o.bounce ?? 0.35; p.seed = o.curl ? Math.random() * 40 : 0; p.sd = Math.random() * 8;
     return p;
   }
   burst(x, y, n, o) {
@@ -193,8 +199,9 @@ export class Particles {
       m[0] = c; m[1] = sn; m[2] = -sn; m[3] = c; m[4] = p.x; m[5] = p.y;
       if (p.rp) { const R = p.rp, n = R.length - 1, f = t * n, k = f >= n ? n - 1 : f | 0, u = f - k, A = R[k], B = R[k + 1]; tint[0] = A[0] + (B[0] - A[0]) * u; tint[1] = A[1] + (B[1] - A[1]) * u; tint[2] = A[2] + (B[2] - A[2]) * u; tint[3] = fade; }
       else { tint[0] = p.r; tint[1] = p.gc; tint[2] = p.b; tint[3] = fade; }
-      rd.affine(p.shape, m, -w / 2, -h / 2, w, h, tint, null, p.add);
+      rd.fxSeed = p.sd; rd.affine(p.shape, m, -w / 2, -h / 2, w, h, tint, null, p.add);
     }
+    rd.fxSeed = null;
   }
 }
 const M6 = [0, 0, 0, 0, 0, 0], T4 = [0, 0, 0, 0];

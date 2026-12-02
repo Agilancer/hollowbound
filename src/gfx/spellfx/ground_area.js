@@ -36,7 +36,7 @@ const AREA = {
   shspike: { raw: true,      // black spikes on a teal rim, a grave moon rising behind them
     tele: (C) => ({ draw(rd, e, u) { spr(rd, S.splat, C.x, C.gy + 2, C.r * 2 * u, 18, 0, PAL.shadow.dark, 0.9, 0); spr(rd, S.streak, C.x, C.gy - 2, C.r * 2 * u, 4, 0, PAL.shadow.rim, 0.6 * u, 1); } }),
     boom(C) { const { x, gy, r, W } = C, sh = PAL.shadow;
-      fx({ life: 1.3, layer: 'back', paint(rd, e, u) { const a = Math.min(1, e.t * 6) * (1 - u * u), my = gy - 60 - 190 * W.k * easeOut(Math.min(1, e.t / 0.7)), R = 62 * W.k; glow(rd, x, my, R * 2, sh.deep, 0.6 * a); spr(rd, S.gr_moon, x, my, R * 2, R * 2, -0.3, [0.72, 0.66, 0.9], 0.85 * a, 0); spr(rd, S.ringT, x, my, R * 2 + 5, R * 2 + 5, 0, sh.rim, 0.5 * a, 1); } });
+      fx({ life: 1.3, layer: 'sky', paint(rd, e, u) { const a = Math.min(1, e.t * 6) * (1 - u * u), my = gy - 60 - 190 * W.k * easeOut(Math.min(1, e.t / 0.7)), R = 62 * W.k; glow(rd, x, my, R * 2, sh.deep, 0.6 * a); spr(rd, S.gr_moon, x, my, R * 2, R * 2, -0.3, [0.72, 0.66, 0.9], 0.85 * a, 0); spr(rd, S.ringT, x, my, R * 2 + 5, R * 2 + 5, 0, sh.rim, 0.5 * a, 1); } });
       spikesUp(x, gy, r, { n: Math.round(r / 17) + W.tier, h: 160 * W.k, w: 28, lean: 0.45, col: [0.1, 0.07, 0.15], rim: sh.rim, life: 1.1, layer: 'mid' });
       puffs(x, gy - 20, 7 * W.n, { r: r * 0.5, flat: 0.2, size: r * 0.5, grow: 1.7, speed: r * 1.6, life: 0.6, ramp: INKS, add: 0, a: 0.8, g: -20, drag: 3 });
       for (let i = N(5 * W.n); i > 0; i--) G.parts.add({ shape: 'wisp', x: x + rnd(-r, r) * 0.8, y: gy - rnd(10, 60), vy: -rnd(50, 130), life: rnd(0.6, 1), size: rnd(20, 34), col: sh.body, add: 0.5, a: 0.7, fin: 0.2, curl: 40 });
@@ -122,7 +122,7 @@ const AREA = {
   fangs: { raw: true,      // blades stabbing up out of the floor in a fan
     tele: (C) => ({ draw(rd, e, u) { spr(rd, S.streak, C.x, C.gy - 2, C.r * 2 * u, 5, 0, C.pl.body, (0.4 + 0.4 * Math.sin(e.t * 30)) * u, 1); } }),
     boom(C) { const { x, y, gy, r, W, pl, el } = C;
-      spikesUp(x, gy, r * 0.8, { sh: S.blade, n: 3 + W.tier, w: 30 * W.k, h: 170 * W.k, lean: 0.4, col: [0.93, 0.9, 0.92], glint: pl.hot, rim: pl.deep, life: 0.75, spread: 0.06, bury: 0.32, layer: 'back', prof: (d) => 1 - 0.3 * d });
+      spikesUp(x, gy, r * 0.8, { sh: S.blade, n: 3 + W.tier, w: 30 * W.k, h: 170 * W.k, lean: 0.4, col: [0.93, 0.9, 0.92], glint: pl.hot, rim: pl.deep, life: 0.75, spread: 0.06, bury: 0.32, layer: 'sky', prof: (d) => 1 - 0.3 * d });
       for (let i = N(11 * W.n); i > 0; i--) { const a = -Math.PI / 2 + rnd(-1.3, 1.3), v = r * rnd(1.6, 4); G.parts.add({ shape: 'drop', x: x + rnd(-r, r) * 0.5, y: y, vx: Math.cos(a) * v, vy: Math.sin(a) * v, g: 1000, life: rnd(0.4, 0.75), size: rnd(6, 11), asp: 1.7, orient: true, col: i % 3 ? pl.body : pl.core, add: 0.15, floor: gy, bounce: 0 }); }
       sparks(x, gy - 10, 5 * W.n, { col: [1, 0.88, 0.62], cool: [0.6, 0.3, 0.1], speed: r * 3, life: 0.25, floor: gy }); dust(x, gy, 4 * W.n, 0, { speed: r * 2, size: 22, a: 0.3 });
       shockRing(x, gy - 8, r, r * 0.22, pl.body, { a: 0.6 }); mark(el === 'blood' ? 'splat' : 'crack', x, gy, r * 1.5, { el, dur: 3.5 }); flashLight(x, y, r * 1.8, pl.body, 0.6, 0.2); } },

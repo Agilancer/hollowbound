@@ -92,6 +92,16 @@ draws to a texture and reads it back onto a 2D canvas (`src/gpu/renderer.js`); l
   `src/gfx/totem3d.js` the Totem Master's great totem (Velscour's mesh built in code per face order, top face first; wings are two hinged nodes, it rises by being
   drawn sunk with `floor`), drawn by his signature in sigs.js. `src/gfx/runeblade3d.js` the Death Knight's five Runeblade skins built at load time from Velscour's
   painted views (`assets/fx/runeblade/`), worn by his Rune Weapon summons (`runeweapon`; skin by his level / 10, palette every 50). `chakram` is a mesh in meshes3d.js.
+- Spell shaders (`src/gpu/fxshader.js`, inside the one sprite pipeline; see them all at `/fxlab.html`, the effects board): an instance whose `add`
+  is `FXS` or more is a procedural effect worked out per pixel, kind `FK.*`: `fire` (a tongue), `wall` (a body of fire on the quad's bottom edge),
+  `blast` (a fireball by age: swelling, torn open, soot), `puff` (a rolling lump: fire drawn additive, smoke drawn as matter), `sigil` (an engraved
+  circle with a turning star; add 0 = its ink), `frost` (a six-armed burst that grows), `orb`, `ring` (a torn shock front), `pillar`, `ice` (reads
+  the baked shape as its cut and facets: depth, fractures, trapped air, a glint; only for cold tints, the same cuts are stone and bone).
+  Old shapes are rerouted by name (`SHADE` in gfx/fx.js sets `region.shade`; `rd._shade`), so every look that draws a tongue, puff, rune circle,
+  crystal or pillar gets the shader; new looks call kit.js `shade(rd, FK.x, x, y, w, h, rot, col, a, add, prm, seed, col2)`, `fireball()`,
+  `frostBurst()`. Settings > Spell effects off (or `rd.fxShade = false`) draws the baked shapes; Low quality keeps puffs baked (`rd.fxLow`).
+  Draw order (game.js render): sky, far, `sky` effects, terrain, `back` effects and back particles (so circles, scorches and frost lie ON the
+  platforms), `mid`, actors, front props, then the `top` effects and front particles (never hidden by foreground dressing), light pass, `over`.
 - `src/gfx/doll.js` Settings > Paper dolls (`G.settings.paperDoll`, ON by default; `dollOn()`): painted figures (heroes, monsters, NPCs, sprite pets)
   are cards that swing about their upright axis when they turn (`dollTurn`: a spring on the angle, kept in `a._an`; the x scale is its cosine, the
   skew `PITCH` of a card seen from above its sine), all inside the one affine of `drawActor`, so outlines, afterimages and gear effects follow.
@@ -280,6 +290,12 @@ draws to a texture and reads it back onto a 2D canvas (`src/gpu/renderer.js`); l
   quests, levels and rare finds (`SEQ` in audio.js, in D: minor while there is work, major when it is done). `audio.scene(kind)` (map.js) picks
   the room every world sound rings in (one convolver: open / hall / cave; a sound's share is `rv`, the interface stays dry) and what `step`
   lands on. A creature falls with the sound of what it is made of (`bodyOf` in combat.js: `mob_die_bone|flesh|stone|spirit|metal|chitin|beast|slime`).
+- Music (`src/core/audio.js`, after bm's `src/music.js`; files `assets/audio/music`, bm's whole pack plus Velscour's four songs, listed in
+  `assets/audio/audio.json`): `MUSIC_FOR` maps an area kind to a set in `SETS` (town, open, wood, fells, grim, castle, under, abyss; `title` loops
+  "Frozen Hearts"), played a track at a time, shuffled, with a 7-20 s quiet between and kept across maps of the same set. `game.danger()` feeds
+  `audio.combat()` every frame: two foes on the hero (or one and it was struck; a boss counts two) bring in the action tracks over the place's
+  track, which parks and resumes where it was 7 s after the fight. Stingers `audio.sting()`: `found` a new map, `bells` a new town (the bells are
+  "Orthodox Church Bells Ringing", Free Sounds Library, CC BY 4.0), `fell` the hero's death, `triumph` a boss felled or a quest done.
 - `src/core/loop.js` the frame loop: fixed 1/120 steps on requestAnimationFrame; a Web Worker ticker keeps stepping
   (without drawing) when the tab is hidden or minimised, and time the page spent frozen (mobile background, sleep)
   is replayed fast with sfx hushed (`G.clock.away`, HUD "Catching up" with Skip, capped at 30 min).

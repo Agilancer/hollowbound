@@ -161,7 +161,7 @@ export const game = {
     for (const t0 = performance.now(); G.rd.atlas.loading > 0 && performance.now() - t0 < 4000;) { G.rd.post.dark = 1; await new Promise(r => setTimeout(r, 30)); }
     G.rd.post.dark = 1;
     G.loading = false; emit('loading', { on: false }); audio.sfx('portal');
-    if (!inst) { G.char.map = id; G.char.from = from || null; const v = G.char.visited = G.char.visited || []; if (!v.includes(id)) v.push(id); this.save(); }
+    if (!inst) { G.char.map = id; G.char.from = from || null; const v = G.char.visited = G.char.visited || []; if (!v.includes(id)) { if (v.length) audio.sting(M.def.kind === 'town' ? 'bells' : 'found'); v.push(id); } this.save(); }
     if (M.def.kind === 'town') { const P = G.player; P.hp = P.maxHp; if (P.cls !== 'barbarian') P.mp = P.maxMp; }
     return M;
   },
@@ -243,10 +243,18 @@ export const game = {
     c.potions[kind]--; P[cdK] = POTION_CD[kind]; audio.sfx('potion'); emit('bag'); return true;
   },
 
+  /** For the music: how many foes are on the hero (or its party) near by (a boss engaged counts two), its life, paused. */
+  danger() {
+    const P = G.player; let n = 0;
+    if (!P.dead) for (const a of G.actors) if (a.kind === 'mob' && !a.dead && a.aggro && (a.aggro === P || a.aggro.inParty) && Math.abs(a.x - P.x) < (a.boss ? 1400 : 650) && Math.abs(a.y - P.y) < 360) n += a.boss ? 2 : 1;
+    return { threat: n, hp: P.hp / (P.maxHp || 1), paused: !!(G.paused || G.rotated) };
+  },
+
   // ---------------------------------------------------------------- frame
   update(dt) {
     G.dt = dt; G.time += dt; G.frame++;
     pollPad();
+    audio.combat(G.mode === 'play' && !G.loading && G.map && G.player ? this.danger() : null);
     for (let i = timers.length - 1; i >= 0; i--) { const t = timers[i]; t.t -= dt; if (t.t <= 0) { timers.splice(i, 1); try { t.fn(); } catch (e) { console.error(e); } } }
     if (G.mode !== 'play' || G.loading || !G.map) { endFrame(); return; }
     const M = G.map, P = G.player, geo = M.geo;
@@ -370,11 +378,14 @@ export const game = {
     const st = G.time * 61, sk = G.settings.shake === false ? 0 : cam.shake, sx = sk ? (Math.sin(st) * 0.6 + Math.sin(st * 1.73 + 1.3) * 0.4) * sk * 0.6 : 0, sy = sk ? (Math.sin(st * 1.31 + 2.1) * 0.6 + Math.sin(st * 2.17) * 0.4) * sk * 0.6 : 0;
     rd.camera(cam.x + sx, cam.y + sy, cam.zoom);
     const light = M.scene.light, vx0 = cam.x - 300, vx1 = cam.x + cam.viewW + 300;
+    rd.fxShade = G.settings.spellFx !== false; rd.fxLow = !(G.settings.quality >= 1);
     rd.addK = G.bossFight ? 0.45 : 1;                                   // a boss fight's effects stay out of the way of the boss
     drawBack(rd, M);
+    for (const e of G.effects) if (e.sky) e.draw(rd);                 // (moons and shafts of light in the far air: the only things behind the world)
+    drawTerrain(rd, M);
+    // everything a spell lays down (circles, scorches, frost, low smoke) lies ON the masonry and the platforms, never behind them
     for (const e of G.effects) if (e.back) e.draw(rd);
     G.parts.draw(rd, false, vx0, vx1);
-    drawTerrain(rd, M);
     for (const e of G.effects) if (e.mid) e.draw(rd);                 // boss telegraphs on the floor, in front of the terrain, behind the fighters
     const vis = G.actors.filter(a => a.x > vx0 && a.x < vx1);
     { const P = G.player, L = light, dark = M.scene.theme.backwall ? 0.2 : 0.1; rd.quad(SHAPES.glow, P.x - 240, P.cy - 220, 480, 440, [L[0], L[1] * 0.95, L[2] * 0.85, dark], null, 1); }        // the hero carries a little light
@@ -386,9 +397,9 @@ export const game = {
     for (const a of vis) if (a.pet && a.kind === 'hero' && !a.dead) drawPet(rd, a, light);
     for (const a of vis) { if (a.kind === 'npc' && !a.sprite) { a.cls = a.heroSpec; a.equip = a.equip || kitFor(a.cls, 12); a.kind = 'hero'; heroSprite(a); a.kind = 'npc'; } drawActor(rd, a, light); }
     drawCritters(rd);
-    for (const e of G.effects) if (!e.back && !e.mid && !e.over) e.draw(rd);
+    drawFront(rd, M);                                                 // (foreground dressing first: a spell is never hidden behind it)
+    for (const e of G.effects) if (!e.back && !e.mid && !e.over && !e.sky) e.draw(rd);
     G.parts.draw(rd, true, vx0, vx1);
-    drawFront(rd, M);
     // the light pass (gfx/light.js): what spells, blasts and lamps light up, then back to plain drawing for labels
     rd.camera(cam.x + sx, cam.y + sy, cam.zoom).lit = true; drawLights(rd, M);
     rd.camera(cam.x + sx, cam.y + sy, cam.zoom);
