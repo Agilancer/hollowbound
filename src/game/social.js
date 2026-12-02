@@ -14,6 +14,8 @@ import { kitFor } from './items.js';
 import { mobDef } from './bestiary.js';
 import { hashStr } from '../world/layout.js';
 import * as Q from './quests.js';
+import { utter, typing, folkWorld, release } from './folk.js';
+export { folkDied, release } from './folk.js';
 
 export const GUILDS = [
   ['Ashen Vow', '#d8b46a'], ['The Ninth Bell', '#9fd0a0'], ['Gravewake', '#b9a8d8'], ['Hollow Crown', '#e8c860'], ['Carrion Court', '#c86a6a'], ['Lampwardens', '#7ae0a0'], ['Black Tide', '#6a8ad0'],
@@ -98,13 +100,15 @@ function settle(h, M, slot, nSlots, opts = {}) {
   if (def.kind === 'town' || def.kind === 'arena') { h.brain.goal = { type: 'town' }; return; }
   const doors = M.portals.filter(p => p.to && !p.hidden);
   const persona = opts.persona || (doors.length > 1 && chance(0.6) ? pick(PERSONA) : pick(PERSONA.slice(0, 5)));
-  if (persona === 'passer' && doors.length > 1) {          // just walking through to somewhere else
-    const far = doors.slice().sort((a, b) => Math.abs(b.x - h.x) - Math.abs(a.x - h.x))[0];
+  if (persona === 'passer' && doors.length > 1) {          // just walking through to somewhere else (as often as not, past you)
+    const P = G.player, past = doors.filter(d => (d.x - h.x) * (P.x - h.x) > 0 && Math.abs(d.x - h.x) > Math.abs(P.x - h.x));
+    const far = (past.length && chance(0.6) ? past : doors).slice().sort((a, b) => Math.abs(b.x - h.x) - Math.abs(a.x - h.x))[0];
     h.brain.goal = { type: 'goto', x: far.x, plat: far.plat, tol: 30, then: () => leaveMap(h, far) }; return;
   }
   // each hunter has a stretch of the map to itself, so they spread out instead of trailing each other
   const W = geo.w / nSlots, zx1 = slot * W, zx2 = (slot + 1) * W;
   let zone = [zx1 - 120, zx2 + 120];
+  if (opts.near) { const P = G.player; zone = [Math.max(0, P.x - 700), Math.min(geo.w, P.x + 700)]; }      // (one of them works your stretch: their lives play where you can see them)
   if (persona === 'camper') {                                  // farming one ledge's spawns
     const ps = geo.plats.filter(p => !p.small && p.x2 > zx1 && p.x1 < zx2 && M.spawns.some(s => s.plat === p));
     const p = ps.length ? pick(ps) : null; if (p) zone = [Math.max(p.x1, zx1 - 200) - 60, Math.min(p.x2, zx2 + 200) + 60];
@@ -132,13 +136,14 @@ export function populate(M) {
     const field = def.kind === 'field', zone = field ? [i * def.w / slots.length, (i + 1) * def.w / slots.length] : null;
     const at = placeIn(M, zone), h = spawnFake(f, at.x, at.y);
     G.actors.push(h);
-    settle(h, M, i, slots.length, { avoid, taken, persona: field && i === 0 && slots.length > 2 && chance(0.5) ? 'passer' : null });
+    settle(h, M, i, slots.length, { avoid, taken, persona: field && i === 0 && slots.length > 2 && chance(0.5) ? 'passer' : null, near: field && i === 1 && chance(0.6) });
     if (f.q) taken.set(f.q.mob, (taken.get(f.q.mob) || 0) + 1);
   });
 }
 /** A fake walks out through a portal: gone from this map, on to wherever it leads. */
 export function leaveMap(h, po) {
   const f = h.fake, i = G.actors.indexOf(h); if (i >= 0) G.actors.splice(i, 1);
+  release(h);      // (what chased them loses the scent and walks home: folk.js, brain.js evade)
   for (const s of h.summons) s.dead = true; h.target = null;
   G.parts.burst(h.x, h.cy, 10, { shape: 'glow', speed: 60, life: 0.5, size: 20, size2: 6, col: po && po.color ? po.color : [0.5, 0.7, 1], add: 1, a: 0.8 });
   if (f) { f.live = null; const to = po && po.to && MAPS.find(m => m.id === po.to); f.map = to && !to.dungeon ? to.id : pick(townMaps()).id; if (f.q && f.q.have >= f.q.need) { f.q = null; if (f.lvl < NPC_MAX_LEVEL && chance(0.4)) { f.lvl++; f.data = null; } } }
@@ -161,7 +166,7 @@ function traffic(dt) {
   if (short <= 0) return;
   const doors = M.portals.filter(p => p.to && !p.hidden && Math.abs(p.x - G.player.x) > 200), pool = G.roster.filter(f => canCome(f, def));
   if (!doors.length || !pool.length) return;
-  const f = pick(pool), po = pick(doors); f.map = def.id;
+  const f = pick(pool), po = chance(0.3) ? doors.slice().sort((a, b) => Math.abs(a.x - G.player.x) - Math.abs(b.x - G.player.x))[0] : pick(doors); f.map = def.id;      // (a third come in by the door nearest you)
   const h = spawnFake(f, po.x, po.y - 10); G.actors.push(h);
   G.game.petFor(h);
   const taken = new Map(); for (const o of fakes) if (o.fake.q) taken.set(o.fake.q.mob, (taken.get(o.fake.q.mob) || 0) + 1);
@@ -169,7 +174,7 @@ function traffic(dt) {
   const n = Math.max(wantFor(def), fakes.length + 1), used = new Array(n).fill(0);
   for (const o of fakes) used[Math.min(n - 1, Math.floor(o.x / def.w * n))]++;
   let slot = 0; for (let i = 1; i < n; i++) if (used[i] < used[slot]) slot = i;
-  settle(h, M, slot, n, { taken });
+  settle(h, M, slot, n, { taken, near: chance(0.3) });
 }
 
 // ------------------------------------------------------------------ talk
@@ -187,10 +192,8 @@ function fill(text, h, extra = {}) {
     } return '';
   });
 }
-export function say(h, text, kind = 'say', chan = 'say') {
-  h.speak(text, kind, clamp(2.4 + text.length * 0.055, 3, 7)); h.sayDur = h.sayT;
-  if (Math.abs(h.x - G.player.x) < 1300) emit('chat', { chan, from: h.name, text, guild: h.guild });
-}
+/** A stranger says something: out of a fight it stops and types first (folk.js), then the bubble and the chat line. */
+export function say(h, text, kind = 'say', chan = 'say') { if (!typing(h, text, kind, chan)) utter(h, text, kind, chan); }
 function soloLine(h) {
   const M = G.map.def, f = h.fake, town = M.kind === 'town' || M.kind === 'arena';
   const r = Math.random(); let cat;
@@ -203,9 +206,10 @@ let convo = null, shoutT = 14, gossipT = 20, guildT = 30, partyT = 6;
 export function tickSocial(dt) {
   const M = G.map, P = G.player; if (!M) return;
   const fakes = G.actors.filter(a => a.kind === 'hero' && a.fake && !a.dead);
-  traffic(dt);
+  traffic(dt); folkWorld(dt);
   // a running conversation plays line by line
-  if (convo) { convo.t -= dt; if (convo.t <= 0) { const l = convo.lines[convo.i++]; if (!l) convo = null; else { const sp = convo.cast[l[0]]; if (sp && !sp.dead && G.actors.includes(sp)) { say(sp, fill(l[1], sp, { names: convo.names }), convo.kind); const o = convo.cast[(l[0] + 1) % convo.cast.length]; if (o) sp.body.face = o.x >= sp.x ? 1 : -1; } convo.t = 2.2 + l[1].length * 0.04; } } }
+  // (the next line of a conversation waits while someone in it is still typing: folk.js)
+  if (convo) { if (!convo.cast.some(a => a.brain && a.brain.typing)) convo.t -= dt; if (convo.t <= 0) { const l = convo.lines[convo.i++]; if (!l) convo = null; else { const sp = convo.cast[l[0]]; if (sp && !sp.dead && G.actors.includes(sp)) { say(sp, fill(l[1], sp, { names: convo.names }), convo.kind); const o = convo.cast[(l[0] + 1) % convo.cast.length]; if (o) sp.body.face = o.x >= sp.x ? 1 : -1; } convo.t = 2.2 + l[1].length * 0.04; } } }
   for (const h of fakes) {
     if (h.inParty || h.team === 2) continue;
     h.chatT -= dt;

@@ -14,6 +14,10 @@ node tools/check_nav.mjs                 # every foothold of every map reachable
 node tools/check_bot.mjs [mapId]         # the hero Bot walks/jumps/climbs to every foothold and back with the real physics
 node tools/check_raid.mjs [ids] [shots] [field]  # every scripted boss with a party on auto-play (needs the server): kill time, deaths and their causes, phases, abilities
                                                  #   ids: dungeon ids (end boss), `id:N` = the captain (mid-boss) in room N, `knights` = all 17 scripted knight bosses; field: any value, or `map,map`
+node tools/check_mobs.mjs [maps] [minutes=3] [classes=paladin,wizard]  # creatures and strangers at work (needs the server): an own-level hero on auto, the world stepped headless;
+                                                 #   kills, deaths, life lost and to what (the telegraphed share), the moves used (G.tally); `census` (no browser): every kind's
+                                                 #   gait, pack part and throw; FLAGS='&mobplay=-toss,-burrow' or '&folk=0' for an A/B; PORT for another checkout's server
+node tools/shots/mobs.mjs OUT [scenes]           # staged scenes, a few frames each (needs the server): idle pack brute burrow kite wave mend bones dominoes toss swoop town rescue train
 node tools/check_knights.mjs OUT [sheet]         # the 100 Hulking Castle Knights lined up beside the hero, a sheet a shot: cell loads, size, feet on the floor, kit
 node tools/check_banner.mjs OUT [map]             # the Lancer's cloth banner: art, hang, trail, fall, blink, cost; shots (needs the server)
 PORT=8240 node tools/check_bling.mjs OUT [sheets]  # gear rules (15 slots, sockets, scrolls, +15, locked looks, cap) and sheets: scrolls,gems,plus,rank,classes,street,ui; BLING=0 for a 'before'
@@ -239,10 +243,32 @@ draws to a texture and reads it back onto a 2D canvas (`src/gpu/renderer.js`); l
   defaults; print a key with `keyLabel(action)` / the HUD's `keyCap(action)` (never a literal letter), and call `U.paintKeys()` after a change.
   Heroes travel as files: `game.exportHero(slot)` / `game.importHero(text)` (Menu, the title's hero list and its Import a hero link). `actions.respec()`
   gives back every spent skill point (free once, then gold).
+- Creature life (`src/game/mobplay.js`, `src/data/gaits.js`; called from brain.js `tickMob`; open-world creatures only: not bosses or their adds,
+  not the Hulking Knights, not dungeons or raids; every system has a switch in `MOBPLAY`, `?mobplay=0` / `?mobplay=-toss,-burrow`). The governor first:
+  a hero hands out attack tokens (`token`: two blows, two shots, one heavy move at a time, an elite costs two; claimed when a creature commits to closing in,
+  held through its blow and recovery, then it waits its turn), so a creature without one circles at a distance (`postureDist`); every blow is followed by a
+  recovery (`recover`: 0.4 s, heavy 0.7-1.0 s; it slumps, cannot act and takes +25%); no more than six creatures hunt one hero (`crowded`: sight, alerts, roar).
+  The tell is drawn from `windup` / `windup0` (draw.js: rear back to a peak at 70%, hold, release). Gaits (`gaitFor`: arch first, then temperament; `GAITS`
+  holds the numbers): stalker (circles, feints), skitter (bursts and dead stops), hopper, shamble (stall and surge), lumber (heavy, hard to shove, big ones
+  throw small friends), guard (stands between you and its shooters), kite (leaps back with a shot), blink (once a fight), hover (above you, down to strike),
+  swoop (a pendulum through you), burrow (a mound along the floor, a ring, an eruption: `hidden` makes it untargetable through `enemyOf`), perch (stone
+  gargoyles, birds), sway. One action state at a time (`m.act`, `ACT`: doze, perch, wake, feed, meet, cower, flip, burrow, down, lift, carried, thrown,
+  dizzy, channel; each with a hard limit). `extra()`: a throw at a quarry out of reach (`tossOf`, after 2 s, its landing marked), a shove, a ground wave (danger
+  `jump`: the Bot hops it), the mender's channel (any blow breaks it; the Bot goes for menders: `priority`). Interplay: alerts (depth one, two kin, one '!'),
+  cower at low life, fear when an elite falls, exploder dominoes (friendly fire, credit through `tagged`), skeleton heaps that get up (`G.mobHooks.cheat`),
+  slimes that split (children carry nothing: `a.child`), scavengers feeding on what died (`remains`), creatures that lost their quarry walk home (brain.js
+  `evade`). Touch damage is full only when a creature throws its body at you (`bodyBlow`), so the danger comes from blows you can see coming; the Bot answers
+  a telegraph a human beat late (`Bot.react`: 0.15-0.3 s, now and then not at all when healthy). Overhead thoughts: `actor.think(ch, t)`, drawn by draw.js `drawGlyph`.
+- The other players' habits (`src/game/folk.js`; `FOLK` switches, `?folk=0`): out of a fight a stranger stops and types before it speaks (social.js `say`
+  -> `typing`), goes AFK now and then, has a favourite skill (`habits`, from its seed), bunny-hops if that is its way, misses a jump ("oops"), walks over to
+  pick up what it killed, sits to rest instead of drinking for free; calls for help and one stranger comes; a healer stands a fallen stranger back up (claims
+  the body, 90 s); two of a level team up for a while; a rude one pulls three at once and, once a map in ten minutes, runs a train past you to a door
+  (`startTrain`; its creatures stay on it, then walk home); in town they show off, dance, wave at you, spar while others watch.
 - Danger (tuned so a hero left on auto-play at its own level dies now and then; measure before changing): a plain creature's blow is a tenth of a
   typical hero's life (`mobDamage` in data/game.js); a creature that has been staggered keeps its feet for `POISE` seconds (combat.js), so a hail of
   hits cannot hold it helpless and it gets its own blows in; a draught cannot be drunk again for `POTION_CD` seconds (game.js; the HUD sweeps it).
-  After changing any of the three: `check_raid.mjs`, `check_levels.mjs`, and an auto-play run at a few levels counting deaths.
+  After changing any of the three: `check_raid.mjs`, `check_levels.mjs`, and an auto-play run at a few levels counting deaths (`check_mobs.mjs`; before the
+  creature-life pass 97% of what an own-level hero lost was touch damage; now most of it is telegraphed blows).
 - The phone HUD (`src/ui/touch.js`, the last block of css/game.css; landscape only): edges only, the middle is the game. Top-left the status plate
   (the desktop `#bar` moved there), top-right the minimap with gold, chat, AUTO and one menu button (`#ttop`, class `tq`; `.tt` is the tooltip) that
   opens the HUD's menu row as a sheet of labelled tiles (`body.menu-open`); chat is hidden until asked for; bottom-left the floating stick; bottom-right

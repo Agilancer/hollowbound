@@ -34,9 +34,11 @@ export class Actor {
   get cx() { return this.body.x; } get cy() { return this.body.y - this.h * 0.5; }
   get face() { return this.body.face; }
   get busy() { return this.useT > 0 || this.status.stun > 0 || this.status.freeze > 0; }
-  enemyOf(o) { return o && o.team !== this.team && !o.dead && o.kind !== 'npc' && this.kind !== 'npc'; }
+  enemyOf(o) { return o && o.team !== this.team && !o.dead && !o.hidden && o.kind !== 'npc' && this.kind !== 'npc'; }      // (hidden: under the floor, game/mobplay.js)
   buffSum(k) { let s = 0; for (const b of this.buffs) if (b.stat && b.stat[k]) s += b.stat[k]; return s; }
   speak(text, kind = 'say', t = 4.2) { this.say = text; this.sayT = t; this.sayKind = kind; }
+  /** A thought over the head for t seconds (gfx/draw.js drawGlyph): '!', '?', 'z', '!!', '+', '...'. */
+  think(ch, t = 1.2) { if (this.glyph === ch && this.glyphT > 0.3) return; this.glyph = ch; this.glyphT = this.glyphD = t; }
 
   tickBase(dt) {
     this.animT += dt; this.body.tickStep(dt);
@@ -48,6 +50,7 @@ export class Actor {
     if (this.spawnT > 0) this.spawnT = Math.max(0, this.spawnT - dt);
     if (this.spin) { this.spin *= Math.max(0, 1 - dt * 3); if (Math.abs(this.spin) < 0.02) this.spin = 0; }
     if (this.sayT > 0) { this.sayT -= dt; if (this.sayT <= 0) this.say = null; }
+    if (this.glyphT > 0) { this.glyphT -= dt; if (this.glyphT <= 0) this.glyph = null; }
     if (this.inv > 0) this.inv -= dt;
     if (this.barT > 0) this.barT -= dt;
     if (this.useT > 0) this.useT -= dt;

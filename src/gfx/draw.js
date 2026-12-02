@@ -59,7 +59,9 @@ export function drawActor(rd, a, light) {
   const v01 = Math.min(1.5, Math.abs(b.vx) / 215), run = 11 * Math.min(1.5, v01 + 0.35), hop = a.def && a.def.hop;
   // the body leans into its walk and straightens as it stops, a beat behind the feet
   S.lean += ((moving && !hop ? 0.085 * Math.min(1.3, v01) * Math.sign(b.vx) : 0) - S.lean) * Math.min(1, dtA * 13);
-  S.wd += ((a.windup > 0 ? 1 : 0) - S.wd) * Math.min(1, dtA * (a.windup > 0 ? 16 : 30));
+  // the tell: a creature rears back to its peak at 70% of the wind-up and holds there, trembling, till the blow (game/mobplay.js)
+  const wu = a.windup > 0 ? (a.windup0 ? Math.min(1, (1 - a.windup / a.windup0) / 0.7) : 1) : 0;
+  S.wd += (wu - S.wd) * Math.min(1, dtA * (a.windup > 0 ? 22 : 30));
   if (b.rope) {
     // hand over hand: the pose goes by the height climbed, so it holds still when the climber does
     const ph = a.y * 0.085, cl = Math.sin(ph), pull = Math.abs(cl);
@@ -79,7 +81,9 @@ export function drawActor(rd, a, light) {
   } else { const br = Math.sin(t * 2.1); sy = 1 + 0.014 * br; sx = 1 - 0.007 * br; lean = Math.sin(t * 1.15) * 0.008; }
   if (b.plat) lean += S.lean;
   if (a.squash) { sy *= 1 + a.squash; sx *= 1 - a.squash * 0.7; }
-  if (S.wd > 0.01 && a.kind === 'mob') { const w = S.wd; lean -= f * w * 0.11; ox -= f * w * 5; sy *= 1 + w * 0.045; sx *= 1 - w * 0.02; }      // rearing back before the blow
+  if (S.wd > 0.01 && a.kind === 'mob') { const w = S.wd; lean -= f * w * 0.13; ox -= f * w * 6; sy *= 1 + w * 0.05; sx *= 1 - w * 0.025; if (w > 0.98) ox += Math.sin(t * 70) * 1.2; }      // rearing back before the blow, the hold at the top
+  if (a.recoverT > 0 && a.kind === 'mob') { const r = Math.min(1, a.recoverT * 3); sy *= 1 - 0.07 * r; sx *= 1 + 0.04 * r; lean -= f * 0.05 * r; }      // the slump after it (the opening)
+  if (a.sniffK > 0) { const k = a.sniffK; lean += f * 0.2 * k; sy *= 1 - 0.07 * k; ox += f * 4 * k; }      // nose to the ground
   if (a.lunge > 0) {      // the blow: thrown forward from planted feet, then a small settle back past upright
     const L = Math.min(1, a.lunge), st = Math.pow(L, 1.5) * Math.cos((1 - L) * 2.83);
     ox += f * st * 17; lean += f * st * 0.2; rot += f * st * 0.06; sx *= 1 + st * 0.07; sy *= 1 - st * 0.06;
@@ -88,8 +92,18 @@ export function drawActor(rd, a, light) {
   if (a.hurtT > 0) { const h = a.hurtT; rot -= f * h * 0.1; lean -= f * h * 0.16; ox -= f * h * 7; sy *= 1 - h * 0.05; sx *= 1 + h * 0.04; }
   if (a.status.stun > 0) { rot += Math.sin(t * 22) * 0.04; lean += Math.sin(t * 22 + 1) * 0.03; }
   if (a.dodgeT > 0) { const u = Math.sin(Math.min(1, a.dodgeT / 0.3) * Math.PI), d = a.dodgeDir || f; sy *= 1 - u * 0.2; sx *= 1 + u * 0.07; lean += d * u * 0.34; ox += d * u * 5; }      // the roll: low and thrown forward
+  if (a.kind === 'mob' || a.restK > 0) {      // creature life (game/mobplay.js): asleep, stone, a bone heap, half under the floor, thrown; a hero resting (folk.js)
+    if (a.stoneK > 0) { const k = a.stoneK; sy = 1 + (sy - 1) * (1 - k); sx = 1 + (sx - 1) * (1 - k); lean *= 1 - k; rot *= 1 - k; lift *= 1 - k; }      // a statue does not breathe
+    const zz = Math.max(a.sleepK || 0, a.restK || 0);
+    if (zz > 0) { const br = Math.sin(t * 1.25), cu = a.kind === 'mob' ? 0.27 : 0.15; sy *= 1 - cu * zz + 0.035 * zz * br; sx *= 1 + cu * 0.45 * zz - 0.012 * zz * br; lean += f * 0.09 * zz; rot -= f * 0.06 * zz; }      // curled low, slow deep breaths
+    if (a.downK > 0) { const k = sstep(Math.min(1, a.downK)); rot = rot * (1 - k) - f * (Math.PI / 2) * k + Math.sin(t * 30) * 0.03 * (a.downShake || 0); sx *= 1 - 0.5 * k; sy *= 1 - 0.18 * k; }      // flat on the floor, a low heap
+    if (a.burrowK > 0) { const k = Math.min(1, a.burrowK); sy *= Math.max(0.03, 1 - k); sx *= 1 + 0.3 * Math.sin(k * Math.PI); lean *= 1 - k; }      // sinking into (or rising out of) the floor: squashed into its feet
+    if (a.tumble) rot += a.tumble;
+    if (a.peekK > 0) { ox -= f * a.peekK * 6; lean -= f * a.peekK * 0.12; }      // a flinch back from a feint
+  }
   if (a.spin) sx *= Math.cos(a.spin * 9);
   if (a.spawnT > 0) { const u = 1 - a.spawnT / 0.3, q = u - 1; k *= Math.max(0, 1 + 2.4 * q * q * q + 1.4 * q * q); }      // pops in a touch too big, then settles
+  if (a.scaleK > 1) { sy *= a.scaleK; sx *= 2 - a.scaleK; }      // (springing up from a heap of bones, a size too tall)
   let alpha = a.alpha;
   if (a.dead) {
     const u = Math.min(1, a.deadT * 2.4); lean *= 1 - u;
@@ -104,8 +118,13 @@ export function drawActor(rd, a, light) {
   const c = Math.cos(rot), s = Math.sin(rot), kx = art * fc * sx * k, ky = sy * k, sk = fs * PITCH * sx * k;
   const a11 = kx - lean * sk, a12 = -lean * ky;
   M[0] = c * a11 - s * sk; M[1] = s * a11 + c * sk; M[2] = c * a12 - s * ky; M[3] = s * a12 + c * ky; M[4] = b.x + ox; M[5] = b.y - lift;
-  const fz = a.status.freeze > 0, dk = (a.dead && a.kind === 'mob' ? 0.55 : 1) * (1 - 0.2 * fs * fs);      // (a card turning away from the light dims)
+  // a creature laid down (a heap of bones, a death) turns about its feet: lift it so the art lies on the floor, not through it
+  const lay = a.kind === 'mob' && !sp.slime ? Math.max(Math.min(1, a.downK || 0), a.dead ? Math.min(1, a.deadT * 2.4) : 0) : 0;
+  if (lay > 0) { let lo = 0; const X0 = -sp.ax, X1 = sp.w - sp.ax, Y0 = -sp.ay, Y1 = sp.h - sp.ay; lo = Math.max(M[1] * X0 + M[3] * Y0, M[1] * X1 + M[3] * Y0, M[1] * X0 + M[3] * Y1, M[1] * X1 + M[3] * Y1, 0); M[5] -= lo * 0.72 * lay; }
+  if (a.kind === 'mob') a._head = M[5] + Math.min(M[1] * -sp.ax + M[3] * -sp.ay, M[1] * (sp.w - sp.ax) + M[3] * -sp.ay) * 0.92;      // (the drawn top, for the thought over its head)
+  const fz = a.status.freeze > 0, dk = (a.dead && a.kind === 'mob' ? 0.55 : 1) * (1 - 0.2 * fs * fs), stn = a.stoneK || 0;      // (a card turning away from the light dims)
   TINT[0] = light[0] * dk * (fz ? 0.6 : 1); TINT[1] = light[1] * dk * (fz ? 0.85 : 1); TINT[2] = light[2] * dk * (fz ? 1.3 : 1); TINT[3] = alpha;
+  if (stn > 0) { const g = (TINT[0] + TINT[1] + TINT[2]) / 3; for (let i = 0; i < 3; i++) TINT[i] = TINT[i] * (1 - stn * 0.75) + g * stn * 0.62 * (i === 2 ? 1.06 : 1); }      // stone grey
   if (a.aura) {   // transform buffs and elites wear a soft glow behind them
     const g = a.aura, gs = a.h * 1.7 * (1 + Math.sin(t * 4) * 0.05);
     rd.quad(SHAPES.glow, b.x - gs / 2, b.y - a.h * 0.5 - gs / 2 - lift, gs, gs, [g[0], g[1], g[2], 0.42 * alpha], null, 1);
@@ -155,7 +174,9 @@ const plateHit = (PL, cx, cy, w, h) => PL.some(q => Math.abs(q[0] - cx) < (q[2] 
 export function drawOverlay(rd, a) {
   const T = G.text, b = a.body;
   if (a.dead && a.kind !== 'hero') return;
+  if (a.kind === 'mob' && a.alpha < 0.05) return;      // (under the floor: game/mobplay.js)
   const top = (a._top ?? (b.y - a.h)) - (a.kind === 'mob' ? 8 : 4);
+  if (a.glyph && a.glyphT > 0) drawGlyph(rd, a, top);
   if (a.kind === 'mob') {
     const big = a.boss || a.elite;
     if (a.barT > 0 || big) {
@@ -193,6 +214,17 @@ export function drawOverlay(rd, a) {
     const w = 40, f = clamp(a.hp / a.maxHp, 0, 1); rd.rect(b.x - w / 2, top - 4, w * f, 3, [0.3, 0.8, 0.9, 0.9]);
   }
   overlaySay(rd, a, top);
+}
+// what a creature (or a stranger) is thinking, over its head (game/mobplay.js glyph()): '!' it has seen you, '?' it lost you,
+// 'z' asleep, '!!' running for its life, '+' a mender at work, '♪'... a glyph pops in a size too big and settles, then fades
+const GLYPH = { '!': '#ff4a3a', '!!': '#ff6a3a', '?': '#c8d8ff', 'z': '#b8c8ff', 'Z': '#b8c8ff', '+': '#7dff8a', '...': '#e8e0d0', '<3': '#ff8aa8', '♪': '#ffe27a', 'o7': '#ffe9a0', 'gg': '#ffe9a0' };
+function drawGlyph(rd, a, top) {
+  if (a.say && a.sayT > 0) return;                                  // (a speech bubble has the space over the head)
+  if (a._head != null && a.kind === 'mob') top = a._head;            // (over the head as it is drawn: low when it is curled up asleep)
+  const ch = a.glyph, age = (a.glyphD || 1) - a.glyphT, k = Math.min(1, age / 0.16), pop = k < 1 ? 0.5 + k * 0.75 : 1.25 - Math.min(0.25, (age - 0.16) * 2.5);
+  const sleepy = ch === 'z' || ch === 'Z', bob = sleepy ? -((age * 26) % 40) : Math.sin(age * 9) * 2, al = Math.min(1, a.glyphT * 4) * (sleepy ? 1 - ((age * 26) % 40) / 48 : 1);
+  const e = G.text.word(ch, GLYPH[ch] || '#ffe9a0', ch.length > 1 && ch !== '!!' ? 20 : sleepy ? 26 : 38); if (!e) return;
+  G.text.draw(rd, e, a.x + (sleepy ? 14 + Math.sin(age * 3) * 5 : 0), top - e.h * pop - 8 + bob - (a.kind === 'mob' && a.barT > 0 ? 14 : 0), al, pop);
 }
 // speech bubbles: NPCs, you and your party always; at most two strangers at once, and none crowding you mid-fight
 function overlaySay(rd, a, top) {
