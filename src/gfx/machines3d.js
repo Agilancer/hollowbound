@@ -102,12 +102,13 @@ const ST = {}, SROT = [0, 0, 0];
 /**
  * A piece of thrown steel centred at (x, y). o: { len: world units long (the star: across), ang: its heading on screen
  * (radians, like atan2(dy, dx)) for the long pieces, roll: turned about its own length, pitch: tipped toward the viewer,
- * spin: the star's / the caltrop's turn (radians), tint, glow, alpha, lit, flash }. False until the model is in.
+ * spin: the star's / the caltrop's turn (radians), tint, glow, alpha, lit, flash, floor: world units below (x, y) under
+ * which nothing is drawn (a blade bursting out of the floor) }. False until the model is in.
  */
 export function drawSteel(rd, kind, x, y, o = {}) {
   if (!on()) return false;
   for (const k in ST) ST[k] = undefined;
-  ST.k = (o.len || 40) / 1024; ST.yaw = 0; ST.tint = o.tint; ST.glow = o.glow; ST.alpha = o.alpha; ST.lit = o.lit; ST.flash = o.flash; ST.light = o.light ?? 1.15; ST.poster = 0; ST.rot = SROT;
+  ST.k = (o.len || 40) / 1024; ST.yaw = 0; ST.tint = o.tint; ST.glow = o.glow; ST.alpha = o.alpha; ST.lit = o.lit; ST.flash = o.flash; ST.light = o.light ?? 1.15; ST.poster = 0; ST.rot = SROT; ST.floor = o.floor;
   if (kind === 'shuriken') { ST.yaw = 0.3; ST.tilt = o.tilt ?? 0.85; SROT[0] = 0; SROT[1] = 0; SROT[2] = o.spin || 0; }
   else if (kind === 'caltrop') { ST.tilt = 0.3; SROT[0] = (o.spin || 0) * 0.7; SROT[1] = o.spin || 0; SROT[2] = (o.spin || 0) * 0.4; }
   else { ST.tilt = 0; SROT[0] = o.pitch ?? 0.3; SROT[1] = o.roll || 0; SROT[2] = 0; ST.ang = (o.ang || 0) + Math.PI / 2; }

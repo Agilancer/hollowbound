@@ -4,6 +4,7 @@ import { G } from '../state.js';
 import { SlotPool } from '../gpu/atlas.js';
 import { loadLook, loadHiRes, composeHero, designsFor, FH, FHX, FEET, HD4 } from './herolook.js';
 import { lookOf, lookKey, shownEquip } from '../game/items.js';
+import { liveKatana } from './ninjagear.js';
 import { MW, MH } from './blingmask.js';
 import { asset } from '../core/paths.js';
 
@@ -119,17 +120,18 @@ const looks = new Map();          // key -> { key, r, hd, tip, hand, refs, used,
 export function heroSprite(hero) {
   const cls = hero.cls, big = hero.isPlayer;
   const designs = designsFor(cls);
-  const shown = shownOf(hero), look = lookOf(cls, shown, designs.helms.length || Object.keys(designs.armor).length ? designs : null);
-  const hi = hiResOn(), fine = hi && G.settings.quality >= 1, pre = (big ? 'B' : '') + (fine ? 'H' : hi ? 'h' : ''), key = pre + lookKey(cls, look);
+  const shown = shownOf(hero), live = liveKatana(hero, shown && shown.weapon), cut = (l) => (live ? { ...l, weapon: null } : l);      // (the Ninja's katana drawn live in 3D: gfx/ninjagear.js)
+  const look = cut(lookOf(cls, shown, designs.helms.length || Object.keys(designs.armor).length ? designs : null));
+  const hi = hiResOn(), fine = hi && G.settings.quality >= 1, pre = (big ? 'B' : '') + (fine ? 'H' : hi ? 'h' : '') + (live ? 'K' : ''), key = pre + lookKey(cls, look);
   if (hero.sprite && hero.sprite.ready && (hero.sprite.key === key || hero.sprite.final === key)) { hero.sprite.used = G.frame; return hero.sprite; }
   let e = looks.get(key);
   if (!e) {
-    e = { key, r: null, hd: big ? HD4 : fine ? 3 : HD, ready: false, used: G.frame, w: 128, h: FHX, ax: 64, ay: FEET, k: 1, hero: true };
+    e = { key, r: null, hd: big ? HD4 : fine ? 3 : HD, ready: false, used: G.frame, w: 128, h: FHX, ax: 64, ay: FEET, k: 1, hero: true, live };
     looks.set(key, e);
     // always fetch the helmet set when a helm is worn: its designs are not known until it has loaded
     loadLook(cls, { ...look, helm: look.helm || (shown && shown.head ? [1, 0] : null) }).then(async () => {
       // the class art may only now be known: resolve designs again and compose
-      const l2 = lookOf(cls, shown, designsFor(cls)), art = hi ? await loadHiRes(cls, l2) : null;
+      const l2 = cut(lookOf(cls, shown, designsFor(cls))), art = hi ? await loadHiRes(cls, l2) : null;
       queueCompose(() => {
       const c = composeHero(cls, l2, e.hd, art); if (!c) return;
       pool = pool || new SlotPool(G.rd.atlas, 128 * HD, FHX * HD, 21); bigPool = bigPool || new SlotPool(G.rd.atlas, 512, FHX * HD4, 3); midPool = midPool || new SlotPool(G.rd.atlas, 384, FHX * 3, 15);

@@ -9,6 +9,8 @@ import { nearestFoe, loud, spr, blast } from './effects.js';
 import { dropTo } from './body.js';
 import { light, flashLight } from '../gfx/light.js';
 import { drawMesh } from '../gfx/fx3d.js';
+import { drawCoilWyrm } from '../gfx/beasts3d.js';
+import { drawSteel } from '../gfx/machines3d.js';
 import { drawShield3D, shieldVariant } from '../gfx/shields3d.js';
 import { tagOf } from '../gfx/spellfx/spellfx.js';
 import { rangLook, sawLook } from '../gfx/spellfx/missile.js';
@@ -235,7 +237,8 @@ export function saw(o) {
 /**
  * A shape falls (slanted, easing in) onto a point, then onLand(x, y). The art points up, so `point` turns it to lead with
  * its tip; `spin` tumbles it instead.
- * o: { owner, shape, x, y, dx, h, dur, w, hh, col, add, spin, point, trail (element), delay, onLand, glow }
+ * o: { owner, shape, x, y, dx, h, dur, w, hh, col, add, spin, point, trail (element), delay, onLand, glow,
+ *   hold: seconds it stays stuck where it landed (fading out over the last third), model(rd, x, y, rot, hh, alpha) }
  */
 export function drop(o) {
   const e = { t: -(o.delay || 0) }, dur = o.dur || 0.45, H = o.h ?? 520, dx = o.dx || 0, col = o.col || [1, 1, 1], L = o.owner ? loud(o.owner) : 1, tr = new Trail(8, 1 / 60);
@@ -244,26 +247,53 @@ export function drop(o) {
   e.upd = (dt) => {
     e.t += dt; if (e.t < 0) return true; const [x, y] = at(); tr.push(dt, x, y);
     if (o.trail && L === 1 && G.frame % 2 === 0 && seen(x)) G.parts.add({ shape: o.trail === 'fire' ? 'flame' : 'glow', x: x + rnd(-8, 8), y: y + rnd(-8, 8), vy: -rnd(20, 80), life: 0.35, size: (o.w || 40) * 0.55, size2: 6, asp: o.trail === 'fire' ? 1.4 : 1, col: o.trail === 'fire' ? [1, rnd(0.35, 0.7), 0.08] : elemRgb(o.trail) });
-    if (e.t >= dur) { if (o.onLand) o.onLand(o.x, o.y); return false; }
-    return true;
+    if (e.t >= dur && !e.landed) { e.landed = true; if (o.onLand) o.onLand(o.x, o.y); }
+    return e.t < dur + (o.hold || 0);
   };
   e.draw = (rd) => {
-    if (e.t < 0) return; const [x, y, k] = at(), g = o.glow || col, w = o.w || 40, hh = o.hh || w * 2;
-    if (L === 1) { tr.draw(rd, x, y, w * 0.7, g, 0.5); light(x, y, w * 3, g, 0.5); }
-    spr(rd, SHAPES.shadow, o.x, o.y - 2, w * (0.6 + k), 14, 0, [1, 1, 1, 0.5 * k], 0);
-    spr(rd, SHAPES.glow, x, y, w * 2.2, w * 2.2, 0, [g[0], g[1], g[2], 0.45 * L], 1);
+    if (e.t < 0) return; const [x, y, k] = at(), g = o.glow || col, w = o.w || 40, hh = o.hh || w * 2, held = Math.max(0, e.t - dur), al = o.hold ? Math.min(1, (o.hold - held) / (o.hold / 3)) : 1;
+    if (L === 1 && !held) { tr.draw(rd, x, y, w * 0.7, g, 0.5); light(x, y, w * 3, g, 0.5); }
+    spr(rd, SHAPES.shadow, o.x, o.y - 2, w * (0.6 + k), 14, 0, [1, 1, 1, 0.5 * k * al], 0);
+    spr(rd, SHAPES.glow, x, y, w * 2.2, w * 2.2, 0, [g[0], g[1], g[2], 0.45 * L * al * (held ? 0.5 : 1)], 1);
     // a falling rock is a real 3D boulder, tumbling (gfx/fx3d.js); the painted shape is the fallback
     if (o.shape === 'rock' && L === 1 && drawMesh(rd, 'meteor', x, y, { scale: w * 0.6, rot: [e.t * 5, e.t * 3.2, e.t * 1.7], ember: 1, glow: 0.6 })) return;
-    if (o.model && L === 1 && o.model(rd, x, y, o.spin ? e.t * o.spin : rot0, hh)) return;      // a 3D model of its own (a hero's weapon)
-    spr(rd, SHAPES[o.shape], x, y, w, hh, o.spin ? e.t * o.spin : (o.point === false ? 0 : rot0), [col[0], col[1], col[2], 1], o.add || 0);
+    if (o.model && L === 1 && o.model(rd, x, y, o.spin ? Math.min(e.t, dur) * o.spin : rot0, hh, al)) return;      // a 3D model of its own (a hero's weapon)
+    spr(rd, SHAPES[o.shape], x, y, w, hh, o.spin ? Math.min(e.t, dur) * o.spin : (o.point === false ? 0 : rot0), [col[0], col[1], col[2], al], o.add || 0);
   };
   return add(e);
 }
-/** A blade that stabs up out of the ground under a foe and sinks back (the Rogue's ground blades). */
+/** A blade that stabs up out of the ground under a foe and sinks back (the Rogue's ground blades: her 3D dagger, gfx/machines3d.js). */
 export function spike(o) {
   const e = { t: -(o.delay || 0), done: false }, col = o.col || [1, 0.3, 0.35], w = o.w || 26, H = o.h || 110;
   e.upd = (dt) => { e.t += dt; if (!e.done && e.t >= 0.06) { e.done = true; if (o.onLand) o.onLand(o.x, o.y); } return e.t < 0.6; };
-  e.draw = (rd) => { if (e.t < 0) return; const u = e.t / 0.6, k = u < 0.15 ? u / 0.15 : 1 - Math.max(0, u - 0.5) / 0.5, h = H * k; spr(rd, SHAPES.glow, o.x, o.y - 6, w * 3, 20, 0, [col[0], col[1], col[2], 0.6 * k], 1); spr(rd, SHAPES.blade, o.x, o.y - h * 0.5 + 6, w, Math.max(4, h), 0, [col[0] * 0.5 + 0.5, col[1] * 0.5 + 0.5, col[2] * 0.5 + 0.5, Math.min(1, k * 2)], 0); };
+  e.draw = (rd) => { if (e.t < 0) return; const u = e.t / 0.6, k = u < 0.15 ? u / 0.15 : 1 - Math.max(0, u - 0.5) / 0.5, h = H * k; spr(rd, SHAPES.glow, o.x, o.y - 6, w * 3, 20, 0, [col[0], col[1], col[2], 0.6 * k], 1); if (h > 3 && drawSteel(rd, 'dagger', o.x, o.y + 4 - h + H * 0.525, { len: H * 1.05, ang: -Math.PI / 2, roll: o.x * 0.37, pitch: 0.2, floor: h - H * 0.525, glow: [col[0] * 0.25, col[1] * 0.25, col[2] * 0.25] })) return; spr(rd, SHAPES.blade, o.x, o.y - h * 0.5 + 6, w, Math.max(4, h), 0, [col[0] * 0.5 + 0.5, col[1] * 0.5 + 0.5, col[2] * 0.5 + 0.5, Math.min(1, k * 2)], 0); };
+  return add(e);
+}
+
+/** A row of blades stabbing up across [x - hw, x + hw] on the floor at gy and sinking back (Velscour's GroundBlades: the Rogue's
+ *  Fangs of the Earth, Death from Above's landing), the middle first. o: { n, h (the tallest), spread (s), col } */
+export function groundBlades(x, gy, hw, o = {}) {
+  const n = o.n || 9, H = o.h || 80, sp = o.spread ?? 0.22;
+  for (let i = 0; i < n; i++) { const u = n > 1 ? (i / (n - 1)) * 2 - 1 : 0, bx = x + u * hw + rnd(-10, 10), p = dropTo(G.map.geo, bx, gy - 30); if (!p || Math.abs(p.y - gy) > 40) continue; spike({ x: bx, y: p.y, delay: Math.abs(u) * sp + rnd(0, 0.04), h: H * (1 - 0.35 * Math.abs(u)) * rnd(0.8, 1.15), w: 18, col: o.col }); }
+}
+/**
+ * The Ninja's caltrops: a handful thrown from his hand in little arcs, tumbling, to lie spread across the ground while
+ * the zone lasts (Velscour's three.js caltrops, gfx/machines3d.js; a glint of a shard where 3D cannot draw).
+ * o: { owner, x0, y0 (the hand), x, y (the ground), rx, dur, n }
+ */
+export function caltrops(o) {
+  const L = o.owner ? loud(o.owner) : 1; if (L !== 1) return null;
+  const n = o.n || 6, dur = o.dur || 5, c = [];
+  for (let i = 0; i < n; i++) { const x = o.x + (n > 1 ? (i / (n - 1) * 2 - 1) : 0) * o.rx * 0.8 + rnd(-14, 14), p = dropTo(G.map.geo, x, o.y - 60); c.push({ x, y: (p && Math.abs(p.y - o.y) < 90 ? p.y : o.y) - 5, at: rnd(0, 0.2), fly: rnd(0.22, 0.4), seed: rnd(6), s: rnd(0.85, 1.15) }); }
+  const e = { t: 0 };
+  e.upd = (dt) => (e.t += dt) < dur;
+  e.draw = (rd) => {
+    const fade = Math.min(1, (dur - e.t) * 2);
+    for (const q of c) {
+      if (e.t < q.at) continue; const u = Math.min(1, (e.t - q.at) / q.fly), x = o.x0 + (q.x - o.x0) * u, y = o.y0 + (q.y - o.y0) * u - 90 * 4 * u * (1 - u);
+      if (!drawSteel(rd, 'caltrop', x, y, { len: 26 * q.s, spin: u < 1 ? q.seed + (e.t - q.at) * 16 : q.seed + q.fly * 16, alpha: fade })) spr(rd, SHAPES.shard, x, y, 12, 12, q.seed, [0.67, 0.7, 0.75, fade], 0);
+    }
+  };
   return add(e);
 }
 
@@ -271,11 +301,16 @@ export function spike(o) {
 const ORB_LOOK = {
   rang: (rd, x, y, t, i, s) => drawRang(rd, x, y, 0.8 * s, t * 20 + i, RANG_SKINS['Blade Ring Nova']),
   chakram: (rd, x, y, t, i, s) => drawRang(rd, x, y, 0.85 * s, t * 20 + i, RANG_SKINS.Chakram),
-  shuriken: (rd, x, y, t, i, s) => drawRang(rd, x, y, 0.8 * s, t * 22 + i, RANG_SKINS['Windmill Shuriken']),
+  shuriken: (rd, x, y, t, i, s) => drawSteel(rd, 'shuriken', x, y, { len: 50 * s, spin: t * 22 + i }) || drawRang(rd, x, y, 0.8 * s, t * 22 + i, RANG_SKINS['Windmill Shuriken']),
   // the Lancer's shields: his 3D models (gfx/shields3d.js), facing out from the ring (front on the near side, back on the far)
   tshield: (rd, x, y, t, i, s, col, z, ang, o) => drawShield3D(rd, shieldVariant(o && o.skName), x, y, { k: 1.15 * s, yaw: Math.PI / 2 - ang, tilt: 0.15 })
     || spr(rd, SHAPES.shield, x, y, 44 * s * (0.55 + 0.45 * Math.abs(z)), 52 * s, 0, [0.8 + 0.2 * col[0], 0.8 + 0.2 * col[1], 0.85 + 0.15 * col[2], 1], 0),
-  dagger3: (rd, x, y, t, i, s, col, z, ang) => spr(rd, SHAPES.blade, x, y, 12 * s, 52 * s, ang + Math.PI, [1, 0.9, 0.9, 1], 0),
+  // the Rogue's daggers and the Ninja's stars: Velscour's steel in 3D (gfx/machines3d.js), point leading round the ring
+  dagger3: (rd, x, y, t, i, s, col, z, ang) => drawSteel(rd, 'dagger', x, y, { len: 56 * s, ang: ang + Math.PI / 2, roll: t * 5 + i, pitch: 0.3 })
+    || spr(rd, SHAPES.blade, x, y, 12 * s, 52 * s, ang + Math.PI, [1, 0.9, 0.9, 1], 0),
+  // Wyrm Coil: small ember wyrms in 3D banking round her (they turn through the viewer at the ends of the ring)
+  dragon: (rd, x, y, t, i, s, col, z, ang) => drawCoilWyrm(rd, x, y - 6, { k: 62 * s, face: -Math.sin(ang), roll: 0.45 * Math.cos(ang), t: t * 2 + i * 0.4 })
+    || spr(rd, SHAPES.flame, x, y, 30 * s, 44 * s, 0, [1, 0.55, 0.15, 1], 1),
   blade: (rd, x, y, t, i, s, col, z, ang) => spr(rd, SHAPES.blade, x, y, 14 * s, 62 * s, t * 9 + i, [0.9, 0.95, 1, 1], 0),
   spear: (rd, x, y, t, i, s, col, z, ang) => spr(rd, SHAPES.lance, x, y, 84 * s, 11 * s, -Math.PI / 2, [0.9, 0.95, 1, 1], 0),
   // the Paladin's Blessed Hammers: the 3D hammer (gfx/meshes3d.js), tumbling end over end, its crosses lit
