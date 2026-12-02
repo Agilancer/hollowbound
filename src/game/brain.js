@@ -549,7 +549,7 @@ export class Bot {
   onKill(m) { folkKill(this.h, m); }
   /** Has this Bot taken in telegraph e yet (a human beat after it appeared), and will it answer it at all? */
   react(e, h) {
-    const W = this.seen || (this.seen = new WeakMap()); let s = W.get(e);
+    const W = this.tele || (this.tele = new WeakMap()); let s = W.get(e);
     if (s === undefined) { const on = MOBPLAY.tokens && !G.map.instance; s = on && h.hp > h.maxHp * 0.6 && chance(0.2) ? -1 : G.time + (on ? (h.hp < h.maxHp * 0.35 ? rnd(0.15, 0.3) : rnd(0.25, 0.45)) : rnd(0.15, 0.3)); W.set(e, s); }
     return s >= 0 && G.time >= s;
   }

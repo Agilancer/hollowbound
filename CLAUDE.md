@@ -245,8 +245,9 @@ draws to a texture and reads it back onto a 2D canvas (`src/gpu/renderer.js`); l
   gives back every spent skill point (free once, then gold).
 - Creature life (`src/game/mobplay.js`, `src/data/gaits.js`; called from brain.js `tickMob`; open-world creatures only: not bosses or their adds,
   not the Hulking Knights, not dungeons or raids; every system has a switch in `MOBPLAY`, `?mobplay=0` / `?mobplay=-toss,-burrow`). The governor first:
-  a hero hands out attack tokens (`token`: two blows, two shots, one heavy move at a time, an elite costs two; claimed when a creature commits to closing in,
-  held through its blow and recovery, then it waits its turn), so a creature without one circles at a distance (`postureDist`); every blow is followed by a
+  a hero hands out attack tokens (`token`: two blows, two shots, one heavy move at a time, two heavies once three hunt one hero; an elite has a lane of its own;
+  claimed when a creature commits to closing in, held through its blow and recovery, then it waits its turn), so a creature without one circles at a
+  distance facing you (`postureDist`; below 40% with three on you the pack smells blood: `capOf`, `blood`); every blow is followed by a
   recovery (`recover`: 0.4 s, heavy 0.7-1.0 s; it slumps, cannot act and takes +25%); no more than six creatures hunt one hero (`crowded`: sight, alerts, roar).
   The tell is drawn from `windup` / `windup0` (draw.js: rear back to a peak at 70%, hold, release). Gaits (`gaitFor`: arch first, then temperament; `GAITS`
   holds the numbers): stalker (circles, feints), skitter (bursts and dead stops), hopper, shamble (stall and surge), lumber (heavy, hard to shove, big ones
@@ -258,7 +259,7 @@ draws to a texture and reads it back onto a 2D canvas (`src/gpu/renderer.js`); l
   cower at low life, fear when an elite falls, exploder dominoes (friendly fire, credit through `tagged`), skeleton heaps that get up (`G.mobHooks.cheat`),
   slimes that split (children carry nothing: `a.child`), scavengers feeding on what died (`remains`), creatures that lost their quarry walk home (brain.js
   `evade`). Touch damage is full only when a creature throws its body at you (`bodyBlow`), so the danger comes from blows you can see coming; the Bot answers
-  a telegraph a human beat late (`Bot.react`: 0.15-0.3 s, now and then not at all when healthy). Overhead thoughts: `actor.think(ch, t)`, drawn by draw.js `drawGlyph`.
+  a telegraph a human beat late (`Bot.react`, `Bot.tele`: 0.25-0.45 s, 0.15-0.3 s when low; one in five not at all when healthy). Overhead thoughts: `actor.think(ch, t)`, drawn by draw.js `drawGlyph`.
 - The other players' habits (`src/game/folk.js`; `FOLK` switches, `?folk=0`): out of a fight a stranger stops and types before it speaks (social.js `say`
   -> `typing`), goes AFK now and then, has a favourite skill (`habits`, from its seed), bunny-hops if that is its way, misses a jump ("oops"), walks over to
   pick up what it killed, sits to rest instead of drinking for free; calls for help and one stranger comes; a healer stands a fallen stranger back up (claims
