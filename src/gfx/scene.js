@@ -101,7 +101,7 @@ function supports(S, M, th, r, tex, tsc0, own = false) {
     || S.chains.some(c => c.x > p.x1 - 2 && c.x < p.x2 + 2 && Math.abs(c.y2 - p.y) < 8) || S.sup.braces.some(b => b.x > p.x1 - 30 && b.x < p.x2 + 30 && Math.abs(b.y - (p.y + LEDGE_BAND - 10)) < 4);
   const cliff = (p, x, side) => geo.plats.some(q => q.ground && q.y <= p.y + 6 && (side < 0 ? Math.abs(q.x2 - x) < 14 : Math.abs(q.x1 - x) < 14));          // a ground mass that rises to it at that end
   // (a post is cut from the pier of the ledge it holds; a stone one goes on down behind a timber deck to stone or the ground)
-  const post = (p, x, b) => { const ref = p.kitRef, stone = S.kit && ref && S.kit.stoneRef(ref); while (stone && b && !b.ground && (b.kitDeck === 'w' || (b.kitDeep != null && b.kitDeep < 56))) { const n = below(x, b.y); if (!n) break; b = n; }
+  const post = (p, x, b) => { const ref = p.kitRef, stone = S.kit && ref && S.kit.stoneRef(ref); while (stone && b && !b.ground && (b.kitDeck === 'w' || !((b.kitFeet || []).length >= 3 || supOf(b).some(sx => Math.abs(sx - x) < 56)))) { const n = below(x, b.y); if (!n) break; b = n; }
     const yU = p.y + LEDGE_BAND - 10, H = Math.round(b.y + 4 - p.y - 8), col = S.kit && (S.kit.pillars.length ? S.kit.column(H) : null) || S.kit && (ref ? S.kit.post(H, ref) : S.kit.column(H)); S.sup.cols.push(col ? { x, y0: p.y + 8, y1: b.y + 4, art: col } : { x, y0: yU, y1: b.y + 4 }); };
   // The rule (both critics, and the owner's mark-ups): a ledge has a support within a stride of each end, and no stretch of it
   // runs more than about 380 between supports. Posts stand over a post of the tier below where one is near.
@@ -197,7 +197,7 @@ export async function buildScene(M) {
   { const [c, g] = mk(512, 512); tile(g, gmat || fill, 0, 0, 512, 512, gmat ? tsc(th.gmat) : tsc(th.ground.fill), 0); /* the deep earth is the ground's own body, darker */ strata(g, 512, 512, 0, rng(hashStr(M.def.id) ^ 77)); g.fillStyle = 'rgba(2,2,5,0.86)'; g.fillRect(0, 0, 512, 512); S.deep = { r: at.sub(at.addCanvas(c, 'map'), 1, 1, 510, 510), grounds }; }
 
   // a pit is backed by the dark of the earth, not by the sky (the banks are thick)
-  S.pits = grounds.filter(p => p.pit).map(p => { const L = grounds.find(q => Math.abs(q.x2 - p.x1) < 3 && q.y < p.y), R = grounds.find(q => Math.abs(q.x1 - p.x2) < 3 && q.y < p.y); return L && R ? { x1: p.x1 - 2, x2: p.x2 + 2, y1: Math.max(L.y, R.y) + 8, y2: p.y + 8 } : null; }).filter(Boolean);
+  S.pits = [...grounds.filter(p => p.sunk).map(p => ({ x1: p.x1 - Math.ceil(p.sunk / 38) * 58 - 4, x2: p.x2 + Math.ceil(p.sunk / 38) * 58 + 4, y1: p.y - p.sunk + 8, y2: p.y + 8 })), ...grounds.filter(p => p.pit).map(p => { const L = grounds.find(q => Math.abs(q.x2 - p.x1) < 3 && q.y < p.y), R = grounds.find(q => Math.abs(q.x1 - p.x2) < 3 && q.y < p.y); return L && R ? { x1: p.x1 - 2, x2: p.x2 + 2, y1: Math.max(L.y, R.y) + 8, y2: p.y + 8 } : null; })].filter(Boolean);
   // ---- ledges: every ledge is built from the theme's own ledge art as a 3-slice (end cap, a repeating middle, end
   // cap), so a ledge of any length reads as one solid piece of the set and never as a texture strip with teeth.
   // One main style per map (a second for the little stepping stones), bridges now and then on long spans.
@@ -212,8 +212,10 @@ export async function buildScene(M) {
       let under = null, room = 400; for (const q of geo.plats) if (q !== p && q.x1 < p.x2 - 10 && q.x2 > p.x1 + 10) { if (q.y > p.y && q.x1 <= p.x1 + 10 && q.x2 >= p.x2 - 10 && (!under || q.y < under.y)) under = q; if (q.y < p.y) room = Math.min(room, p.y - q.y); }
       if (p.small && under && under.y - p.y < 300) { p.block = under.y; blocks.push(p); continue; }          // (after the ledges: a block keeps clear of what stands beside it)
       // what a pier of it would stand on at x (the nearest foothold under it), and whether an exit stands there
+      // (masonry bears on the ground, on a true arcade (three piers or more), or on a ledge that has a pier of its own right under that point)
+      const carries = (q, x) => q.kitDeck !== 'w' && ((q.kitFeet || []).length >= 3 || (q.kitFeet || []).some(f => Math.abs(f.x - x) < 56));
       // (stone: a stone pier does not stop on a timber deck: it goes on down behind it to stone or to the ground)
-      const env = { full: under, room, under: (x, stone) => { let b = null; for (const q of geo.plats) if (q !== p && !q.art && x >= q.x1 - 2 && x <= q.x2 + 2 && q.y > p.y + 30 && !(stone && !q.ground && (q.kitDeck === 'w' || (q.kitDeep != null && q.kitDeep < 56))) && (!b || q.y < b.y)) b = q; return b; },          // (nor on a thin shelf: masonry bears on masonry or on the ground)
+      const env = { full: under, room, under: (x, stone) => { let b = null; for (const q of geo.plats) if (q !== p && !q.art && x >= q.x1 - 2 && x <= q.x2 + 2 && q.y > p.y + 30 && !(stone && !q.ground && !carries(q, x)) && (!b || q.y < b.y)) b = q; return b; },          // (nor on a thin shelf: masonry bears on masonry or on the ground)
         portal: (x) => M.portals.some(po => Math.abs(po.x - x) < 74 && po.y > p.y && po.y - p.y < 640) };
       const cs = KS.ledge(p, env); if (cs) { p.kit = true; S.chunks.push(...cs); continue; }
     }
@@ -222,7 +224,7 @@ export async function buildScene(M) {
     if (K && kbm) {
       let below = null; if (p.small) for (const q of geo.plats) if (q !== p && q.x1 <= p.x1 + 10 && q.x2 >= p.x2 - 10 && q.y > p.y && (!below || q.y < below.y)) below = q;
       if (below && below.y - p.y < 300) p.block = below.y;
-      (p.block ? blockChunks : S.chunks).push(kitLedge(at, kbm, K, p, r, p.block ? { bm: seamBm || cmat || gmat || fill, sc: seamBm ? 1 : tsc(cmat ? th.cmat : gmat ? th.gmat : th.ground.fill), h: p.block - p.y, own: !!seamBm } : null)); continue;
+      const tl = kitLedge(at, kbm, K, p, r, p.block ? { bm: seamBm || cmat || gmat || fill, sc: seamBm ? 1 : tsc(cmat ? th.cmat : gmat ? th.gmat : th.ground.fill), h: p.block - p.y, own: !!seamBm } : null); if (p.block) { tl.block = true; blockChunks.push(tl); } else S.chunks.push(tl); continue;
     }
     if (p.small) { let below = null; for (const q of geo.plats) if (q !== p && q.x1 <= p.x1 + 10 && q.x2 >= p.x2 - 10 && q.y > p.y && (!below || q.y < below.y)) below = q;
       if (below && below.y - p.y < 300) { p.block = below.y; const bw = Math.ceil((len + 8) / AP), bh = Math.ceil((below.y - p.y + 14) / AP), [c, g] = mkGrid(bw, bh);

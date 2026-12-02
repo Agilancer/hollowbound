@@ -3,7 +3,7 @@
 // Feet stand on a piece's `top`, its DECK: rails, posts, lamps and statues rise behind the figures and are never walked.
 import { KITS } from '../data/kits.js';
 import { rng } from '../world/layout.js';
-import { PIERS, MOUNTS, POST, MAT, DECK, PMAT, POUR, POSTS, BODY, COL, THICK } from '../data/kitpiers.js';
+import { PIERS, MOUNTS, POST, MAT, DECK, PMAT, POUR, POSTS, BODY, COL, THICK, LOW } from '../data/kitpiers.js';
 
 const mk = (w, h) => { const c = new OffscreenCanvas(Math.max(1, Math.ceil(w)), Math.max(1, Math.ceil(h))); return [c, c.getContext('2d')]; };
 export const kitsOf = (th) => (th.kits || []).map(id => KITS[id]).filter(Boolean);
@@ -24,6 +24,8 @@ const SHELVED = new Set(['new_09A#17', 'new_03B#18']);
 const FEET = { 'traversal_01#6': [[0, 93], [188, 45], [341, 45], [481, 92]], 'traversal_04#4': [[23, 23, 193], [163, 28], [318, 29], [444, 25, 193]] };
 // GROUNDED: pieces with machinery that only makes sense standing on the ground (the mill's waterwheel).
 const GROUNDED = new Set(['platform_07#0']);
+// BANKED: decks drawn with a lump of cliff at their ends: they span from bank to bank, never stand free.
+const BANKED = new Set(['platform_16#0', 'platform_16#1', 'platform_16#5']);
 // What a piece stands on is measured from its art (data/kitpiers.js, tools/kits/piers.py): every pier, leg and root, [x, w, yb, sh].
 // All of them are carried down to whatever lies beneath, so an arcade never ends on a hanging arch and no trestle stands on one leg.
 // Corbels and brackets are the seats of pillars (MOUNTS): a post of the kit's own stands under each, a stride apart at least.
@@ -53,6 +55,12 @@ export class KitSet {
       if (nW >= 2 && nS >= 2) { const pick = this.r() < nW / (nW + nS) ? 'w' : 's'; this.family = pick; this.wholes = this.wholes.filter(q => fam(q) === pick);
         const ms = this.mods.filter(m => fam(m.L) === pick); if (ms.length || this.wholes.some(q => q.seg)) this.mods = ms; }
       else if (nW && nS) { const pick = nW > nS ? 'w' : 's'; this.family = pick; const ws = this.wholes.filter(q => fam(q) === pick); if (ws.length >= 2) { this.wholes = ws; const ms = this.mods.filter(m => fam(m.L) === pick); if (ms.length || ws.some(q => q.seg)) this.mods = ms; } } }
+    // (a plank-topped stone arch belongs to neither family: it is left out where the family has enough without it)
+    { const pure = this.wholes.filter(q => !LOW[q.id] || LOW[q.id][0] === (MAT[q.id] || 's')); if (pure.length >= 2 && pure.some(q => q.seg)) this.wholes = pure; }
+    // one builder: of what is left, the pieces of one colour (those near the colour most of them share)
+    { const col = (q) => COL[q.id] || [90, 90, 90], d = (a, b) => Math.abs(a[0] - b[0]) + Math.abs(a[1] - b[1]) + Math.abs(a[2] - b[2]); let best = null, bn = -1;
+      for (const q of this.wholes) { const n = this.wholes.filter(o => d(col(o), col(q)) < 52).length + (q.seg ? 0.5 : 0) + this.r() * 0.4; if (n > bn) { bn = n; best = q; } }
+      if (best) { const keep = this.wholes.filter(o => d(col(o), col(best)) < 52); if (keep.length >= 2 && keep.some(q => q.seg)) { this.wholes = keep; const ms = this.mods.filter(m => d(col(m.L), col(best)) < 60); if (ms.length) this.mods = ms; } } }
     if (this.inside) this.stones = [];          // (a clod of earth and grass does not belong in a built room)
     // the kit's own post (its cleanest pier shaft): columns, stepping blocks and stair masses are cut from it
     // every pier shaft of the map's kits, with its material and colour (data/kitpiers.js POSTS)
@@ -71,11 +79,11 @@ export class KitSet {
    *  kits of the same material and nearly the same colour; else a block of q's own body; else the nearest shaft of its material. */
   refFor(q) {
     if (!q) return this.post0; if (this._rf?.has(q.id)) return this._rf.get(q.id); (this._rf ??= new Map());
-    const own = this.refOf(q), mat = MAT[q.id] || 's', col = COL[q.id] || [90, 90, 90], d = (c) => Math.abs(c[0] - col[0]) + Math.abs(c[1] - col[1]) + Math.abs(c[2] - col[2]);
-    let r = own && (PMAT[q.id] || mat) === mat ? own : null;
-    const same = this.shafts.filter(P => P.m === mat).sort((a, b) => d(a.c) - d(b.c) - (a.w - b.w) * 0.6);
-    if (!r && same.length && d(same[0].c) < 44) r = { ...same[0], sh: same[0].yb - same[0].y0 };
-    if (!r && BODY[q.id]) { const [x, w, y0, y1] = BODY[q.id]; r = { q, x, w, y0, yb: y1, sh: y1 - y0, body: true }; }
+    // (what it must match is what is UNDER the deck: LOW)
+    const [mat, col] = LOW[q.id] || [MAT[q.id] || 's', COL[q.id] || [90, 90, 90]], d = (c) => Math.abs(c[0] - col[0]) + Math.abs(c[1] - col[1]) + Math.abs(c[2] - col[2]);
+    const own = this.refOf(q), same = this.shafts.filter(P => P.m === mat).sort((a, b) => d(a.c) - d(b.c) - (a.w - b.w) * 0.6);
+    let r = own && (PMAT[q.id] || mat) === mat ? { ...own, m: mat } : null;
+    if (!r && BODY[q.id] && (MAT[q.id] || 's') === mat) { const [x, w, y0, y1] = BODY[q.id]; r = { q, x, w, y0, yb: y1, sh: y1 - y0, body: true, m: mat }; }          // (its own ashlar, its own timber)
     if (!r && same.length) r = { ...same[0], sh: same[0].yb - same[0].y0 };
     if (!r) r = own || this.post0;
     this._rf.set(q.id, r); return r;
@@ -102,6 +110,7 @@ export class KitSet {
     const blocked = (q) => { let n = 0; const x0 = (p.x1 + p.x2 - q.w) / 2; for (const [fx, fw] of q.feet || []) if (env.portal(x0 + fx + fw / 2)) n++; return n; };
     const fits = (q) => {
       if (q.top > room - 24) return false;
+      if (BANKED.has(q.id) && p.role !== 'bridge') return false;
       const deep = q.h - q.top;
       if (GROWN.has(q.id) || GROUNDED.has(q.id)) return !!floor && floor.ground && drop <= deep + 3 && drop > deep - 60;
       if (q.feet) {          // it stands: every pier must have something under it, no farther than a pier can sensibly be carried

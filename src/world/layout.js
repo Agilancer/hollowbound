@@ -189,7 +189,7 @@ const PIECES = {
   gully: { sym: 1, f(b, x1, x2, e, o) {
     const lip = o.lip || 150, d = o.depth || 4 * RISE, xa = x1 + lip, xb = x2 - lip;
     b.ground(x1, xa, e); const xf = b.gstairs(xa, e, e - d), n = Math.ceil(d / RISE - 0.01), xg = xb - (n - 1) * RUN;
-    b.ground(xf, xg, e - d); b.gstairs(xg, e - d, e); b.ground(xb, x2, e);
+    b.ground(xf, xg, e - d, { sunk: d }); b.gstairs(xg, e - d, e); b.ground(xb, x2, e);
     const deck = b.ledge(xa, xb, e + 84, 1, 'bridge'); b.rope((xa + xb) / 2 + 60, deck); o.top(deck); return e; } },
   causeway: { sym: 1, f(b, x1, x2, e, o) { return PIECES.gully.f(b, x1, x2, e, { ...o, lip: 120, depth: 2 * RISE }); } },
   // A ruined tower: two or three stacked floors with ladders inside, lanes running up to it on both sides.
@@ -312,7 +312,7 @@ const PIECES = {
     if (!q) return PIECES.gully.f(b, x1, x2, e, o);
     const up = q.rise > 0, lowP = Math.max(q.prof[0], q.prof[q.prof.length - 1]), eTop = e + lowP + 5, d = 2 * RISE;
     const lip = q.w + 110, xa = x1 + lip, xb = x2 - lip;
-    b.ground(x1, xa, e); const xf = b.gstairs(xa, e, e - d), xg = xb - RUN; b.ground(xf, xg, e - d); b.gstairs(xg, e - d, e); b.ground(xb, x2, e);
+    b.ground(x1, xa, e); const xf = b.gstairs(xa, e, e - d), xg = xb - RUN; b.ground(xf, xg, e - d, { sunk: d }); b.gstairs(xg, e - d, e); b.ground(xb, x2, e);
     const s1 = b.walkArt(q, xa - q.w - 6, eTop, { flip: !up, cut: e }), E = Math.max(s1.lo, s1.hi);
     const deck = b.ledge(xa - 6, xb + 6, E, 1, 'catwalk');
     const s2 = b.walkArt(q, xb + 6, eTop, { flip: up, cut: e });

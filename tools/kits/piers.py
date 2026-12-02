@@ -116,7 +116,7 @@ def piers_of(a, top, rgb=None, stone=False):
         if all(abs(m[0] - k[0]) > 46 for k in keep): keep.append(m)
     mounts = [m for m in mounts if not m[3]] + keep
     out.sort(); mounts.sort(); return out, int(slab), mounts
-P = {}; M = {}; MAT = {}; WF = {}; DKW = {}; WOODM = {}; PM = {}; POUR = {}; POST = {}; POSTS = {}; COL = {}; BODY = {}; THICK = {}; sheet = []
+P = {}; M = {}; MAT = {}; WF = {}; DKW = {}; WOODM = {}; PM = {}; POUR = {}; POST = {}; POSTS = {}; COL = {}; BODY = {}; THICK = {}; LOW = {}; sheet = []
 for b, k in K.items():
     cands = []; posts = []
     def one(r, ty):
@@ -131,6 +131,10 @@ for b, k in K.items():
         WF[r['id']] = round(float(wood[body].mean()) if body.any() else 0, 2)
         dkk = a0.copy(); dkk[:tp] = False; dkk[tp + 14:] = False; DKW[r['id']] = round(float(wood[dkk].mean()) if dkk.any() else 0, 2); WOODM[r['id']] = wood
         MAT[r['id']] = 'w' if WF[r['id']] >= 0.34 else 's'
+        # what is UNDER its deck (the lower half of its body): a timber-topped stone arch is stone where a pillar meets it
+        low = body.copy(); ys_ = np.nonzero(body.any(1))[0]
+        if len(ys_): low[:int(ys_[0] + (ys_[-1] - ys_[0]) * 0.45)] = False
+        LOW[r['id']] = ['w' if (low.any() and float(wood[low].mean()) >= 0.34) else 's', [int(v) for v in im0[..., :3][low].mean(0)] if low.any() else [90, 90, 90]]
         COL[r['id']] = [int(v) for v in im0[..., :3][body].mean(0)] if body.any() else [90, 90, 90]
         # a solid block of its own body under the deck (a pillar of the very same stone or timber can be cut from it)
         bb = None
@@ -191,6 +195,7 @@ with open(os.path.join(ROOT, 'src/data/kitpiers.js'), 'w') as f:
     for b, p in POST.items(): f.write('  %s: %s,\n' % (b, json.dumps(p, separators=(', ', ': '))))
     f.write('};\n')
     f.write('// COL: a piece\'s mean body colour. BODY: a solid block of its own body [x, w, y0, y1]. POSTS: each kit\'s pier shafts with their material and colour:\n// a pillar is cut from the ledge\'s own pier, else from a shaft of the same material and nearest colour, else from the ledge\'s own body.\n')
+    f.write('// LOW: what a piece is under its deck, [material, colour]: a pillar matches THAT (a plank-topped stone arch gets stone piers).\nexport const LOW = ' + json.dumps(LOW, separators=(',', ':')) + ';\n')
     f.write('// THICK: how deep a piece is solid under its walk line (a thin shelf does not carry masonry).\nexport const THICK = ' + json.dumps(THICK, separators=(',', ':')) + ';\nexport const COL = ' + json.dumps(COL, separators=(',', ':')) + ';\nexport const BODY = ' + json.dumps(BODY, separators=(',', ':')) + ';\nexport const POSTS = ' + json.dumps(POSTS, separators=(',', ':')) + ';\n')
 print(len(P), 'pieces,', sum(1 for p in P.values() if p), 'with piers;', len(POST), 'kits with a post; none:', [b for b in K if b not in POST])
 if len(sys.argv) > 1:
