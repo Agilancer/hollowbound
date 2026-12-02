@@ -8,6 +8,7 @@
 import { Atlas } from './atlas.js';
 import { Mesh3D } from './mesh3d.js';
 import { BLING_WGSL } from './blingshader.js';
+import { FXS, FK, FXS_WGSL } from './fxshader.js';
 
 const FLOATS = 20;                      // floats per sprite instance (5 x vec4)
 const MAX_SPRITES = 24000;
@@ -34,7 +35,10 @@ struct VOut {
   @location(3) @interpolate(flat) flash: vec4f,
   @location(4) @interpolate(flat) add: f32,
   @location(5) @interpolate(flat) smth: f32,
+  @location(6) @interpolate(flat) ext: vec4f,      // the instance's uv rect (procedural effects: 0, 0, w, h)
+  @location(7) @interpolate(flat) prm: f32,
 };
+${FXS_WGSL}
 @vertex fn vs(@builtin(vertex_index) vi: u32, i: Inst) -> VOut {
   var c = array<vec2f, 4>(vec2f(0, 0), vec2f(1, 0), vec2f(0, 1), vec2f(1, 1));
   let q = c[vi];
@@ -46,6 +50,7 @@ struct VOut {
   o.tint = i.tint;
   o.flash = i.flash;
   o.add = i.tl.w;
+  o.ext = i.uv; o.prm = i.tl.z;
   o.smth = fract(i.tl.z);      // a region marked smooth (high-res heroes) sits a quarter past its layer
   return o;
 }
@@ -56,6 +61,7 @@ struct VOut {
   let gx = dpdx(px); let gy = dpdy(px);
   let seam = floor(px + 0.5);
   let sp = seam + clamp((px - seam) / fw, vec2f(-0.5), vec2f(0.5));
+  if (v.add > 19999.5) { if (v.add > 20031.5 && v.add < 20039.5) { return fxIce(v, px); } return fxs(v); }      // a procedural spell effect (fxshader.js)
   if (v.add > 1.5) { return bling(px, v.layer, v.tint, v.flash, v.add); }      // a gear effect (blingshader.js)
   var c: vec4f;                                                       // premultiplied
   if (v.smth < 0.1) { c = textureSampleLevel(tex, samp, sp / 2048.0, v.layer, 0.0); }
@@ -279,7 +285,7 @@ export class Renderer {
     }).catch(() => {});
   }
 
-  addK = 1;
+  addK = 1; fxShade = true; fxLow = false; fxSeed = null;
   begin() { this.count = 0; this.batches.length = 0; this._batch = null; this.mesh3d.begin(); }
 
   // Start a batch. cam: { x, y, zoom } = world point at the screen's top-left and px scale.
@@ -301,6 +307,7 @@ export class Renderer {
     if (add && this.addK !== 1) f[o + 15] *= this.addK;          // (boss fights: every additive effect softer, game.js)
     if (flash) { f[o + 16] = flash[0]; f[o + 17] = flash[1]; f[o + 18] = flash[2]; f[o + 19] = flash[3]; }
     else { f[o + 16] = 0; f[o + 17] = 0; f[o + 18] = 0; f[o + 19] = 0; }
+    if (r.shade && this.fxShade) this._shade(o, r.shade, add || 0);
   }
 
   // Sprite under a 2x3 affine m = [a,b,c,d,tx,ty] (maps local px to world), with the
@@ -318,6 +325,31 @@ export class Renderer {
     if (add && this.addK !== 1) f[o + 15] *= this.addK;
     if (flash) { f[o + 16] = flash[0]; f[o + 17] = flash[1]; f[o + 18] = flash[2]; f[o + 19] = flash[3]; }
     else { f[o + 16] = 0; f[o + 17] = 0; f[o + 18] = 0; f[o + 19] = 0; }
+    if (r.shade && this.fxShade) this._shade(o, r.shade, add || 0);
+  }
+
+  // A shape rerouted to its procedural look (fxshader.js): the instance just written at o becomes that effect.
+  _shade(o, kind, add, prm = 0, seed = null) {
+    const f = this.data;
+    if (kind === FK.puff && this.fxLow) return;                                         // (Low quality: lumps stay the baked puffs, they are the many)
+    if (kind === FK.ice) { if (!(f[o + 14] > f[o + 12] * 1.08)) return; }             // (only what is tinted cold is ice: the same cuts are stone and bone)
+    else { f[o + 8] = 0; f[o + 9] = 0; f[o + 10] = Math.hypot(f[o], f[o + 1]); f[o + 11] = Math.hypot(f[o + 2], f[o + 3]); f[o + 6] = prm; }
+    f[o + 7] = FXS + kind * 8 + Math.round(Math.min(1, Math.max(0, add)) * 4);
+    f[o + 16] = 0; f[o + 17] = 0; f[o + 18] = 0;
+    f[o + 19] = seed != null ? seed : this.fxSeed != null ? this.fxSeed : kind === FK.sigil ? 0 : (f[o + 4] + f[o + 5] * 0.37) * 0.0137;
+  }
+  /** A procedural effect centred on (x, y): kind FK.*, size w x h, turned by rot. col [r,g,b], a alpha, add 0..1,
+   *  prm the kind's own parameter (an explosion's age, a frost's growth), seed its own noise, col2 a second colour. */
+  fx(kind, x, y, w, h, rot, col, a = 1, add = 1, prm = 0, seed = 0, col2 = null) {
+    if (this.count >= MAX_SPRITES || a <= 0.004) return;
+    const o = this.count++ * FLOATS, f = this.data, c = rot ? Math.cos(rot) : 1, s = rot ? Math.sin(rot) : 0;
+    f[o] = c * w; f[o + 1] = s * w; f[o + 2] = -s * h; f[o + 3] = c * h;
+    f[o + 4] = x - (c * w - s * h) / 2; f[o + 5] = y - (s * w + c * h) / 2; f[o + 6] = prm;
+    f[o + 7] = FXS + kind * 8 + Math.round(Math.min(1, Math.max(0, add)) * 4);
+    f[o + 8] = 0; f[o + 9] = 0; f[o + 10] = Math.abs(w); f[o + 11] = Math.abs(h);
+    f[o + 12] = col[0]; f[o + 13] = col[1]; f[o + 14] = col[2]; f[o + 15] = Math.min(1, a) * (add ? this.addK : 1);
+    if (col2) { f[o + 16] = col2[0]; f[o + 17] = col2[1]; f[o + 18] = col2[2]; } else { f[o + 16] = 0; f[o + 17] = 0; f[o + 18] = 0; }
+    f[o + 19] = seed;
   }
 
   // One gear effect layer over one worn piece (blingshader.js). r = the piece's box in the hero's mask.

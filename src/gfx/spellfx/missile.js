@@ -7,7 +7,7 @@
 // Also the boomerang's look (rangLook) and the ground saw's (sawLook), used by game/classfx.js.
 import { G, rnd, clamp, S, TAU, pal, PAL, spr, sprM, seg, glow, hot, disc, under, flare, path, mix, mul, ramp, WHITE, INK, SOOT, DUST, STEEL, STEEL_BODY,
   HOSTILE, HOSTILE_DARK, HOSTILE_HOT, Ribbon, sparks, embers, puffs, smoke, debris, shards, motes, dust, groundAt, mark, jag, seeded,
-  light, flashLight, N, lerp, noise1, crowded, phone, fx, easeOut3 } from './kit.js';
+  light, flashLight, N, lerp, noise1, crowded, phone, fx, easeOut3 , shade, FK } from './kit.js';
 import { defShape } from './shapes.js';
 import { explode, KIND } from './elem.js';
 import { drawMesh } from '../fx3d.js';
@@ -171,11 +171,13 @@ function fireball(o, e, T) {
       under(rd, e2.x - c * r * 0.5, e2.y - sn * r * 0.5, r * 2.1, r * 1.7, 0.4, H ? HOSTILE_DARK : F.dark);
       rb.draw(rd, e2.x, e2.y, r * 1.7, F.deep, 0.55); rb.draw(rd, e2.x, e2.y, r * 0.7, F.body, 0.6);
       glow(rd, e2.x, e2.y, r * 2.4, F.deep, 0.55);
+      shade(rd, FK.fire, e2.x - c * r * 2.3, e2.y - sn * r * 2.3, r * 3.1, r * 6.4, a - PI / 2, F.body, 0.95, 0.8, 0, seed + t * 0.6);      // one long living flame streaming back off it (fxshader.js)
       for (let i = 4; i >= 0; i--) {      // tongues streaming back: pointed tips, round bellies, each on its own beat
         const ph = seed + i * 1.7, d = r * (0.35 + i * 0.4), wob = (noise1(t * 7, ph) - 0.5) * r * 0.9, len = r * (1.7 + 1.1 * noise1(t * 9, ph * 2)) * (1 - i * 0.07), x = e2.x - c * d - sn * wob, y = e2.y - sn * d + c * wob - i * 2;
         spr(rd, S['tongue' + (i % 3)], x - c * len * 0.3, y - sn * len * 0.3, len * 0.56, len, a - PI / 2 + wob * 0.012, ramp(lf, 0.3 + i * 0.17), 0.85 - i * 0.1, 1);
       }
       for (let i = 0; i < 4; i++) { const q = t * (5 + i) + i * 1.6 + seed, ox = Math.cos(q) * r * 0.32 - c * r * 0.2, oy = Math.sin(q) * r * 0.32 - sn * r * 0.2; spr(rd, S['puff' + i], e2.x + ox, e2.y + oy, r * 1.55, r * 1.55, q, i < 2 ? F.deep : F.body, 0.5, 1); }      // the churning body
+      shade(rd, FK.blast, e2.x, e2.y, r * 3.3, r * 3.3, a, F.body, 1, 0.8, 0.2 + 0.05 * Math.sin(t * 9), seed + t * 1.3);      // the head: a ball of fire turning over on itself
       glow(rd, e2.x + c * r * 0.15, e2.y + sn * r * 0.15, r * 0.8, F.core, 0.85);
       glow(rd, e2.x + c * r * 0.34, e2.y + sn * r * 0.34, r * 0.28, F.hot, 0.95);      // the only white-hot: a small heart at the front
       rim(rd, e2, r, T); light(e2.x, e2.y, 240 * s, F.body, 0.8);
@@ -223,6 +225,7 @@ function orb(o, e, T) {
       if (dark) glow(rd, x, y, r * 1.05, INK, 1, 0); else glow(rd, x, y, r * 1.25, pl.body, 0.5);
       for (let i = 0; i < 3; i++) spr(rd, S.arc, x, y, r * (2.3 - i * 0.55), r * (2.3 - i * 0.55), (i % 2 ? -1 : 1) * t * (9 + i * 4) + i * 2, i === 0 ? (dark ? c2 : pl.body) : i === 1 ? pl.core : c2, i === 0 ? 0.9 : 0.75, 1);      // the swirl winding into the heart
       if (k === 'light') { const R = seeded(seed + Math.floor(t / 0.04) * 31); for (let i = 0; i < 3; i++) { const q = R() * TAU, d = r * (1.2 + R() * 0.9), p = jag(x, y, x + Math.cos(q) * d, y + Math.sin(q) * d, 0.4, R, 7); path(rd, p, 6, 2, pl.deep, 0.5, 1, S.soft); path(rd, p, 2.2, 0.8, pl.body, 1, 1); path(rd, p, 0.9, 0.4, WHITE, 1, 1); } }
+      if (k === 'cold' || k === 'arc' || k === 'holy' || k === 'dark') shade(rd, FK.orb, x, y, r * 3.4 * pu, r * 3.4 * pu, 0, dark ? pl.body : pl.body, 0.95, dark ? 0.6 : 1, 0, seed * 0.001, c2);      // a swirling heart in a bright skin (fxshader.js)
       else if (k === 'cold') spr(rd, S.rime, x, y, r * 1.9, r * 1.9, t * 2.4, pl.hot, 0.8, 0.7);
       for (let i = 0; i < 3; i++) { const q = t * 7 + i * TAU / 3, z = Math.sin(q); glow(rd, x + Math.cos(q) * r * 1.5, y + z * r * 0.5 * (i - 1 || 0.6), 3.4 * s, c2, z > 0 ? 1 : 0.45); }      // motes on tilted orbits, dimmer behind
       glow(rd, x, y, r * 0.5, dark ? pl.body : pl.core, dark ? 0.7 : 0.9); glow(rd, x, y, r * 0.2, WHITE, dark ? 0.5 : 1);

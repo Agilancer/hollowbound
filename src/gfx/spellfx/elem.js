@@ -3,14 +3,14 @@
 // and no family (missile, melee, aura, ground ...) claims it; the families build on explode() and hitFx() too.
 import { G, rnd, clamp, S, TAU, pal, PAL, spr, sprM, seg, glow, hot, ring, dome, disc, under, flare, path, mix, mul, WHITE, INK, SOOT, DUST, STEEL,
   HOSTILE, HOSTILE_DARK, HOSTILE_HOT, fx, after, Ribbon, sparks, embers, tongues, puffs, smoke, debris, shards, motes, flakes, dust,
-  groundAt, onPlat, mark, boltFx, jag, seeded, light, flashLight, flash, hitStop, shake, shockwave, N, beat, easeOut, easeOut3, lerp, noise1, crowded, seen } from './kit.js';
+  groundAt, onPlat, mark, boltFx, shade, fireball, frostBurst, FK, jag, seeded, light, flashLight, flash, hitStop, shake, shockwave, N, beat, easeOut, easeOut3, lerp, noise1, crowded, seen } from './kit.js';
 
 export const KIND = (el) => (el === 'fire' ? 'fire' : el === 'cold' ? 'cold' : el === 'light' ? 'light' : el === 'poison' ? 'tox' : el === 'acid' ? 'tox' : el === 'shadow' ? 'dark' : el === 'blood' ? 'blood' : el === 'holy' ? 'holy' : el === 'phys' || !el ? 'phys' : 'arc');
 
 // ------------------------------------------------------------------ explosions
 /** A shock front: a crisp ellipse opening to the radius a beat after the flash, a dark hairline inside it. */
 export function shockRing(x, y, rx, ry, col, o = {}) {
-  return fx({ t: -(o.delay ?? 0.08), life: o.life ?? 0.26, layer: o.layer, paint(rd, e, u) { const q = 0.35 + 0.65 * easeOut3(u), a = (o.a ?? 0.9) * (1 - u) * (1 - u); spr(rd, S.ringT, x, y, rx * 2 * q * 0.97, ry * 2 * q * 0.97, 0, INK, 0.35 * a, 0); spr(rd, S.shock, x, y, rx * 2 * q, ry * 2 * q, 0, col, a, 1); } });
+  return fx({ t: -(o.delay ?? 0.08), life: o.life ?? 0.26, layer: o.layer, paint(rd, e, u) { const q = 0.35 + 0.65 * easeOut3(u), a = (o.a ?? 0.9) * (1 - u) * (1 - u); spr(rd, S.ringT, x, y, rx * 2 * q * 0.97, ry * 2 * q * 0.97, 0, INK, 0.35 * a, 0); shade(rd, FK.ring, x, y, rx * 2.2 * q, ry * 2.2 * q, 0, col, a, 1, u, x * 0.01); } });
 }
 /** The brief flash that opens an explosion: 2-3 frames at ~1.3x the radius, never white over an area for longer. */
 export const pop = (x, y, r, col, a = 0.6, life = 0.05) => fx({ life, paint(rd, e, u) { spr(rd, S.glow, x, y, r * 2.6, r * 2.3, 0, col, a * (1 - u), 1); } });
@@ -21,7 +21,8 @@ const BOOM = {
     const pl = PAL.fire;
     pop(x, y, r, pl.core, 0.5);
     fx({ life: 0.4, paint(rd, e, u) { under(rd, x, y, r * 1.05, r * 0.9, 0.4 * (1 - u)); } });
-    puffs(x, y, 7 * W.n, { r: r * 0.3, size: r * 0.72, grow: 1.5, speed: r * 0.9, life: 0.44, ramp: pl.life, a: 0.5, g: -110 });
+    fireball(x, y, r * 1.12, { life: 0.7 + 0.12 * W.tier });      // the fireball itself: it swells, tears open along its folds and goes to soot (fxshader.js)
+    puffs(x, y, 3 * W.n, { r: r * 0.3, size: r * 0.6, grow: 1.5, speed: r * 1.1, life: 0.4, ramp: pl.life, a: 0.4, g: -110 });
     puffs(x, y - r * 0.05, 3 * W.n, { r: r * 0.12, size: r * 0.5, grow: 1.25, speed: r * 0.3, life: 0.3, ramp: [pl.hot, pl.core, pl.body], a: 0.55 });
     after(0.1, () => smoke(x, y - r * 0.15, 3 * W.n, { r: r * 0.4, size: r * 0.6, grow: 1.9, life: 0.7, rise: 90, col: [0.13, 0.08, 0.06], a: 0.6, front: true }));      // the soot rim rolling over the fireball
     shockRing(x, y, r, r * 0.86, pl.core);
@@ -40,6 +41,7 @@ const BOOM = {
     smoke(x, y, 4 * W.n, { r: r * 0.5, size: r * 0.6, life: 1.5, rise: 26, col: pl.smoke, a: 0.2, front: true });
     motes(x, y, 6 * W.n, { r: r * 0.6, col: pl.core, rise: 20, life: 0.9, shape: 'rime', size: 12 });
     if (gy != null) mark('frost', x, gy, r * 2, { dur: 3.2 });
+    frostBurst(x, y, r * 1.05, { sq: 0.92, life: 0.45, grow: 0.14, layer: 'top', a: 0.6 }); if (gy != null) frostBurst(x, gy - 1, r * 1.5, { life: 2.2, grow: 0.35 });      // a crystal bursting in the air, frost running out over the floor
     flashLight(x, y, r * 2.2, pl.body, 0.7, 0.3);
   },
   // two frames of white, a blue star, sparks on gravity arcs that bounce, a crackling edge out to the radius
