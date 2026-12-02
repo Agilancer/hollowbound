@@ -341,6 +341,10 @@ draws to a texture and reads it back onto a 2D canvas (`src/gpu/renderer.js`); l
   `padnav.js` the gamepad in menus (spatial focus ring, A/B/Y/LB/RB) and the `body.pad` glyph hints; the pad's
   gameplay mapping, deadzone and `rumble()` live in `src/core/input.js` (`pollPad`, `PAD_GLYPH`).
   `touch.js` floating stick, the right-hand button arc, iOS gesture guards (no pinch / double-tap zoom / rubber-band).
+  `title.js` the title, hero select and class select (css: "hero select and class select"): a grid of cards beside a sheet whose foot (Back, the
+  name, Begin / Play) never scrolls. `fitGrid` sizes the cards so all of them show where they can (`--cw`); a name too long for its place is a
+  `mq()` that `fitNames` runs to its end and back; a window narrower than 760 gets the cards as one sideways strip. The name box starts
+  empty and Begin refuses an empty name with a line saying so (`warn`). Check with shots at 1600x900, 1024x600, 844x390 and 640x360.
   `titlefx.js` is the title's atmosphere: one WebGL2 shader (storm sky, moon rays, ruined keep, graveyard, rolling fog,
   a wisp that follows the pointer, eyes, lightning that also lights the logo); `HB_TITLEFX.strike()` / `.eyes()` to test.
 
