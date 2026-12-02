@@ -1,0 +1,485 @@
+<meta name="claude:viewport-fit-sides" content="cover">
+<title>Seven Worlds</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IM+Fell+English+SC&family=Spectral:ital,wght@0,400;0,600;1,400&display=swap">
+<style>
+/* Layout: one stage (the fight), a strip of seven world plates under it, the rules after. Single dark look, as the game's own skin. */
+:root {
+  color-scheme: dark;
+  --ink: #0c0d13;
+  --stone: #191b25;
+  --stone-hi: #272a38;
+  --bronze: #b08d57;
+  --bronze-dim: #6f5a3a;
+  --ember: #e4592c;
+  --ghost: #bfcbea;
+  --text: #d9d4c7;
+  --muted: #8f8b82;
+  --display: 'IM Fell English SC', 'Palatino Linotype', Georgia, serif;
+  --body: 'Spectral', Georgia, 'Times New Roman', serif;
+  --data: ui-monospace, 'SF Mono', Menlo, Consolas, monospace;
+}
+body {
+  background: var(--ink);
+  color: var(--text);
+  font: 16px/1.5 var(--body);
+  padding-left: max(16px, env(safe-area-inset-left, 0px));
+  padding-right: max(16px, env(safe-area-inset-right, 0px));
+  padding-block: 20px 40px;
+}
+[hidden] { display: none !important; }
+.wrap { max-width: 980px; margin: 0 auto; display: flex; flex-direction: column; gap: 14px; }
+header { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 18px; }
+h1 { font: 400 2rem/1.1 var(--display); color: var(--bronze); margin: 0; letter-spacing: .04em; text-wrap: balance; }
+.sub { margin: 0; color: var(--muted); font-style: italic; }
+.hud { display: flex; flex-wrap: wrap; gap: 6px 22px; align-items: center; font: 13px var(--data); color: var(--muted); font-variant-numeric: tabular-nums; }
+.hud b { color: var(--text); font-weight: 600; }
+.pips { display: inline-flex; gap: 5px; vertical-align: middle; }
+.pip { width: 11px; height: 11px; transform: rotate(45deg); border: 1px solid var(--bronze-dim); background: transparent; }
+.pip.on { background: var(--ember); border-color: var(--ember); }
+.meter { display: inline-block; width: 90px; height: 5px; background: var(--stone-hi); vertical-align: middle; }
+.meter i { display: block; height: 100%; background: var(--bronze); width: 0; }
+.stage { position: relative; border: 1px solid var(--bronze-dim); background: var(--stone); }
+canvas { display: block; width: 100%; max-width: 100%; aspect-ratio: 960 / 440; height: auto; }
+.veil { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 10px; text-align: center; padding: 16px; background: rgba(8, 9, 14, .78); }
+.veil h2 { font: 400 1.7rem/1.1 var(--display); color: var(--bronze); margin: 0; letter-spacing: .05em; }
+.veil p { margin: 0; max-width: 46ch; color: var(--text); }
+button { font: inherit; color: inherit; cursor: pointer; }
+button:focus-visible { outline: 2px solid var(--ghost); outline-offset: 2px; }
+.plate { background: var(--stone-hi); border: 1px solid var(--bronze); color: var(--bronze); font: 400 1.05rem var(--display); letter-spacing: .08em; padding: 8px 22px; }
+.plate:hover { background: var(--bronze); color: var(--ink); }
+.worlds { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 6px; }
+.world { min-width: 0; background: var(--stone); border: 1px solid var(--stone-hi); padding: 6px 7px 7px; text-align: left; display: flex; flex-direction: column; gap: 4px; }
+.world:hover, .world.focus { border-color: var(--ghost); }
+.world.can:hover { border-color: var(--ember); }
+.world .n { font: 400 1rem/1 var(--display); color: var(--ghost); display: flex; justify-content: space-between; }
+.world .n em { font: 11px var(--data); color: var(--bronze); font-style: normal; }
+.world .bar { height: 5px; background: var(--ink); }
+.world .bar i { display: block; height: 100%; background: var(--ghost); }
+.world .foe i { background: var(--ember); }
+.world .s { font: 11px/1.2 var(--data); color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.world.lost { opacity: .35; }
+.world.lost .n { color: var(--muted); text-decoration: line-through; }
+.hint { margin: 0; font-size: 14px; color: var(--muted); }
+.pad { display: none; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 8px; touch-action: none; user-select: none; -webkit-user-select: none; }
+.pad button { min-height: 52px; background: var(--stone-hi); border: 1px solid var(--bronze-dim); color: var(--text); font: 13px var(--data); padding: 0; }
+.pad button.held { background: var(--bronze); color: var(--ink); }
+@media (pointer: coarse) { .pad { display: grid; } }
+.how { display: grid; grid-template-columns: repeat(auto-fit, minmax(210px, 1fr)); gap: 12px 26px; border-top: 1px solid var(--stone-hi); padding-top: 14px; }
+.how div { min-width: 0; }
+.how h3 { font: 400 1.05rem var(--display); color: var(--bronze); margin: 0 0 2px; letter-spacing: .05em; }
+.how p { margin: 0; font-size: 15px; }
+kbd { font: 12px var(--data); border: 1px solid var(--bronze-dim); padding: 0 5px; color: var(--ghost); white-space: nowrap; }
+@media (max-width: 620px) {
+  .worlds { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+  h1 { font-size: 1.6rem; }
+}
+</style>
+
+<main class="wrap">
+  <header>
+    <h1>Seven Worlds</h1>
+    <p class="sub">A combat prototype for Hollowbound. One hero, one set of keys, seven rolls of the dice.</p>
+  </header>
+
+  <div class="hud" id="hud">
+    <span>Wave <b id="hWave">1</b>/3</span>
+    <span>Worlds <b id="hAlive">7</b>/7</span>
+    <span>Collapse <span class="pips" id="hPips"></span> <span class="meter"><i id="hMeter"></i></span></span>
+    <span>Relic shards <b id="hShards">0</b></span>
+    <span id="hRes"></span>
+  </div>
+
+  <div class="stage">
+    <canvas id="cv" width="960" height="440" aria-label="The fight, drawn as seven overlaid worlds"></canvas>
+    <div class="veil" id="veil">
+      <h2 id="vHead">Seven Worlds</h2>
+      <p id="vText">The same fight runs seven times at once. Every world takes your keys and rolls its own dice. Strike while your selves stand together; collapse onto the world where luck went your way.</p>
+      <button class="plate" id="go">Begin</button>
+    </div>
+  </div>
+
+  <div class="worlds" id="worlds"></div>
+  <p class="hint">Hover a world to see it alone. Click it, or press its number, to collapse all seven onto it.</p>
+
+  <div class="pad" id="pad">
+    <button data-k="l">Left</button>
+    <button data-k="r">Right</button>
+    <button data-k="jump">Jump</button>
+    <button data-k="atk">Strike</button>
+    <button data-k="fork">Fork</button>
+    <button data-k="gather">Gather</button>
+  </div>
+
+  <section class="how">
+    <div><h3>Strike</h3><p><kbd>J</kbd> or <kbd>Space</kbd>. Every self standing in the same spot adds to the blow: seven together hit for nearly five times one.</p></div>
+    <div><h3>Move</h3><p><kbd>A</kbd> <kbd>D</kbd> or the arrows, <kbd>W</kbd> to jump. Blows that land knock each self a different distance, so luck pulls you apart.</p></div>
+    <div><h3>Gather</h3><p><kbd>E</kbd> draws your selves back to the middle one. Do it before a big strike.</p></div>
+    <div><h3>Fork</h3><p>Hold <kbd>Shift</kbd> and every other self walks the opposite way. You are in two places.</p></div>
+    <div><h3>Collapse</h3><p><kbd>1</kbd> to <kbd>7</kbd> makes that world real for all seven, lost worlds included. Kills refill the charge.</p></div>
+    <div><h3>Lose a world</h3><p>A self that dies takes its world with it. With one world left you have no luck to choose from.</p></div>
+  </section>
+</main>
+
+<script>
+(() => {
+const N = 7, W = 960, H = 440, FLOOR = 372, DT = 1 / 60;
+const ROM = ['I', 'II', 'III', 'IV', 'V', 'VI', 'VII'];
+const cv = document.getElementById('cv'), g = cv.getContext('2d');
+const $ = id => document.getElementById(id);
+
+const img = {};
+for (const n of ['hero', 'gaoler', 'revenant', 'boss']) { img[n] = new Image(); img[n].src = n + '.webp'; }
+
+const KIND = {
+  gaoler:   { name: 'Bone Gaoler', h: 104, half: 34, hp: 150, spd: 72, range: 96, wind: .55, dmg: 20, miss: .2, rec: [.5, 1.1], shove: 1, kills: 1, loot: .16 },
+  revenant: { name: 'Rust Pike Revenant', h: 108, half: 36, hp: 120, spd: 54, range: 168, wind: .8, dmg: 26, miss: .25, rec: [.7, 1.3], shove: 1, kills: 1, loot: .2 },
+  boss:     { name: 'Tallowsteel Executioner', h: 232, half: 80, hp: 1200, spd: 38, range: 205, wind: 1.05, dmg: 30, miss: .15, rec: [.8, 1.4], shove: .25, kills: 4, loot: .5, sunder: true },
+};
+const WAVES = [
+  [['gaoler', 790], ['gaoler', 150]],
+  [['revenant', 840], ['gaoler', 110], ['gaoler', 900]],
+  [['boss', 800]],
+];
+
+function rng(seed) {
+  let a = seed >>> 0;
+  return () => { a = a + 0x6D2B79F5 | 0; let t = Math.imul(a ^ a >>> 15, 1 | a); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; };
+}
+let seedBase = (Date.now() & 0xffff) + 1;
+
+let S;
+const inp = { l: false, r: false, fork: false, jump: false, atk: false, gather: false };
+
+function reset() {
+  S = { worlds: [], wave: 0, charge: 1, meter: 0, shards: 0, t: 0, over: false, won: false, running: false, focus: -1, fx: [], flash: 0, gather: 0, gatherCd: 0, next: 0, res: 0, resT: 0 };
+  for (let i = 0; i < N; i++) S.worlds.push({ i, alive: true, r: rng(seedBase++ * 7919 + i * 104729), h: { x: 480, y: FLOOR, vy: 0, hp: 100, face: 1, cd: 0, stag: 0, kv: 0, atk: 0, hurt: 0 }, e: [], loot: [] });
+  spawn(0);
+}
+function spawn(n) {
+  S.wave = n;
+  for (const w of S.worlds) {
+    if (!w.alive) continue;
+    w.e = WAVES[n].map(([kind, x]) => ({ kind, x, hp: KIND[kind].hp, face: x > 480 ? -1 : 1, st: 'walk', t: 0, think: .3 + w.r(), sun: 4 + w.r() * 3, hurt: 0, dead: false }));
+    w.h.hp = Math.min(100, w.h.hp + 15);
+  }
+}
+const living = () => S.worlds.filter(w => w.alive);
+
+function collapse(i) {
+  const src = S.worlds[i];
+  if (!S.running || S.over || !src || !src.alive || S.charge < 1) return;
+  const snap = JSON.stringify({ h: src.h, e: src.e, loot: src.loot });
+  for (const w of S.worlds) {
+    const c = JSON.parse(snap);
+    w.h = c.h; w.e = c.e; w.loot = c.loot; w.alive = true;
+    w.r = rng(seedBase++ * 7919 + w.i * 104729);
+    for (const e of w.e) { e.think = .2 + w.r() * .8; }
+  }
+  S.charge--; S.flash = 1; S.focus = -1;
+  S.fx.push({ k: 'word', x: src.h.x, y: FLOOR - 170, s: 'World ' + ROM[i] + ' is real', t: 1.4, c: '#bfcbea' });
+}
+
+function num(w, x, y, s, c, big) { S.fx.push({ k: 'num', w: w.i, x: x + (w.r() - .5) * 30, y, s, t: .8, c, big }); }
+
+function step() {
+  S.t += DT;
+  if (S.flash > 0) S.flash -= DT * 2.2;
+  if (S.gatherCd > 0) S.gatherCd -= DT;
+  if (S.resT > 0) S.resT -= DT;
+  const L = living();
+  if (inp.gather && S.gatherCd <= 0) { S.gather = .45; S.gatherCd = 2.2; }
+  let med = 480;
+  if (S.gather > 0) { S.gather -= DT; const xs = L.map(w => w.h.x).sort((a, b) => a - b); med = xs[xs.length >> 1]; }
+  const base = (inp.r ? 1 : 0) - (inp.l ? 1 : 0);
+  const swing = [];
+
+  for (const w of L) {
+    const h = w.h;
+    const dir = inp.fork && (w.i % 2) ? -base : base;
+    if (h.cd > 0) h.cd -= DT;
+    if (h.atk > 0) h.atk -= DT;
+    if (h.hurt > 0) h.hurt -= DT;
+    if (h.stag > 0) { h.stag -= DT; h.x += h.kv * DT; h.kv *= .9; }
+    else {
+      h.x += dir * 235 * DT;
+      if (dir) h.face = dir;
+      if (S.gather > 0) h.x += (med - h.x) * Math.min(1, DT * 9);
+      if (inp.jump && h.y >= FLOOR) h.vy = -560;
+      if (inp.atk && h.cd <= 0) {
+        if (!dir) { let best = 1e9; for (const e of w.e) if (!e.dead && Math.abs(e.x - h.x) < best) { best = Math.abs(e.x - h.x); h.face = e.x >= h.x ? 1 : -1; } }
+        h.cd = .36; h.atk = .16; swing.push(w);
+      }
+    }
+    h.vy += 1500 * DT; h.y = Math.min(FLOOR, h.y + h.vy * DT); if (h.y >= FLOOR) h.vy = 0;
+    h.x = Math.max(30, Math.min(W - 30, h.x));
+  }
+
+  // The strike: every self standing with this one adds to its blow.
+  let bestK = 0;
+  for (const w of swing) {
+    const h = w.h;
+    let k = 0; for (const v of swing) if (Math.abs(v.h.x - h.x) < 22) k++;
+    const mult = 1 + (k - 1) * .6;
+    let landed = false;
+    for (const e of w.e) {
+      if (e.dead) continue;
+      const K = KIND[e.kind], dx = (e.x - h.x) * h.face;
+      if (dx < -20 || dx > 100 + K.half) continue;
+      const crit = w.r() < .2;
+      const dmg = Math.round(14 * mult * (crit ? 2 : 1) * (.9 + w.r() * .2));
+      e.hp -= dmg; e.hurt = .12; e.x += h.face * (6 + w.r() * 18) * K.shove; landed = true;
+      num(w, e.x, FLOOR - K.h - 8, dmg, crit ? '#ffd27a' : '#e9e4d6', crit);
+      if (e.hp <= 0) {
+        e.dead = true; e.hp = 0;
+        S.meter += K.kills / (N * 2.5);
+        if (w.r() < K.loot) w.loot.push({ x: Math.max(50, Math.min(W - 50, e.x)) });
+      }
+    }
+    if (landed && k > bestK) bestK = k;
+  }
+  if (bestK >= 2) { S.res = bestK; S.resT = .9; }
+  while (S.meter >= 1 && S.charge < 3) { S.meter -= 1; S.charge++; }
+  if (S.charge >= 3) S.meter = Math.min(S.meter, .999);
+
+  for (const w of L) {
+    const h = w.h;
+    for (const e of w.e) {
+      if (e.dead) continue;
+      const K = KIND[e.kind];
+      if (e.hurt > 0) e.hurt -= DT;
+      e.think -= DT;
+      if (K.sunder) e.sun -= DT;
+      const d = h.x - e.x;
+      if (e.st === 'walk') {
+        e.face = d >= 0 ? 1 : -1;
+        if (K.sunder && e.sun <= 0) { e.st = 'shout'; e.t = .75; }
+        else if (Math.abs(d) > K.range * .8) e.x += e.face * K.spd * DT;
+        else { e.st = 'wind'; e.t = K.wind; }
+        if (e.st === 'walk' && e.think <= 0) { e.think = .5 + w.r(); if (w.r() < .28) { e.st = 'pause'; e.t = .3 + w.r() * .7; } }
+      } else if (e.st === 'pause' || e.st === 'rec') {
+        e.t -= DT; if (e.t <= 0) e.st = 'walk';
+      } else if (e.st === 'wind') {
+        e.t -= DT;
+        if (e.t <= 0) {
+          const dd = d * e.face, high = h.y < FLOOR - 70 && !K.sunder;
+          if (dd > -10 && dd < K.range + 15 && !high) {
+            if (w.r() < K.miss) num(w, h.x, h.y - 120, 'miss', '#8f8b82');
+            else {
+              const dmg = Math.round(K.dmg * (.85 + w.r() * .3));
+              h.hp -= dmg; h.stag = .28; h.hurt = .2; h.kv = e.face * (150 + w.r() * 520);
+              num(w, h.x, h.y - 120, dmg, '#ff6a4a');
+            }
+          }
+          e.st = 'rec'; e.t = K.rec[0] + w.r() * (K.rec[1] - K.rec[0]);
+        }
+      } else if (e.st === 'shout') {
+        e.t -= DT;
+        if (e.t <= 0) {
+          h.hp -= 6; h.stag = .35; h.hurt = .2; h.kv = (w.r() < .5 ? -1 : 1) * (300 + w.r() * 700);
+          e.sun = 6 + w.r() * 4; e.st = 'rec'; e.t = .5;
+        }
+      }
+      e.x = Math.max(40, Math.min(W - 40, e.x));
+    }
+    for (let j = w.loot.length - 1; j >= 0; j--) if (Math.abs(w.loot[j].x - h.x) < 28 && h.y > FLOOR - 30) { w.loot.splice(j, 1); S.shards++; }
+    if (h.hp <= 0) { w.alive = false; S.fx.push({ k: 'word', x: h.x, y: FLOOR - 150, s: 'World ' + ROM[w.i] + ' is lost', t: 1.3, c: '#ff6a4a' }); if (S.focus === w.i) S.focus = -1; }
+  }
+
+  for (let j = S.fx.length - 1; j >= 0; j--) { const f = S.fx[j]; f.t -= DT; f.y -= 34 * DT; if (f.t <= 0) S.fx.splice(j, 1); }
+
+  const L2 = living();
+  if (!L2.length) return end(false);
+  if (L2.every(w => w.e.every(e => e.dead))) {
+    S.next += DT;
+    if (S.next > 1.3) { S.next = 0; if (S.wave + 1 >= WAVES.length) end(true); else spawn(S.wave + 1); }
+  } else S.next = 0;
+  inp.jump = inp.atk = inp.gather = false;
+}
+
+function end(won) {
+  S.over = true; S.won = won; S.running = false;
+  $('vHead').textContent = won ? 'The Executioner falls' : 'Every world is lost';
+  $('vText').textContent = won
+    ? 'You finished with ' + living().length + ' of 7 worlds and ' + S.shards + ' relic shards (7 make a relic).'
+    : 'You reached wave ' + (S.wave + 1) + ' of 3. Gather before you strike, and collapse before the last worlds go.';
+  $('go').textContent = 'Fight again';
+  $('veil').hidden = false;
+}
+
+// ---- drawing ----
+function backdrop() {
+  const sky = g.createLinearGradient(0, 0, 0, H);
+  sky.addColorStop(0, '#0e1019'); sky.addColorStop(.75, '#1b1d2a'); sky.addColorStop(1, '#12131b');
+  g.fillStyle = sky; g.fillRect(0, 0, W, H);
+  g.fillStyle = '#151722';
+  for (let x = -40; x < W; x += 200) {
+    g.beginPath(); g.moveTo(x + 30, FLOOR); g.lineTo(x + 30, 150); g.quadraticCurveTo(x + 100, 40, x + 170, 150); g.lineTo(x + 170, FLOOR); g.closePath(); g.fill();
+  }
+  g.fillStyle = '#20222f';
+  for (let x = -40; x < W + 40; x += 200) g.fillRect(x - 12, 90, 44, FLOOR - 90);
+  g.fillStyle = '#0a0b10'; g.fillRect(0, FLOOR, W, H - FLOOR);
+  g.fillStyle = '#6f5a3a'; g.fillRect(0, FLOOR, W, 2);
+  g.fillStyle = '#16171f';
+  for (let x = 0; x < W; x += 64) g.fillRect(x, FLOOR + 2, 1, H - FLOOR);
+}
+function sprite(im, x, y, h, face, rot, a, flash) {
+  if (!im.complete || !im.naturalWidth) return;
+  const s = h / im.naturalHeight, w = im.naturalWidth * s;
+  g.save(); g.translate(x, y); g.scale(face, 1); g.rotate(rot); g.globalAlpha = a;
+  g.drawImage(im, -w / 2, -h, w, h);
+  if (flash) { g.globalCompositeOperation = 'lighter'; g.globalAlpha = a * .6; g.drawImage(im, -w / 2, -h, w, h); }
+  g.restore();
+}
+function hairlines(x, y, vals, col) {
+  const wd = 64;
+  for (let i = 0; i < N; i++) {
+    const v = vals[i]; if (v == null) continue;
+    g.fillStyle = 'rgba(0,0,0,.6)'; g.fillRect(x - wd / 2, y + i * 3, wd, 2);
+    g.fillStyle = col; g.fillRect(x - wd / 2, y + i * 3, wd * Math.max(0, v), 2);
+  }
+}
+function draw() {
+  backdrop();
+  const L = living(), n = Math.max(1, L.length);
+  const base = 1 - Math.pow(.05, 1 / n);
+  const order = L.slice().sort((a, b) => (a.i === S.focus) - (b.i === S.focus));
+  for (const w of order) {
+    const a = S.focus < 0 ? base : (w.i === S.focus ? 1 : .07);
+    const h = w.h;
+    for (const e of w.e) {
+      if (e.dead) continue;
+      const K = KIND[e.kind];
+      let rot = 0, lunge = 0;
+      if (e.st === 'wind') {
+        const p = 1 - e.t / K.wind;
+        rot = -.22 * Math.min(1, p / .7);
+        g.fillStyle = 'rgba(228,89,44,' + (a * .5 * p).toFixed(3) + ')';
+        const x0 = e.x, x1 = e.x + e.face * (K.range + 15);
+        g.fillRect(Math.min(x0, x1), FLOOR - 5, Math.abs(x1 - x0), 5);
+      } else if (e.st === 'rec' && e.t > 0) { rot = .12; lunge = 14; }
+      else if (e.st === 'shout') {
+        const p = 1 - e.t / .75;
+        g.strokeStyle = 'rgba(228,89,44,' + (a * .8).toFixed(3) + ')'; g.lineWidth = 2;
+        g.beginPath(); g.ellipse(e.x, FLOOR - 4, 60 + p * 380, 10 + p * 26, 0, 0, 7); g.stroke();
+      }
+      const bob = Math.sin(S.t * 5 + e.x * .05 + w.i) * 2;
+      sprite(img[e.kind], e.x + e.face * lunge, FLOOR + 2 + bob * (e.st === 'walk' ? 1 : .3), K.h, e.face, rot, a, e.hurt > 0);
+    }
+    for (const l of w.loot) {
+      g.save(); g.translate(l.x, FLOOR - 16 + Math.sin(S.t * 4) * 3); g.rotate(Math.PI / 4); g.globalAlpha = Math.min(1, a * 1.6);
+      g.fillStyle = '#ffd27a'; g.fillRect(-7, -7, 14, 14); g.restore();
+    }
+    const lean = h.atk > 0 ? .16 : (h.stag > 0 ? -.2 : 0);
+    sprite(img.hero, h.x + (h.atk > 0 ? h.face * 12 : 0), h.y + 2, 112, h.face, lean, a, h.hurt > 0);
+    if (h.atk > 0) {
+      g.strokeStyle = 'rgba(233,228,214,' + (a * 1.4 * h.atk / .16).toFixed(3) + ')'; g.lineWidth = 4;
+      g.beginPath(); g.arc(h.x + h.face * 30, h.y - 58, 62, h.face > 0 ? -1.1 : Math.PI - 1.1, h.face > 0 ? 1.1 : Math.PI + 1.1);
+      g.stroke();
+    }
+    g.fillStyle = 'rgba(191,203,234,' + Math.min(1, a * 1.5).toFixed(3) + ')'; g.fillRect(h.x - 1, FLOOR + 6 + w.i * 3, 2, 2);
+  }
+  // seven hairline life bars over each foe and the hero, one per world
+  if (L.length) {
+    const cnt = L[0].e.length;
+    for (let j = 0; j < cnt; j++) {
+      const vals = S.worlds.map(w => w.alive && w.e[j] && !w.e[j].dead ? w.e[j].hp / KIND[w.e[j].kind].hp : null);
+      const alive = L.filter(w => w.e[j] && !w.e[j].dead);
+      if (!alive.length) continue;
+      const K = KIND[alive[0].e[j].kind], mx = alive.reduce((s, w) => s + w.e[j].x, 0) / alive.length;
+      hairlines(mx, FLOOR - K.h - 36, vals, '#e4592c');
+      g.font = '12px ui-monospace, Menlo, monospace'; g.textAlign = 'center'; g.fillStyle = '#8f8b82';
+      g.fillText(K.name + (alive.length < L.length ? '  dead in ' + (L.length - alive.length) + ' of ' + L.length : ''), mx, FLOOR - K.h - 42);
+    }
+    const hx = L.reduce((s, w) => s + w.h.x, 0) / L.length;
+    hairlines(hx, FLOOR - 150, S.worlds.map(w => w.alive ? w.h.hp / 100 : null), '#bfcbea');
+  }
+  for (const f of S.fx) {
+    const a = Math.min(1, f.t * 2);
+    if (f.k === 'num') {
+      const wa = S.focus < 0 ? .75 : (f.w === S.focus ? 1 : .08);
+      g.globalAlpha = a * wa; g.fillStyle = f.c; g.textAlign = 'center';
+      g.font = (f.big ? '600 22px' : '15px') + ' ui-monospace, Menlo, monospace'; g.fillText(f.s, f.x, f.y);
+    } else {
+      g.globalAlpha = a; g.fillStyle = f.c; g.textAlign = 'center';
+      g.font = "22px 'IM Fell English SC', Georgia, serif"; g.fillText(f.s, Math.max(140, Math.min(W - 140, f.x)), f.y);
+    }
+    g.globalAlpha = 1;
+  }
+  if (S.resT > 0 && L.length) {
+    const hx = L.reduce((s, w) => s + w.h.x, 0) / L.length;
+    g.globalAlpha = Math.min(1, S.resT * 2.5); g.textAlign = 'center';
+    g.fillStyle = S.res >= 5 ? '#ffd27a' : '#bfcbea';
+    g.font = (20 + S.res * 3) + "px 'IM Fell English SC', Georgia, serif";
+    g.fillText(S.res + ' as one', Math.max(90, Math.min(W - 90, hx)), FLOOR - 176);
+    g.globalAlpha = 1;
+  }
+  if (S.flash > 0) { g.fillStyle = 'rgba(191,203,234,' + (S.flash * .55).toFixed(3) + ')'; g.fillRect(0, 0, W, H); }
+}
+
+// ---- the seven plates ----
+const plates = [];
+const box = $('worlds');
+for (let i = 0; i < N; i++) {
+  const b = document.createElement('button');
+  b.className = 'world'; b.id = 'world' + i;
+  b.innerHTML = '<span class="n">' + ROM[i] + '<em>' + (i + 1) + '</em></span><span class="bar"><i></i></span><span class="bar foe"><i></i></span><span class="s"></span>';
+  b.addEventListener('click', () => collapse(i));
+  b.addEventListener('pointerenter', () => { if (S.worlds[i].alive) S.focus = i; });
+  b.addEventListener('pointerleave', () => { if (S.focus === i) S.focus = -1; });
+  box.appendChild(b);
+  plates.push({ b, hp: b.querySelector('.bar i'), foe: b.querySelector('.foe i'), s: b.querySelector('.s') });
+}
+const pips = $('hPips');
+for (let i = 0; i < 3; i++) { const p = document.createElement('i'); p.className = 'pip'; pips.appendChild(p); }
+
+function hud() {
+  $('hWave').textContent = S.wave + 1;
+  $('hAlive').textContent = living().length;
+  $('hShards').textContent = S.shards;
+  $('hMeter').style.width = (S.charge >= 3 ? 100 : S.meter * 100) + '%';
+  [...pips.children].forEach((p, i) => p.classList.toggle('on', i < S.charge));
+  $('hRes').textContent = inp.fork ? 'Forked' : (S.gatherCd > 0 ? 'Gather in ' + S.gatherCd.toFixed(1) + ' s' : 'Gather ready');
+  S.worlds.forEach((w, i) => {
+    const p = plates[i];
+    p.b.classList.toggle('lost', !w.alive);
+    p.b.classList.toggle('focus', S.focus === i);
+    p.b.classList.toggle('can', w.alive && S.charge > 0);
+    const left = w.e.filter(e => !e.dead), tot = w.e.reduce((s, e) => s + KIND[e.kind].hp, 0) || 1;
+    p.hp.style.width = (w.alive ? Math.max(0, w.h.hp) : 0) + '%';
+    p.foe.style.width = (w.alive ? left.reduce((s, e) => s + e.hp, 0) / tot * 100 : 0) + '%';
+    p.s.textContent = !w.alive ? 'lost' : (left.length ? left.length + (left.length > 1 ? ' foes' : ' foe') : 'clear') + (w.loot.length ? ' + relic' : '');
+  });
+}
+
+// ---- input ----
+const KEYS = { KeyA: 'l', ArrowLeft: 'l', KeyD: 'r', ArrowRight: 'r', ShiftLeft: 'fork', ShiftRight: 'fork' };
+const EDGE = { KeyW: 'jump', ArrowUp: 'jump', KeyJ: 'atk', Space: 'atk', KeyK: 'atk', KeyE: 'gather' };
+addEventListener('keydown', e => {
+  if (e.target.closest && e.target.closest('input, textarea')) return;
+  if (KEYS[e.code]) { inp[KEYS[e.code]] = true; e.preventDefault(); }
+  else if (EDGE[e.code]) { if (!e.repeat) inp[EDGE[e.code]] = true; e.preventDefault(); }
+  else if (/^Digit[1-7]$/.test(e.code)) collapse(+e.code.slice(5) - 1);
+});
+addEventListener('keyup', e => { if (KEYS[e.code]) inp[KEYS[e.code]] = false; });
+addEventListener('blur', () => { inp.l = inp.r = inp.fork = false; });
+for (const b of document.querySelectorAll('#pad button')) {
+  const k = b.dataset.k, hold = k === 'l' || k === 'r' || k === 'fork';
+  b.addEventListener('pointerdown', e => { e.preventDefault(); inp[k] = true; b.classList.add('held'); });
+  const up = () => { if (hold) inp[k] = false; b.classList.remove('held'); };
+  b.addEventListener('pointerup', up); b.addEventListener('pointercancel', up); b.addEventListener('pointerleave', up);
+}
+$('go').addEventListener('click', () => { if (S.over) reset(); S.running = true; $('veil').hidden = true; $('go').blur(); });
+
+// ---- loop ----
+let last = performance.now(), acc = 0;
+function frame(now) {
+  acc += Math.min(.1, (now - last) / 1000); last = now;
+  while (acc >= DT) { if (S.running) step(); acc -= DT; }
+  draw(); hud();
+  requestAnimationFrame(frame);
+}
+reset();
+window.SEVEN = { get S() { return S; }, inp, collapse, step };
+requestAnimationFrame(frame);
+})();
+</script>
