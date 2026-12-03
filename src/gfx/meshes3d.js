@@ -9,6 +9,7 @@
 //   chakram   a toothed war ring in the xy plane
 //   ring      a torus lying in the xz plane (axis y)                bone      a long bone along z
 //   hammer    the Paladin's hammer (head along x, haft down -y)     hammer_light  Judgement's hammer of light
+//   skylance  the Dragoon's lance of light, point along +z (2 units butt to point; its flat faces toward +-x)
 // MESHES[name]() builds one; meshModel(name) returns it in gfx/glb.js's model shape (built once).
 const TAU = Math.PI * 2;
 const hash = (x, y, z) => { const s = Math.sin(x * 127.1 + y * 311.7 + z * 74.7) * 43758.5453; return s - Math.floor(s); };
@@ -129,7 +130,49 @@ function hammer(light) {
   return S;
 }
 
+/** The Dragoon's sky lance (after the lance Velscour paints in lancefx.js: a leaf blade, swept-back wings at its base, a
+ *  diamond butt), point along +z, 2 units long, the blade's flats toward +-x (the viewer, once it is turned in profile).
+ *  Pale steel-blue so `tint` makes it any leap's colour; the edges, the shaft's core and the wings carry the glow mask. */
+function skylance() {
+  const S = new Soup(), L = [0.94, 0.97, 1], M = [0.6, 0.69, 0.86], D = [0.3, 0.37, 0.58];
+  const c4 = (c, g) => [c[0], c[1], c[2], g];
+  const face = (pts, cols, ctr) => {        // a convex face wound to look away from `ctr`; cols: one colour or one a corner
+    const n = [0, 0, 0], fc = [0, 0, 0], N = pts.length;
+    for (let i = 0; i < N; i++) { const p = pts[i], q = pts[(i + 1) % N]; n[0] += (p[1] - q[1]) * (p[2] + q[2]); n[1] += (p[2] - q[2]) * (p[0] + q[0]); n[2] += (p[0] - q[0]) * (p[1] + q[1]); fc[0] += p[0] / N; fc[1] += p[1] / N; fc[2] += p[2] / N; }
+    const out = n[0] * (fc[0] - ctr[0]) + n[1] * (fc[1] - ctr[1]) + n[2] * (fc[2] - ctr[2]) >= 0, per = Array.isArray(cols[0]);
+    const P = out ? pts : pts.slice().reverse(), C = per ? (out ? cols : cols.slice().reverse()) : null;
+    for (let i = 1; i < N - 1; i++) S.tri(P[0], P[i], P[i + 1], per ? C[0] : cols, per ? C[i] : cols, per ? C[i + 1] : cols);
+  };
+  const ring = (z, r, n, rot) => Array.from({ length: n }, (_, i) => { const a = (i + rot) / n * TAU; return [Math.cos(a) * r, Math.sin(a) * r, z]; });
+  const tube = (z0, r0, z1, r1, n, cf, rot = 0.5) => { const A = ring(z0, r0, n, rot), B = ring(z1, r1, n, rot), ctr = [0, 0, (z0 + z1) / 2]; for (let i = 0; i < n; i++) { const j = (i + 1) % n; face([A[i], A[j], B[j], B[i]], cf(i), ctr); } };
+  const cone = (z0, r0, zt, n, cf, rot = 0.5) => { const A = ring(z0, r0, n, rot), ctr = [0, 0, z0 + (zt - z0) * 0.3]; for (let i = 0; i < n; i++) face([A[i], A[(i + 1) % n], [0, 0, zt]], cf(i), ctr); };
+  const alt = (a, b, ga = 0.2, gb = 0.2) => (i) => (i % 2 ? c4(b, gb) : c4(a, ga));
+  // the diamond butt, the shaft with a core of light, the bound grip between two rings, the collar under the blade
+  cone(-0.86, 0.075, -1, 4, alt(L, M, 0.7, 0.4), 0); cone(-0.86, 0.075, -0.72, 4, alt(M, D, 0.3, 0.2), 0);
+  tube(-0.78, 0.038, 0.44, 0.038, 6, (i) => (i % 3 === 0 ? c4(L, 0.95) : i % 3 === 1 ? c4(M, 0.3) : c4(D, 0.15)));
+  tube(-0.3, 0.052, -0.02, 0.052, 6, alt(D, [0.26, 0.3, 0.46], 0, 0));
+  tube(-0.34, 0.068, -0.3, 0.068, 6, alt(L, M, 0.5, 0.5)); tube(-0.02, 0.068, 0.02, 0.068, 6, alt(L, M, 0.5, 0.5));
+  tube(0.4, 0.045, 0.455, 0.085, 8, alt(L, M, 0.6, 0.4)); tube(0.455, 0.085, 0.51, 0.045, 8, alt(M, L, 0.4, 0.6));
+  // the leaf blade: a diamond section, bright along both edges and at the point
+  const prof = [[0.5, 0.036, 0.036], [0.6, 0.13, 0.046], [0.74, 0.1, 0.036], [1, 0, 0]];
+  for (let k = 0; k < prof.length - 1; k++) {
+    const [z0, w0, t0] = prof[k], [z1, w1, t1] = prof[k + 1], ctr = [0, 0, (z0 + z1) / 2];
+    for (const sy of [1, -1]) for (const sx of [1, -1]) {
+      const e0 = [0, sy * w0, z0], r0 = [sx * t0, 0, z0], r1 = [sx * t1, 0, z1], e1 = [0, sy * w1, z1], f = sy > 0 ? M : D, tip = k === prof.length - 2;
+      if (tip) face([e0, r0, [0, 0, 1]], [c4(L, 1), c4(f, 0.15), c4(L, 1)], ctr);
+      else face([e0, r0, r1, e1], [c4(L, 1), c4(f, 0.12), c4(f, 0.12), c4(L, 1)], ctr);
+    }
+  }
+  // swept-back wings at the blade's base, and a smaller pair behind them
+  for (const [za, zb, zc, wa, wb, th] of [[0.5, 0.2, 0.36, 0.04, 0.29, 0.026], [0.33, 0.12, 0.23, 0.035, 0.18, 0.02]]) for (const sy of [1, -1]) {
+    const A = [0, sy * wa, za], B = [0, sy * wb, zb], C = [0, sy * wa, zc], ctr = [0, sy * (wa + wb) * 0.36, (za + zb + zc) / 3];
+    for (const sx of [1, -1]) { const R = [sx * th, ctr[1], ctr[2]]; face([A, B, R], [c4(L, 0.9), c4(L, 1), c4(M, 0.25)], ctr); face([B, C, R], [c4(L, 1), c4(D, 0.4), c4(M, 0.25)], ctr); face([C, A, R], [c4(D, 0.3), c4(M, 0.3), c4(M, 0.25)], ctr); }
+  }
+  return S;
+}
+
 export const MESHES = {
+  skylance: () => skylance().model('skylance'),
   hammer: () => hammer(false).model('hammer'),
   hammer_light: () => hammer(true).model('hammer_light'),
   meteor: () => rock(3, 1, 1, false).model('meteor'),

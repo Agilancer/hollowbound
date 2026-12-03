@@ -20,6 +20,7 @@ import { drawBiplane, preloadGunner3D } from '../gfx/machines3d.js';
 import { drawTotem3D, totemFaceY, totemHeight } from '../gfx/totem3d.js';
 import { light, flashLight, pulse } from '../gfx/light.js';
 import { spawnSummon } from './skillrun.js';
+import { forge, wingTick, drawWings, launchWings, skyLance, splinter } from './skylance.js';
 
 const TAU = Math.PI * 2, EPS = 1e-6;
 const seen = (a) => Math.abs(a.x - G.cam.cx) < G.cam.viewW;
@@ -318,24 +319,27 @@ const SIG = {
       e.back = true; G.effects.push(e);
     },
     draw(rd, a, s) { if (s.combo < 3) return; const [cx, cy] = head(a), c = s.combo, k = c < 10 ? 'n' : c < 50 ? 'c' : 'p', sh = c >= 50 ? Math.sin(G.time * 40) * 1.5 : 0; G.text.glyphs(rd, String(c), k, cx + sh, cy - 4, 0.8 + 0.3 * s.pop + Math.min(0.4, c / 250), 1); bar(rd, a, s.ct / 2.6, c < 25 ? [1, 0.7, 0.25] : [1, 0.25, 0.1], 36); } },
-  // ---- Dragoon: Sky Lances
-  dragoon: { max: 8,
-    cast(a, s, sk) { if (s.busy) return; s.n = Math.min(8, s.n + (sk.kind === 'leap' ? 2 : sk.m.free ? 0.34 : 1)); },
-    kill(a, s) { if (!s.busy) s.n = Math.min(8, s.n + 0.25); },
-    upd(a, s) { if (s.n >= 8 && s.poll <= 0) { s.poll = 0.3; if (near(a, a.x, a.cy, 9).length) this.fire(a, s); } },
+  // ---- Dragoon: Sky Lances (the wings behind his back, the launch and the rain are game/skylance.js)
+  dragoon: { max: 8, init: () => ({ born: [], flash: 0, launch: 0 }),
+    add(a, s, n) { if (s.busy) return; const was = Math.floor(s.n + 0.001); s.n = Math.min(8, s.n + n); for (let i = was; i < Math.floor(s.n + 0.001); i++) forge(a, s, i); },
+    cast(a, s, sk) { this.add(a, s, sk.kind === 'leap' ? 2 : sk.m.free ? 0.34 : 1); },
+    kill(a, s) { this.add(a, s, 0.25); },
+    upd(a, s, dt) { wingTick(a, s, dt); if (s.n >= 8 && s.poll <= 0) { s.poll = 0.3; if (near(a, a.x, a.cy, 9).length) this.fire(a, s); } },
     fire(a, s) {
-      s.n = 0; s.busy = 1.4; word(a, "HEAVEN'S RAIN", '#8ac0ff'); const L = near(a, a.x, a.cy, 9.5), T = tag("Heaven's Rain"), blue = hex('#6aa8ff');
+      s.n = 0; s.busy = 1.4; word(a, "HEAVEN'S RAIN", '#8ac0ff'); const L = near(a, a.x, a.cy, 9.5), T = tag("Heaven's Rain"), END = 2.05;
       buff(a, 'sig_dragoon', 'Highwind', { speed: 25, dmg: 20 }, 6, 'light');
+      launchWings(a, s);
       for (let i = 0; i < 8; i++) {
         const o = L.length ? L[i % L.length] : null, x = o ? o.x + rnd(-25, 25) : a.x + (i - 3.5) * 60, y = floorY(x, o ? o.y : a.y);
-        drop({ owner: a, shape: 'blade', x, y: y - 20, dx: -a.face * 190, h: 440, dur: 0.34, delay: 0.45 + i * 0.07, w: 22, hh: 150, col: [0.8, 0.9, 1], glow: blue, trail: 'cold', onLand: () => {
+        skyLance({ owner: a, x, y, i, face: a.face, delay: 0.45 + i * 0.07, until: END, onLand: () => {
           blast({ owner: a, x, y: y - 30, r: 1.45 * TILE, dmg: sd(a, 2.2), el: 'phys', hopts: { sig: true, kb: 0.6, stun: 0.9 }, big: i % 3 === 0, quiet: i % 2 === 1, ...T, fx: 'spear' });
-          for (let k = 0; k < 2; k++) { const sx = x + (k ? 1 : -1) * rnd(1.8, 2.5) * TILE, sy = floorY(sx, y); spike({ x: sx, y: sy, delay: 0.5, col: blue, h: 70, w: 16, onLand: () => blast({ owner: a, x: sx, y: sy - 24, r: 0.95 * TILE, dmg: sd(a, 0.7), el: 'fire', hopts: { sig: true }, quiet: true, ...T, fx: 'bluefire' }) }); }
+          for (let k = 0; k < 2; k++) { const sx = x + (k ? 1 : -1) * rnd(1.8, 2.5) * TILE, sy = floorY(sx, y); splinter({ owner: a, x0: x, y0: y, x: sx, y: sy, si: i + 1 + k * 2, onBurst: () => blast({ owner: a, x: sx, y: sy - 24, r: 0.95 * TILE, dmg: sd(a, 0.7), el: 'fire', hopts: { sig: true }, quiet: true, ...T, fx: 'bluefire' }) }); }
           if (i === 0) jolt(a, 10, 0.05); else jolt(a, 5);
         } });
       }
     },
-    draw(rd, a, s) { const bx = a.x - a.face * 10, by = a.cy - 14, blue = hex('#6aa8ff'); for (let i = 0; i < 8; i++) { const k = i >> 1, side = i & 1 ? 1 : -1, ang = -Math.PI / 2 + side * (0.42 + 0.36 * k), on = i < Math.floor(s.n + 0.001), c = on ? blue : DIM; spr(rd, SHAPES.lance, bx + Math.cos(ang) * 34, by + Math.sin(ang) * 34, 62, 8, ang, [c[0], c[1], c[2], on ? 0.95 : 0.4], on ? 0.8 : 0); } } },
+    back(rd, a, s) { drawWings(rd, a, s); },
+    draw() {} },
   // ---- Totem Master: Spirit Pole
   totem_master: { max: 4, init: () => ({ faces: [], casts: 0 }),
     cast(a, s, sk) { if (s.faces.length >= 4 || (sk.m.free && chance(0.5))) return; if (++s.casts % 2) return; s.faces.push(FACES[Number(sk.id.split('.')[1]) % 4]); s.n = s.faces.length; },
@@ -634,9 +638,11 @@ function st(a) {
   if (!a.sig) a.sig = { n: 0, gap: 0, busy: 0, poll: 0, ...(D.init ? D.init() : {}) };
   if (!a._sigFx || !G.effects.includes(a._sigFx)) {
     const e = { chk: 1 };
-    e.upd = (dt) => { if ((e.chk -= dt) <= 0) { e.chk = 1; if (a.remove || !G.actors.includes(a) || !sigOn(a)) { if (a.cls === 'slime_lord') a.scale = 1; return false; } } const s = a.sig; s.gap -= dt; s.poll -= dt; s.busy = Math.max(0, s.busy - dt); if (!a.dead && D.upd) D.upd(a, s, dt); return true; };
+    e.upd = (dt) => { if ((e.chk -= dt) <= 0) { e.chk = 1; if (a.remove || !G.actors.includes(a) || !sigOn(a)) { if (a.cls === 'slime_lord') a.scale = 1; e.off = true; return false; } } const s = a.sig; s.gap -= dt; s.poll -= dt; s.busy = Math.max(0, s.busy - dt); if (!a.dead && D.upd) D.upd(a, s, dt); return true; };
     e.draw = (rd) => { if (a.dead || !seen(a) || (a.spawnT > 0)) return; const k0 = rd.addK; rd.addK = 1; try { D.draw(rd, a, a.sig); } finally { rd.addK = k0; } };
     a._sigFx = e; G.effects.push(e);
+    // what a calling wears BEHIND its hero (the Dragoon's wings of lances) is drawn in the layer under the actors
+    if (D.back) G.effects.push({ back: true, upd: () => !e.off && a._sigFx === e, draw(rd) { if (a.dead || !seen(a) || (a.spawnT > 0)) return; const k0 = rd.addK; rd.addK = 1; try { D.back(rd, a, a.sig); } finally { rd.addK = k0; } } });
   }
   return a.sig;
 }

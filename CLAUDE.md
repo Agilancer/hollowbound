@@ -48,6 +48,7 @@ node tools/shots/beasts.mjs OUT [looks=all] [zoom=2]   # contact sheets of the 3
 cd tools/weapons3d && npm i --no-save three@0.170.0 && node bake.mjs /path/to/velscour   # re-bake the 3D weapons (texavg.py first if textures changed)
 cd tools/models3d && npm i --no-save three@0.170.0 && node bake.mjs /path/to/velscour [gunner,blades]   # re-bake the Gunner's turrets + biplane and the Rogue/Ninja steel (texavg.py first if the airship textures changed)
 node tools/shots/machines.mjs OUT [zoom] [w] [h]   # sheet: turrets (idle / aimed / firing), biplane, great totem, thrown steel, chakram, Runeblades (needs the server)
+node tools/shots/lances.mjs OUT [wings,rain]    # the Dragoon's Sky Lances: the wings behind his back and HEAVEN'S RAIN frame by frame (needs the server; EXTRA='&no3d')
 ```
 3D: `HOLLOWBOUND.game.demo3d()` plays the spell-mesh showcase round the player (`demo3d(true)` repeats, `demo3d(false)` stops);
 `?no3d` forces the painted-sprite fallback, `?b3aa=1` turns the cells' multisampling off; `G.rd.mesh3d.stats` has last frame's cells / triangles / posing ms.
@@ -106,6 +107,10 @@ draws to a texture and reads it back onto a 2D canvas (`src/gpu/renderer.js`); l
   skillrun.js), his Bombing Run biplane (`drawBiplane`, sigs.js) and the Rogue's / Ninja's steel (`drawSteel`: dagger, kunai, shuriken, caltrop, hook; hooked into
   spellfx/missile.js). Their GLBs (`assets/models/gunner`, `assets/models/blades`; `modelPath` in beasts3d.js) are baked from Velscour's three.js sources by
   `tools/models3d/bake.mjs`: paint in vertex colours (textures folded to their average), int16 positions in 1/1024 tile, a node per moving part.
+  `src/game/skylance.js` the Dragoon's Sky Lances (sigs.js `dragoon`; mesh `skylance` in meshes3d.js, `drawLance`): the forged lances hang BEHIND him as two
+  wings joined by a web of light (a calling's `back(rd, a, s)` is drawn in the `back` effect layer, under the actors), flare and leave for the sky
+  (`launchWings`), and HEAVEN'S RAIN brings them down in the leaps' colours (`skyLance`: a thread of light down its path, the fall, standing in the
+  ground cut at `floor`, breaking up together; `splinter`: the smaller spears that stick and burst). Spearfall's spears are the same mesh.
   `src/gfx/totem3d.js` the Totem Master's great totem (Velscour's mesh built in code per face order, top face first; wings are two hinged nodes, it rises by being
   drawn sunk with `floor`), drawn by his signature in sigs.js. `src/gfx/runeblade3d.js` the Death Knight's five Runeblade skins built at load time from Velscour's
   painted views (`assets/fx/runeblade/`), worn by his Rune Weapon summons (`runeweapon`; skin by his level / 10, palette every 50). `chakram` is a mesh in meshes3d.js.

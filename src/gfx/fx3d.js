@@ -5,7 +5,7 @@
 //                                 the per-mesh defaults below; returns false when 3D is unavailable (draw a sprite).
 //   spawnMesh(o) -> effect        a mesh that flies by itself: pushed into G.effects, returned so the caller can steer
 //                                 it (e.x, e.y, e.vx, e.vy, e.scale, e.dead = true ...). o: {
-//       mesh: 'meteor' | 'boulder' | 'shard' | 'crystal' | 'blade' | 'boomerang' | 'chakram' | 'ring' | 'bone', or a model id
+//       mesh: 'meteor' | 'boulder' | 'shard' | 'crystal' | 'blade' | 'boomerang' | 'chakram' | 'ring' | 'bone' | 'skylance', or a model id
 //             ('dragon', 'dragon_frost', 'dragon_wyvern', 'phoenix', 'raven', 'voodoodoll', 'skulllantern', ...),
 //       x, y, vx, vy (world units / s), g (gravity), drag, life (seconds, default 1),
 //       scale (world units per model unit: the radius of a procedural mesh), scale2 (its size at the end of its life),
@@ -40,6 +40,7 @@ export const MESH_DEF = {
   bone: { yaw: 0, tilt: 0.2, spin: [0, 5, 9], fallback: 'dot' },
   hammer: { yaw: 0, tilt: 0.2, spin: [0, 0, 12], fallback: 'dot' },
   hammer_light: { yaw: 0, tilt: 0.2, spin: [0, 0, 8], fallback: 'dot' },
+  skylance: { aim: true, tilt: 0, fallback: 'lance' },
 };
 const O = {}, ROT = [0, 0, 0], NONE = {};
 /** Draw a mesh or a model now, with its origin at world (x, y). See the header; returns false if it could not be drawn in 3D. */
