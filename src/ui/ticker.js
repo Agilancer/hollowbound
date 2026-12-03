@@ -78,12 +78,20 @@ class Ticker {
     this.el.style.setProperty('--tk-bar', K.bar); this.el.style.setProperty('--tk-ink', K.ink);
     this.tagText.textContent = K.tag;
   }
-  // the HUD's top row slides under the bar while it is down
+  // the HUD's top row slides under the bar while it is down. On touch it never slides: the bar's lane is kept
+  // free all the time (--tkh stays at the bar's height), because a row of buttons that jumps 26px whenever a notice
+  // comes or goes is a row whose buttons a thumb keeps missing.
   show(on) {
     if (this.shown === on) return; this.shown = on;
     this.el.classList.toggle('on', on);
-    document.documentElement.style.setProperty('--tkh', on ? Math.round(this.el.getBoundingClientRect().height - (parseFloat(getComputedStyle(this.el).paddingTop) || 0)) + 'px' : '0px');
+    this.lay();
     document.body.classList.toggle('tk-on', on);
+  }
+  lay() {
+    const keep = document.body.classList.contains('touch');
+    this.el.style.setProperty('--tk-s', G.settings.tickerSize || 1);
+    const h = (this.shown || keep) ? Math.round(this.el.getBoundingClientRect().height - (parseFloat(getComputedStyle(this.el).paddingTop) || 0)) : 0;
+    document.documentElement.style.setProperty('--tkh', h + 'px');
   }
   push(head, rest = '', kind = 'info', color = null) {
     head = String(head || '').trim(); if (kind !== 'info' && kind !== 'loot') head = head.toUpperCase(); rest = String(rest || '').trim();
@@ -178,3 +186,6 @@ export function tickLine(text, kind, color) {
   return true;
 }
 export function tickerClear() { if (T) T.clear(); }
+/** Lay out the HUD's top row round the bar again (touch on or off, a new bar size, a turned screen): touch.js calls it
+ *  whenever any of those changed. */
+export function tickerLay() { if (tickerOn()) ticker().lay(); else if (typeof document !== 'undefined') document.documentElement.style.setProperty('--tkh', '0px'); }

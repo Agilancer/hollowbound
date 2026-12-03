@@ -7,12 +7,11 @@ import { press, release } from '../core/input.js';
 import { h, U, A, ICON, fmt, sfx, setText, setCls, setVar } from './dom.js';
 import { POTION_CD } from '../game/game.js';
 import { makeSlot, hold } from './hud.js';
+import { tickerLay } from './ticker.js';
 
 let el = {}, page = 0, on = false;
 const DIRS = ['left', 'right', 'up', 'down'];
-// the HUD's top row and the rest that slides with it under the notice bar (--tkh in css/game.css); slide = its last move
-const SLIDES = '#ttop, #bar, #specials, #mm, #tracker, #party, #buffs, #away', SLIDE_MS = 900;
-const slide = { h: 0, d: 0, t: -1e9 };
+let laid = '';            // what the HUD's top row was last laid out round the notice bar for (tickerLay)
 
 export function initTouch(root) {
   // ---- stick
@@ -61,30 +60,6 @@ export function initTouch(root) {
   }, { passive: true });
   const lift = (e) => { for (const t of e.changedTouches) touches.delete(t.identifier); if (!e.touches.length) touches.clear(); pinch = null; };
   document.addEventListener('touchend', lift, { passive: true }); document.addEventListener('touchcancel', lift, { passive: true });
-
-  // ---- the top row slides down under the notice bar while it shows and back up when it goes (--tkh, ticker.js), often
-  // just as a thumb is on its way to Menu or AUTO, which then lands on the bare world where the button was. For a moment
-  // after each slide such a tap is also tried where the row has gone, and a button found there is pressed instead.
-  let aim = null, eat = null;
-  addEventListener('pointerdown', (e) => {
-    aim = null;
-    if (e.pointerType === 'mouse' || !on || G.mode !== 'play' || !slide.d || performance.now() - slide.t > SLIDE_MS) return;
-    if (!(e.target.id === 'game' || e.target === document.body || e.target === document.documentElement)) return;
-    const hit = document.elementFromPoint(e.clientX, e.clientY + slide.d), b = hit && hit.closest && hit.closest('button, #mm, #tracker');
-    if (!b || b.disabled || !b.closest(SLIDES)) return;
-    e.stopPropagation(); aim = { b, id: e.pointerId, x: e.clientX, y: e.clientY };      // (not a smite or a catch on the world)
-  }, true);
-  addEventListener('pointerup', (e) => {
-    if (!aim || e.pointerId !== aim.id) return; const a = aim; aim = null;
-    if (Math.hypot(e.clientX - a.x, e.clientY - a.y) > 24) return;
-    eat = { x: e.clientX, y: e.clientY, t: performance.now() }; a.b.click();
-  }, true);
-  addEventListener('pointercancel', (e) => { if (aim && e.pointerId === aim.id) aim = null; }, true);
-  // (the browser's own click for that tap follows; it would land on whatever the press just opened, the menu's shade)
-  addEventListener('click', (e) => {
-    if (!eat || !e.isTrusted) return; const k = eat; eat = null;
-    if (performance.now() - k.t < 700 && Math.hypot(e.clientX - k.x, e.clientY - k.y) < 30) { e.stopPropagation(); e.preventDefault(); }
-  }, true);
 
   // ---- mouse wheel (and a trackpad's pinch, which comes as ctrl + wheel) over the world; over a window it scrolls as ever
   addEventListener('wheel', (e) => {
@@ -150,9 +125,10 @@ function drawer(v) { const was = document.body.classList.contains('menu-open'); 
 export const closeDrawer = () => drawer(false);
 export function touchFrame() {
   if (on) document.documentElement.style.setProperty('--ts', String(G.settings.touchScale || 1));
+  // (on touch the notice bar's lane is kept free and the top row never moves: ticker.js lay)
+  const key = `${on}|${G.settings.ticker}|${G.settings.tickerSize}|${innerWidth}x${innerHeight}`;
+  if (key !== laid && G.mode === 'play') { laid = key; tickerLay(); }
   if (!on || G.mode !== 'play' || !G.char) return; const c = G.char;
-  const k = parseFloat(document.documentElement.style.getPropertyValue('--tkh')) || 0;
-  if (k !== slide.h) { slide.d = k - slide.h; slide.h = k; slide.t = performance.now(); }
   setText(el.hpN, String(c.potions.hp || 0)); setText(el.mpN, String(c.potions.mp || 0)); setCls(el.auto, 'on', G.auto); setText(el.gold, fmt(c.gold));
   const P = G.player, sweep = (e, t, of) => setVar(e, '--p', t > 0 ? Math.min(100, Math.ceil(t / of * 25) * 4) + '%' : '0%'); sweep(el.hpCd, P.potT || 0, POTION_CD.hp); sweep(el.mpCd, P.mpotT || 0, POTION_CD.mp);
   setCls(el.roll, 'cool', P.dodgeCd > 0.05);
