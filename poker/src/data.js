@@ -2,8 +2,8 @@
 export const CLASSES = {
   paladin: { name: 'Paladin', hp: 80, atk: 5, skill: 'heal', perks: { armor: 1 }, passive: 'Aegis', ptext: 'Every blow against you lands 1 lighter.' },
   barbarian: { name: 'Barbarian', hp: 90, atk: 5, skill: 'bloodlust', perks: { rage: 1 }, passive: 'Rage', ptext: 'Each tenth of your life lost adds a tenth to your blows (to +60%).' },
-  rogue: { name: 'Rogue', hp: 70, atk: 5, skill: 'palm', perks: { handSize: 1 }, passive: 'Deep Sleeves', ptext: 'You hold five cards instead of four.' },
-  wizard: { name: 'Wizard', hp: 60, atk: 5, skill: 'immolate', perks: { runeAll: 1 }, passive: 'Runecraft', ptext: 'Suit runes wake with two cards of a suit and bite one step harder.' },
+  rogue: { name: 'Rogue', hp: 76, atk: 5, skill: 'palm', perks: { handSize: 1 }, passive: 'Deep Sleeves', ptext: 'You hold five cards instead of four.' },
+  wizard: { name: 'Wizard', hp: 66, atk: 5, skill: 'immolate', perks: { runeAll: 1 }, passive: 'Runecraft', ptext: 'Suit runes wake with two cards of a suit and bite one step harder.' },
   necromancer: { name: 'Necromancer', hp: 66, atk: 5, skill: 'exhume', perks: { tithe: 2 }, passive: 'Soul Tithe', ptext: 'Whenever a line burns, whoever struck it, you mend 2.' },
   ranger: { name: 'Ranger', hp: 70, atk: 5, skill: 'mark', perks: { diag: 0.5, seer: 1 }, passive: 'Keen Eye', ptext: 'You see the foe\'s hand, and your diagonals hit half again as hard.' },
 };
