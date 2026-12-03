@@ -20,6 +20,7 @@ import { initHud, hudEvent, hudFrame } from './hud.js';
 import { initChat, chatEvent, chatFrame, chatShow } from './chat.js';
 import { initDialog, dialogEvent, dialogFrame } from './dialog.js';
 import { initTouch, touchFrame } from './touch.js';
+import { initTaps } from './tap.js';
 import { initPadNav, padFrame } from './padnav.js';
 import { initTitle, titleEvent, titleReady, titleFatal } from './title.js';
 import './win_hero.js';
@@ -46,7 +47,7 @@ function act(a) {
 export function initUI() {
   const root = document.getElementById('ui');
   U.chatShow = chatShow;
-  initTitle(root); initHud(root); initChat(root); initWindows(root); initDialog(root); initTouch(root); initCoach(root); initSpecials(root); initWorld(); initPadNav();
+  initTitle(root); initHud(root); initChat(root); initWindows(root); initDialog(root); initTouch(root); initTaps(); initCoach(root); initSpecials(root); initWorld(); initPadNav();
 
   // keys that open things (edge-polled in frame() too, for the gamepad)
   addEventListener('keydown', (e) => {

@@ -30,6 +30,7 @@ python3 tools/props3d/chest.py /path/to/bm        # the storage chest's model fr
 python3 tools/ui/forge.py /path/to/bm [OUT]   # the interface's metalwork (assets/ui/hb) re-cut from bm's UI sheets: thinned, regraded, kit-bashed; OUT: a check sheet
 node tools/shots/ui.mjs OUT [names] [w] [h]    # the interface for style review: title, hud, every window, talk, shop, confirm, phone (needs the server)
 python3 tools/critters/bake.py /path/to/velscour [OUT]   # the vermin's sheet (assets/fx/critters) from Velscour's gilded critters, charred
+node tools/check_taps.mjs [OUT]                 # the phone HUD's taps: AUTO (plain, rolling finger, thumb on the stick), Got it, menu sheet, a window (needs the server)
 node tools/check_specials.mjs [OUT]             # Madness, Smite, the Hearthstone and the vermin driven for real (needs the server); OUT: shots
 python3 tools/icon/make_icon.py         # app icon, favicons and the link-preview card (assets/ui/icon*.png, favicon.ico, og.jpg) from the title logo
 python3 tools/extract_newgfx.py          # cut assets/newgfx sheets into assets/env/new (sprites.json, tiles.json); needs numpy, scipy, Pillow
@@ -326,8 +327,11 @@ draws to a texture and reads it back onto a 2D canvas (`src/gpu/renderer.js`); l
   take (`body.can-act`). Fight controls are 44px or more with 8px between them; Menu > Touch button size scales them (`settings.touchScale`).
   Held upright the game stops under a turn-your-device screen (`G.rotated`, `#rotate`); the manifest asks for landscape and the first touch tries
   full screen and an orientation lock where the browser allows.
-  The top row slides down under the notice bar and back (`--tkh`): for `SLIDE_MS` after a slide, a tap on the bare world where a button just was
-  presses that button (`slide` in touch.js), and the browser's own click for it is swallowed.
+  On touch the top row never moves: the notice bar's lane is kept free all the time (`--tkh` stays at the bar's height, ticker.js `lay`;
+  on desktop it still slides down under the bar and back). Taps (`src/ui/tap.js`): every button and card of `#ui` is clicked when a touch
+  lifts on the spot it went down (`MOVE` px), not by the browser's own click, which iOS never makes while another finger is down (a thumb
+  on the stick) and drops when a finger rolls; that click, if it comes, is swallowed. Text fields, the stick and the fight buttons (`.tb`,
+  which act on the touch itself) keep the browser's handling. Check: `node tools/check_taps.mjs` (needs the server).
 - Sound (`src/core/audio.js`; hear it all at `/sounds.html`, the sound board): Velscour's recordings where it has them, the rest is this game's
   own and none of it is an oscillator beep. `src/core/foley.js` makes each sound from a small physical model (struck oak, iron, bone, a cast
   bell, parchment, throats with formants) as plain arithmetic on sample arrays, rendered once into a buffer (`FOLEY[name]` = takes and peak
