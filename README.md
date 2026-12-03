@@ -5,6 +5,9 @@ and art of **Velscour**, played as a platforming, portal-hopping, party-running 
 
 **Play:** https://agilancer.github.io/hollowbound/  (needs WebGPU: current Chrome/Edge, Safari on iOS/macOS 26+, Firefox on Windows)
 
+**Also here: Grave Hand**, a portrait card duel in the same world (lay poker hands on a slab of 25 stones and strike with them;
+five chapters, six callings): https://agilancer.github.io/hollowbound/poker/  (any modern browser, made for a phone held upright)
+
 You start in **Herrington Hollow**. Take work from the townsfolk, hunt the Forsaken Wilds, the Dark
 Forest, the Cathedral Graveyard, the Fetid Sewers and Skull-Lined Catacombs beneath them, Depth's
 Edge Caverns, the Veilscar March and the road to Thornwall; then on through the Far Road, the

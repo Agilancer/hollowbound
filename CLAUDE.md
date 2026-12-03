@@ -9,6 +9,7 @@ GitHub Pages serves `main` at https://agilancer.github.io/hollowbound/.
 python3 -m http.server 8200              # from the repo root
 # http://localhost:8200/?cls=wizard&lvl=12&map=forest_2&auto=1&speed=4   (dev: start straight into a hero)
 node tools/check_content.mjs -v          # world / npc / quest data cross-checks
+node tools/check_poker.mjs [runs=40] [-v] # Grave Hand (poker/): the hand reader, then whole runs on auto-play per class (how far, life lost a fight)
 node tools/check_sounds.mjs [OUT]        # every made sound rendered and measured (silence, clipping, clicks, cost); OUT: a WAV of each take
 node tools/check_nav.mjs                 # every foothold of every map reachable
 node tools/check_bot.mjs [mapId]         # the hero Bot walks/jumps/climbs to every foothold and back with the real physics
@@ -367,6 +368,21 @@ draws to a texture and reads it back onto a 2D canvas (`src/gpu/renderer.js`); l
   empty and Begin refuses an empty name with a line saying so (`warn`). Check with shots at 1600x900, 1024x600, 844x390 and 640x360.
   `titlefx.js` is the title's atmosphere: one WebGL2 shader (storm sky, moon rays, ruined keep, graveyard, rolling fog,
   a wisp that follows the pointer, eyes, lightning that also lights the logo); `HB_TITLEFX.strike()` / `.eyes()` to test.
+
+## Grave Hand (`poker/`)
+A second, separate game on the same art: a portrait card duel, served at `/poker/` (dev: `/poker/?cls=wizard&ch=2&row=6&gold=300&fast`).
+Its own design, not a port of anything: you and a foe share one deck and a 5 x 5 Slab, lay up to two cards a turn on any empty stone, and whoever
+lays the fifth card of a row, column or long diagonal strikes with that poker hand (Attack x the hand); the line then burns away. Three or more
+of a suit in a struck line wake its rune (Blades rend, Embers burn, Tides chill, Graves leech). A run is five chapters of eight stops
+(fights, a champion, camp, pedlar, shrine, the land's lord) with six callings, a weapon, an armour and three charms.
+- `poker/src/cards.js` deck and `evalLine` (Hollow cards are wild), `battle.js` the rules as pure functions returning events (`place`, `endTurn`,
+  `redraw`, `useSkill`, `peek`; `think` / `autoTurn` are the foe's wits and the headless player), `data.js` callings, items, traits, chapters
+  (creatures come from `assets/bestiary.json` by group / sheet), `run.js` the road, foes' numbers (`mkFoe`), spoils, shops, `main.js` every screen
+  (DOM only; the Slab is moved by the battle's events as they play), `audio.js` (the main game's foley + music pack).
+- `poker/css/poker.css`: 1rem is a 39th of the play column (`fit` in main.js), so sizes are tenths of a 390-wide phone; cards are sized in em.
+  The metal is `assets/ui/hb`, as in skin.css; the same rules of the look apply.
+- Save: one localStorage entry, `velscour_gravehand_v1`. `window.GRAVEHAND = { G, BT, RUN }` is the debug hook.
+- After changing numbers: `node tools/check_poker.mjs` (the auto-player is a perfect reader of the Slab; it should win most runs, not all).
 
 ## Rules of thumb
 - World units: the hero is ~100 tall; Velscour tiles are 62 units (`TILE`); Velscour creature heights ×1.8.
