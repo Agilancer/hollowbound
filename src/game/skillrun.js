@@ -6,6 +6,7 @@
 // looks (effects.js, gfx/spellfx) can pick the right picture and scale it. tier 0 = basic attacks and first-row
 // skills, 1 = second row, 2 = third row, 3 = third-row skills on a long cooldown (the set pieces); power is the
 // same thing as a number (0..1.5) that also grows with the hero's level and the skill's rank.
+import { drawLance, leapStyle } from './skylance.js';
 import { G, rnd, ri, clamp, pick, chance } from '../state.js';
 import { SKILLS, SUMMONS, manaCost, cooldown, useTime, buffAmount, skillDuration, TILE, ELEM } from '../data/game.js';
 import { hit, heal, skillHit, elemRgb, elemCore, sfxAt, floater } from './combat.js';
@@ -273,7 +274,7 @@ const KIND = {
     const delay0 = m.delay ?? (m.rog === 'giant' ? 0.6 : 0.22),      // (the executioner's blade takes its time to fall: Velscour's is 0.75 s)
       fall = /meteor|comet|sun|moon|starfall|nuke|bomb|pillar|hammer/.test(sk.fx), gy = groundAt(x, y);
     if (m.barrage) {      // the Dragoon's Spearfall: wave after wave of spears on his own position
-      for (let w = 0; w < m.barrage; w++) after(w * 0.4, () => { for (let i = 0; i < 7; i++) { const sx = a.x + (i - 3) * r * 0.3 + rnd(-14, 14), sy = groundAt(sx, a.y); drop({ owner: a, shape: 'lance', x: sx, y: sy - 30, dx: -a.face * 120, h: 420, dur: 0.24, delay: i * 0.03, w: 150, hh: 14, col: [0.9, 0.95, 1], glow: col }); } blast({ owner: a, x: a.x, y: a.cy, r, ry: 110, dmg: dm(a, sk, T, 1 / m.barrage), hopts: hopts(sk), delay: 0.26, big: true, max: 14, ...T }); after(0.26, () => jolt(a, 9, 0.04), a); }, a);
+      for (let w = 0; w < m.barrage; w++) after(w * 0.4, () => { for (let i = 0; i < 7; i++) { const sx = a.x + (i - 3) * r * 0.3 + rnd(-14, 14), sy = groundAt(sx, a.y); drop({ owner: a, shape: 'lance', x: sx, y: sy - 30, dx: -a.face * 120, h: 420, dur: 0.24, delay: i * 0.03, w: 150, hh: 14, col: [0.9, 0.95, 1], glow: col, model: (rd, px, py, rot, hh, al) => drawLance(rd, px, py, rot - Math.PI / 2, 150, leapStyle(w * 7 + i), { at: 'mid', alpha: al, bloom: 0.4 }) }); } blast({ owner: a, x: a.x, y: a.cy, r, ry: 110, dmg: dm(a, sk, T, 1 / m.barrage), hopts: hopts(sk), delay: 0.26, big: true, max: 14, ...T }); after(0.26, () => jolt(a, 9, 0.04), a); }, a);
       return;
     }
     if (m.pull) {      // a gravity well: it drags them in while it gathers, then it goes
