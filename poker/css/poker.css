@@ -249,3 +249,23 @@ h1,h2,h3{font-family:var(--head);font-weight:700;margin:0;letter-spacing:.05em}
 .end .panel{width:100%;box-sizing:border-box;padding:1rem 1.4rem;margin:1.4rem 0;text-align:left}
 .toast{position:absolute;left:50%;bottom:9rem;z-index:30;transform:translateX(-50%);padding:.5rem 1.4rem;background:rgba(0,0,0,.88);border:1px solid #6e5a33;font-weight:700;white-space:nowrap;animation:toast 1.8s forwards;pointer-events:none}
 @keyframes toast{0%{opacity:0;transform:translate(-50%,1rem)}12%,80%{opacity:1;transform:translate(-50%,0)}100%{opacity:0}}
+
+/* ---- pictures from Velscour: held-gear icons, goods, skill art, the pedlar, chests (assets/poker: tools/poker/import.py) */
+.wic{display:block;width:4.8em;height:4.8em;font-size:.82rem;background-repeat:no-repeat;image-rendering:pixelated;filter:drop-shadow(0 .1rem .1rem #000)}
+.it .ic img.good{width:4rem;height:4rem;opacity:1;filter:drop-shadow(0 .1rem .2rem #000)}
+.sic{display:block;flex:none;width:3.4rem;height:3.4rem;background-size:900% 400%;image-rendering:pixelated;box-shadow:0 0 0 1px #000,0 0 0 2px #6e5a33}
+.rb .sic{width:3.1rem;height:3.1rem;margin-bottom:.15rem}
+.rb img{width:2.9rem;height:2.9rem;margin-bottom:.15rem;filter:drop-shadow(0 .1rem .2rem #000)}
+.rb{height:6.4rem}
+.rb:disabled .sic{filter:grayscale(.8) brightness(.7)}
+.skrow{display:flex;gap:1rem;align-items:center;margin:.5rem 0}.skrow p{margin:0}.skrow .sic{width:4.6rem;height:4.6rem}
+.pedlar{position:relative;display:flex;align-items:flex-end;height:13rem;padding:0 1rem;flex:none}
+.pedlar i{flex:none;width:25.6em;height:19.2em;font-size:.8rem;margin:0 -5rem -.8rem -5.4rem;background:url(../../assets/poker/pedlar.webp) 0 0/76.8em 19.2em no-repeat;image-rendering:pixelated;filter:drop-shadow(0 .4rem .5rem #000)}
+.pedlar i.happy{background-position:-51.2em 0}.pedlar i.point{background-position:-25.6em 0}
+.pedlar .say2{flex:1;margin-bottom:2.4rem;padding:.6rem 1rem;font-style:italic;color:var(--parch);font-size:1.35rem}
+.chest{display:block;margin:.2rem auto .4rem;font-size:.7rem;background:url(../../assets/poker/chests.webp) no-repeat;background-size:51.2em 13.8em;image-rendering:pixelated;filter:drop-shadow(0 .5rem .6rem #000)}
+.chest.rareOpen{width:12.8em;height:13.6em;background-position:0.0em 0.0em}
+.chest.open{width:11.4em;height:12.6em;background-position:-13.0em 0.0em}
+.chest.rareClosed{width:10.9em;height:11.2em;background-position:-24.6em 0.0em}
+.chest.closed{width:10.9em;height:10.6em;background-position:-35.7em 0.0em}
+.chest.pop{animation:drop .35s cubic-bezier(.2,.8,.3,1.3)}

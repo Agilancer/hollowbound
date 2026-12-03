@@ -381,6 +381,9 @@ of a suit in a struck line wake its rune (Blades rend, Embers burn, Tides chill,
   (DOM only; the Slab is moved by the battle's events as they play), `audio.js` (the main game's foley + music pack).
 - `poker/css/poker.css`: 1rem is a 39th of the play column (`fit` in main.js), so sizes are tenths of a 390-wide phone; cards are sized in em.
   The metal is `assets/ui/hb`, as in skin.css; the same rules of the look apply.
+- Pictures: creatures from the bestiary sheets, heroes `sprites/select/hd`, weapons the held-gear icons (`HELD` in data.js), charms the goods and gems
+  (`GOODS`), skills a cell of `ui/skills/<class>_skills.png` (`icon: [col, row]`); the pedlar and the chests are cut from a Velscour checkout into
+  `assets/poker` by `python3 tools/poker/import.py /path/to/velscour`.
 - Save: one localStorage entry, `velscour_gravehand_v1`. `window.GRAVEHAND = { G, BT, RUN }` is the debug hook.
 - After changing numbers: `node tools/check_poker.mjs` (the auto-player is a perfect reader of the Slab; it should win most runs, not all).
 

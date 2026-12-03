@@ -1,16 +1,22 @@
 // VELSCOUR : GRAVE HAND — who you are, what you carry, where the road goes and what waits on it.
 export const CLASSES = {
-  paladin: { name: 'Paladin', hp: 80, atk: 5, skill: 'heal', perks: { armor: 1 }, passive: 'Aegis', ptext: 'Every blow against you lands 1 lighter.' },
-  barbarian: { name: 'Barbarian', hp: 90, atk: 5, skill: 'bloodlust', perks: { rage: 1 }, passive: 'Rage', ptext: 'Each tenth of your life lost adds a tenth to your blows (to +60%).' },
-  rogue: { name: 'Rogue', hp: 76, atk: 5, skill: 'palm', perks: { handSize: 1 }, passive: 'Deep Sleeves', ptext: 'You hold five cards instead of four.' },
-  wizard: { name: 'Wizard', hp: 66, atk: 5, skill: 'immolate', perks: { runeAll: 1 }, passive: 'Runecraft', ptext: 'Suit runes wake with two cards of a suit and bite one step harder.' },
-  necromancer: { name: 'Necromancer', hp: 66, atk: 5, skill: 'exhume', perks: { tithe: 2 }, passive: 'Soul Tithe', ptext: 'Whenever a line burns, whoever struck it, you mend 2.' },
-  ranger: { name: 'Ranger', hp: 70, atk: 5, skill: 'mark', perks: { diag: 0.5, seer: 1 }, passive: 'Keen Eye', ptext: 'You see the foe\'s hand, and your diagonals hit half again as hard.' },
+  paladin: { icon: [1, 3], name: 'Paladin', hp: 80, atk: 5, skill: 'heal', perks: { armor: 1 }, passive: 'Aegis', ptext: 'Every blow against you lands 1 lighter.' },
+  barbarian: { icon: [8, 0], name: 'Barbarian', hp: 90, atk: 5, skill: 'bloodlust', perks: { rage: 1 }, passive: 'Rage', ptext: 'Each tenth of your life lost adds a tenth to your blows (to +60%).' },
+  rogue: { icon: [0, 1], name: 'Rogue', hp: 76, atk: 5, skill: 'palm', perks: { handSize: 1 }, passive: 'Deep Sleeves', ptext: 'You hold five cards instead of four.' },
+  wizard: { icon: [1, 0], name: 'Wizard', hp: 66, atk: 5, skill: 'immolate', perks: { runeAll: 1 }, passive: 'Runecraft', ptext: 'Suit runes wake with two cards of a suit and bite one step harder.' },
+  necromancer: { icon: [3, 1], name: 'Necromancer', hp: 66, atk: 5, skill: 'exhume', perks: { tithe: 2 }, passive: 'Soul Tithe', ptext: 'Whenever a line burns, whoever struck it, you mend 2.' },
+  ranger: { icon: [6, 0], name: 'Ranger', hp: 70, atk: 5, skill: 'mark', perks: { diag: 0.5, seer: 1 }, passive: 'Keen Eye', ptext: 'You see the foe\'s hand, and your diagonals hit half again as hard.' },
 };
 
-const W = (id, name, tier, atk, perks, text) => ({ id, name, slot: 'weapon', tier, perks: { atk, ...perks }, text });
+// a weapon's picture is a held-gear icon of Hollowbound's (assets/sprites/held/<set>: sheet size, the 48px icon's corner); a charm's one of the goods
+const HELD = { falchion: ['swords', 1024, 422, 782, 122], dirk: ['daggers', 1024, 320, 392, 49], barrow: ['swords', 1024, 422, 98, 227], cinder: ['swords', 1024, 422, 882, 227],
+  hook: ['scythes', 1024, 515, 0, 369], great: ['greatswords', 1024, 1235, 490, 1089], spade: ['handaxes', 1024, 299, 588, 98], rapier: ['stilettos', 1024, 509, 588, 304],
+  axe: ['greataxes', 1024, 606, 882, 460], rune: ['katanas', 1024, 784, 852, 594], edge: ['greatswords', 1024, 1235, 686, 1187], kings: ['swords', 1024, 422, 0, 374] };
+const GOODS = { die: 'glimmerstone', skulls: 'bone', knot: 'silk', road: 'roll', opal: 'gem_ruby_4', fullb: 'loaf', whet: 'iron', heart: 'ember', bell: 'wingbell', dust: 'gem_amethyst_4',
+  sleeve: 'dressing', coin: 'gem_diamond_4', tooth: 'goatfoot', seal: 'wax', troll: 'oil', lens: 'gem_sapphire_4', first: 'gem_topaz_4', purse: 'ale', beads: 'candle', knife: 'gem_emerald_4', censer: 'grave_candle' };
+const W = (id, name, tier, atk, perks, text) => ({ id, name, slot: 'weapon', tier, perks: { atk, ...perks }, text, held: HELD[id] });
 const A = (id, name, tier, hp, perks, text) => ({ id, name, slot: 'armour', tier, perks: { hp, ...perks }, text });
-const C = (id, name, tier, perks, text) => ({ id, name, slot: 'charm', tier, perks, text });
+const C = (id, name, tier, perks, text) => ({ id, name, slot: 'charm', tier, perks, text, good: GOODS[id] });
 export const ITEMS = [
   W('falchion', 'Notched Falchion', 1, 1, {}, ''),
   W('dirk', "Gambler's Dirk", 1, 1, { hand: { pair: 1 } }, 'A Pair strikes as Two Pair.'),

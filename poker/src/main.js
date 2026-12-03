@@ -107,7 +107,7 @@ function pickClass() {
       <div class="sheet panel"><h3>${c.name}</h3>
         <div class="st"><span class="bad">${ic('i-heart')} ${c.hp} Life</span><span>${ic('s0')} ${c.atk} Attack</span></div>
         <p><b class="gold">${c.passive}.</b> ${c.ptext}</p>
-        <p><b class="gold">${k.name}</b> <span class="dim">(${k.cost} Resolve)</span>. ${k.text}</p></div>
+        <div class="skrow">${skillIcon(cur)}<p><b class="gold">${k.name}</b> <span class="dim">(${k.cost} Resolve)</span>. ${k.text}</p></div></div>
       <div class="foot"><button class="btn" data-a="back">Back</button><button class="btn primary big" data-a="go">Begin</button></div>`, 'pick');
     app.firstChild.onclick = e => {
       const c = e.target.closest('[data-c]'), a = e.target.closest('[data-a]');
@@ -183,8 +183,14 @@ async function menu() {
 }
 
 const SLOT_IC = { weapon: 'slot_main', armour: 'slot_chest', charm: 'slot_neck' };
+function itemIcon(it) {
+  if (it.held) { const [set, w, h, x, y] = it.held; return `<i class="wic" style="background-image:url(${A}sprites/held/${set}.webp);background-size:${w / 10}em ${h / 10}em;background-position:${-x / 10}em ${-y / 10}em"></i>`; }
+  return `<img src="${A}ui/kit/${it.good ? 'goods/' + it.good : 'icons/' + SLOT_IC[it.slot]}.webp" alt="" ${it.good ? 'class="good"' : ''}>`;
+}
+const skillIcon = cls => { const [c, r] = CLASSES[cls].icon; return `<i class="sic" style="background-image:url(${A}ui/skills/${cls}_skills.png);background-position:${c / 8 * 100}% ${r / 3 * 100}%"></i>`; };
+const chest = (kind, cls = '') => `<i class="chest ${kind} ${cls}"></i>`;
 function itemRow(it, right = '', extra = '') {
-  return `<div class="it" ${extra}><div class="ic sock"><img src="${A}ui/kit/icons/${SLOT_IC[it.slot]}.webp" alt=""></div><div class="tx"><b class="t${it.tier}">${it.name}</b>
+  return `<div class="it" ${extra}><div class="ic sock">${itemIcon(it)}</div><div class="tx"><b class="t${it.tier}">${it.name}</b>
     <span>${[it.perks.atk ? `+${it.perks.atk} Attack` : '', it.perks.hp ? `+${it.perks.hp} Life` : '', it.text].filter(Boolean).join('. ')}</span></div>${right}</div>`;
 }
 function kit() {
@@ -193,7 +199,7 @@ function kit() {
   const runeTxt = SUITS.map((s, i) => { const b = (t.perks.rune[i] || 0) + (t.perks.runeAll || 0); return b ? `${s.name} +${b}` : ''; }).filter(Boolean).join(', ');
   return modal(`${esc(r.name)}`, `
     <div class="row" style="justify-content:center;gap:1.4rem;margin:.4rem 0"><span class="stat bad">${ic('i-heart')} ${r.hp} / ${t.max}</span><span class="stat">${ic('s0')} ${t.atk} Attack</span>${t.armor ? `<span class="stat">${ic('i-shield')} ${t.armor}</span>` : ''}<span class="stat">Level ${r.lvl}</span></div>
-    <p><b class="gold">${c.passive}.</b> ${c.ptext}<br><b class="gold">${k.name}</b> <span class="dim">(${k.cost})</span>. ${k.text}</p>
+    <p><b class="gold">${c.passive}.</b> ${c.ptext}</p><div class="skrow">${skillIcon(r.cls)}<p><b class="gold">${k.name}</b> <span class="dim">(${k.cost} Resolve)</span>. ${k.text}</p></div>
     ${row(r.weapon, 'weapon')}${row(r.armour, 'armour')}${[0, 1, 2].map(i => row(r.charms[i], 'charm')).join('')}
     <div class="rule"></div>
     <table class="tbl">${HANDS.slice(1).map(h => { const b = t.perks.hand[h.id] || 0; return `<tr><td>${h.name}</td><td>× ${h.mult + b}${b ? ` <span class="good">(+${b})</span>` : ''}</td></tr>`; }).join('')}</table>
@@ -236,9 +242,10 @@ function shop(node) {
   const draw = () => {
     const t = RUN.totals(r);
     show(`<div class="bg" style="background-image:url(${A}env/textures/surfaces/${RUN.chapterOf(r).tex}.png)"></div>${topbar('The Pedlar')}
-      <div class="panel" style="flex:1;min-height:0;margin:1rem 1rem 0;padding:.4rem 1rem;overflow:auto">
+      <div class="pedlar"><i class="${s.sold.length ? 'happy' : 'idle'}"></i><div class="panel say2">${s.sold.length ? 'A fine choice. It will outlive you, with luck.' : 'Steel, charms, a draught for the road. Coin first, traveller.'}</div></div>
+      <div class="panel" style="flex:1;min-height:0;margin:0 1rem 0;padding:.4rem 1rem;overflow:auto">
         ${s.items.map(id => { const it = ITEMS_BY[id], p = RUN.price(it), gone = s.sold.includes(id); return itemRow(it, `<button class="btn sm ${gone ? '' : 'primary'}" data-buy="${id}" ${gone || r.gold < p ? 'disabled' : ''}>${gone ? 'Sold' : p + ' g'}</button>`); }).join('')}
-        <div class="it"><div class="ic sock" style="font-size:2.6rem;color:#d0463a">${ic('i-flask')}</div><div class="tx"><b>Red Draught</b><span>Mends 35% of your life in a fight. You carry ${r.potions}.</span></div><button class="btn sm primary" data-a="pot" ${r.gold < s.potion ? 'disabled' : ''}>${s.potion} g</button></div>
+        <div class="it"><div class="ic sock"><img src="${A}ui/potion_red.png" alt="" class="good"></div><div class="tx"><b>Red Draught</b><span>Mends 35% of your life in a fight. You carry ${r.potions}.</span></div><button class="btn sm primary" data-a="pot" ${r.gold < s.potion ? 'disabled' : ''}>${s.potion} g</button></div>
         <div class="it"><div class="ic sock" style="font-size:2.6rem;color:#d0463a">${ic('i-heart')}</div><div class="tx"><b>The Chirurgeon</b><span>Mends half your life, here and now.</span></div><button class="btn sm primary" data-a="mend" ${r.gold < s.mend || r.hp >= t.max ? 'disabled' : ''}>${s.mend} g</button></div>
       </div>
       <div style="padding:1rem 1rem 0;display:flex"><button class="btn big" style="flex:1" data-a="leave">Back to the road</button></div>${heroStrip()}`, 'road');
@@ -260,7 +267,7 @@ async function shrine(node) {
   const r = G.run;
   node.picks ||= RUN.offers(r, rng(r.seed + r.n++ * 31), 3, 0, ['charm']);
   save();
-  const v = await modal('A wayside shrine', `<p>Three offerings lie on the stone, left by travellers who did not come back for them. Take one.</p>${node.picks.map(id => itemRow(ITEMS_BY[id], `<button class="btn sm primary" data-pick="${id}">Take</button>`)).join('')}`, [{ t: 'Leave them · 20 gold instead', v: '' }]);
+  const v = await modal('A wayside shrine', `${chest('open')}<p>Three offerings lie in a chest by the stone, left by travellers who did not come back for them. Take one.</p>${node.picks.map(id => itemRow(ITEMS_BY[id], `<button class="btn sm primary" data-pick="${id}">Take</button>`)).join('')}`, [{ t: 'Leave them · 20 gold instead', v: '' }]);
   if (v) { if (!(await acquire(v))) return shrine(node); } else { r.gold += 20; sfx('coin'); }
   leave();
 }
@@ -321,8 +328,8 @@ function sync(deal) {
   const hand = $('#hand'), had = new Set($$('.card', hand).map(e => e.dataset.id));
   hand.className = `hand n${H.hand.length} ${mine ? '' : 'off'}`;
   hand.innerHTML = H.hand.map(c => cardHTML(c, (c.id === G.sel ? 'sel ' : '') + (deal || !had.has(String(c.id)) ? 'new' : ''))).join('');
-  const bs = $('#bskill'); bs.innerHTML = `${ic(k.target ? 'i-mark' : 's1')}<span>${k.name}</span><u>${k.cost}</u>`; bs.disabled = !mine || !BT.canSkill(B); bs.classList.toggle('arm', G.aim); bs.classList.toggle('on', !bs.disabled);
-  const bp = $('#bpot'); bp.innerHTML = `${ic('i-flask')}<span>Draught</span><u>${H.potions}</u>`; bp.disabled = !mine || H.potions <= 0 || H.hp >= H.max;
+  const bs = $('#bskill'); bs.innerHTML = `${skillIcon(G.run.cls)}<span>${k.name}</span><u>${k.cost}</u>`; bs.disabled = !mine || !BT.canSkill(B); bs.classList.toggle('arm', G.aim); bs.classList.toggle('on', !bs.disabled);
+  const bp = $('#bpot'); bp.innerHTML = `<img src="${A}ui/potion_red.png" alt=""><span>Draught</span><u>${H.potions}</u>`; bp.disabled = !mine || H.potions <= 0 || H.hp >= H.max;
   $('#bredraw').disabled = !mine || B.laid > 0;
   $('#bend').disabled = !mine;
   $('#say').textContent = B.over >= 0 ? '' : G.aim ? 'Choose a card on the Slab' : mine ? (B.left > 0 ? `Lay ${B.left} card${B.left > 1 ? 's' : ''}` : 'No more cards this turn') : B.turn === 1 ? `${F.name.split(' ').slice(-1)[0]} is thinking…` : '';
@@ -508,7 +515,7 @@ async function finish() {
 async function spoils(sp) {
   const r = G.run;
   sfx(sp.ups.length ? 'levelup' : 'loot');
-  const lines = [`<p style="text-align:center;font-size:1.7rem"><span class="gold">+ ${sp.gold} gold</span>${sp.potion ? ' · a Red Draught' : ''}</p>`];
+  const lines = [chest(sp.picks ? 'rareOpen' : 'open', 'pop'), `<p style="text-align:center;font-size:1.7rem"><span class="gold">+ ${sp.gold} gold</span>${sp.potion ? ' · a Red Draught' : ''}</p>`];
   for (const l of sp.ups) lines.push(`<p style="text-align:center"><b class="good">Level ${l}.</b> +6 Life${l % 2 ? ', +1 Attack' : ''}, and your wounds close a little.</p>`);
   if (sp.picks && sp.picks.length && !sp.taken) {
     lines.push('<div class="rule"></div><p>Among the spoils. Take one:</p>');
