@@ -7,10 +7,13 @@
 //   weapon3d(item, cls, slot)  -> { set, n, id } the design an item shows in 3D, or null (no model for its set)
 //   drawWeapon3D(rd, item, cls, x, y, o) -> false until loaded / unsupported (keep the flat sprite), else true. o: {
 //       ang: the direction the point aims on screen (radians, atan2(dy, dx); default -PI/2, point up),
-//       len: world units from grip to tip (default: the design's own length), at: 'grip' | 'mid' | 'tip' (what sits
+//       len: world units from grip to tip (default: the design's own length), unit: world units per model unit (instead of
+//       len: the design's own proportions at the bake's scale), at: 'grip' | 'mid' | 'tip' (what sits
 //       at x, y; default 'grip'), spin: radians about the blade (0 = the flat faces the viewer), tilt: a lean of the
 //       flat toward the viewer, plus drawBeast's look options (alpha, add, glow, lit, ring, flash, light, outline ...) }
 //   preloadWeapon3D(item, cls, slot)   start the load ahead of the first draw.
+//   weapon3DReady(item, cls, slot)     true once it can be drawn (the Ninja's live katana, gfx/ninjagear.js).
+//   weapon3DLen(item, cls, slot)       the design's grip-to-tip length in model units (0 until loaded).
 import { G } from '../state.js';
 import { asset } from '../core/paths.js';
 import { HELD_PER, HELD_START, heldSetOf } from '../data/held.js';
@@ -77,6 +80,9 @@ function dressedId(D, b) {
 }
 
 export function preloadWeapon3D(it, cls, slot) { const D = weapon3d(it, cls, slot); if (D) base(D.id); }
+/** Can the item be drawn in 3D right now? (starts the load when not) */
+export function weapon3DReady(it, cls, slot = 'weapon') { const D = weapon3d(it, cls, slot); if (!D) return false; const b = base(D.id); return !!b.model && beastReady(dressedId(D, b)); }
+export function weapon3DLen(it, cls, slot = 'weapon') { const D = weapon3d(it, cls, slot), b = D && base(D.id); return b && b.model ? b.len : 0; }
 
 const O = {}, NONE = {};
 export function drawWeapon3D(rd, it, cls, x, y, o = NONE, slot = 'weapon') {
@@ -84,7 +90,7 @@ export function drawWeapon3D(rd, it, cls, x, y, o = NONE, slot = 'weapon') {
   const D = weapon3d(it, cls, slot); if (!D) return false;
   const b = base(D.id); if (!b.model) return false;
   const id = dressedId(D, b); if (!beastReady(id)) return false;
-  const ang = o.ang ?? -Math.PI / 2, len = o.len || b.len, k = len / b.len, at = o.at === 'tip' ? 1 : o.at === 'mid' ? 0.5 : 0;
+  const ang = o.ang ?? -Math.PI / 2, len = o.unit ? b.len * o.unit : o.len || b.len, k = len / b.len, at = o.at === 'tip' ? 1 : o.at === 'mid' ? 0.5 : 0;
   for (const q in O) O[q] = undefined;
   Object.assign(O, o);
   O.k = k; O.yaw = 0; O.tilt = o.tilt || 0; O.ang = ang + Math.PI / 2 - b.tipAng; O.rot = [0, o.spin || 0, 0]; O.quarter = undefined; O.face = undefined;

@@ -15,6 +15,7 @@ import { dropTo } from './body.js';
 import { heroSprite, shownOf } from '../gfx/sprites.js';
 import { drawWeapon3D, preloadWeapon3D } from '../gfx/weapons3d.js';
 import { drawMesh } from '../gfx/fx3d.js';
+import { drawDoll, drawFirebird, drawSpectre } from '../gfx/beasts3d.js';
 import { drawBiplane, preloadGunner3D } from '../gfx/machines3d.js';
 import { drawTotem3D, totemFaceY, totemHeight } from '../gfx/totem3d.js';
 import { light, flashLight, pulse } from '../gfx/light.js';
@@ -44,6 +45,37 @@ const own = (a) => (shownOf(a) || {}).weapon || null;
 function katanaCut(a, t) {
   const it = own(a), ang0 = rnd(-0.5, 0.5) + (chance(0.5) ? Math.PI : 0), e = { t: 0, upd(dt) { return (e.t += dt) < 0.2; },
     draw(rd) { const u = e.t / 0.2, d = (u - 0.5) * 150; drawWeapon3D(rd, it, a.cls, t.x + Math.cos(ang0) * d, t.cy + Math.sin(ang0) * d, { ang: ang0, len: 90, at: 'mid', spin: 1.3, alpha: Math.min(1, (1 - u) * 4), glow: [0.12, 0.22, 0.25], flash: [0.6, 0.95, 1, 0.2] }); } };
+  G.effects.push(e);
+}
+/** A sagging thread as a few straight pieces along a quadratic curve. */
+function curve(rd, x0, y0, mx, my, x1, y1, w, col, a) {
+  let px = x0, py = y0; for (let i = 1; i <= 8; i++) { const u = i / 8, v = 1 - u, x = v * v * x0 + 2 * u * v * mx + u * u * x1, y = v * v * y0 + 2 * u * v * my + u * u * y1; seg(rd, px, py, x, y, w, col, a); px = x; py = y; }
+}
+const BIRD_O3 = {}, PH_PTS = ['tip_L', 'tip_R', 'tailtip0', 'tailtip2', 'tailtip3', 'tailtip4', 'tailtip6', 'head'], EMBERS = [[1, 0.94, 0.63], [1, 0.82, 0.31], [1, 0.63, 0.16], [1, 0.39, 0.08]];
+const DOLL_O = {}, DOLL_JAB = 0.6, DOLL_JAB_HIT = 0.14, HEXV = [0.69, 0.44, 1];
+const BEADS = [[1, 0.25, 0.25], [1, 0.82, 0.25], [0.6, 0.78, 0.29], [0.38, 0.75, 1], [1, 0.44, 0.82], [1, 1, 1], [1, 0.56, 0.19]];
+/** The Voodoo Doll curse (Velscour's Effigy): a great spectral poppet hangs over the cursed, dances on its rope and takes a
+ *  needle for each of the cursed (up to three: skull, heart, eye), a glint at each wound. The rune of the curse is skillrun's. */
+function effigy(a, target) {
+  const tg = target && !target.dead && a.enemyOf(target) ? target : nearestFoe(a, a.x, a.cy, 8 * TILE); if (!tg || !seen(a)) return;
+  const x = tg.x, top = tg.y - tg.h, jabs = clamp(near(a, x, tg.cy, 1.5).length, 1, 3), dur = 1.9, O = { at: {}, k: 150, add: true, tint: [0.75, 0.55, 1.15], ember: 3, light: 1.25 }, e = { t: 0 };
+  e.upd = (dt) => (e.t += dt) < dur;
+  e.draw = (rd) => {
+    const t = e.t, rise = Math.min(1, t / 0.25), fade = Math.min(1, (dur - t) / 0.45), n = Math.min(jabs, Math.floor((t - 0.3) / 0.38) + 1), jt = t - 0.3 - (n - 1) * 0.38, slot = Math.max(0, n - 1);
+    const fy = top - 30 - 40 * rise + Math.sin(t * 5) * 3, al = fade * rise;
+    spr(rd, SHAPES.glow, x, fy - O.k * 0.5, O.k * 1.5, O.k * 1.5, 0, [0.69, 0.44, 1, 0.3 * al], 1);
+    O.yaw = Math.sin(t * 3) * 0.35; O.clip = 'dance'; O.t = t; O.loop = true; O.pins = Math.max(0, n); O.alpha = 0.85 * al; O.jab = n > 0 && jt < DOLL_JAB ? { slot, t: jt } : null;
+    if (!drawDoll(rd, x, fy, O)) { spr(rd, SHAPES.dot, x, fy - O.k * 0.6, 40, 40, 0, [0.7, 0.45, 1, 0.6 * al], 1); return; }
+    if (n > 0 && jt > DOLL_JAB_HIT && jt < DOLL_JAB_HIT + 0.2) { const w = O.at['pin_' + (slot + 1)]; if (w) { const u = (jt - DOLL_JAB_HIT) / 0.2; spr(rd, SHAPES.star, x + w[0], fy + w[1], 18 + 26 * (1 - u), 18 + 26 * (1 - u), 0.3, [1, 1, 1, al * (1 - u)], 1); } }
+  };
+  G.effects.push(e);
+}
+const WAKE_O = { points: ['mouth'] }, ROAR_O = { clip: 'roar', loop: false, heat: 0.6 };
+/** Draconic Roar, Dragon Fear: the red dragon's ghost rears over her and roars (Velscour's RoarGhost). */
+function roarGhost(a) {
+  if (!seen(a)) return; const e = { t: 0, back: true }, dur = 0.95;
+  e.upd = (dt) => (e.t += dt) < dur && !a.dead;
+  e.draw = (rd) => { const u = e.t / dur, f = a.face, O = ROAR_O; O.k = 215 * (0.8 + 0.2 * Math.min(1, u * 4)); O.face = f; O.t = 1.75 + e.t * 1.5; O.alpha = 0.85 * Math.min(1, u * 5, (1 - u) * 2.5); drawSpectre(rd, a.x - f * 40, a.y - 10, O); };
   G.effects.push(e);
 }
 const hex = (h) => [parseInt(h.slice(1, 3), 16) / 255, parseInt(h.slice(3, 5), 16) / 255, parseInt(h.slice(5, 7), 16) / 255];
@@ -181,24 +213,53 @@ const SIG = {
     upd(a, s, dt) {
       if (s.q && (s.q.dead || Math.abs(s.q.x - a.x) > 12 * TILE)) s.q = null;
       if (s.poll <= 0) { s.poll = 0.6; const t = toughest(a, 9); if (t && (!s.q || (worth(t) && !worth(s.q)))) s.q = t; }
-      if (s.n >= 6 && s.q && !s.busy) this.fire(a, s);
+      if (s.n >= 6 && s.q && !s.busy && !s.dive) this.fire(a, s);
+      this.fly(a, s, dt);
     },
     hit(a, s, t) { if (t === s.q) { if (s.gap <= 0) { s.gap = 0.25; s.n = Math.min(6, s.n + 1); } } else s.n = Math.min(6, s.n + 0.1); },
     kill(a, s, t) { if (t === s.q) { s.n = Math.min(6, s.n + 1); s.q = null; buff(a, 'sig_ranger', "Hunter's Focus", { crit: 20, dmg: 25 }, 8, 'phys'); } },
-    fire(a, s) {
-      const q = s.q, T = tag('Stoop'); s.n = 0; s.busy = 0.8; word(a, 'STOOP', '#ffb040');
-      drop({ owner: a, shape: 'bird', x: q.x, y: q.cy, dx: (a.x - q.x) * 0.6 - a.face * 60, h: 420, dur: 0.5, w: 120, hh: 76, col: [1, 0.75, 0.3], glow: [1, 0.55, 0.15], trail: 'fire', point: false, add: 0.4, onLand: () => {
+    fire(a, s) { const q = s.q; s.n = 0; s.busy = 0.8; word(a, 'STOOP', '#ffb040'); s.dive = { q, t: 0, x0: s.bx, y0: s.by, hit: false }; },
+    /** The phoenix wheels over her quarry (or over her), banking into its turns (Velscour's golden firebird, drawn in 3D below). */
+    fly(a, s, dt) {
+      const q = s.q, t = G.time;
+      if (s.bx == null) { s.bx = a.x; s.by = a.y - a.h - 96; s.face = a.face; s.beat = 0; s.mv = 0; s.roll = 0; s.pitch = 0; s.ang = 0; s.at = {}; }
+      const px = s.bx, py = s.by;
+      if (s.dive) this.dive(a, s, dt);
+      else { const ox = q ? q.x : a.x, oy = (q ? q.y - q.h : a.y - a.h) - 96 + Math.sin(t * 2) * 8, R = q ? 70 : 90; s.ang += dt * 1.6; const tx = ox + Math.cos(s.ang) * R, ty = oy + Math.sin(s.ang) * R * 0.3, k = Math.min(1, dt * 3); s.bx += (tx - s.bx) * k; s.by += (ty - s.by) * k; }
+      if (Math.abs(s.bx - a.x) > 1400) { s.bx = a.x; s.by = a.y - a.h - 96; }      // (a portal: it catches up at once)
+      const vx = dt > 0 ? (s.bx - px) / dt : 0, vy = dt > 0 ? (s.by - py) / dt : 0, sp = Math.hypot(vx, vy), e = (r) => Math.min(1, dt * r);
+      if (Math.abs(vx) > 25) { const want = vx < 0 ? -1 : 1, df = want - s.face; s.face += clamp(df, -dt * 4, dt * 4); s.roll += (clamp(-df * 0.4, -0.45, 0.45) - s.roll) * e(4); } else s.roll *= 1 - e(3);
+      s.pitch += (clamp(Math.atan2(-vy, Math.max(Math.abs(vx), 80)), -0.6, 1.2) * (s.dive ? 1 : 0.6) - s.pitch) * e(6);
+      s.mv += (clamp(sp / 260, 0, 1) - s.mv) * e(4); s.beat += dt * (1.1 + 0.5 * s.mv) * (s.dive && s.dive.t < 0.5 ? 0 : 1);
+    },
+    /** The Stoop: wings folded, a screaming dive into the quarry, a rake of talons, a climb back out (Velscour's ranger.js). */
+    dive(a, s, dt) {
+      const D = s.dive, q = D.q; D.t += dt; const k = Math.min(1, D.t / 0.5), e = k * k;
+      if (k < 1) { if (!q.dead) { D.qx = q.x; D.qy = q.cy - 10; } s.bx = D.x0 + ((D.qx ?? D.x0) - D.x0) * e; s.by = D.y0 + ((D.qy ?? D.y0) - D.y0) * e;
+        if (seen(a) && dt > 0) { G.parts.add({ shape: 'flame', x: s.bx + rnd(-8, 8), y: s.by + rnd(-8, 8), vy: -20, life: rnd(0.25, 0.45), size: rnd(18, 28), size2: 4, col: [1, 0.55, 0.15], add: 1 }); if (chance(0.7)) G.parts.add({ shape: 'spark', x: s.bx, y: s.by, vx: (D.x0 - s.bx) * 0.8, vy: (D.y0 - s.by) * 0.8, life: 0.22, size: 26, col: chance(0.5) ? [1, 0.82, 0.35] : [1, 0.48, 0.11], orient: true, add: 1 }); } }
+      else if (!D.hit) {
+        D.hit = true; const T = tag('Stoop'), x = D.qx ?? s.bx, y = D.qy ?? s.by;
         if (!q.dead) shit(a, q, 8, 'phys', { bleed: true, kb: 0.6 });
-        let k = 0; for (const o of near(a, q.x, q.cy, 2.2, 160)) if (o !== q && k++ < 2) shit(a, o, 3, 'phys', { bleed: true });
-        blast({ owner: a, x: q.x, y: q.cy, r: 1.2 * TILE, dmg: () => ({ amount: 0, crit: false }), el: 'fire', hopts: { sig: true }, big: true, max: 0, ...T }); jolt(a, 9, 0.05);
-      } });
+        let n = 0; for (const o of near(a, x, y, 2.2, 160)) if (o !== q && n++ < 2) shit(a, o, 3, 'phys', { bleed: true });
+        blast({ owner: a, x, y, r: 1.2 * TILE, dmg: () => ({ amount: 0, crit: false }), el: 'fire', hopts: { sig: true }, big: true, max: 0, ...T });
+        if (seen(a)) G.parts.burst(x, y, 16, { shape: 'feather', speed: 260, life: 1.1, size: 14, col: [1, 0.82, 0.35], g: 120 });
+        jolt(a, 9, 0.05);
+      }
+      if (k >= 1) { s.by -= dt * 300; if (D.t > 0.95) s.dive = null; }
     },
     draw(rd, a, s) {
-      const t = G.time, q = s.q, [cx, cy] = head(a);
+      const t = G.time, q = s.q, [cx, cy] = head(a), heat = Math.min(1, s.n / 6 + (s.dive ? 0.6 : 0));
       for (let i = 0; i < 6; i++) { const ang = -Math.PI / 2 + (i - 2.5) * 0.3, on = i < Math.floor(s.n + 0.001); spr(rd, SHAPES.feather, cx + Math.cos(ang) * 20, cy + 8 + Math.sin(ang) * 20, 8, 22, ang + Math.PI / 2, on ? [0.5, 0.95, 0.4, 1] : [...DIM, 0.6], 0); }
-      const ox = q ? q.x : a.x, oy = (q ? q.y - q.h : a.y - a.h) - 96 + Math.sin(t * 2) * 8, R = q ? 70 : 90, bx = ox + Math.cos(t * 1.6) * R, by = oy + Math.sin(t * 1.6) * R * 0.3;      // the phoenix circles her quarry
-      if (!s.busy) { spr(rd, SHAPES.glow, bx, by, 60, 60, 0, [1, 0.5, 0.1, 0.5], 1); spr(rd, SHAPES.bird, bx, by, 44, 28 * (0.7 + 0.3 * Math.sin(t * 14)), 0, [1, 0.8, 0.35, 1], 0.5); if (G.frame % 5 === 0) G.parts.add({ shape: 'flame', x: bx, y: by, vy: 20, life: 0.3, size: 12, size2: 3, col: [1, 0.5, 0.1] }); }
       if (q) { const hot = s.n >= 5, c = hot ? [1, 1, 1] : [0.45, 1, 0.4]; spr(rd, SHAPES.reticle, q.x, q.cy, q.h * 0.9 + 30, q.h * 0.9 + 30, t * 1.2, [c[0], c[1], c[2], 0.8], 1); }
+      if (s.bx == null) return;
+      const bx = s.bx, by = s.by, B = BIRD_O3; B.k = 30; B.face = s.face; B.pitch = s.pitch; B.roll = s.roll; B.beat = s.beat; B.mv = s.mv; B.heat = heat; B.at = s.at; B.points = PH_PTS; B.alpha = 1;
+      B.clip2 = null; B.mix = 0; if (s.dive) { const d = s.dive.t; if (d < 0.5) { B.clip2 = 'stoop'; B.t2 = Math.min(0.6, d * 1.2); B.mix = Math.min(1, d / 0.08); } else { B.clip2 = 'strike'; B.t2 = 0.1 + (d - 0.5) * 1.2; B.mix = Math.max(0, 1 - (d - 0.5) / 0.45); } }
+      spr(rd, SHAPES.glow, bx, by, 90, 90, 0, [1, 0.48, 0.11, 0.28 + 0.25 * heat], 1);
+      if (!drawFirebird(rd, bx, by, B)) { spr(rd, SHAPES.bird, bx, by, 44, 28 * (0.7 + 0.3 * Math.sin(t * 14)), 0, [1, 0.8, 0.35, 1], 0.5); if (G.frame % 5 === 0) G.parts.add({ shape: 'flame', x: bx, y: by, vy: 20, life: 0.3, size: 12, size2: 3, col: [1, 0.5, 0.1] }); }
+      else if (seen(a) && G.frame % (s.dive ? 1 : 3) === 0) {      // embers off the tail plumes, the wing tips and the crest, left behind where it flew
+        const nm = PH_PTS[(Math.random() * PH_PTS.length) | 0], p = s.at[nm]; if (p) { const c = EMBERS[(Math.random() * EMBERS.length) | 0]; G.parts.add(chance(0.25) ? { shape: 'flame', x: bx + p[0], y: by + p[1], vy: -rnd(20, 60), life: rnd(0.3, 0.6), size: rnd(10, 16) * (1 + heat * 0.5), size2: 3, col: c, add: 1 } : { shape: 'dot', x: bx + p[0], y: by + p[1], vx: rnd(-20, 20), vy: rnd(-40, 30), g: 80, life: rnd(0.4, 0.9), size: rnd(3, 5), col: c, add: 1 }); }
+      }
+      light(bx, by, 160, [1, 0.55, 0.2], 0.3 + 0.3 * heat);
     } },
   // ---- Wizard: Confluence
   wizard: { max: 9, init: () => ({ c: [0, 0, 0] }),
@@ -362,19 +423,46 @@ const SIG = {
       for (let i = 0; i < S.length; i++) { const st = S[i], al = Math.min(1, st.t / 2), tw = 0.8 + 0.2 * Math.sin(t * 6 + i); if (i) { seg(rd, S[i - 1].x, S[i - 1].y, st.x, st.y, 9, blue, 0.45 * al); seg(rd, S[i - 1].x, S[i - 1].y, st.x, st.y, 2.5, [1, 1, 1], 0.7 * al); const u = (t * 0.9 + i * 0.3) % 1; spr(rd, SHAPES.mote, S[i - 1].x + (st.x - S[i - 1].x) * u, S[i - 1].y + (st.y - S[i - 1].y) * u, 12, 12, 0, [1, 1, 1, al], 1); } spr(rd, SHAPES.glow, st.x, st.y, 50 * tw, 50 * tw, 0, [blue[0], blue[1], blue[2], 0.6 * al], 1); spr(rd, SHAPES.star, st.x, st.y, 26 * tw, 26 * tw, t + i, [1, 1, 1, al], 1); light(st.x, st.y, 90, blue, 0.25 * al); }
       ringPips(rd, a, S.length, 5, blue, 'mote', 11, 22, 0.9);
     } },
-  // ---- Carrion Witch: Hex Poppet
-  carrion_witch: { max: 6, init: () => ({ pins: [], rot: 0 }),
-    hit(a, s, t) { if (s.busy || s.pins.includes(t) || s.pins.length + s.rot >= 6) return; s.pins.push(t); s.n = s.pins.length + s.rot; },
-    upd(a, s) {
-      for (let i = s.pins.length - 1; i >= 0; i--) { const p = s.pins[i]; if (p.dead) { s.pins.splice(i, 1); s.rot++; } else if (Math.abs(p.x - a.x) > 14 * TILE) s.pins.splice(i, 1); }
+  // ---- Carrion Witch: Hex Poppet (Velscour's sigs/witch.js): the 3D burlap doll at her shoulder (gfx/beasts3d.js drawDoll) takes a
+  // needle for every foe she strikes (the jab clip) and a hex-thread from that wound to the foe's head; the pins of the dead stay,
+  // rotten; six and she SQUEEZES (the squeeze clip, the threads drawn taut and white). Her Voodoo Doll curse hangs a great spectral
+  // poppet over the cursed and stabs it. The flat doll is drawn while the model loads or where there is no 3D.
+  carrion_witch: { max: 6, init: () => ({ pins: [], rot: 0, jab: null, sqT: -1, sqPins: 0, sqRot: 0, sqList: null, wob: 0, at: {} }),
+    hit(a, s, t) { if (s.busy || s.pins.includes(t) || s.pins.length >= 6) return; s.pins.push(t); s.rot = Math.min(s.rot, 6 - s.pins.length); s.n = s.pins.length + s.rot; s.jab = { slot: s.pins.length - 1, t: 0 }; s.wob = 1; },
+    upd(a, s, dt) {
+      if (s.jab && (s.jab.t += dt) >= DOLL_JAB) s.jab = null;
+      if (s.sqT >= 0 && (s.sqT += dt) >= 1) { s.sqT = -1; s.sqList = null; }
+      s.wob = Math.max(0, s.wob - dt * 3);
+      for (let i = s.pins.length - 1; i >= 0; i--) { const p = s.pins[i]; if (p.dead) { s.pins.splice(i, 1); s.rot++; } else if (Math.abs(p.x - a.x) > 14 * TILE || p.remove) s.pins.splice(i, 1); }
       s.n = s.pins.length + s.rot; if (s.n >= 6 && !s.busy) { if (s.pins.length) this.fire(a, s); else { s.rot = 0; s.n = 0; } }
     },
-    fire(a, s) { const pins = s.pins.slice(), rot = s.rot; s.busy = 0.85; s.sq = 0.85; word(a, 'SQUEEZE', '#c080ff'); after(0.45, () => { for (const p of pins) if (!p.dead) { shit(a, p, 4 * (1 + 0.15 * rot), 'poison', { stun: 0.9, poison: true }); p.status.amp = Math.max(p.status.amp, 6); } s.pins.length = 0; s.rot = 0; s.n = 0; jolt(a, 8, 0.05); }, a); },
+    fire(a, s) {
+      const pins = s.pins.slice(), rot = s.rot; s.busy = 0.85; s.sqT = 0; s.sqPins = pins.length; s.sqRot = rot; s.sqList = pins; s.jab = null; word(a, 'SQUEEZE', '#c080ff');
+      after(0.45, () => { for (const p of pins) if (!p.dead) { shit(a, p, 4 * (1 + 0.15 * rot), 'poison', { stun: 0.9, poison: true }); p.status.amp = Math.max(p.status.amp, 6); if (p.dead && seen(a)) { G.parts.burst(p.x, p.cy, 10, { shape: 'dot', speed: 260, life: 0.9, size: 6, col: [0.6, 0.78, 0.29], g: 300 }); G.parts.burst(p.x, p.cy, 5, { shape: 'feather', speed: 220, life: 1, size: 16, col: [0.08, 0.05, 0.1], g: -40 }); } } s.pins.length = 0; s.rot = 0; s.n = 0; jolt(a, 8, 0.05); }, a);
+    },
+    cast(a, s, sk, target) { if (sk.name === 'Voodoo Doll') effigy(a, target); },
     draw(rd, a, s) {
-      const dx = a.x + a.face * 22, dy = a.y - a.h - 8 + Math.sin(G.time * 2) * 3, sq = s.busy > 0, vio = sq ? [1, 1, 1] : [0.72, 0.45, 1], k = sq ? 0.8 : 1;
-      spr(rd, SHAPES.glow, dx, dy, 34, 34, 0, [0.7, 0.4, 1, 0.4], 1); rd.rect(dx - 5 * k, dy - 8, 10 * k, 14, [0.62, 0.5, 0.34, 1]); rd.rect(dx - 9, dy - 5, 18, 4, [0.62, 0.5, 0.34, 1]); spr(rd, SHAPES.dot, dx, dy - 12, 11, 11, 0, [0.7, 0.58, 0.4, 1], 0);
-      for (let i = 0; i < 6; i++) rd.rect(dx - 11 + i * 4, dy + 10, 3, 3, i < s.pins.length ? [0.8, 0.5, 1, 1] : i < s.pins.length + s.rot ? [0.15, 0.3, 0.1, 1] : [0.25, 0.22, 0.28, 0.7]);
-      for (const p of s.pins) { if (p.dead) continue; const px = p.x, py = p.y - p.h - 6, mx = (dx + px) / 2, my = (dy + py) / 2 + (sq ? 0 : 26 + Math.sin(G.time * 3 + px) * 6); seg(rd, dx, dy, mx, my, 3, vio, 0.7); seg(rd, mx, my, px, py, 3, vio, 0.7); spr(rd, SHAPES.dot, px, py, 7, 7, 0, [0.9, 0.5, 1, 1], 1); }
+      const t = G.time, f = a.face, K = 46, sc = a.scale || 1, dx = a.x + f * 36 * sc, fy = a.y - a.h * sc + 24 + Math.sin(t * 2.4) * 2.5;      // its feet: it hangs at her shoulder
+      const sq = s.sqT >= 0, live = s.pins.length, early = sq && s.sqT < 0.5, sqz = sq ? Math.min(1, s.sqT / 0.45) * (s.sqT < 0.45 ? 1 : Math.max(0, 1 - (s.sqT - 0.45) / 0.3)) : 0, my = fy - K * 0.5;
+      spr(rd, SHAPES.glow, dx, fy + 2, K * 0.9, K * 0.45, 0, s.rot ? [0.6, 0.78, 0.29, 0.3 + live * 0.05 + sqz * 0.4] : [0.69, 0.44, 1, 0.3 + live * 0.05 + sqz * 0.4], 1);      // the under-glow: hex violet, green once pins rot
+      spr(rd, SHAPES.glow, dx, my, K * 1.1 + live * 4, K * 1.1 + live * 4, 0, [0.69, 0.44, 1, 0.18 + live * 0.04 + sqz * 0.5], 1);
+      const O = DOLL_O; O.k = K * sc; O.yaw = Math.sin(t * 0.55) * 0.7; O.t = t; O.loop = true; O.clip = 'idle'; O.clip2 = null; O.mix = 0; O.jab = s.jab; O.at = s.at;
+      O.pins = early ? s.sqPins : live; O.rot = early ? s.sqRot : s.rot; O.ember = 1 + live * 0.3 + sqz * 3; O.alpha = a.alpha ?? 1;
+      if (sq) { O.clip = 'squeeze'; O.t = s.sqT; O.loop = false; O.jab = null; if (s.sqT > 0.8) { O.clip2 = 'idle'; O.t2 = t; O.mix = (s.sqT - 0.8) / 0.2; } }
+      const d3 = drawDoll(rd, dx, fy, O), wound = (i) => { const w = d3 && s.at['pin_' + (i + 1)]; return w ? [dx + w[0], fy + w[1]] : [dx, my]; };
+      if (!d3) {      // the flat doll (no 3D, or the model still on its way)
+        const k = sqz ? 1 - sqz * 0.3 : 1, wb = s.wob * Math.sin(t * 40) * 3, y0 = my + 4;
+        rd.rect(dx - 5 * k + wb, y0 - 8, 10 * k, 14, [0.62, 0.5, 0.34, 1]); rd.rect(dx - 9 + wb, y0 - 5, 18, 4, [0.62, 0.5, 0.34, 1]); spr(rd, SHAPES.dot, dx + wb, y0 - 12, 11, 11, 0, [0.7, 0.58, 0.4, 1], 0);
+        for (let i = 0; i < 6; i++) rd.rect(dx - 11 + i * 4, y0 + 10, 3, 3, i < live ? [0.8, 0.5, 1, 1] : i < live + s.rot ? [0.15, 0.3, 0.1, 1] : [0.25, 0.22, 0.28, 0.7]);
+      }
+      const L = sq ? s.sqList || [] : s.pins, taut = sq && s.sqT < 0.75, hot = sqz > 0.8;
+      L.forEach((p, i) => {      // hex-threads from the wounds to every puppet, sagging and swaying (taut and blazing in the squeeze)
+        if (p.dead || p.remove) return; const [wx, wy] = wound(i), hx = p.x, hy = p.y - p.h - 6, al = sq ? Math.max(0, 1 - Math.max(0, s.sqT - 0.45) / 0.3) : 1;
+        const mx = (wx + hx) / 2 + (taut ? 0 : Math.sin(t * 2 + i) * 8), mY = taut ? (wy + hy) / 2 : Math.max(wy, hy) + 22 + Math.sin(t * 1.6 + i * 2) * 6;
+        curve(rd, wx, wy, mx, mY, hx, hy, taut ? 2 + 2 * sqz : 2, hot ? [1, 1, 1] : HEXV, (taut ? 0.9 : 0.6) * al);
+        spr(rd, SHAPES.dot, hx, hy - 6, 6, 6, 0, [...BEADS[i % BEADS.length], al], 1); seg(rd, hx, hy - 4, hx, hy + 3, 1.5, [0.82, 0.85, 0.88], al, 'ribbon', 0);      // a pin bead over the puppet
+      });
+      const j = s.jab; if (d3 && j && j.t > DOLL_JAB_HIT && j.t < DOLL_JAB_HIT + 0.18) { const [wx, wy] = wound(j.slot), u = (j.t - DOLL_JAB_HIT) / 0.18; spr(rd, SHAPES.star, wx, wy, 10 + 14 * (1 - u), 10 + 14 * (1 - u), 0.3, [...BEADS[j.slot % BEADS.length], 1 - u], 1); }      // the glint of a needle going in
     } },
   // ---- Slime Lord: Gelatinous Mass
   slime_lord: { max: 100,
@@ -451,19 +539,28 @@ const SIG = {
     draw() {} },      // (the cloth banner on his back unrolls with his Valor: gfx/lancerbanner.js)
   // ---- Dragon Knight: Dragonheart
   dragon_knight: { max: 100,
-    cast(a, s, sk) { if (s.busy || ['buff', 'heal', 'summon'].includes(sk.kind)) return; s.n = Math.min(100, s.n + (sk.m.free ? 2 : 4)); },
+    cast(a, s, sk) { if (sk.name === 'Draconic Roar' || sk.name === 'Dragon Fear') roarGhost(a); if (s.busy || ['buff', 'heal', 'summon'].includes(sk.kind)) return; s.n = Math.min(100, s.n + (sk.m.free ? 2 : 4)); },
     hit(a, s, t, o) { if (s.busy || s.gap > 0) return; s.gap = 0.1; s.n = Math.min(100, s.n + (o.el === 'fire' ? 3 : 2)); },
     kill(a, s) { if (!s.busy) s.n = Math.min(100, s.n + 3); },
     upd(a, s) { if (s.n >= 100 && !s.busy && s.poll <= 0) { s.poll = 0.3; if (near(a, a.x, a.cy, 6.5, 200).length) this.fire(a, s); } },
     fire(a, s) {
       const c = crowd(a, 6.5), f = c && c.x < a.x ? -1 : 1, T = tag('Dragonheart'); s.busy = 2.2; a.body.face = f; word(a, 'DRAGONHEART', '#ff8040');
       buff(a, 'sig_dk', 'Wyrmblood', { dmg: 25, res: 30 }, 7, 'fire');
-      const org = () => [a.x - a.face * 30, a.y - a.h - 110], e = { t: 0 };
+      const e = { t: 0, m: null, at: {} }, org = () => (e.m ? [a.x + e.m[0], a.y + e.m[1]] : [a.x - a.face * 30, a.y - a.h - 110]);      // the breath leaves the 3D dragon's mouth
       e.upd = (dt) => { e.t += dt; if (!e.on && e.t >= 0.55 && !a.dead) { e.on = true; beam({ owner: a, dur: 1.2, len: 6.5 * TILE, thick: 90, dmg: sd(a, 0.9), el: 'fire', hopts: { sig: true, burn: true }, tick: 0.12, breath: true, origin: org, ang: 0.42, ...T, fx: 'dragonbreath' }); jolt(a, 8); } if (e.on && e.t < 1.75 && a.isPlayer) G.cam.shake = Math.max(G.cam.shake, 3); return e.t < 2.2 && !a.dead; };
-      e.draw = (rd) => { const [x, y] = org(), al = Math.min(1, e.t * 3, (2.2 - e.t) * 3), fa = a.face; spr(rd, SHAPES.glow, x, y, 260, 200, 0, [1, 0.35, 0.05, 0.5 * al], 1); spr(rd, SHAPES.cone, x - fa * 30, y, 190, 130, fa > 0 ? 0.42 : Math.PI - 0.42, [1, 0.55, 0.15, 0.85 * al], 1); spr(rd, SHAPES.dot, x - fa * 10, y - 18, 14, 9, 0, [1, 1, 0.6, al], 1); spr(rd, SHAPES.slash, x - fa * 60, y - 30, 150, 150, fa > 0 ? 2.4 : 0.74, [1, 0.4, 0.1, 0.6 * al], 1); light(x, y, 380, [1, 0.4, 0.1], 0.6 * al); };
+      e.draw = (rd) => {      // Velscour's Wake: the red dragon as a thing of fire rises behind her, draws breath, breathes, and lets it out
+        const t = e.t, rise = Math.min(1, t / 0.45), r2 = rise * (2 - rise), out = Math.min(1, (2.2 - t) / 0.45), fa = a.face, k = 300 * (0.55 + 0.45 * r2), dx = -fa * 70, dy = -14 - 46 * r2 - Math.sin(t * 5) * 4, O = WAKE_O;
+        const breathing = t >= 0.55 && t < 1.75; O.clip2 = null; O.mix = 0; O.loop = false;
+        if (t < 0.55) { O.clip = 'hover_breath_in'; O.t = 1.0 + (t / 0.55) * 1.15; }
+        else if (breathing) { O.clip = 'hover_breath_in'; O.t = 2.15; O.clip2 = 'hover_breath_hold'; O.t2 = (t - 0.55) * 1.3; O.mix = Math.min(1, (t - 0.55) / 0.12); }
+        else { O.clip = 'hover_breath_hold'; O.t = 1.2 * 1.3; O.clip2 = 'hover_breath_out'; O.t2 = (t - 1.75) * 2.2; O.mix = Math.min(1, (t - 1.75) / 0.1); }
+        O.k = k; O.face = fa; O.pitch = breathing ? -0.12 : 0.1; O.alpha = Math.min(1, t / 0.25) * out; O.heat = breathing ? 1 : 0.55; O.at = e.at;
+        spr(rd, SHAPES.glow, a.x + dx, a.y + dy - k * 0.25, k * 1.6, k * 1.3, 0, [1, 0.35, 0.05, 0.4 * O.alpha], 1);
+        if (drawSpectre(rd, a.x + dx, a.y + dy, O)) { const m = e.at.mouth; if (m) { e.m = [dx + m[0], dy + m[1]]; if (breathing) spr(rd, SHAPES.glow, a.x + e.m[0], a.y + e.m[1], 60 + Math.sin(t * 30) * 10, 60, 0, [1, 0.9, 0.5, 0.9 * out], 1); } light(a.x + dx, a.y + dy - k * 0.2, 420, [1, 0.4, 0.1], 0.6 * O.alpha); return; }
+        e.m = null; const [x, y] = org(), al = Math.min(1, e.t * 3, (2.2 - e.t) * 3); spr(rd, SHAPES.glow, x, y, 260, 200, 0, [1, 0.35, 0.05, 0.5 * al], 1); spr(rd, SHAPES.cone, x - fa * 30, y, 190, 130, fa > 0 ? 0.42 : Math.PI - 0.42, [1, 0.55, 0.15, 0.85 * al], 1); spr(rd, SHAPES.dot, x - fa * 10, y - 18, 14, 9, 0, [1, 1, 0.6, al], 1); spr(rd, SHAPES.slash, x - fa * 60, y - 30, 150, 150, fa > 0 ? 2.4 : 0.74, [1, 0.4, 0.1, 0.6 * al], 1); light(x, y, 380, [1, 0.4, 0.1], 0.6 * al); };
       e.back = true; G.effects.push(e); after(2.2, () => { s.n = 0; });
     },
-    draw(rd, a, s) { const f = s.n / 100, open = 0.14 + 0.86 * f, bx = a.x - a.face * 10, by = a.cy - 20, c = [1, 0.35 + 0.3 * f, 0.1]; for (const side of [-1, 1]) spr(rd, SHAPES.slash, bx - a.face * 22 * open + side * 4, by - 14 * open, 70 * open, 90 * open, a.face > 0 ? Math.PI - 0.5 * side * open : 0.5 * side * open, [c[0], c[1], c[2], 0.35 + 0.4 * f], 1); if (f > 0.25 && G.frame % 9 === 0 && seen(a)) G.parts.add({ shape: 'dot', x: bx + rnd(-20, 20), y: by - rnd(0, 40), vy: -rnd(30, 80), life: 0.6, size: 3, col: [1, 0.6, 0.2], flick: 0.5 }); spr(rd, SHAPES.glow, a.x, a.cy - 6, 24 + 20 * f, 24 + 20 * f, 0, [1, 0.3, 0.1, 0.3 + 0.4 * f * (0.7 + 0.3 * Math.sin(G.time * 6))], 1); } },
+    draw(rd, a, s) { const f = s.n / 100, open = 0.14 + 0.86 * f, bx = a.x - a.face * 10, by = a.cy - 20, c = [1, 0.35 + 0.3 * f, 0.1]; if (!a._w3ok) for (const side of [-1, 1]) spr(rd, SHAPES.slash, bx - a.face * 22 * open + side * 4, by - 14 * open, 70 * open, 90 * open, a.face > 0 ? Math.PI - 0.5 * side * open : 0.5 * side * open, [c[0], c[1], c[2], 0.35 + 0.4 * f], 1); if (f > 0.25 && G.frame % 9 === 0 && seen(a)) G.parts.add({ shape: 'dot', x: bx + rnd(-20, 20), y: by - rnd(0, 40), vy: -rnd(30, 80), life: 0.6, size: 3, col: [1, 0.6, 0.2], flick: 0.5 }); spr(rd, SHAPES.glow, a.x, a.cy - 6, 24 + 20 * f, 24 + 20 * f, 0, [1, 0.3, 0.1, 0.3 + 0.4 * f * (0.7 + 0.3 * Math.sin(G.time * 6))], 1); } },
   // ---- Gunner: Bombing Run
   gunner: { max: 10, init: () => { preloadGunner3D(); return { locks: [] }; },
     hit(a, s, t) { if (s.busy || s.locks.includes(t) || s.n >= 10) return; s.locks.push(t); s.n++; },

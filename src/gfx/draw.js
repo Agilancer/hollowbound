@@ -4,7 +4,8 @@
 import { G, clamp } from '../state.js';
 import { SHAPES } from './fx.js';
 import { light, pixelShapes } from './light.js';
-import { heroSprite, slimeFrame, peopleFrame, sheetPose } from './sprites.js';
+import { heroSprite, slimeFrame, peopleFrame, sheetPose, shownOf } from './sprites.js';
+import { drawKatana } from './ninjagear.js';
 import { dropTo } from '../game/body.js';
 import { rarityColor } from '../game/items.js';
 import { drawBeastActor, drawHeroBack, outlineOf } from './beasts3d.js';
@@ -17,7 +18,7 @@ import { dollTurn, dollCos, PITCH } from './doll.js';
 const M = [1, 0, 0, 1, 0, 0], TINT = [1, 1, 1, 1], FL = [1, 1, 1, 0];
 const sstep = (t) => t * t * (3 - 2 * t);
 const BP = { lift: 0, rot: 0, k: 1, tint: TINT };      // (gfx/lancerbanner.js)
-const OT = [1, 1, 1, 1], OF = [0, 0, 0, 1];
+const OT = [1, 1, 1, 1], OF = [0, 0, 0, 1], KAT = {};
 const OX = [1, 0.7, 0, -0.7, -1, -0.7, 0, 0.7], OY = [0, 0.7, 1, 0.7, 0, -0.7, -1, -0.7];
 const GH_N = 6, GH_EVERY = 0.03, GH_LIFE = 0.2, GT = [1, 1, 1, 1], GF = [1, 1, 1, 0.85];
 /** Afterimages while a.ghostUntil is ahead of the clock (dashes, leaps): copies of this frame's transform,
@@ -153,6 +154,9 @@ export function drawActor(rd, a, light) {
   if (a.kind === 'hero') blingBack(rd, a, sp, M, lift);
   rd.affine(r, M, -sp.ax, -sp.ay, sp.w, sp.h, TINT, flash, 0);
   if (a.kind === 'hero') blingFront(rd, a, sp, M, lift);
+  if (sp.live) { const KO = KAT; KO.light = light; KO.alpha = alpha; KO.ring = null; KO.rim = null;      // the Ninja's katana, live in 3D in his fist (gfx/ninjagear.js)
+    if (G.settings.outlines && !a.dead) { const O = outlineOf(a); KO.ring = O.ink; KO.rim = O.rim; KO.rimA = O.rimA; }
+    drawKatana(rd, a, (shownOf(a) || {}).weapon, sp, M, KO); }
   a._top = b.y - lift - a.h * (a.scale > 1 ? 1 : 1) - 6;     // where bars and bubbles sit
 }
 

@@ -10,7 +10,7 @@ import { G, rnd, ri, clamp, pick, chance } from '../state.js';
 import { SKILLS, SUMMONS, manaCost, cooldown, useTime, buffAmount, skillDuration, TILE, ELEM } from '../data/game.js';
 import { hit, heal, skillHit, elemRgb, elemCore, sfxAt, floater } from './combat.js';
 import { loud, spawnProj, blast, zone, beam, chainFx, orbit, cyclone, flashFx, slashFx, pillarFx, inEllipse, inBox, nearestFoe, friends, foes, puff, elemTrail, elemBurst } from './effects.js';
-import { after, spawnRang, flyer, noteProj, saw, drop, glyphFly, noteBurst, soundRing, orbiters, hasOrbLook, Trail, NOTE_TIERS } from './classfx.js';
+import { after, spawnRang, flyer, noteProj, saw, drop, glyphFly, noteBurst, soundRing, orbiters, hasOrbLook, Trail, NOTE_TIERS, caltrops, groundBlades } from './classfx.js';
 import { sigCast, sigSpend, sigWake } from './sigs.js';
 import { castWith } from '../gfx/spellfx/spellfx.js';      // (the spell effects' cast context: looks only)
 import { noteTier } from '../data/velscour/notation.js';
@@ -19,8 +19,9 @@ import { flashLight, pulse, light } from '../gfx/light.js';
 import { Actor } from './actor.js';
 import { dropTo, platAt } from './body.js';
 import { mobDef, BEST } from './bestiary.js';
-import { mobSprite } from '../gfx/sprites.js';
-import { turretMuzzle } from '../gfx/machines3d.js';
+import { mobSprite, shownOf } from '../gfx/sprites.js';
+import { turretMuzzle, drawSteel } from '../gfx/machines3d.js';
+import { drawWeapon3D } from '../gfx/weapons3d.js';
 
 const MELEE_KINDS = new Set(['melee', 'whirl', 'leap', 'dash']);
 export const rageCost = (sk) => (sk.m.free || sk.idx === 0 ? 0 : sk.kind === 'whirl' ? 20 : 12 + sk.row * 9);
@@ -269,7 +270,8 @@ const KIND = {
   aoe(a, sk, rank, m, target, T) {
     const tg = target && a.enemyOf(target) ? target : aim(a, reach(sk)), n = Math.min(12, m.n || 1), r = 2.1 * TILE * (m.r ?? 1);
     const self = !!m.barrage, x = self ? a.x : tg ? tg.x : a.x + a.face * 4 * TILE, y = self ? a.cy : tg ? tg.cy : a.cy, col = elemRgb(sk.el);
-    const delay0 = m.delay ?? 0.22, fall = /meteor|comet|sun|moon|starfall|nuke|bomb|pillar|hammer/.test(sk.fx), gy = groundAt(x, y);
+    const delay0 = m.delay ?? (m.rog === 'giant' ? 0.6 : 0.22),      // (the executioner's blade takes its time to fall: Velscour's is 0.75 s)
+      fall = /meteor|comet|sun|moon|starfall|nuke|bomb|pillar|hammer/.test(sk.fx), gy = groundAt(x, y);
     if (m.barrage) {      // the Dragoon's Spearfall: wave after wave of spears on his own position
       for (let w = 0; w < m.barrage; w++) after(w * 0.4, () => { for (let i = 0; i < 7; i++) { const sx = a.x + (i - 3) * r * 0.3 + rnd(-14, 14), sy = groundAt(sx, a.y); drop({ owner: a, shape: 'lance', x: sx, y: sy - 30, dx: -a.face * 120, h: 420, dur: 0.24, delay: i * 0.03, w: 150, hh: 14, col: [0.9, 0.95, 1], glow: col }); } blast({ owner: a, x: a.x, y: a.cy, r, ry: 110, dmg: dm(a, sk, T, 1 / m.barrage), hopts: hopts(sk), delay: 0.26, big: true, max: 14, ...T }); after(0.26, () => jolt(a, 9, 0.04), a); }, a);
       return;
@@ -280,6 +282,13 @@ const KIND = {
       blast({ owner: a, x, y, r, dmg: dm(a, sk, T), hopts: hopts(sk), delay: dur, big: true, pull: true, ...T }); after(dur, () => jolt(a, 6 + T.tier * 2, 0.04), a);
       return;
     }
+    if (m.rog === 'giant' && loud(a) === 1) {      // Executioner's Blade: her own dagger, grown huge, falls out of the sky point first (3D: gfx/weapons3d.js)
+      const it = (shownOf(a) || {}).weapon, g = [col[0] * 0.25, col[1] * 0.25, col[2] * 0.25];
+      drop({ owner: a, shape: 'blade', x, y: gy - 100, dx: -a.face * 90, h: 560, dur: Math.max(0.2, delay0), hold: 1.2, w: 60, hh: 280, col: [1, 0.75, 0.75], glow: col, trail: sk.el,      // (it stands in the ground a moment, as Velscour's does)
+        model: (rd, px, py, rot, hh, alpha) => { const an = rot - Math.PI / 2;      // (its point buried in the floor: cut at the ground line)
+          return drawWeapon3D(rd, it, a.cls, px, py, { ang: an, len: hh, at: 'mid', tilt: 0.2, glow: g, alpha, floor: gy - (py - Math.sin(an) * hh * 0.5) }) || drawSteel(rd, 'dagger', px, py, { len: hh, ang: an, pitch: 0.2, glow: g, alpha, floor: gy - py }); } });
+    }
+    if (m.rog === 'fangs' && loud(a) === 1) groundBlades(x, gy, r * 0.75, { n: 11, h: 82, spread: 0.2, col });      // Fangs of the Earth: her 3D daggers up out of the floor (Velscour's GroundBlades)
     for (let i = 0; i < n; i++) {
       const bx = x + (n > 1 ? rnd(-r * 0.5, r * 0.5) : 0), d = delay0 + i * ((m.dur || n * 0.45) / n);
       blast({ owner: a, x: bx, y, r, dmg: dm(a, sk, T), hopts: hopts(sk), delay: d, big: true, pillar: /pillar|star|meteor|holy|smash|sun|hammer|thunderhead/.test(sk.fx), ult: T.tier >= 3 && i === 0, ...T });
@@ -339,6 +348,7 @@ const KIND = {
   zone(a, sk, rank, m, target, T) {
     const self = m.follow || m.at === 'self' || m.heal, tg = self ? null : (target && a.enemyOf(target) ? target : aim(a, reach(sk))), x = tg ? tg.x : a.x, gy = groundAt(x, tg ? tg.y : a.y), rx = 2.6 * TILE * (m.r ?? 1);
     zone({ owner: a, x, y: gy, rx, ry: 90, dur: m.dur || 5, tick: 0.5, dmg: dm(a, sk, T), hopts: hopts(sk), follow: m.follow ? a : null, heal: m.heal ? 0.015 : 0, style: 'field', ...T });
+    if (sk.fx === 'caltrop') caltrops({ owner: a, x0: a.x + a.face * 20, y0: a.cy - 10, x, y: gy, rx, dur: m.dur || 5, n: 6 });
     if (m.pull) { const dur = m.dur || 5; let t = 0; G.effects.push({ upd(dt) { t += dt; for (const o of inEllipse(a, x, gy - 40, rx * 1.3, 110, 10)) if (!o.boss && !o.body.rope && Math.abs(o.x - x) > 20) o.body.vx += Math.sign(x - o.x) * 900 * dt; return t < dur; }, draw() {} }); }      // a vortex drags them to its eye
   },
   trap(a, sk, rank, m, target, T) { const n = Math.min(4, m.n || 1); for (let i = 0; i < n; i++) { const x = a.x + a.face * (40 + i * 70); zone({ owner: a, x, y: groundAt(x, a.y), rx: 2 * TILE * (m.r ?? 1), dur: 25, dmg: dm(a, sk, T), hopts: hopts(sk), style: 'trap', ...T }); } },
@@ -361,11 +371,13 @@ const KIND = {
   leap(a, sk, rank, m, target, T) {
     const back = m.nin === 'backflip', tg = target && a.enemyOf(target) ? target : aim(a, reach(sk), 260), b = a.body, maxd = 6.5 * TILE * (m.range ?? 1);
     const dx = back ? -a.face * 3 * TILE : tg ? clamp(tg.x - a.x, -maxd, maxd) : a.face * 4 * TILE, dive = T.tier >= 2 || /dragon|meteor/.test(sk.fx), T0 = dive ? 0.62 : 0.52, x0 = a.x, y0 = a.y, col = elemRgb(sk.el);
+    if (back && sk.fx === 'caltrop') caltrops({ owner: a, x0: a.x, y0: a.cy, x: a.x, y: a.y, rx: 1.2 * TILE * (m.r ?? 1), dur: 5.3, n: 5 });      // caltrops where he stood
     b.plat = null; b.rope = null; b.vy = dive ? -1000 : -760; b.vx = dx / T0; a.inv = Math.max(a.inv, 0.7); a.hurtInv = false; a.useT = 0.5; let t = 0; a.leaping = true; ghost(a, col, 0.8);
     G.effects.push({ upd(dt) { t += dt; if (a.dead) { a.leaping = false; return false; } if (t < 0.12 || !b.plat) { if (t > 1.8) { a.leaping = false; return false; } b.vx = dx / T0; if (dive && b.vy > 0) { b.vy += 2600 * dt; if (G.frame % 2 === 0 && loud(a) === 1 && !(a._fxMove > G.time)) elemTrail(sk.el, a.x, a.cy, 1.6, 0, b.vy); } return true; }
       a.leaping = false; b.vx = 0; a.squash = dive ? -0.34 : -0.25; a.ghostUntil = 0;
       blast({ owner: a, x: a.x, y: a.y - 30, r: 2.3 * TILE * (m.r ?? 1), ry: 90, dmg: dm(a, sk, T), hopts: hopts(sk), big: true, ult: T.tier >= 3, ...T });
       if (m.nova || T.tier >= 3) blast({ owner: a, x: a.x, y: a.y - 30, r: 3.7 * TILE * (m.r ?? 1), ry: 100, dmg: m.nova ? dm(a, sk, T, 0.5) : () => ({ amount: 0 }), hopts: { kb: 0.6 }, delay: 0.14, quiet: true, ...T, aftershock: true });
+      if (m.rog === 'dfa' && loud(a) === 1) groundBlades(a.x, a.y, 1.2 * TILE, { n: 6, h: 68, spread: 0.12, col });      // Death from Above: daggers stand in the ground where she lands
       if (back) zone({ owner: a, x: x0, y: y0, rx: 1.2 * TILE * (m.r ?? 1), ry: 70, dur: 5, tick: 0.5, dmg: dm(a, sk, T, 0.3), hopts: hopts(sk), style: 'field', ...T });
       if (loud(a) === 1 && !(a._fxMove > G.time)) { G.parts.burst(a.x, a.y - 4, 10, { shape: 'smoke', speed: 260, life: 0.6, size: 30, size2: 80, col: [0.4, 0.36, 0.32], add: 0, a: 0.55, dir: -Math.PI / 2, arc: 3.0, drag: 3 }); G.parts.add({ shape: 'wave', x: a.x, y: a.y - 6, life: 0.4, size: 40, size2: 420 + 260 * T.power, asp: 0.2, col: elemCore(sk.el), a: 0.9 }); }
       jolt(a, 8 + T.tier * 3, dive ? 0.06 : 0.03);
@@ -415,6 +427,8 @@ const KIND = {
       blast({ owner: a, x, y: gy - 30, r: 1.05 * TILE, dmg: dm(a, sk, T, more), hopts: hopts(sk), delay: d, pillar: !bard, quiet: i % 3 !== 0, big: T.tier >= 3 && i % 5 === 0, ...T });
       if (loud(a) !== 1) continue;
       if (bard) glyphFly({ x0: x - 40, y0: gy - 460, x1: x, y1: gy - 30, dur: 0.3, delay: d - 0.3, glyph: pick(['q', 'e', 'e2']), col: tc, s: 1.1, burst: 2 });
+      else if (sk.fx === 'dagger3' && i % 2 === 0) drop({ owner: a, shape: 'blade', x, y: gy - 24, dx: -a.face * 90, h: 480, dur: 0.25, delay: d - 0.25, w: 14, hh: 64, col: [0.92, 0.94, 0.98], glow: tc,      // Rain of Daggers: Velscour's steel falling point first
+        model: (rd, x, y, rot, hh) => drawSteel(rd, 'dagger', x, y, { len: hh, ang: rot - Math.PI / 2, roll: 0.5, pitch: 0.25 }) });
       else if (rocks && i % 3 === 0) drop({ owner: a, shape: 'rock', x, y: gy - 30, dx: -a.face * 200, h: 520, dur: 0.3, delay: d - 0.3, w: 44 * (1 + 0.5 * T.power), hh: 44 * (1 + 0.5 * T.power), col: [1, 0.7, 0.5], glow: tc, trail: sk.el, spin: 8, ...T });
     }
     if (T.tier >= 2 && a.isPlayer) { let t = 0; G.effects.push({ upd(dt) { t += dt; if (t > 0.25) G.cam.shake = Math.max(G.cam.shake, 2 + T.tier); return t < span + 0.25; }, draw() {} }); }

@@ -76,10 +76,21 @@ draws to a texture and reads it back onto a 2D canvas (`src/gpu/renderer.js`); l
   Signature spells in 3D: the Carrion Witch's Crow Swarm leads with the live raven (`crowFlock` in `spellfx/missile.js`), the Dragon
   Knight's Dragon Leap carries a fire spectre of the red dragon (`onLeap` in `spellfx/melee.js`), her breath raises the dragon's head
   (`dragonHead` in `spellfx/fire.js`); each falls back to the painted look when 3D is unavailable.
+  The class signatures (sigs.js) use them too: the Carrion Witch's Hex Poppet is `voodoodoll` at her shoulder (`drawDoll`: a needle per
+  pinned foe, clip jab<N> as it goes in, squeeze when the rot is burst, threads from each pin's bone point to its victim) and Voodoo Doll
+  raises a spectral one over the target (`effigy`); the Ranger's firebird is `phoenix` (`drawFirebird`: circling in `fly()`, the stoop in
+  `dive()`); the Dragon Knight's Dragonheart, Draconic Roar / Dragon Fear and True Dragon Form raise the red dragon as fire
+  (`drawSpectre` in beasts3d.js: a dim body pass and an additive pass), her breath leaves from its `mouth` point, Wyrm Coil circles
+  `whelp`s (`drawCoilWyrm`, `ORB_LOOK.dragon`). The Rogue's and the Ninja's steel (`drawSteel`): Rain of Daggers,
+  Fangs of the Earth and Death from Above (`groundBlades` in classfx.js: 3D daggers up out of the floor, cut at it with `floor`), the
+  Executioner's Blade (her own weapon grown huge, falling and standing in the ground: `drop({ model, hold })`), caltrops thrown to lie
+  on the ground (`caltrops`), shuriken orbits. The player Ninja's katana is live in his fist (`src/gfx/ninjagear.js`, after Velscour's:
+  ready stance, run and air poses, a cut through an arc per attack; `liveKatana` leaves it out of the composed image, sprites.js).
+  (`src/gfx/spellfx/ground.js` is an empty stub: `ground_area.js`, `ground_kit.js` and `ground_nova.js` are not loaded by anything.)
   Held weapons in 3D (`src/gfx/weapons3d.js`): Velscour's three.js weapon designs (greatswords, katanas, stilettos: 150) baked by
   `tools/weapons3d/bake.mjs` (three.js at bake time only; `texavg.py` folds textures into colours) into `assets/models/held/<set>/NN.glb`
   (int16 positions, a mesh per region: metal / trim / grip / glow / gem / other; marker nodes tip, guard, grip, head, slot, l0, l1).
-  `drawWeapon3D(rd, item, cls, x, y, { ang, len, at, spin, tilt, ... })` dresses the item's design in its palette finish and element
+  `drawWeapon3D(rd, item, cls, x, y, { ang, len | unit, at, spin, tilt, floor, ... })` dresses the item's design in its palette finish and element
   (a model per look via `defineModel` in beasts3d.js) and returns false until it can draw. Used by the Death Knight's floating sword and
   Runic Obliteration, the Rogue's Deathmark blade and the one over her head, the Ninja's Zanshin cuts (sigs.js); `settings.weapons3d = false` turns it off.
   The Paladin's hammer (`hammer`, and Judgement's `hammer_light`: procedural meshes in meshes3d.js, Velscour's hammer3d.js prisms) tumbles in

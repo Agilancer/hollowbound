@@ -373,7 +373,7 @@ export function drawBeastPet(rd, h, light) {
 
 // ------------------------------------------------------------------ Velscour's signature models, by name
 // (the same calls Velscour's sigs make, for game/sigs.js and the spells: each returns false until it can draw in 3D)
-const WING = { layers: [{}, {}], k: 60 }, DOLL = { layers: [{}, {}] }, BIRD_O = { layers: [{}, {}, {}] }, HIDE = [];
+const WING = { layers: [{}, {}], k: 60 }, DOLL = { layers: [{}, {}, {}] }, BIRD_O = { layers: [{}, {}, {}] }, HIDE = [];
 /**
  * The Dragon Knight's wings with their root at (x, y) (her back, ~58 above her feet). o: { face, open 0..1 (folded ->
  * spread), flap 0..1 with flapClip 'flap' | 'dash' and flapT, t, k (default 56 + 26 * open), ember, tint, lit, alpha, ring }.
@@ -390,18 +390,44 @@ export function drawDkWings(rd, x, y, o) {
 }
 /**
  * The Carrion Witch's Hex Poppet with its feet at (x, y). o: { k (world units tall, default 56), face or yaw, pins: live
- * needles shown (0..8), rot: rotten ones after them, clip ('idle' | 'dance' | 'squeeze'), t, jab: { slot 0..7, t } plays
+ * needles shown (0..8), rot: rotten ones after them, clip ('idle' | 'dance' | 'squeeze'), t, loop, clip2 + t2 + mix (a blend
+ * toward a second, looping clip), jab: { slot 0..7, t } plays
  * that needle's stab over the clip, at: {} receives 'pin_1'..'pin_8' and 'head' offsets, alpha, lit, tint, ember, ring }.
  */
 export function drawDoll(rd, x, y, o = NOPTS) {
-  const pins = Math.min(8, o.pins | 0), rot = Math.min(8 - pins, o.rot | 0), L = DOLL.layers; HIDE.length = 0;
+  const pins = Math.min(8, o.pins | 0), rot = Math.min(8 - pins, o.rot | 0), L = DOLL.layers; HIDE.length = 0; let n = 1;
   for (let i = 0; i < 8; i++) { if (i >= pins) HIDE.push('needle_' + (i + 1)); if (i < pins || i >= pins + rot) HIDE.push('rotten_' + (i + 1)); }
-  L[0].clip = o.clip || 'idle'; L[0].t = o.t || 0; L[0].w = 1; L[0].loop = o.loop; DOLL.nLayers = 1;
-  const j = o.jab; if (j && j.t < 0.6) { L[1].clip = 'jab' + (j.slot + 1); L[1].t = j.t; L[1].w = Math.min(1, (0.6 - j.t) / 0.18); L[1].loop = false; DOLL.nLayers = 2; }
+  L[0].clip = o.clip || 'idle'; L[0].t = o.t || 0; L[0].w = 1; L[0].loop = o.loop;
+  if (o.clip2 && o.mix > 0) { L[n].clip = o.clip2; L[n].t = o.t2 || 0; L[n].w = Math.min(1, o.mix); L[n].loop = o.loop2 ?? true; n++; }      // a blend back toward another clip (the squeeze letting go)
+  const j = o.jab; if (j && j.t < 0.6) { L[n].clip = 'jab' + (j.slot + 1); L[n].t = j.t; L[n].w = Math.min(1, (0.6 - j.t) / 0.18); L[n].loop = false; n++; }
+  DOLL.nLayers = n;
   DOLL.k = o.k || 56; DOLL.face = o.face; DOLL.yaw = o.yaw; DOLL.quarter = o.quarter ?? 0.9; DOLL.hide = HIDE; DOLL.points = o.at ? DOLL_PTS : null; DOLL.at = o.at; DOLL.alpha = o.alpha; DOLL.lit = o.lit; DOLL.tint = o.tint;
   DOLL.ember = o.ember; DOLL.add = o.add; DOLL.ring = o.ring; DOLL.roll = o.roll; DOLL.pitch = o.pitch; DOLL.flash = o.flash; DOLL.light = o.light;
   return drawBeast(rd, 'voodoodoll', x, y, DOLL);
 }
+/**
+ * The red dragon as a thing of fire (Velscour's drawSpectre): its body faintly, so it reads on bright ground, then itself
+ * again as light. For the Dragon Knight's Dragonheart, her roar and her dragon form. o: drawBeast's (k, face / yaw, clip,
+ * t, loop, clip2, t2, mix, pitch, roll, points + at, floor) plus heat 0..1 (how hot it burns), body (the solid pass's share
+ * of alpha, default 0.5), tint, alpha. False until it can draw.
+ */
+export function drawSpectre(rd, x, y, o) {
+  const h = o.heat ?? 1, a = o.alpha ?? 1, S = SPECTRE;
+  for (const key in S) if (key !== 'layers') S[key] = undefined;
+  Object.assign(S, o); S.loop = o.loop ?? true; S.tint = o.tint || SP_TINT; S.ember = 1.6 + 2.4 * h; S.light = 0.95 + 0.35 * h; S.outline = false;
+  if (!o.tint) { SP_TINT[0] = 1.15; SP_TINT[1] = 0.5 + 0.2 * h; SP_TINT[2] = 0.22 + 0.1 * h; }
+  S.alpha = a * (o.body ?? 0.5); S.add = 0;
+  if (!drawBeast(rd, 'dragon', x, y, S)) return false;
+  S.alpha = a; S.add = 1; S.points = null;
+  return drawBeast(rd, 'dragon', x, y, S);
+}
+const SPECTRE = {}, SP_TINT = [1.15, 0.6, 0.27];
+/** Wyrm Coil: one small ember wyrm (the whelp's build and hide) banking round her. o: { k, face -1..1, roll, t, alpha }. */
+export function drawCoilWyrm(rd, x, y, o) {
+  const C = COIL; C.k = o.k || 60; C.face = o.face; C.roll = o.roll; C.t = o.t || 0; C.alpha = o.alpha; C.lit = o.lit;
+  return drawBeast(rd, 'dragon', x, y, C);
+}
+const COIL = { skin: 'whelp', bones: WHELP, clip: 'fly', loop: true, pitch: 0.05, ember: 2.4, quarter: 0.5 };
 const DOLL_PTS = ['pin_1', 'pin_2', 'pin_3', 'pin_4', 'pin_5', 'pin_6', 'pin_7', 'pin_8', 'head'];
 /**
  * The Ranger's phoenix at (x, y) (its hover point). o: { k (default 33), face or yaw, pitch, roll, beat: wing-beat phase
@@ -419,10 +445,10 @@ export function drawFirebird(rd, x, y, o = NOPTS) {
 }
 
 // ------------------------------------------------------------------ the Dragon Knight's wings, worn
-const WSTATE = { open: 0 };
+const WSTATE = { open: 0 }, FORM_O = { clip: 'fly_hover', heat: 0.4, body: 0.35, quarter: 0.55 };
 /** Called before a hero's body is drawn: her wings, folded on the ground, spread and beating in the air or in dragon form. */
 export function drawHeroBack(rd, a, light, lift = 0) {
-  if (a.cls !== 'dragon_knight' || a.dead || G.settings.wings3d === false) return false;
+  if (a.cls !== 'dragon_knight' || a.dead || G.settings.wings3d === false) return (a._w3ok = false);
   const S = a._w3 || (a._w3 = { open: 0, t: Math.random() * 3, last: G.time, flap: 0 }), b = a.body, now = G.time, dt = clamp(now - S.last, 0, 0.1); S.last = now;
   const air = !b.plat && !b.rope, form = a.buffs.some((q) => q.aura);      // (a transform buff: True Dragon Form)
   const heat = a.sig && a.sig.n > 0 ? Math.min(1, a.sig.n / 100) : 0;                  // her Dragonheart (game/sigs.js): the wings open as it fills
@@ -433,5 +459,9 @@ export function drawHeroBack(rd, a, light, lift = 0) {
   W.face = f; W.open = S.open; W.t = S.t; W.flap = S.flap * 0.9; W.flapClip = air && !form ? 'dash' : 'flap'; W.flapT = S.t * 1.3; W.k = (56 + 26 * S.open) * (a.scale || 1); W.lit = light; W.alpha = a.alpha;
   W.ember = 0.15 + (form ? 1.6 : 0.5 * S.open) + 1.4 * heat * heat;
   W.ring = null; W.rim = null; if (G.settings.outlines) { const O = outlineOf(a); W.ring = RINK; RINK[0] = O.ink[0]; RINK[1] = O.ink[1]; RINK[2] = O.ink[2]; W.rim = O.rim; W.rimA = O.rimA; }
-  return drawDkWings(rd, b.x - f * 5, b.y - 58 * (a.scale || 1) - lift, W);
+  if (form) {      // True Dragon Form: the dragon she has become hovers over her, a ghost of fire (Velscour's dragonknight.js)
+    const F = FORM_O; F.k = 200 * (a.scale || 1); F.face = f; F.t = S.t * 1.2; F.alpha = (0.42 + 0.08 * Math.sin(S.t * 5)) * (a.alpha ?? 1); F.lit = light;
+    drawSpectre(rd, b.x - f * 26, b.y - 14 - lift, F);
+  }
+  return (a._w3ok = drawDkWings(rd, b.x - f * 5, b.y - 58 * (a.scale || 1) - lift, W));      // (her signature's flat wings stand down while these draw)
 }
