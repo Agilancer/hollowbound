@@ -19,7 +19,9 @@ export const dressOf = (th) => (th.dress || []).flatMap(q => { const [k, set = '
 // where that base really meets the ground. SHELVED: ends that read as pipes and inserts with a cut edge stay in the library.
 // FEET: the true piers of a piece whose end piers were drawn a step shorter than the rest: [x, w, the row they end on].
 // (and the rock clods of the built kits: a clod of earth sits on the ground it grew from, never up on a pole)
-const GROWN = new Set(['platform_12#13', 'platform_15#5', 'platform_16#6', 'platform_14#11', 'platform_14#16', 'new_05A#0', 'new_05C#10', 'new_03A#0', 'new_03A#1', 'new_03A#2', 'new_03A#4', 'new_03B#11', 'new_04A#0', 'new_04A#1', 'new_04A#2', 'new_04A#7', 'new_04A#11', 'new_04B#10', 'new_04B#21', 'new_04C#9']);
+const GROWN = new Set(['platform_12#13', 'platform_15#5', 'platform_16#6', 'platform_14#11', 'platform_14#16', 'new_05A#0', 'new_05C#10', 'new_03A#0', 'new_03A#1', 'new_03A#2', 'new_03A#4', 'new_03B#11', 'new_04A#0', 'new_04A#1', 'new_04A#2', 'new_04A#7', 'new_04A#11', 'new_04B#10', 'new_04B#21', 'new_04C#9',
+  // (the marsh's walks drawn standing in the water, reeds round their feet; the river's with rubble heaped at theirs)
+  'new_01A#0', 'new_01A#1', 'new_01A#6', 'new_01A#12', 'new_01A#13', 'new_01B#2', 'new_01C#13', 'platform_10#0', 'platform_10#4', 'platform_10#7', 'platform_10#17']);
 const SHELVED = new Set(['new_09A#17', 'new_03B#18']);
 const FEET = { 'traversal_01#6': [[0, 93], [188, 45], [341, 45], [481, 92]], 'traversal_04#4': [[23, 23, 193], [163, 28], [318, 29], [444, 25, 193]] };
 // GROUNDED: pieces with machinery that only makes sense standing on the ground (the mill's waterwheel).
@@ -31,6 +33,12 @@ const BANKED = new Set(['platform_16#0', 'platform_16#1', 'platform_16#5']);
 // Corbels and brackets are the seats of pillars (MOUNTS): a post of the kit's own stands under each, a stride apart at least.
 const known = (q) => ({ ...q, feet: PIERS[q.id] || null, mounts: MOUNTS[q.id] || null });
 void FEET;
+// REACH: how far a drawn leg may be carried to meet what is under it. The art is never stretched (the owner's call, 2026-12-07:
+// stretched piers, stacked spouts and reed bases tiled into posts read as trash): a piece stands where its own legs reach the
+// floor, and a walk higher than any piece's legs floats as drawn, as platforms do in the genre.
+export const REACH = 10;
+// (a leg that reaches nothing has its foot broken off: on approval only, ?ends=1|2 to preview: 1 slight, 2 deeper)
+const ENDS = +(new URLSearchParams(globalThis.location?.search || '').get('ends') || 0);
 const STICK = 15, STRIDE = 130, LAP = 5;          // no leg thinner, no two nearer on a modular run (a walk on sticks reads as a cage); how far its parts lap
 
 /** `tex: { wall, floor: [..], body, column }` on a theme: names of its first kit's textures, in place of the theme's own. */
@@ -64,8 +72,9 @@ export class KitSet {
     if (this.inside) this.stones = [];          // (a clod of earth and grass does not belong in a built room)
     // the kit's own post (its cleanest pier shaft): columns, stepping blocks and stair masses are cut from it
     // every pier shaft of the map's kits, with its material and colour (data/kitpiers.js POSTS)
-    this.shafts = kits.flatMap(k => { const id = Object.keys(KITS).find(n => KITS[n] === k); return (POSTS[id] || []).map(P => ({ ...P, q: pieceById(P.id) })).filter(P => P.q); });
-    this.post0 = null; for (const k of kits) { const id = Object.keys(KITS).find(n => KITS[n] === k), P = id && POST[id], q = P && pieceById(P.id); if (q) { this.post0 = { q, ...P }; break; } }
+    this.shafts = kits.flatMap(k => { const id = Object.keys(KITS).find(n => KITS[n] === k); return (POSTS[id] || []).filter(P => !GROWN.has(P.id)).map(P => ({ ...P, q: pieceById(P.id) })).filter(P => P.q); });          // (never from a grown piece's foot: reeds and rubble tiled read as chain mail)
+    this.post0 = null; for (const k of kits) { const id = Object.keys(KITS).find(n => KITS[n] === k), P = id && POST[id], q = P && !GROWN.has(P.id) && pieceById(P.id); if (q) { this.post0 = { q, ...P }; break; } }
+    if (!this.post0 && this.shafts.length) this.post0 = this.shafts[0];          // (the kit's post was a grown foot: its cleanest shaft, POSTS come best first)
     this.ladders = all('ladders'); this.pillars = all('pillars').filter(q => q.seg); this.ropes = [...all('vines'), ...all('ropes')]; this.chains = all('chains');
   }
   static async make(at, th, page, seed) {
@@ -74,7 +83,7 @@ export class KitSet {
     return new KitSet(at, kits, bms, seed, { inside: !!th.backwall });
   }
   /** A piece's own pier as a post (the stoutest clean shaft it has), or null. */
-  refOf(q) { let best = null; for (const [x, w, yb, sh, bh = 0] of q.feet || []) if (w >= 12 && w <= 60 && sh >= 12 && (!best || Math.min(sh, 48) - Math.abs(w - 28) > Math.min(best.sh, 48) - Math.abs(best.w - 28))) best = { q, x, w, y0: yb - bh - Math.min(sh, 64), yb: yb - bh, sh }; return best; }
+  refOf(q) { if (GROWN.has(q.id)) return null; let best = null; for (const [x, w, yb, sh, bh = 0] of q.feet || []) if (w >= 12 && w <= 60 && sh >= 12 && (!best || Math.min(sh, 48) - Math.abs(w - 28) > Math.min(best.sh, 48) - Math.abs(best.w - 28))) best = { q, x, w, y0: yb - bh - Math.min(sh, 64), yb: yb - bh, sh }; return best; }
   /** What a pillar under piece q is cut from, so that it MATCHES it in style and colour: q's own pier; else a pier shaft of the map's
    *  kits of the same material and nearly the same colour; else a block of q's own body; else the nearest shaft of its material. */
   refFor(q) {
@@ -116,7 +125,7 @@ export class KitSet {
       if (q.feet) {          // it stands: every pier must have something under it, no farther than a pier can sensibly be carried
         const x0 = (p.x1 + p.x2 - q.w) / 2;
         const st = PMAT[q.id] !== 'w';
-        for (const [fx, fw, yb] of q.feet) { const s = env.under(Math.max(p.x1 - 20, Math.min(p.x2 + 20, x0 + fx + fw / 2)), st); if (!s) return false; const ext = s.y - p.y - (yb - q.top); if (ext > 620 || ext < (s.ground ? -70 : -16)) return false; }
+        for (const [fx, fw, yb] of q.feet) { const s = env.under(Math.max(p.x1 - 20, Math.min(p.x2 + 20, x0 + fx + fw / 2)), st); if (!s) return false; const ext = s.y - p.y - (yb - q.top); if (ext > REACH || ext < (s.ground ? -70 : -16)) return false; }
         return true;
       }
       return true;
@@ -143,10 +152,9 @@ export class KitSet {
   slab(p) {
     const q = [...this.used.keys()].filter(o => o.id && o.seg && o.top != null).sort((a, b) => this.used.get(b) - this.used.get(a))[0] || this.wholes.find(o => o.seg) || this.wholes[0], P = q && this.refFor(q);
     if (!P) return null;
-    const W = p.x2 - p.x1 + 8, x0 = p.x1 - 4, wk = 4, H = 28, [c, g] = mk(W, H + wk); g.imageSmoothingEnabled = false;
-    if (!this.mass(g, 0, wk, W, H, x0, P)) return null;
-    for (let i = 0; i < 3; i++) { g.fillStyle = `rgba(0,0,0,${0.5 - i * 0.14})`; g.fillRect(W - (i + 1) * 3, wk, 3, H); } g.fillStyle = 'rgba(255,240,210,0.1)'; g.fillRect(0, wk, 2, H);
-    this.deckTop(g, W, wk, 18, q); g.fillStyle = 'rgba(0,0,0,0.4)'; g.fillRect(0, wk + 16, W, 3); g.fillStyle = 'rgba(0,0,0,0.5)'; g.fillRect(0, wk + H - 3, W, 3);
+    const W = p.x2 - p.x1 + 8, x0 = p.x1 - 4, wk = 4, H = Math.max(14, Math.min(30, (THICK[q.id] ?? 20) + 2)), [c, g] = mk(W, H + wk); g.imageSmoothingEnabled = false;
+    if (!this.deckTop(g, W, wk, H, q)) return null;          // (the deck alone, as the walks beside it are drawn: no body of tiled pier under it)
+    for (let i = 0; i < 3; i++) { g.globalCompositeOperation = 'source-atop'; g.fillStyle = `rgba(0,0,0,${0.5 - i * 0.14})`; g.fillRect(W - (i + 1) * 3, 0, 3, H + wk); } g.globalCompositeOperation = 'source-over';
     p.kitQ = 'slab'; p.kitDeck = (P.m || MAT[q.id] || 's') === 'w' ? 'w' : 's'; p.kitRef = P; p.kitDeep = H;
     return { r: this.at.addCanvas(c, 'map'), x: x0, y: p.y - wk, w: W, h: H + wk, x2: x0 + W, ledge: true, rise: wk };
   }
@@ -166,34 +174,58 @@ export class KitSet {
     }
     // What holds it. A pier of the piece's own plain kind is carried down as it is; under every other terminal (a statue pier, a tower
     // that ends in a pendant, a corbel, a bracket) a PILLAR stands, cut from the piece's own pier shaft, so it matches in style and colour.
-    const PR = this.refFor(q), PW = this.widthOf(PR), legs = [], pil = [], held = [], stone = PMAT[q.id] !== 'w'; let H = q.h;
+    const PR = this.refFor(q), PW = this.widthOf(PR), legs = [], pil = [], held = [], loose = [], stone = PMAT[q.id] !== 'w'; let H = q.h;
     p.kitQ = q.id; p.kitDeck = DECK[q.id] || 's'; p.kitRef = PR; p.kitDeep = THICK[q.id] ?? q.h - q.top;
     const plain = (fw, sh) => sh >= 12 && !(stone && fw < 22) && (!PR || PR.q !== q || Math.abs(fw - PR.w) <= 8);          // (a thin stone pier is not carried on as a pencil: a stout pillar stands under it)
     for (const [sx, w, dx] of runs) for (const [fx, fw, yb, sh, bh = 0, bx = fx, bw = fw] of q.feet || []) {
       if (fx + fw / 2 < sx || fx + fw / 2 > sx + w) continue;
-      const X = dx + fx - sx, wx = x0 + X + fw / 2, s = env.under(wx, stone); if (!s) continue; const ext = s.y - p.y - (yb - q.top) + 4;
+      const X = dx + fx - sx, wx = x0 + X + fw / 2, s = env.under(wx, stone), ext = s ? s.y - p.y - (yb - q.top) + 4 : 1e9;
+      if (ext > REACH) { loose.push([X, fx, fw, yb, sh, bh, dx + bx - sx, bw]); continue; }          // (out of reach: the piece floats there as drawn)
       if (plain(fw, sh) && bx >= sx && bx + bw <= sx + w + 2) { legs.push([X, fx, fw, yb, sh, ext, [bh, bx, bw]]); held.push(wx); if (ext > 0) H = Math.max(H, yb + ext); }
-      else if (PW && ext > 6) { pil.push([X + fw / 2, yb, ext, 0, bw > PW + 14 ? Math.min(bw, 56) : PW]); held.push(wx); H = Math.max(H, yb + ext); }          // (as wide as the pier it carries on: an abutment stands on its full width)
+      else held.push(wx);          // (a terminal that already meets the floor: it stands on it as drawn)
     }
-    if (PW) for (const [sx, w, dx] of runs) for (const [mx, myb, , front] of q.mounts || []) {
+    if (PW && REACH > 600) for (const [sx, w, dx] of runs) for (const [mx, myb, , front] of q.mounts || []) {          // (no pillars under corbels: they are drawn as corbels)
       if (mx < sx || mx > sx + w) continue; const X = dx + mx - sx, wx = x0 + X, s = env.under(wx, (MAT[q.id] || 's') === 's'); if (!s || env.portal(wx)) continue;
       const atEnd = X < 70 || X > W - 70;          // (the end of the piece: it is never left hanging)
       if (!front && held.some(t => Math.abs(t - wx) < (atEnd ? PW + 8 : STRIDE - 20))) continue;          // (corbels in a close row: a pillar every stride, not a cage)
       if (front && held.some(t => Math.abs(t - wx) < (atEnd ? PW : STRIDE - 20))) continue;          // (pendants in a close row: a pillar under every other one, as under corbels)
       const ext = s.y - p.y - (myb - q.top) + 4; if (ext < 10 || ext > 620) continue; held.push(wx); pil.push([X, myb, ext, front]); H = Math.max(H, myb + ext);
     }
-    for (const [sx, w, dx] of runs) for (const [wx, ww, wyb] of POUR[q.id] || []) { if (wx < sx || wx + ww > sx + w) continue; const s2 = env.under(x0 + dx + wx - sx + ww / 2); if (s2) { const ext = s2.y - p.y - (wyb - q.top) + 2; if (ext > 4 && ext < 620) H = Math.max(H, wyb + ext); } }
+    if (REACH > 600) for (const [sx, w, dx] of runs) for (const [wx, ww, wyb] of POUR[q.id] || []) { if (wx < sx || wx + ww > sx + w) continue; const s2 = env.under(x0 + dx + wx - sx + ww / 2); if (s2) { const ext = s2.y - p.y - (wyb - q.top) + 2; if (ext > 4 && ext < 620) H = Math.max(H, wyb + ext); } }
     const [c, g] = mk(W, H); g.imageSmoothingEnabled = false;
     for (const [X, myb, ext, front, wide] of pil) if (!front) { if (wide && wide > PW + 6) this.mass(g, Math.round(X - wide / 2), myb - 3, wide, ext + 3, 0, PR); else this.postInto(g, X, myb - 3, ext + 3, PR); }          // (behind the corbel that seats it)
     for (const [sx, w, dx] of runs) this.put(g, q, dx, 0, sx, w, 0, q.h);
+    for (const [X, fx, fw, yb, sh, bh, BX, bw] of loose) this.broken(g, X, fw, BX, bw, yb, sh, bh, q.top + (THICK[q.id] ?? 0), !stone);
     for (const [X, fx, fw, yb, sh, ext, B] of legs) if (ext > 0) this.leg(g, q, X, fx, fw, ext, 0, yb, sh, B);
     // a spout's water runs on down to what is under it
     for (const [sx, w, dx] of runs) for (const [wx, ww, wyb, wsh] of POUR[q.id] || []) { if (wx < sx || wx + ww > sx + w) continue; const X = dx + wx - sx, s2 = env.under(x0 + X + ww / 2); if (!s2) continue; const ext = s2.y - p.y - (wyb - q.top) + 2;
-      if (ext > 4 && ext < 620) { if (wyb + ext > c.height) continue; this.leg(g, q, X, wx, ww, ext, 0, wyb, wsh, [0, wx, ww]); } }
+      if (ext > 4 && ext < REACH) { if (wyb + ext > c.height) continue; this.leg(g, q, X, wx, ww, ext, 0, wyb, wsh, [0, wx, ww]); } }
     for (const [X, myb, ext, front] of pil) if (front) { g.clearRect(Math.round(X - PW / 2), myb, PW, H - myb); this.postInto(g, X, myb, ext, PR); }          // (over the pendant it replaces)
     this.clip(g, W, H, x0, (s) => s.y - p.y + q.top + (s.ground ? 6 : 2), env);
     if (held.length) p.kitFeet = held.map(x => ({ x, w: PW || 20 }));
     return { r: this.at.addCanvas(c, 'map'), x: x0, y: p.y - q.top, w: W, h: H, x2: x0 + W, ledge: true, rise: q.top };
+  }
+  /** A pier or leg that reaches nothing (the walk floats): its foot is taken off and its end broken, so it reads as the stump of
+   *  something that went on down, never as a square end waiting for a floor. Stone ends ragged, course by course; timber splinters
+   *  to a point. A few rows of the art's own pixels are cleared (one per world unit), the new edge shaded a step: nothing is drawn.
+   *  X/fw the shaft, BX/bw its foot, yb the row the foot ends on, sh the shaft's clean height, bh the foot's, floor: the deck's
+   *  underside (the cut never reaches it). */
+  broken(g, X, fw, BX, bw, yb, sh, bh, floor, wood) {
+    if (!ENDS) return;
+    const keep = Math.max(floor + 3, yb - bh - sh + 4), cut0 = Math.min(yb - keep, bh + 2 + (wood ? 2 : 0)), deep = Math.max(0, Math.min(yb - keep - cut0, (wood ? 10 : 7) * (ENDS > 1 ? 1.8 : 1)));
+    if (yb - keep < 2) return;
+    let h = (X * 73856093 ^ yb * 19349663) >>> 0; const rnd = () => ((h = (h * 1103515245 + 12345) >>> 0) >>> 16) / 65536;
+    const x0 = Math.min(X, BX), x1 = Math.max(X + fw, BX + bw);
+    g.save();
+    for (let x = x0; x < x1; x++) {
+      const inShaft = x >= X && x < X + fw, t = fw > 1 ? (x - X) / (fw - 1) : 0.5;
+      // timber: a splintered point (longest a little off centre); stone: broken courses, two units a step
+      const c = !inShaft ? cut0 + deep + 2 : wood ? cut0 + Math.round(deep * Math.min(1, Math.abs(t - 0.42) * 2.2) + rnd() * 2) : cut0 + 2 * Math.round((deep * (0.25 + 0.75 * rnd())) / 2);
+      const y = Math.min(yb, Math.max(keep, yb - c));
+      g.clearRect(x, y, 1, yb - y + 2);
+      if (inShaft) { g.globalCompositeOperation = 'source-atop'; g.fillStyle = 'rgba(0,0,0,0.42)'; g.fillRect(x, y - 2, 1, 2); g.globalCompositeOperation = 'source-over'; }
+    }
+    g.restore();
   }
   /** A pier or post carried on down to the floor: the stretch above its base (mirrored every other time, so it never steps), then the base. */
   leg(g, q, X, fx, fw, ext, oy = 0, fy = q.h, sh = 0, B = null) {
@@ -222,15 +254,16 @@ export class KitSet {
       while (x < end) { const q = m.M[i++ % m.M.length], left = end + LAP - x; let w = Math.min(q.w, left); if (left - w > 0 && left - w < 24) w = left - 24; parts.push([q, 0, w, x]); x += w; if (x < end) x -= LAP; }
       parts.push([m.R, 0, m.R.w, end]);
     }
-    const top = Math.max(...parts.map(q => q[0].top)), legY = []; let last = -1e9, H = top + Math.max(...parts.map(q => q[0].h - q[0].top));
+    const top = Math.max(...parts.map(q => q[0].top)), legY = [], loose = []; let last = -1e9, H = top + Math.max(...parts.map(q => q[0].h - q[0].top));
     p.kitQ = m.L.id; p.kitDeck = DECK[m.L.id] || 's'; p.kitDeep = THICK[m.L.id] ?? m.L.h - m.L.top;
     for (const [q, sx, w, dx] of parts) for (const [fx, fw, yb, sh, bh = 0, bx = fx, bw = fw] of q.feet || []) {
-      const at = p.x1 - 5 + dx + fx - sx + fw / 2, s = env.under(at, PMAT[q.id] !== 'w'); if (!s) continue; const ext = s.y - p.y - (yb - q.top) + 4;
-      if (ext < 4 || ext > 620 || Math.abs(at - last) < STRIDE || fx < sx || fx + fw > sx + w + 1 || env.portal(at)) continue;
+      const at = p.x1 - 5 + dx + fx - sx + fw / 2, s = env.under(at, PMAT[q.id] !== 'w'), ext = s ? s.y - p.y - (yb - q.top) + 4 : 1e9;
+      if (ext > REACH && fx >= sx && fx + fw <= sx + w + 1) { loose.push([q, dx + fx - sx, fw, dx + bx - sx, bw, yb, sh, bh]); continue; }
+      if (ext < 4 || ext > REACH || Math.abs(at - last) < STRIDE || fx < sx || fx + fw > sx + w + 1 || env.portal(at)) continue;
       last = at; legY.push([q, dx + fx - sx, fx, fw, ext, yb, sh, [bh, bx, bw]]); H = Math.max(H, top - q.top + yb + ext);
     }
     const PR = this.refFor(m.L); p.kitRef = PR; const pil = [], PW = PR ? PR.w : 0, taken = legY.map(l => p.x1 - 5 + l[1] + l[3] / 2);
-    if (PW) for (const [q, sx, w, dx] of parts) for (const [mx, myb] of q.mounts || []) {
+    if (PW && REACH > 600) for (const [q, sx, w, dx] of parts) for (const [mx, myb] of q.mounts || []) {
       if (mx < sx || mx > sx + w) continue; const X = dx + mx - sx, wx = p.x1 - 5 + X, s = env.under(wx); if (!s || env.portal(wx) || taken.some(t => Math.abs(t - wx) < STRIDE)) continue;
       const ext = s.y - p.y - (myb - q.top) + 4; if (ext < 10 || ext > 620) continue; taken.push(wx); pil.push([X, top - q.top + myb, ext, wx]); H = Math.max(H, top - q.top + myb + ext);
     }
@@ -240,6 +273,7 @@ export class KitSet {
       const w = Math.min(max, W - cx), [c, g] = mk(w, H); g.imageSmoothingEnabled = false; g.save(); g.translate(-cx, 0);
       for (const [X, yT, ext] of pil) this.postInto(g, X, yT - 3, ext + 3, PR);
       for (const [q, sx, pw, dx] of parts) this.put(g, q, dx, top - q.top, sx, pw);
+      for (const [q, X, fw, BX, bw, yb, sh, bh] of loose) this.broken(g, X, fw, BX, bw, top - q.top + yb, sh, bh, top + (THICK[q.id] ?? 0), PMAT[q.id] === 'w');
       for (const [q, X, fx, fw, ext, yb, sh, B] of legY) this.leg(g, q, X, fx, fw, ext, top - q.top, yb, sh, B);
       g.restore(); this.clip(g, w, H, p.x1 - 5 + cx, (s) => s.y - p.y + top + (s.ground ? 6 : 2), env);
       out.push({ r: this.at.addCanvas(c, 'map'), x: p.x1 - 5 + cx, y: p.y - top, w, h: H, x2: p.x1 - 5 + cx + w, ledge: true, rise: top });

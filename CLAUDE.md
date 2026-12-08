@@ -62,6 +62,9 @@ draws to a texture and reads it back onto a 2D canvas (`src/gpu/renderer.js`); l
 - `src/data/kits.js` + `src/gfx/kits.js` the biome kits ("style lock" platforms, tools/kits/README.md): a theme's `kits: [...]` draws its ledges,
   ladders, ropes and columns from those biomes' pieces, `dress: [...]` adds their set dressing; a map's own `theme` overrides its area's.
   Feet stand on a piece's `top`, its DECK, never a handrail (the owner checks): after a re-bake look at `tools/kits/rails.py OUT`.
+  Kit art is never stretched (owner, 2026-12-07): a piece stands only where its own legs reach a surface (`REACH` in gfx/kits.js), a higher
+  walk floats as drawn; no posts, pillars, stepping blocks or spout water are made by repeating slices of the art. Pieces drawn standing in
+  reeds or rubble are `GROWN` (ground only) and never the source of a post. Ropes and vines are drawn behind the walks, into the floor.
 - `src/gpu/` renderer (one instanced sprite pipeline + procedural sky + post pass) and the atlas (one rgba8
   texture array; `keep` pages for heroes/UI/FX, `map` pages wiped on map change; monsters upload as cells).
 - Real 3D (`src/gpu/mesh3d.js`, `src/gfx/glb.js`, `beasts3d.js`, `meshes3d.js`, `fx3d.js`; no dependencies): Velscour's GLBs in
