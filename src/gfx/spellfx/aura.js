@@ -15,6 +15,7 @@ import { tagOf } from './spellfx.js';
 import { SKILLS } from '../../data/game.js';
 import { friends, inEllipse } from '../../game/effects.js';      // (game bindings: used inside functions only)
 import { muzzle } from '../../game/skillrun.js';
+import { drawShield3D, LANCER_SHIELD } from '../shields3d.js';
 
 // ------------------------------------------------------------------ textures
 const PI = Math.PI, grey = (v, a = 1) => `rgba(${v},${v},${v},${a})`, INKS = 'rgba(10,8,14,0.95)';
@@ -215,6 +216,10 @@ const SPEC = {
   },
 };
 const tint3 = (c, k) => [c[0] * k, c[1] * k, c[2] * k];
+// the Lancer's guard: his 3D shields (gfx/shields3d.js) circling wide of him, facing out from the ring; the flat kite where 3D cannot draw
+const lancerPlates = (name) => { const v = LANCER_SHIELD[name] || 'kite'; return { n: 4, R: 92, sp: 1.1, drop: 80, draw(rd, st, i, x, y, z, an, a, near) {
+  if (drawShield3D(rd, v, x, y, { k: 1.05 * (0.9 + 0.1 * z), yaw: PI / 2 - an, tilt: 0.15, alpha: a })) return;
+  PLATE.kite.draw(rd, st, i, x, y, z, an, a, near); } }; };
 const PLATE = {
   scale: { n: 8, R: 36, sp: -0.9, dy: (i) => (i % 2 ? -20 : 14), draw(rd, st, i, x, y, z, an, a, near) { const s = 0.82 + 0.18 * z, w = 19 * s * (0.45 + 0.55 * Math.abs(z)); spr(rd, S.au_scale, x, y, w, 23 * s, 0.25 * Math.cos(an), tint3([0.78, 0.27, 0.13], near ? 1 : 0.55), a, 0); if (near) { spr(rd, S.au_scale, x, y, w, 23 * s, 0.25 * Math.cos(an), PAL.fire.body, 0.22 * a, 1); glow(rd, x, y + 9, 5, PAL.fire.core, 0.35 * a); } },
     tick(st, dt) { if ((st.acc += dt) > 0.4) { st.acc = 0; embers(st.f.x + rnd(-34, 34), st.f.cy + rnd(-30, 30), 1, { r: 3, rise: 80, life: 0.7, size: 3 }); } } },
@@ -239,7 +244,8 @@ function specOf(sk) {
   if (fxk === 'smoke') return SPEC.smoke();
   if (fxk === 'shield') {
     if (el === 'cold') return SPEC.ice(el); if (el === 'fire') return SPEC.plates(PLATE.scale); if (el === 'acid' || el === 'poison') return SPEC.slime(el); if (el === 'light') return SPEC.cage(el);
-    if (el === 'holy') return c === 'lancer' ? SPEC.plates(PLATE.kite) : SPEC.glass(el); if (el === 'blood') return SPEC.plates(PLATE.bone);
+    if (c === 'lancer') return SPEC.plates(lancerPlates(sk.name));      // his own shields, in 3D, well out from his body
+    if (el === 'holy') return SPEC.glass(el); if (el === 'blood') return SPEC.plates(PLATE.bone);
     return SPEC.plates(c === 'barbarian' ? PLATE.stone : c === 'boomerang_knight' ? (/chakram/i.test(sk.name) ? PLATE.chakram : PLATE.blade) : PLATE.kite);
   }
   return null;

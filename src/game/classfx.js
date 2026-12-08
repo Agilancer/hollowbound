@@ -332,16 +332,22 @@ export function orbiters(o) {
     for (let i = 0; i < o.n; i++) { const [x, y] = pos(i); for (const t of G.actors) { if (!o.owner.enemyOf(t) || !touches(t, x, y, 26 * sz)) continue; if (G.time - (e.last.get(t) || -9) < 0.33) continue; e.last.set(t, G.time); const q = o.dmg(); hit(o.owner, t, q.amount, { ...o.hopts, el: o.el, crit: q.crit, kb: 0.3, cut: !note }); if (note && loud(o.owner) === 1) noteBurst(t.x, t.cy, 1, col, [o.glyph]); } }
     return e.t < o.dur;
   };
-  e.draw = (rd) => {
+  // the ring is a real circle round him: the far half (z < 0, up the screen) is drawn in the `mid` layer behind the fighters,
+  // the near half over them, so a shield passes behind his back and comes round in front of him
+  const half = (near) => (rd) => {
     const fade = Math.min(1, (o.dur - e.t) * 3), L = loud(o.owner), a = o.owner, r = R();
-    if (note) for (let k = 0; k < 24; k++) { const a0 = k / 24 * TAU + e.t * 0.8, a1 = (k + 1) / 24 * TAU + e.t * 0.8; seg(rd, a.x + Math.cos(a0) * r, a.cy + Math.sin(a0) * r * 0.5, a.x + Math.cos(a1) * r, a.cy + Math.sin(a1) * r * 0.5, 16, col, 0.5 * fade * L, 'staff'); }
+    if (note && near) for (let k = 0; k < 24; k++) { const a0 = k / 24 * TAU + e.t * 0.8, a1 = (k + 1) / 24 * TAU + e.t * 0.8; seg(rd, a.x + Math.cos(a0) * r, a.cy + Math.sin(a0) * r * 0.5, a.x + Math.cos(a1) * r, a.cy + Math.sin(a1) * r * 0.5, 16, col, 0.5 * fade * L, 'staff'); }
     for (let i = 0; i < o.n; i++) {
       const [x, y, z, ang] = pos(i);
-      spr(rd, SHAPES.glow, x, y, 50 * sz, 50 * sz, 0, [col[0], col[1], col[2], 0.45 * fade * L], 1);
+      if ((z >= 0) !== near) continue;
+      const dim = near ? 1 : 0.7;
+      spr(rd, SHAPES.glow, x, y, 50 * sz, 50 * sz, 0, [col[0], col[1], col[2], 0.45 * fade * L * dim], 1);
       if (note) drawGlyph(rd, o.glyph, x, y, 0.95 * sz, col, fade);
-      else { spr(rd, SHAPES.arc, x, y, 54 * sz, 40 * sz, e.t * 12 + i, [col[0], col[1], col[2], 0.4 * fade * L], 1); look(rd, x, y, e.t, i, sz, col, z, ang, o); }
+      else { spr(rd, SHAPES.arc, x, y, 54 * sz, 40 * sz, e.t * 12 + i, [col[0], col[1], col[2], 0.4 * fade * L * dim], 1); look(rd, x, y, e.t, i, sz * (0.9 + 0.1 * z), col, z, ang, o); }
       if (L === 1 && i < 4) light(x, y, 100, col, 0.35 * fade);
     }
   };
+  e.draw = half(true);
+  add({ mid: true, upd: () => !o.owner.dead && !e.dead && e.t < o.dur, draw: half(false) });
   return add(e);
 }
