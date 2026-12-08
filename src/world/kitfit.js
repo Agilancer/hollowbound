@@ -43,7 +43,8 @@ const SINK = { ground: 46, ledge: 10, grown: 14, stone: 64 };
 export const GROWN = new Set(['platform_12#13', 'platform_15#5', 'platform_16#6', 'platform_14#11', 'platform_14#16', 'new_05A#0', 'new_05C#10', 'new_03A#0', 'new_03A#1', 'new_03A#2', 'new_03A#4', 'new_03B#11', 'new_04A#0', 'new_04A#1', 'new_04A#2', 'new_04A#7', 'new_04A#11', 'new_04B#10', 'new_04B#21', 'new_04C#9',
   // (the marsh's walks drawn standing in the water, reeds round their feet; the river's with rubble heaped at theirs)
   'new_01A#0', 'new_01A#1', 'new_01A#6', 'new_01A#12', 'new_01A#13', 'new_01B#2', 'new_01C#13', 'platform_10#0', 'platform_10#4', 'platform_10#7', 'platform_10#17']);
-export const SHELVED = new Set(['new_09A#17', 'new_03B#18']);
+// (and the goblins' sagging walk: its boards dip and rise, so a level foothold drawn with it reads as a ramp that joins nothing)
+export const SHELVED = new Set(['new_09A#17', 'new_03B#18', 'platform_14#8']);
 // GROUNDED: pieces with machinery that only makes sense standing on the ground (the mill's waterwheel).
 export const GROUNDED = new Set(['platform_07#0']);
 // BANKED: decks drawn with a lump of cliff at their ends: they span from bank to bank, never stand free.

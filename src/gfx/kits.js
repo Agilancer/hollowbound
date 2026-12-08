@@ -128,6 +128,14 @@ export class KitSet {
   slab(p) {
     const q = [...this.used.keys()].filter(o => o.id && o.seg && o.top != null).sort((a, b) => this.used.get(b) - this.used.get(a))[0] || this.wholes.find(o => o.seg) || this.wholes[0], P = q && this.refFor(q);
     if (!P) return null;
+    // the deck of a real piece of this builder's, as long as the ledge and with its own two ends: what stands over the walk line
+    // (rails, towers: there is no room for them here) and what hangs under the deck are left off. Never a strip of repeated middle
+    // that ends in a clean cut (both critics, the gatehouse's floors).
+    { const d = this.wholes.filter(o => o.seg && THICK[o.id] != null && !GROWN.has(o.id) && !GROUNDED.has(o.id) && !BANKED.has(o.id)).sort((a, b) => (this.used.get(b) || 0) - (this.used.get(a) || 0) || (a.cost || 0) - (b.cost || 0))[0];
+      if (d) { const { W, x0, runs } = layPiece(d, p.x1, p.x2, p.x2 - p.x1), up = Math.min(3 * KIT_UP, d.top), band = up + THICK[d.id] + 2 * KIT_UP, [c, g] = mk(W, band); g.imageSmoothingEnabled = false;
+        for (const [sx, w, dx] of runs) this.put(g, d, dx, 0, sx, w, d.top - up, band);
+        p.kitQ = d.id; p.kitDeck = DECK[d.id] || 's'; p.kitRef = this.refFor(d); p.kitDeep = THICK[d.id];
+        return { r: this.at.addCanvas(c, 'map'), x: x0, y: p.y - up, w: W, h: band, x2: x0 + W, ledge: true, rise: up }; } }
     const W = p.x2 - p.x1 + 8, x0 = p.x1 - 4, wk = 4, H = Math.max(14, Math.min(30, (THICK[q.id] ?? 20) + 2)), [c, g] = mk(W, H + wk); g.imageSmoothingEnabled = false;
     if (!this.deckTop(g, W, wk, H, q)) return null;          // (the deck alone, as the walks beside it are drawn: no body of tiled pier under it)
     for (let i = 0; i < 3; i++) { g.globalCompositeOperation = 'source-atop'; g.fillStyle = `rgba(0,0,0,${0.5 - i * 0.14})`; g.fillRect(W - (i + 1) * 3, 0, 3, H + wk); } g.globalCompositeOperation = 'source-over';
@@ -180,7 +188,7 @@ export class KitSet {
    *  ragged, timber splinters to a point. The art's own pixels are cleared (nothing is drawn but a step of shade at the new edge).
    *  X/fw the shaft, BX/bw its foot, yb the row the foot ends on, floor: the deck's underside. */
   broken(g, X, fw, BX, bw, yb, sh, bh, floor, wood) {
-    const U = KIT_UP, keep = Math.max(floor + 5 * U, 0), deep = (wood ? 7 : 4) * U; if (yb - keep < 3 * U) return;
+    const U = KIT_UP, keep = Math.max(floor + 3 * U, 0), deep = (wood ? 7 : 4) * U; if (yb - keep < 3 * U) return;
     let h = (X * 73856093 ^ yb * 19349663) >>> 0; const rnd = () => ((h = (h * 1103515245 + 12345) >>> 0) >>> 16) / 65536;
     const x0 = Math.min(X, BX), x1 = Math.max(X + fw, BX + bw), H = g.canvas.height;
     g.save();
