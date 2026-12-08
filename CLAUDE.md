@@ -12,6 +12,7 @@ node tools/check_content.mjs -v          # world / npc / quest data cross-checks
 node tools/check_sounds.mjs [OUT]        # every made sound rendered and measured (silence, clipping, clicks, cost); OUT: a WAV of each take
 node tools/check_nav.mjs                 # every foothold of every map reachable
 node tools/check_bot.mjs [mapId]         # the hero Bot walks/jumps/climbs to every foothold and back with the real physics
+node tools/check_fit.mjs [mapId]         # kit maps: how many raised walks stand on a real piece of their kit, and why the rest float
 node tools/check_raid.mjs [ids] [shots] [field]  # every scripted boss with a party on auto-play (needs the server): kill time, deaths and their causes, phases, abilities
                                                  #   ids: dungeon ids (end boss), `id:N` = the captain (mid-boss) in room N, `knights` = all 17 scripted knight bosses; field: any value, or `map,map`
 node tools/check_mobs.mjs [maps] [minutes=3] [classes=paladin,wizard]  # creatures and strangers at work (needs the server): an own-level hero on auto, the world stepped headless;
@@ -62,9 +63,19 @@ draws to a texture and reads it back onto a 2D canvas (`src/gpu/renderer.js`); l
 - `src/data/kits.js` + `src/gfx/kits.js` the biome kits ("style lock" platforms, tools/kits/README.md): a theme's `kits: [...]` draws its ledges,
   ladders, ropes and columns from those biomes' pieces, `dress: [...]` adds their set dressing; a map's own `theme` overrides its area's.
   Feet stand on a piece's `top`, its DECK, never a handrail (the owner checks): after a re-bake look at `tools/kits/rails.py OUT`.
-  Kit art is never stretched (owner, 2026-12-07): a piece stands only where its own legs reach a surface (`REACH` in gfx/kits.js), a higher
-  walk floats as drawn; no posts, pillars, stepping blocks or spout water are made by repeating slices of the art. Pieces drawn standing in
-  reeds or rubble are `GROWN` (ground only) and never the source of a post. Ropes and vines are drawn behind the walks, into the floor.
+  Kit art is never stretched (owner, 2026-12-07): no posts, pillars, stepping blocks or spout water are made by repeating slices of the
+  art. Pieces drawn standing in reeds or rubble are `GROWN` (ground only). Ropes and vines are drawn behind the walks, into the floor.
+- `src/world/kitfit.js` the platform overhaul (owner, 2026-12-08): (1) a kit's WALK pieces are drawn at `KIT_UP` = 2 times their art (the
+  scale of its ladders, ropes and props; `?kitup=1` to compare): every measured length (pieces, PIERS, MOUNTS, POUR, THICK, KITWALK) is
+  scaled once there, the sheet enlarged with hard pixels by the scene (`src@2`). (2) The layout is cut to the art: `fitWalks()` (called
+  from layout.js finish) gives every raised ledge a real piece of the map's kit (`p.fit = { id, L }`) and moves the ledge (down to `LOW`
+  over what is under it, up by `RAISE`), lengthening it up to `GROW` where the piece is longer, so the piece's own feet land (`REACH`,
+  `SINK`); upper walks stand on the decks below. A move never breaks a route: every hop and walked step of the platform graph
+  (brain.js buildNav's own numbers) is kept. What no piece fits floats as drawn (a hanging piece, a modular run, two ends of a piece).
+  The scene draws what the layout chose (`KitSet.ledge`: `p.fit`); `selectKit()` is the one-builder choice both use, from one seed.
+  (3) Flights are the kit's own stair art: `Builder.stairPlan()` / `flight()` in layout.js stand the stair on the floor and the ledge
+  where it ends (a ladder where the kit has no stair that high); no runs of loose treads on a kit map. After touching any of it:
+  `check_nav.mjs`, `check_bot.mjs`, `check_fit.mjs`, and LOOK at shots of several kits.
 - `src/gpu/` renderer (one instanced sprite pipeline + procedural sky + post pass) and the atlas (one rgba8
   texture array; `keep` pages for heroes/UI/FX, `map` pages wiped on map change; monsters upload as cells).
 - Real 3D (`src/gpu/mesh3d.js`, `src/gfx/glb.js`, `beasts3d.js`, `meshes3d.js`, `fx3d.js`; no dependencies): Velscour's GLBs in

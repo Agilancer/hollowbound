@@ -31,7 +31,7 @@ for (const m of MAPS) {
     const tx = (p.x1 + p.x2) / 2, gx = (ground.x1 + ground.x2) / 2;
     for (const [a, ax, b, bx, dir] of [[ground, gx, p, tx, 'up'], [p, tx, ground, gx, 'down']]) {
       routes++; const t = run(a, ax, b, bx);
-      if (t < 0) { fails++; if (fails <= 25) console.log(`FAIL ${m.id} ${dir} [${p.x1 | 0}-${p.x2 | 0} y${p.y | 0}${p.small ? ' small' : ''}${p.ground ? ' ground' : ''}]`); } else worst = Math.max(worst, t);
+      if (t < 0) { fails++; if (fails <= 25 || process.env.ALL) console.log(`FAIL ${m.id} ${dir} [${p.x1 | 0}-${p.x2 | 0} y${p.y | 0}${p.small ? ' small' : ''}${p.ground ? ' ground' : ''}]`); } else worst = Math.max(worst, t);
     }
   }
 }

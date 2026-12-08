@@ -170,7 +170,8 @@ export async function buildScene(M) {
   const S = { theme: th, platSprites: [], stairs: [], chunks: [], far: [], props: { far: [], back: [], mid: [], front: [] }, buildings: [], lights: [], ropes: [], chains: [], deep: null, wall: null, light: th.light || [1, 1, 1] };
   Object.assign(G.rd.sky, { top: th.sky.top, mid: th.sky.mid, bot: th.sky.bot, fog: th.sky.fog, orb: th.sky.orb.slice(), orbCol: th.sky.orbCol, stars: th.sky.stars, vignette: th.sky.vignette, dark: 0 });
   const [top, fill, ledge, wall] = await Promise.all([bitmap(th.ground.top), bitmap(th.ground.fill), bitmap(th.ledge.tex), th.backwall ? bitmap(th.backwall.tex) : null]);
-  const pages = new Map(); const page = (src) => { if (!pages.has(src)) pages.set(src, bitmapFile(src)); return pages.get(src); };
+  // (`src@2`: a sheet enlarged with hard pixels, for the kit walks drawn at KIT_UP)
+  const pages = new Map(); const page = (src) => { if (!pages.has(src)) { const [f, up] = src.split('@'); pages.set(src, up ? bitmapFile(f).then(bm => bm && createImageBitmap(bm, { resizeWidth: bm.width * +up, resizeHeight: bm.height * +up, resizeQuality: 'pixelated' })) : bitmapFile(src)); } return pages.get(src); };
   // the platform-topper kit and the pixel materials (tools/themes_new/refs.py: kit, strip, mat)
   const K = th.kit, kbm = K ? await page(K.flat_turf_or_paving.src) : null, seamBm = K && K.seam ? await bitmap(K.seam) : null;          // (the topper's own seamless stone: its blocks and columns are cut from it)
   const KS = await KitSet.make(at, th, page, hashStr(M.def.id) ^ 0x51ab); S.kit = KS;          // (the biome's own walkways: gfx/kits.js)
