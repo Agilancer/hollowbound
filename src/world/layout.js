@@ -60,6 +60,7 @@ import { AREAS } from '../data/world.js';
 import { THEMES } from '../data/themes.js';
 import { KITWALK, WALK_STEP } from '../data/kitwalk.js';
 import { KITS } from '../data/kits.js';
+import { KIT_UP, selectKit, fitWalks } from './kitfit.js';
 import { STAIR } from '../game/body.js';
 
 export function rng(seed) {
@@ -89,7 +90,7 @@ export const kitsFor = (def) => { if (def.kits) return def.kits; const A = AREAS
 function artLib(kits) {
   const L = { sag: [], stair: [], lift: [] };
   for (const [id, e] of Object.entries(KITWALK)) { if (!kits.includes(e.kit) || e.skip) continue;
-    if (e.type === 'sag') L.sag.push({ id, ...e }); else if (e.type === 'stair' || e.type === 'ramp') { if (Math.abs(e.rise) >= 60 && Math.abs(e.rise) <= 150) L.stair.push({ id, ...e }); }
+    if (e.type === 'sag') L.sag.push({ id, ...e }); else if (e.type === 'stair' || e.type === 'ramp') { if (Math.abs(e.rise) >= 60 * KIT_UP && Math.abs(e.rise) <= 150 * KIT_UP) L.stair.push({ id, ...e }); }
     else if (e.type === 'lift' && e.hang) L.lift.push({ id, ...e }); }
   return L;
 }
@@ -97,7 +98,7 @@ function artLib(kits) {
 // ------------------------------------------------------------------ the builder
 // Pieces work in elevations (e, up is positive, 0 = the map's first floor); finish() turns them into y.
 class Builder {
-  constructor(r, w, th) { this.r = r; this.w = w; this.P = []; this.R = []; this.S = []; this.mx = null; this.piece = ''; this.inside = th.inside; this.earthy = th.earthy; this.ladders = th.ladders; this.top = null; this.A = []; this.lib = artLib(th.kits || []); this.usedArt = new Map(); }
+  constructor(r, w, th) { this.r = r; this.w = w; this.P = []; this.R = []; this.S = []; this.mx = null; this.piece = ''; this.inside = th.inside; this.earthy = th.earthy; this.ladders = th.ladders; this.top = null; this.A = []; this.lib = artLib(th.kits || []); this.usedArt = new Map(); this.kit = !!th.sel; }
   X(x) { return this.mx == null ? x : this.mx - x; }
   span(a, b) { a = Math.round(this.X(a)); b = Math.round(this.X(b)); return a < b ? [a, b] : [b, a]; }
   /** What holds a ledge of this role up in this kind of place (rule S5). */
@@ -120,13 +121,18 @@ class Builder {
     let flip = !!o.flip, xa0 = o.xa, xb0 = o.xb; if (this.mx != null) { x = this.mx - x - q.w; flip = !flip; if (xa0 != null) [xa0, xb0] = [this.mx - o.xb, this.mx - o.xa]; }
     x = Math.round(x); const mx = this.mx; this.mx = null;
     const P = flip ? q.prof.slice().reverse() : q.prof, n = P.length - 1, X = (i) => x + Math.min(q.w, flip ? q.w - (n - i) * WALK_STEP : i * WALK_STEP), at = (i) => (flip && i === 0 ? x : X(i));
-    const xa = xa0 ?? x, xb = xb0 ?? x + q.w, treads = []; let a = 0;
+    const xa = xa0 ?? x, xb = xb0 ?? x + q.w, treads = [], segs = []; let a = 0;
     for (let i = 1; i <= n; i++) {
       if (i < n && Math.abs(P[i] - P[a]) <= 8) continue;
       const s = Math.max(xa, at(a)), t = Math.min(xb, i === n ? x + q.w : at(i)); let m = 0; for (let k = a; k < i; k++) m += P[k]; m = Math.round(m / (i - a));
-      if (t - s >= 4) treads.push(this.ledge(s, t, eTop - m, o.tier ?? 1, o.role || 'stair', { small: true, support: 'solid', art: true }));
+      if (t - s >= 4) segs.push({ s, t, m });
       a = i;
     }
+    // no tread narrower than a foot is long: a sliver joins the tread beside it that is nearer its height (a hop lands on a tread, not a ledge of one sample)
+    for (let k = 0; segs.length > 1 && k < segs.length;) { const g = segs[k]; if (g.t - g.s >= 32) { k++; continue; }
+      const A = segs[k - 1], B = segs[k + 1], into = !A ? B : !B ? A : Math.abs(A.m - g.m) <= Math.abs(B.m - g.m) ? A : B, wi = into.t - into.s, wg = g.t - g.s;
+      into.m = Math.round((into.m * wi + g.m * wg) / (wi + wg)); into.s = Math.min(into.s, g.s); into.t = Math.max(into.t, g.t); segs.splice(k, 1); k = Math.max(0, k - 1); }
+    for (const g of segs) treads.push(this.ledge(g.s, g.t, eTop - g.m, o.tier ?? 1, o.role || 'stair', { small: true, support: 'solid', art: true }));
     this.A.push({ id: q.id, x, eTop, flip, cut: o.cut, piece: this.piece }); this.mx = mx;
     return { treads, lo: treads.length ? -treads[0].y : eTop, hi: treads.length ? -treads[treads.length - 1].y : eTop };
   }
@@ -149,6 +155,25 @@ class Builder {
     const n = Math.round((eT - eF) / RISE), treads = [];
     for (let i = 1; i < n; i++) { const xa = xTop - dir * (n - i) * RUN; treads.push(this.ledge(xa, xa + dir * RUN, eF + i * RISE, tier - 0.6, 'stair', { small: true, support: 'solid' })); }
     this.S.push({ treads, eF, eT }); return xTop - dir * (n - 1) * RUN;
+  }
+  /** How a ledge one tier up is reached on foot. On a kit map it is the kit's own stair art (the layout is cut to it: `w` is the
+   *  room it takes on the floor, `rise` how high it climbs, so the ledge stands where the stair ends), else a ladder; where there
+   *  is no kit, a plain flight of treads. maxW: the room there is. */
+  stairPlan(maxW = 1e9, rise = TIER) {
+    const q = this.kit ? this.pickArt('stair', s => s.w <= maxW && Math.abs(s.rise) + 5 >= rise - 62 && Math.abs(s.rise) + 5 <= rise + 60) : null;
+    if (q) { const lowP = Math.max(q.prof[0], q.prof[q.prof.length - 1]), hiP = Math.min(q.prof[0], q.prof[q.prof.length - 1]); return { q, w: q.w, rise: lowP - hiP + 5 }; }
+    return this.kit ? { ladder: true, w: 0, rise } : { w: (Math.round(rise / RISE) - 1) * RUN, rise };
+  }
+  /** Build the flight of a stairPlan: its head at xTop (the end of the ledge it leads to), its foot on the floor at eF.
+   *  dir +1: it rises to the right. Returns { e (the elevation the ledge stands at), to(ledge) (call with the ledge once made) }. */
+  flight(st, xTop, eF, dir, tier = 1) {
+    if (st.q) { const q = st.q, up = q.rise > 0, lowP = Math.max(q.prof[0], q.prof[q.prof.length - 1]);
+      const w = this.walkArt(q, dir > 0 ? xTop - q.w : xTop, eF + lowP + 5, { flip: dir > 0 ? !up : up, cut: eF, tier: tier - 0.6 }), t = w.treads, E = Math.max(w.lo, w.hi), hiT = -t[0].y > -t[t.length - 1].y ? t[0] : t[t.length - 1]; hiT.y = -E;
+      // (the stair's foot lies on the floor: a tread a hand above it is the floor, not a foothold of its own; one is stepped up onto from the next)
+      for (const p of t.filter(p => -p.y - eF < 12)) { this.P.splice(this.P.indexOf(p), 1); t.splice(t.indexOf(p), 1); }
+      this.S.push({ treads: t.slice().sort((u, v) => v.y - u.y), eF, eT: E }); return { e: E, to() {} }; }
+    if (st.ladder) return { e: eF + st.rise, to: (ledge) => { this.rope(xTop + dir * 84, ledge, { ladder: true }); } };
+    this.ostairs(xTop, eF, eF + st.rise, dir, tier); return { e: eF + st.rise, to() {} };
   }
 }
 
@@ -239,10 +264,10 @@ const PIECES = {
     o.top(up); return e; } },
   // A gallery on arches with an open flight of stairs up to its end and a ladder at the other.
   gallery: { sym: 1, f(b, x1, x2, e, o) {
-    b.ground(x1, x2, e); const W = x2 - x1, z = x2 - GAP / 2, gx = x1 + GAP / 2 + 4 * RUN + 16, c = Math.round((x1 + x2) / 2);
-    const G1 = b.ledge(gx, z, e + TIER, 1, 'gallery'); b.ostairs(gx, e, e + TIER, 1, 1); b.rope(z - 130, G1, { ladder: true }); let up = G1;
-    if (o.tiers >= 2 && W > 1000) { const G2 = b.ledge(c + 40, z, e + 2 * TIER, 2, o.tiers > 2 ? 'gallery' : 'alcove'); b.ostairs(c + 40, e + TIER, e + 2 * TIER, 1, 2); up = G2;
-      if (o.tiers >= 3 && z - c > 700) { up = b.ledge(c + 330, z, e + 3 * TIER, 3, 'alcove'); b.rope(c + 420, up, { ladder: true }); } }
+    b.ground(x1, x2, e); const W = x2 - x1, z = x2 - GAP / 2, s1 = b.stairPlan(W - 520), gx = x1 + GAP / 2 + s1.w + 16, c = Math.round((x1 + x2) / 2);
+    const f1 = b.flight(s1, gx, e, 1, 1), G1 = b.ledge(gx, z, f1.e, 1, 'gallery'); f1.to(G1); b.rope(z - 130, G1, { ladder: true }); let up = G1;
+    if (o.tiers >= 2 && W > 1000) { const x2a = Math.max(c + 40, gx + 60), s2 = b.stairPlan(x2a - gx - 40), f2 = b.flight(s2, x2a, f1.e, 1, 2), G2 = b.ledge(x2a, z, f2.e, 2, o.tiers > 2 ? 'gallery' : 'alcove'); f2.to(G2); up = G2;
+      if (o.tiers >= 3 && z - c > 700) { up = b.ledge(c + 330, z, f2.e + TIER, 3, 'alcove'); b.rope(c + 420, up, { ladder: true }); } }
     o.top(up); return e; } },
   // A colonnade: two gallery halves over the floor with a landing in the gap between them (hop down, hop up).
   colonnade: { sym: 1, f(b, x1, x2, e, o) {
@@ -282,12 +307,12 @@ const PIECES = {
     o.top(up); return e; } },
   // A great hall: galleries stacked over the floor, each reached by an open flight from the one below.
   hallStack: { sym: 1, f(b, x1, x2, e, o) {
-    b.ground(x1, x2, e); const W = x2 - x1, z = x2 - GAP / 2, gx = x1 + GAP / 2 + 4 * RUN + 16;
-    const G1 = b.ledge(gx, z, e + TIER, 1, 'gallery'); b.ostairs(gx, e, e + TIER, 1, 1); b.rope(z - 110, G1, { ladder: true }); let up = G1;
-    if (o.tiers >= 2) { const a2 = gx + Math.max(300, Math.round(W * 0.2)), z2 = z - Math.round(W * 0.12), G2 = b.ledge(a2, z2, e + 2 * TIER, 2, 'gallery'); b.ostairs(a2, e + TIER, e + 2 * TIER, 1, 2); b.rope(z2 - 90, G2, { ladder: true }); up = G2;
-      if (o.tiers >= 3) { const z3 = z2 - 4 * RUN - 70, a3 = a2 + 150;
-        if (z3 - a3 >= 260) { const G3 = b.ledge(a3, z3, e + 3 * TIER, 3, o.tiers > 3 ? 'gallery' : 'alcove'); b.ostairs(z3, e + 2 * TIER, e + 3 * TIER, -1, 3); up = G3;
-          if (o.tiers >= 4 && z3 - a3 > 520) { up = b.ledge(a3 + 60, a3 + 60 + (z3 - a3) * 0.5, e + 4 * TIER, 4, 'alcove'); b.rope(a3 + 150, up, { ladder: true }); } } } }
+    b.ground(x1, x2, e); const W = x2 - x1, z = x2 - GAP / 2, s1 = b.stairPlan(W - 520), gx = x1 + GAP / 2 + s1.w + 16;
+    const f1 = b.flight(s1, gx, e, 1, 1), G1 = b.ledge(gx, z, f1.e, 1, 'gallery'); f1.to(G1); b.rope(z - 110, G1, { ladder: true }); let up = G1;
+    if (o.tiers >= 2) { const z2 = z - Math.round(W * 0.12), s2 = b.stairPlan(z2 - gx - 420), a2 = gx + Math.max(300, Math.round(W * 0.2), s2.w + 30), f2 = b.flight(s2, a2, f1.e, 1, 2), G2 = b.ledge(a2, z2, f2.e, 2, 'gallery'); f2.to(G2); b.rope(z2 - 90, G2, { ladder: true }); up = G2;
+      if (o.tiers >= 3) { const a3 = a2 + 150, s3 = b.stairPlan(z2 - 70 - a3 - 260), z3 = z2 - (s3.q ? s3.w : 4 * RUN) - 70;
+        if (z3 - a3 >= 260) { const f3 = b.flight(s3, z3, f2.e, -1, 3), G3 = b.ledge(a3, z3, f3.e, 3, o.tiers > 3 ? 'gallery' : 'alcove'); f3.to(G3); up = G3;
+          if (o.tiers >= 4 && z3 - a3 > 520) { up = b.ledge(a3 + 60, a3 + 60 + (z3 - a3) * 0.5, f3.e + TIER, 4, 'alcove'); b.rope(a3 + 150, up, { ladder: true }); } } } }
     o.top(up); return e; } },
   flat: { sym: 1, f(b, x1, x2, e) { b.ground(x1, x2, e); return e; } },
   // ART. A ravine under a sagging rope bridge (two, with a rock stack between, where there is room): the bridge is the
@@ -389,9 +414,12 @@ function tower(b, desc, style) {
   const w = b.w, T = desc.tiers ?? 6, M = 90, c = Math.round(w / 2); b.ground(0, w, 0); b.piece = style; let top = null;
   if (style === 'stairs' || style === 'switchback') {
     // floors alternate off the left and right walls; the way up is at the far end of each (S2), as stairs or ladders
+    let eK = 0;
     for (let k = 1; k <= T; k++) { const left = k % 2 === 1, a = left ? M : Math.round(w * 0.38), z = left ? Math.round(w * 0.62) : w - M;
-      const p = b.ledge(a, z, k * TIER, k, 'floor', { attach: left ? 'left' : 'right' });
-      if (style === 'stairs') b.ostairs(left ? z : a, (k - 1) * TIER, k * TIER, left ? -1 : 1, k); else b.rope(left ? z - 70 : a + 70, p, { ladder: true });
+      // (stairs: each flight stands on the floor below, in the open third of the shaft beyond this floor's end; each floor where its flight ends)
+      const st = style === 'stairs' ? b.stairPlan(Math.round(w * 0.38) - M - 30) : null, fl = st ? b.flight(st, left ? z : a, eK, left ? -1 : 1, k) : null; eK = fl ? fl.e : k * TIER;
+      const p = b.ledge(a, z, eK, k, 'floor', { attach: left ? 'left' : 'right' });
+      if (fl) fl.to(p); else b.rope(left ? z - 70 : a + 70, p, { ladder: true });
       if (k >= 2) b.rope(left ? M + 120 : w - M - 120, p, { ladder: true });          // the express ladder at the wall (two floors down)
       top = p; }
   } else if (style === 'chimney') {
@@ -437,8 +465,10 @@ function arena(b, desc) {
 }
 function hall(b, desc) {
   const w = b.w, M = 90, c = Math.round(w / 2); b.ground(0, w, 0); b.piece = 'hall';
-  const A = b.ledge(M, c - 260, TIER, 1, 'gallery', { attach: 'left' }), Z = b.ledge(c + 260, w - M, TIER, 1, 'gallery', { attach: 'right' });
-  b.ostairs(c - 260, 0, TIER, -1, 1); b.ostairs(c + 260, 0, TIER, 1, 1); b.rope(M + 110, A, { ladder: true }); b.rope(w - M - 110, Z, { ladder: true });
+  const sa = b.stairPlan(c - M - 400), sz = b.stairPlan(c - M - 400), ha = Math.max(260, sa.w + 40), hz = Math.max(260, sz.w + 40);          // (the two flights face one another across the middle of the hall)
+  const fa = b.flight(sa, c - ha, 0, -1, 1), fz = b.flight(sz, c + hz, 0, 1, 1);
+  const A = b.ledge(M, c - ha, fa.e, 1, 'gallery', { attach: 'left' }), Z = b.ledge(c + hz, w - M, fz.e, 1, 'gallery', { attach: 'right' }); fa.to(A); fz.to(Z);
+  b.rope(M + 110, A, { ladder: true }); b.rope(w - M - 110, Z, { ladder: true });
   b.top = A;
 }
 function town(b, desc) {
@@ -477,6 +507,8 @@ export function build(desc) {
     th.climb = String(T.rope || '').startsWith('ladder') || (hasLad && !(open && h % 3 === 0)) ? 'ladder' : hasNet && (h >> 4) % 2 === 0 ? 'net' : 'rope'; th.ladders = th.climb === 'ladder'; }
   const tiers = desc.tiers ?? ({ town: 1, field: 2, tiers: 3, tower: 6, cavern: 2, arena: 1, hall: 1 }[shape] ?? 2);
   const w = desc.w || ({ town: 4600, field: 5200, tiers: 4400, tower: 2000, cavern: 4800, arena: 2600, hall: 3000 }[shape] || 4800);
+  // the map's builder: the pieces of its kits its walks are made of (the scene's KitSet draws the same from the same seed)
+  { const ks = th.kits.map(k => KITS[k]).filter(Boolean); th.sel = ks.length && shape !== 'town' ? selectKit(ks, rng(hashStr(desc.id || 'map') ^ 0x51ab), th.inside) : null; }
   const b = new Builder(r, w, th), d = { ...desc, tiers, flip: r.int(0, 1), stepped: ((THEMES[theme] || {}).facade || {}).style === 'adobe' };
   const plan = desc.plan || PLANS[desc.id];
   if (plan) sideways(b, d, plan);
@@ -501,6 +533,8 @@ function finish(b, tiers, shape, th) {
   const hiE = Math.max(...P.map(p => -p.y)), loE = Math.min(...P.filter(p => p.ground).map(p => -p.y)), y0 = Math.round(hiE + 420);
   for (const p of P) p.y = Math.round(y0 + p.y);
   const lowY = y0 - loE, h = lowY + 300;
+  // every raised walk is a piece of the map's kit standing on its own feet (kitfit.js): the ledge goes to where the feet land
+  if (th.sel) fitWalks(P, { sel: th.sel, w, why: globalThis.FIT_WHY, r: rng(hashStr('fit') ^ Math.round(w * 7 + P.length * 131)) });
   // the main floor: the ground level with the most length
   const byY = new Map(); for (const p of P) if (p.ground && p.role === 'ground') byY.set(p.y, (byY.get(p.y) || 0) + p.x2 - p.x1);
   const groundY = [...byY.entries()].sort((a, c) => c[1] - a[1])[0][0];
@@ -509,6 +543,7 @@ function finish(b, tiers, shape, th) {
   for (const q of b.R) {
     const top = q.top; let bot = null; for (const p of P) if (p !== top && q.x >= p.x1 && q.x <= p.x2 && p.y > top.y + 30 && (!bot || p.y < bot.y)) bot = p;
     if (!bot) continue;
+    if (th.sel && bot.y - top.y <= 108 && bot.y - top.y - (q.ladder ? 14 : 44) < 60) continue;          // (a low boardwalk is stepped up onto: no rope a hand long)
     const rp = { x: q.x, y1: top.y, y2: bot.y - (q.ladder ? 14 : 44), ladder: q.ladder, top, bot };
     if (q.x < top.x1 || q.x > top.x2) { rp.side = true; rp.tx = clampN(q.x, top.x1 + 2, top.x2 - 2); }
     ropes.push(rp);
