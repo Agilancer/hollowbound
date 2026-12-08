@@ -223,7 +223,8 @@ export class KitSet {
    *  what is under them (no two nearer than a stride: a walk on sticks reads as a cage). */
   modular(p, m, env) {
     const W = p.x2 - p.x1 + 10, parts = [];
-    if (W < m.L.w + m.R.w) { const hl = Math.floor(W / 2); parts.push([m.L, 0, hl, 0], [m.R, m.R.w - (W - hl), W - hl, hl]); }
+    // (shorter than its two ends: each gives what it has, never more: half and half read past the shorter end's edge into its neighbour on the sheet)
+    if (W < m.L.w + m.R.w) { const hl = Math.max(W - m.R.w, Math.min(m.L.w, Math.floor(W / 2))); parts.push([m.L, 0, hl, 0], [m.R, m.R.w - (W - hl), W - hl, hl]); }
     else {
       parts.push([m.L, 0, m.L.w, 0]); let x = m.L.w - LAP, i = Math.floor(this.r() * m.M.length); const end = W - m.R.w;          // (the parts lap: their ragged ends must not show the sky between)
       while (x < end) { const q = m.M[i++ % m.M.length], left = end + LAP - x; let w = Math.min(q.w, left); if (left - w > 0 && left - w < 24) w = left - 24; parts.push([q, 0, w, x]); x += w; if (x < end) x -= LAP; }
