@@ -20,8 +20,6 @@ export const dressOf = (th) => (th.dress || []).flatMap(q => { const [k, set = '
 // What a piece stands on is measured from its art (data/kitpiers.js, tools/kits/piers.py): every pier, leg and root, [x, w, yb, sh].
 // All of them are carried down to whatever lies beneath, so an arcade never ends on a hanging arch and no trestle stands on one leg.
 // Corbels and brackets are the seats of pillars (MOUNTS): a post of the kit's own stands under each, a stride apart at least.
-// (a leg that reaches nothing has its foot broken off: on approval only, ?ends=1|2 to preview: 1 slight, 2 deeper)
-const ENDS = +(new URLSearchParams(globalThis.location?.search || '').get('ends') || 0);
 const STICK = 15, STRIDE = 130, LAP = 5;          // no leg thinner, no two nearer on a modular run (a walk on sticks reads as a cage); how far its parts lap
 
 /** `tex: { wall, floor: [..], body, column }` on a theme: names of its first kit's textures, in place of the theme's own. */
@@ -120,8 +118,9 @@ export class KitSet {
     const m = this.mods.length ? this.pick(this.mods, o => Math.abs(o.L.w + o.R.w - L)) : null;
     if (m) return this.modular(p, m, env);
     // shorter than anything the kit has: the two ends of one of its hanging pieces (what was between them left out), before a bare deck
-    const ends = this.wholes.filter(q => q.seg && !q.feet && !GROWN.has(q.id) && !BANKED.has(q.id) && L + 8 >= (q.w - (q.seg[1] - q.seg[0])) * 0.45 && q.top <= room - 24);
-    if (ends.length) return [this.sliced(p, this.pick(ends, q => (q.w - (q.seg[1] - q.seg[0]) - L) * 0.1 + (q.cost || 0) * 2), L, env)];
+    // (a hanging piece first; else one that stands, its legs taken off under the deck: a real deck of this builder's, never a bare strip)
+    const ends = this.wholes.filter(q => q.seg && !GROWN.has(q.id) && !GROUNDED.has(q.id) && !BANKED.has(q.id) && L + 8 >= (q.w - (q.seg[1] - q.seg[0])) * 0.45 && q.top <= room - 24);
+    if (ends.length) return [this.sliced(p, this.pick(ends, q => Math.max(0, q.w - (q.seg[1] - q.seg[0]) - L) * 0.1 + (q.cost || 0) * 2 + (q.feet ? 18 : 0)), L, env)];
     const sl = this.slab(p); return sl ? [sl] : null;
   }
   /** Nothing of the kit comes in this length: a plain slab of the map's own stone or timber (courses of the pier its walks stand on,
@@ -166,7 +165,7 @@ export class KitSet {
     const [c, g] = mk(W, H); g.imageSmoothingEnabled = false;
     for (const [X, myb, ext, front, wide] of pil) if (!front) { if (wide && wide > PW + 6) this.mass(g, Math.round(X - wide / 2), myb - 3, wide, ext + 3, 0, PR); else this.postInto(g, X, myb - 3, ext + 3, PR); }          // (behind the corbel that seats it)
     for (const [sx, w, dx] of runs) this.put(g, q, dx, 0, sx, w, 0, q.h);
-    for (const [X, fx, fw, yb, sh, bh, BX, bw] of loose) this.broken(g, X, fw, BX, bw, yb, sh, bh, q.top + (THICK[q.id] ?? 0), !stone);
+    for (const [X, fx, fw, yb, sh, bh, BX, bw] of loose) this.broken(g, X, fw, BX, bw, yb, sh, bh, THICK[q.id] != null ? q.top + THICK[q.id] : yb - bh - sh, !stone);
     for (const [X, fx, fw, yb, sh, ext, B] of legs) if (ext > 0) this.leg(g, q, X, fx, fw, ext, 0, yb, sh, B);
     // a spout's water runs on down to what is under it
     for (const [sx, w, dx] of runs) for (const [wx, ww, wyb, wsh] of POUR[q.id] || []) { if (wx < sx || wx + ww > sx + w) continue; const X = dx + wx - sx, s2 = env.under(x0 + X + ww / 2); if (!s2) continue; const ext = s2.y - p.y - (wyb - q.top) + 2;
@@ -176,25 +175,22 @@ export class KitSet {
     if (held.length) p.kitFeet = held.map(x => ({ x, w: PW || 20 }));
     return { r: this.at.addCanvas(c, 'map'), x: x0, y: p.y - q.top, w: W, h: H, x2: x0 + W, ledge: true, rise: q.top };
   }
-  /** A pier or leg that reaches nothing (the walk floats): its foot is taken off and its end broken, so it reads as the stump of
-   *  something that went on down, never as a square end waiting for a floor. Stone ends ragged, course by course; timber splinters
-   *  to a point. A few rows of the art's own pixels are cleared (one per world unit), the new edge shaded a step: nothing is drawn.
-   *  X/fw the shaft, BX/bw its foot, yb the row the foot ends on, sh the shaft's clean height, bh the foot's, floor: the deck's
-   *  underside (the cut never reaches it). */
+  /** A pier or leg that reaches nothing (the walk floats): it is taken off a little under the deck and its end broken, so the walk
+   *  reads as a deck with the stumps of what once held it, never as legs dangling in the air (both critics, 2026-12-08). Stone ends
+   *  ragged, timber splinters to a point. The art's own pixels are cleared (nothing is drawn but a step of shade at the new edge).
+   *  X/fw the shaft, BX/bw its foot, yb the row the foot ends on, floor: the deck's underside. */
   broken(g, X, fw, BX, bw, yb, sh, bh, floor, wood) {
-    if (!ENDS) return;
-    const keep = Math.max(floor + 3, yb - bh - sh + 4), cut0 = Math.min(yb - keep, bh + 2 + (wood ? 2 : 0)), deep = Math.max(0, Math.min(yb - keep - cut0, (wood ? 10 : 7) * (ENDS > 1 ? 1.8 : 1)));
-    if (yb - keep < 2) return;
+    const U = KIT_UP, keep = Math.max(floor + 5 * U, 0), deep = (wood ? 7 : 4) * U; if (yb - keep < 3 * U) return;
     let h = (X * 73856093 ^ yb * 19349663) >>> 0; const rnd = () => ((h = (h * 1103515245 + 12345) >>> 0) >>> 16) / 65536;
-    const x0 = Math.min(X, BX), x1 = Math.max(X + fw, BX + bw);
+    const x0 = Math.min(X, BX), x1 = Math.max(X + fw, BX + bw), H = g.canvas.height;
     g.save();
-    for (let x = x0; x < x1; x++) {
-      const inShaft = x >= X && x < X + fw, t = fw > 1 ? (x - X) / (fw - 1) : 0.5;
-      // timber: a splintered point (longest a little off centre); stone: broken courses, two units a step
-      const c = !inShaft ? cut0 + deep + 2 : wood ? cut0 + Math.round(deep * Math.min(1, Math.abs(t - 0.42) * 2.2) + rnd() * 2) : cut0 + 2 * Math.round((deep * (0.25 + 0.75 * rnd())) / 2);
-      const y = Math.min(yb, Math.max(keep, yb - c));
-      g.clearRect(x, y, 1, yb - y + 2);
-      if (inShaft) { g.globalCompositeOperation = 'source-atop'; g.fillStyle = 'rgba(0,0,0,0.42)'; g.fillRect(x, y - 2, 1, 2); g.globalCompositeOperation = 'source-over'; }
+    for (let x = x0; x < x1; x += U) {
+      const inShaft = x >= X && x < X + fw, t = fw > U ? (x - X) / (fw - U) : 0.5;
+      // timber: a splintered point (longest a little off centre); stone: a broken course, a step at a time; on the art's own pixel grid
+      const c = !inShaft ? 0 : wood ? Math.round((deep * Math.max(0, 1 - Math.abs(t - 0.42) * 2.2) + rnd() * 2 * U) / U) * U : Math.round(deep * (0.2 + 0.8 * rnd()) / U) * U;
+      const y = Math.min(yb, keep + c);
+      g.clearRect(x, y, U, H - y);
+      if (inShaft) { g.globalCompositeOperation = 'source-atop'; g.fillStyle = 'rgba(0,0,0,0.42)'; g.fillRect(x, y - U, U, U); g.globalCompositeOperation = 'source-over'; }
     }
     g.restore();
   }
@@ -244,7 +240,7 @@ export class KitSet {
       const w = Math.min(max, W - cx), [c, g] = mk(w, H); g.imageSmoothingEnabled = false; g.save(); g.translate(-cx, 0);
       for (const [X, yT, ext] of pil) this.postInto(g, X, yT - 3, ext + 3, PR);
       for (const [q, sx, pw, dx] of parts) this.put(g, q, dx, top - q.top, sx, pw);
-      for (const [q, X, fw, BX, bw, yb, sh, bh] of loose) this.broken(g, X, fw, BX, bw, top - q.top + yb, sh, bh, top + (THICK[q.id] ?? 0), PMAT[q.id] === 'w');
+      for (const [q, X, fw, BX, bw, yb, sh, bh] of loose) this.broken(g, X, fw, BX, bw, top - q.top + yb, sh, bh, THICK[q.id] != null ? top + THICK[q.id] : top - q.top + yb - bh - sh, PMAT[q.id] === 'w');
       for (const [q, X, fx, fw, ext, yb, sh, B] of legY) this.leg(g, q, X, fx, fw, ext, top - q.top, yb, sh, B);
       g.restore(); this.clip(g, w, H, p.x1 - 5 + cx, (s) => s.y - p.y + top + (s.ground ? 6 : 2), env);
       out.push({ r: this.at.addCanvas(c, 'map'), x: p.x1 - 5 + cx, y: p.y - top, w, h: H, x2: p.x1 - 5 + cx + w, ledge: true, rise: top });

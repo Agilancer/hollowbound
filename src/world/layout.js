@@ -543,7 +543,7 @@ function finish(b, tiers, shape, th) {
   for (const q of b.R) {
     const top = q.top; let bot = null; for (const p of P) if (p !== top && q.x >= p.x1 && q.x <= p.x2 && p.y > top.y + 30 && (!bot || p.y < bot.y)) bot = p;
     if (!bot) continue;
-    if (th.sel && bot.y - top.y <= 108 && bot.y - top.y - (q.ladder ? 14 : 44) < 60) continue;          // (a low boardwalk is stepped up onto: no rope a hand long)
+    if (th.sel && bot.y - top.y <= 108 && q.x >= top.x1 && q.x <= top.x2) continue;          // (what is hopped onto needs no rope or ladder)
     const rp = { x: q.x, y1: top.y, y2: bot.y - (q.ladder ? 14 : 44), ladder: q.ladder, top, bot };
     if (q.x < top.x1 || q.x > top.x2) { rp.side = true; rp.tx = clampN(q.x, top.x1 + 2, top.x2 - 2); }
     ropes.push(rp);

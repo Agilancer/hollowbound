@@ -32,7 +32,9 @@ export const REACH = 10;
 // MOVE: how far the layout may raise or lower a ledge to stand a piece on its feet. SINK: how far a foot may go into what it stands on.
 // (a walk may come down as far as LOW over what is under it: many kits' trestles and arcades stand a hero and a bit high, and a
 // low walk is still a walk; it may go up by RAISE)
-export const MOVE = 96, RAISE = 60, LOW = 94, GROW = 220;          // (LOW: a hero and no more: the low boardwalks and trestles many kits are drawn as)
+// (LOW: a hero and a head's clearance over the ground; STACK: over another walk, where the upper piece's body fills the space
+// between: both critics threw out walks stacked a hero apart)
+export const MOVE = 96, RAISE = 60, LOW = 124, STACK = 150, GROW = 220;
 const SINK = { ground: 46, ledge: 10, grown: 14, stone: 64 };
 
 // What the cutter cannot know. GROWN: pieces drawn growing out of the ground (rubble, roots, a snow bank at their feet) go only
@@ -113,7 +115,10 @@ export function fitWalks(P, o) {
         if (d0 <= rm) { dLo = Math.max(dLo, d - rm); dHi = Math.min(dHi, d + 108); }          // q hops across to it
         if (-d0 <= rm) { dLo = Math.max(dLo, d - 108); dHi = Math.min(dHi, d + rm); } } }          // it hops across to q
     dLo = Math.ceil(dLo); dHi = Math.floor(dHi);
-    { const u = under(p, mid); if (u && !small && u.y - p.y0 >= 150) dHi = Math.min(dHi, u.y - p.y0 - LOW); }          // (a walk stays a walk: never lower than LOW)
+    // (it never closes on what lies under any part of it: a hero and a head over the ground, a storey over another walk; what was
+    // nearer than that to begin with, a step half a tier under it, keeps its distance)
+    for (const q of P) { if (q === p || q.art || q.y0 <= p.y0 || Math.min(p.x2, q.x2) - Math.max(p.x1, q.x1) < 20) continue;
+      dHi = Math.min(dHi, q.y - p.y0 - Math.min(q.y0 - p.y0, small ? 60 : q.ground ? LOW : STACK)); }
     if (dLo > dHi) { dLo = dHi = 0; }
     // how far each end may be carried on: clear of the next walk at its level (a hop between them stays as it is), of the map's ends
     // and of ground that rises to it
