@@ -78,6 +78,7 @@ function supports(S, M, th, r, tex, tsc0, own = false) {
     if (p.ground || p.roof || p.block || p.art) continue;
     if (p.kitFeet?.length) { for (const f of p.kitFeet) S.sup.cols.push({ x: f.x, y0: yUnder(p), y1: (below(f.x, p.y) || p).y + 4, own: true }); continue; }          // (stands on its own piers: solid, nothing to draw)
     const sup = p.support, len = p.x2 - p.x1, yU = p.y + LEDGE_BAND - 10;
+    if (S.kit && sup !== 'chains') continue;          // (a kit's walks stand on their own legs or float as drawn: kits.js REACH)
     if (sup === 'columns' || sup === 'arches') {
       const n = Math.max(1, Math.round(len / (sup === 'arches' ? 300 : 460))), xs = [];
       if (len < 300) xs.push((p.x1 + p.x2) / 2); else for (let k = 0; k <= n; k++) xs.push(p.x1 + 48 + (len - 96) * k / n);
@@ -106,6 +107,7 @@ function supports(S, M, th, r, tex, tsc0, own = false) {
   // The rule (both critics, and the owner's mark-ups): a ledge has a support within a stride of each end, and no stretch of it
   // runs more than about 380 between supports. Posts stand over a post of the tier below where one is near.
   S.sup.unheld = 0;
+  if (S.kit) return;          // (the owner's call, 2026-12-07: on a kit map nothing is propped up with stretched art; a high walk floats)
   const colXs = () => S.sup.cols.map(c => c.x);
   const supOf = (p) => [...(p.kitFeet || []).map(f => f.x), ...S.sup.cols.filter(c => !c.own && c.x > p.x1 - 2 && c.x < p.x2 + 2 && c.y0 > p.y - 2 && c.y0 < p.y + 44).map(c => c.x), ...S.chains.filter(c => c.x > p.x1 - 2 && c.x < p.x2 + 2 && Math.abs(c.y2 - p.y) < 8).map(c => c.x)].sort((a, b) => a - b);
   const span = (p) => cliff(p, p.x1, -1) && cliff(p, p.x2, 1) && geo.plats.some(q => q.ground && Math.abs(q.y - p.y) < 8 && Math.abs(q.x2 - p.x1) < 14) && p.x2 - p.x1 < 520;          // (a deck between two banks at its own level; a long one still wants piers)
@@ -217,7 +219,7 @@ export async function buildScene(M) {
     const len = p.x2 - p.x1;
     if (KS) {
       let under = null, room = 400; for (const q of geo.plats) if (q !== p && q.x1 < p.x2 - 10 && q.x2 > p.x1 + 10) { if (q.y > p.y && q.x1 <= p.x1 + 10 && q.x2 >= p.x2 - 10 && (!under || q.y < under.y)) under = q; if (q.y < p.y) room = Math.min(room, p.y - q.y); }
-      if (p.small && under && under.y - p.y < 300) { p.block = under.y; blocks.push(p); continue; }          // (after the ledges: a block keeps clear of what stands beside it)
+      // (no stepping blocks on a kit map: a block is the kit's art tiled into a wall, and reads as wallpaper. The small ledges are the kit's own small pieces)
       // what a pier of it would stand on at x (the nearest foothold under it), and whether an exit stands there
       // (masonry bears on the ground, on a true arcade (three piers or more), or on a ledge that has a pier of its own right under that point)
       const carries = (q, x) => q.kitDeck !== 'w' && ((q.kitFeet || []).length >= 3 || (q.kitFeet || []).some(f => Math.abs(f.x - x) < 56));
@@ -675,7 +677,7 @@ function placeProps(S, M, th, r, sheets) {
   for (const f of M.def.stage || []) { const d = dressOf({ dress: [f.p] })[f.i], x = f.at * geo.w, p = lane(x) || grounds[0]; if (!d) continue;
     const y = f.up ? p.y - f.up : p.y, e = put('back', d, x, y, !!f.flip, boxAt(d, x, y, !!f.flip)); if (f.glow) S.lights.push({ x, y: y - d.h * 0.55, col: f.glow, r: 150, R: 340, gy: null, seed: r() * 9, soft: true }); }
   // ---- 1. gateways: the portal at a road's end stands in the gate
-  for (const a of portals) if (a.end && a.p && a.p.ground) { const d = pick('gate'); if (d) a.gate = stand(d, a.x, a.p, { portal: true, npc: true, flip: false }); }
+  for (const a of portals) if (a.end && a.p && a.p.ground) { const d = pick('gate'); if (d) { a.gate = stand(d, a.x, a.p, { portal: true, npc: true, flip: false }); if (a.gate) { a.gate.gate = true; a.po.gate = a.gate; } } }
   // ---- 2. shopkeepers stand at their stalls; a cart is drawn up beside the first one
   { let carted = false; for (const n of vendors) { const d = pick('stall'); if (!d) break; const e = near(d, n.x, n.body.plat, 0, { npc: true, twin: true }, 3, 30); if (e && !carted) { const c = pick('cart'); if (c) carted = !!near(c, (n.x < geo.w / 2 ? e.B.x2 : e.B.x1) + (n.x < geo.w / 2 ? 1 : -1) * (wOf(c) / 2 + 10), n.body.plat, n.x < geo.w / 2 ? 1 : -1, { gap: 4 }, 3); } if (e) beside(e, n.body.plat, 'goods', 1 + (r() < 0.5 ? 1 : 0)); } }
   // ---- 3. portals: a street portal gets a lamp on one side and a signpost (the first one a notice board) on the
@@ -967,30 +969,34 @@ export function drawTerrain(rd, M) {
   for (const p of S.deep.grounds) { if (p.x2 < vx0 || p.x1 > vx1) continue; const y0 = p.y - 5 + GROUND_H - 1; if (y0 > vy1) continue; for (let x = Math.max(p.x1, Math.floor(vx0 / 510) * 510); x < Math.min(p.x2, vx1); x += 510) { const x0 = Math.max(x, p.x1), w = Math.min(x + 510, p.x2) - x0; for (let y = y0; y < vy1; y += 510) rd.quad(S.deep.r, x0, y, w + 0.5, 510.5); } }
   const LT = [S.light[0], S.light[1], S.light[2], 1];
   drawSupports(rd, S, vx0, vx1, LT);                     // (behind the ledges they carry)
+  // ropes and vines: behind the walks, so a rope's head goes in under the deck it is tied to and its foot into the ground or
+  // the deck it reaches (no cut end over a deck, none hanging short of the floor)
+  { const rt = S.ropeTex, rh = S.ropeH, w = S.ropeW; if (rt && rt.layer >= 0) for (const r of M.geo.ropes) { if (r.x < vx0 - 30 || r.x > vx1 + 30 || (S.ladders && S.ladders.get(r))) continue;
+    const yb = r.bot ? r.bot.y + 8 : r.y2; for (let y = r.y1 - 4; y < yb; y += rh) { const h = Math.min(rh, yb - y); rd.quad({ layer: rt.layer, u0: rt.u0, v0: rt.v0, u1: rt.u1, v1: rt.v0 + (rt.v1 - rt.v0) * h / rh }, r.x - w / 2, y, w, h, LT); } } }
   for (const c of S.chunks) if (c.x < vx1 && c.x2 > vx0 && c.y < vy1 && c.r.layer >= 0) rd.quad(c.r, c.x, c.y, c.w, c.h);
   for (const q of S.stairs) { const r = q.s.r; if (!r || r.layer < 0 || q.x < vx0 - 300 || q.x > vx1 + 300) continue; const k = q.h / 80, hw = 128;       // half of the stepped piece, rising toward the higher ground
     const half = { layer: r.layer, u0: q.up ? r.u0 : (r.u0 + r.u1) / 2, u1: q.up ? (r.u0 + r.u1) / 2 : r.u1, v0: r.v0, v1: r.v1 };
     rd.quad(half, q.up ? q.x - hw * k : q.x, q.y - q.h, hw * k, 80 * k, LT); }
-  // ropes
-  const rt = S.ropeTex, rh = S.ropeH;
-  for (const r of M.geo.ropes) { if (r.x < vx0 - 30 || r.x > vx1 + 30) continue; const w = S.ropeW;
-    const Lc = S.ladders && S.ladders.get(r); if (Lc) { if (Lc.r.layer >= 0) rd.quad(Lc.r, r.x - Lc.w / 2, r.y1 - 18, Lc.w, Lc.h, LT); continue; } const yb = r.y2 + (r.bot ? clamp(r.bot.y - r.y2 - 14, 0, 44) : 0); for (let y = r.y1 - 4; y < yb; y += rh) { const h = Math.min(rh, yb - y); rd.quad({ layer: rt.layer, u0: rt.u0, v0: rt.v0, u1: rt.u1, v1: rt.v0 + (rt.v1 - rt.v0) * h / rh }, r.x - w / 2, y, w, h, [S.light[0], S.light[1], S.light[2], 1]); } }
+  // ladders (they lean on the walk they climb to, in front of it)
+  for (const r of M.geo.ropes) { if (r.x < vx0 - 30 || r.x > vx1 + 30) continue; const Lc = S.ladders && S.ladders.get(r); if (Lc && Lc.r.layer >= 0) rd.quad(Lc.r, r.x - Lc.w / 2, r.y1 - 18, Lc.w, Lc.h, LT); }
   drawProps(rd, S.props.mid, S, 1, vx0, vx1);
   // portals: Velscour's free-standing vortex — rune rings on the ground, nested arcs of light sweeping
   // round a tall ellipse, a bright heart, motes rising
   for (const po of M.portals) {
     if (po.x < vx0 - 300 || po.x > vx1 + 300 || po.hidden && !po.found) continue;
-    drawPortal(rd, po.x, po.y, po.color || [1, 0.31, 0.12], po.kind === 'breach' || po.kind === 'raid');
+    // (its floor rings go behind the gate it stands in, the tear in front of it)
+    drawPortal(rd, po.x, po.y, po.color || [1, 0.31, 0.12], po.kind === 'breach' || po.kind === 'raid', po.gate ? () => (S.props.back.includes(po.gate) ? drawProps(rd, [po.gate], S, S.theme.backDim ?? 0.56, vx0, vx1, [0.92, 0.97, 1.08], 1, true) : drawProps(rd, [po.gate], S, 1, vx0, vx1, null, 1, true)) : null);
     const e = G.text.word(po.label, po.dungeon ? '#ffb86a' : '#e8dcc0', 12.5); G.text.draw(rd, e, po.x, po.y - 214);
   }
 }
-export function drawPortal(rd, x, y, col, rift) {
+export function drawPortal(rd, x, y, col, rift, between = null) {
   const t = G.time, S2 = 2.9, cy = y - 34 * S2, pulse = 0.85 + 0.15 * Math.sin(t * 3 + x);
   const ell = (shape, rx, ry, ang, tint, add = 1, oy = 0) => { const c = Math.cos(ang), s = Math.sin(ang); rd.affine(SHAPES[shape], [rx * c / 64, ry * s / 64, -rx * s / 64, ry * c / 64, x, cy + oy], -64, -64, 128, 128, tint, null, add); };
   // ground: a soft pool of light and two rune rings turning against each other
   rd.quad(SHAPES.glow, x - 130, y - 34, 260, 62, [col[0], col[1], col[2], 0.5 * pulse], null, 1);
   ell('ring', 104, 30, t * 0.9, [col[0], col[1], col[2], 0.75], 1, 34 * S2 - 3);
   ell('rune', 150, 40, -t * 0.5, [col[0], col[1], col[2], 0.5], 1, 34 * S2 - 3);
+  if (between) between();
   // the tear itself: a dark heart (deeper for rifts), then the light
   ell('glow', rift ? 92 : 70, rift ? 150 : 118, 0, [0, 0, 0, rift ? 0.95 : 0.6], 0);
   rd.quad(SHAPES.glow, x - 105, cy - 150, 210, 300, [col[0], col[1], col[2], 0.55 * pulse], null, 1);
@@ -1020,7 +1026,7 @@ function drawWater(rd, M, w, cam) {
       if (gx < a || gx + gw > b) continue; rd.rect(gx, Math.round(p.y + k * 18), gw, 1, [w[0] * 2.8, w[1] * 2.9, w[2] * 2.8, 0.25 + k * 0.3]); }
   }
 }
-function drawProps(rd, list, S, k, vx0, vx1, cool, alpha = 1) { const L = S.light, c = cool || [1, 1, 1], t = [L[0] * k * c[0], L[1] * k * c[1], L[2] * k * c[2], alpha]; for (const p of list) { if (p.x < vx0 - 420 || p.x > vx1 + 420) continue; drawProp(rd, p.s, p.x, p.y, p.flip, p.d.light && k > 0.5 ? [1, 1, 1, 1] : t); } }
+function drawProps(rd, list, S, k, vx0, vx1, cool, alpha = 1, gates = false) { const L = S.light, c = cool || [1, 1, 1], t = [L[0] * k * c[0], L[1] * k * c[1], L[2] * k * c[2], alpha]; for (const p of list) { if (p.x < vx0 - 420 || p.x > vx1 + 420 || !!p.gate !== gates) continue; drawProp(rd, p.s, p.x, p.y, p.flip, p.d.light && k > 0.5 ? [1, 1, 1, 1] : t); } }
 function drawProp(rd, s, x, y, flip, tint) {
   const r = s.r; if (!r || r.layer < 0) return;
   if (s.full && !s.w) { s.w = r.w; s.h = r.h; s.k = s.def.h / r.h; if (s.ax == null) { s.ax = r.w / 2; s.ay = r.h; } }
