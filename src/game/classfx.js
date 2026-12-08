@@ -325,8 +325,9 @@ export const hasOrbLook = (fx) => !!ORB_LOOK[fx] || /^n_/.test(fx);
  */
 export function orbiters(o) {
   const col = o.tierCol || elemRgb(o.el), e = { t: 0, last: new Map(), dead: false }, note = /^n_/.test(o.fx), look = ORB_LOOK[o.fx], sz = o.size || 1, w = o.speed || 4.2;
+  const SQ = o.fx === 'tshield' ? 0.3 : 0.5;      // the Lancer's shield ring lies flatter (seen from a little above)
   const R = () => (o.radius * Math.min(1, e.t / 0.25)) + (o.grow || 0) * e.t;
-  const pos = (i) => { const a = o.owner, ang = e.t * w + i * TAU / o.n, r = R(); return [a.x + Math.cos(ang) * r, a.cy + Math.sin(ang) * r * 0.5, Math.sin(ang), ang]; };
+  const pos = (i) => { const a = o.owner, ang = e.t * w + i * TAU / o.n, r = R(); return [a.x + Math.cos(ang) * r, a.cy + Math.sin(ang) * r * SQ, Math.sin(ang), ang]; };
   e.upd = (dt) => {
     if (o.owner.dead || e.dead) return false; e.t += dt;
     for (let i = 0; i < o.n; i++) { const [x, y] = pos(i); for (const t of G.actors) { if (!o.owner.enemyOf(t) || !touches(t, x, y, 26 * sz)) continue; if (G.time - (e.last.get(t) || -9) < 0.33) continue; e.last.set(t, G.time); const q = o.dmg(); hit(o.owner, t, q.amount, { ...o.hopts, el: o.el, crit: q.crit, kb: 0.3, cut: !note }); if (note && loud(o.owner) === 1) noteBurst(t.x, t.cy, 1, col, [o.glyph]); } }
@@ -336,14 +337,15 @@ export function orbiters(o) {
   // the near half over them, so a shield passes behind his back and comes round in front of him
   const half = (near) => (rd) => {
     const fade = Math.min(1, (o.dur - e.t) * 3), L = loud(o.owner), a = o.owner, r = R();
-    if (note && near) for (let k = 0; k < 24; k++) { const a0 = k / 24 * TAU + e.t * 0.8, a1 = (k + 1) / 24 * TAU + e.t * 0.8; seg(rd, a.x + Math.cos(a0) * r, a.cy + Math.sin(a0) * r * 0.5, a.x + Math.cos(a1) * r, a.cy + Math.sin(a1) * r * 0.5, 16, col, 0.5 * fade * L, 'staff'); }
-    for (let i = 0; i < o.n; i++) {
-      const [x, y, z, ang] = pos(i);
-      if ((z >= 0) !== near) continue;
+    if (note && near) for (let k = 0; k < 24; k++) { const a0 = k / 24 * TAU + e.t * 0.8, a1 = (k + 1) / 24 * TAU + e.t * 0.8; seg(rd, a.x + Math.cos(a0) * r, a.cy + Math.sin(a0) * r * SQ, a.x + Math.cos(a1) * r, a.cy + Math.sin(a1) * r * SQ, 16, col, 0.5 * fade * L, 'staff'); }
+    // farthest first, so a nearer shield covers the one behind it
+    const ord = []; for (let i = 0; i < o.n; i++) { const p = pos(i); if ((p[2] >= 0) === near) ord.push([i, ...p]); }
+    ord.sort((p, q) => p[3] - q[3]);
+    for (const [i, x, y, z, ang] of ord) {
       const dim = near ? 1 : 0.7;
       spr(rd, SHAPES.glow, x, y, 50 * sz, 50 * sz, 0, [col[0], col[1], col[2], 0.45 * fade * L * dim], 1);
       if (note) drawGlyph(rd, o.glyph, x, y, 0.95 * sz, col, fade);
-      else { spr(rd, SHAPES.arc, x, y, 54 * sz, 40 * sz, e.t * 12 + i, [col[0], col[1], col[2], 0.4 * fade * L * dim], 1); look(rd, x, y, e.t, i, sz * (0.9 + 0.1 * z), col, z, ang, o); }
+      else { spr(rd, SHAPES.arc, x, y, 54 * sz, 40 * sz, e.t * 12 + i, [col[0], col[1], col[2], 0.4 * fade * L * dim], 1); look(rd, x, y, e.t, i, sz * (0.86 + 0.14 * z), col, z, ang, o); }
       if (L === 1 && i < 4) light(x, y, 100, col, 0.35 * fade);
     }
   };

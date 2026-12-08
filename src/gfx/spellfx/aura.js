@@ -174,7 +174,10 @@ const SPEC = {
   /** plates orbiting him: wyrm scales, stone, kite shields, bones, blades, feathers (one builder, a drawer per material) */
   plates(o) {
     return { slot: 'shell', draw(rd, st, a, near) { const f = st.f, k = easeOut3(Math.min(1, st.t / 0.24));
-      for (let i = 0; i < o.n; i++) { const p = orb(f, st.t, i, o.n, o.R, o.sp, 0.26, f.cy - 4 + (o.dy ? o.dy(i) : 0), st.seed); if ((p[2] >= 0) !== near) continue; o.draw(rd, st, i, p[0], p[1] - (1 - k) * (o.drop || 0), p[2], p[3], a * (0.5 + 0.5 * k), near); } },
+      const ps = [];      // farthest first, so a nearer plate covers the one behind it
+      for (let i = 0; i < o.n; i++) { const p = orb(f, st.t, i, o.n, o.R, o.sp, o.sq || 0.26, f.cy - 4 + (o.dy ? o.dy(i) : 0), st.seed); if ((p[2] >= 0) === near) ps.push([i, p[0], p[1], p[2], p[3]]); }
+      ps.sort((p, q) => p[3] - q[3]);
+      for (const [i, x, y, z, an] of ps) o.draw(rd, st, i, x, y - (1 - k) * (o.drop || 0), z, an, a * (0.5 + 0.5 * k), near); },
       tick(st, dt) { if (o.drop && !st.thud && st.t > 0.22) { st.thud = true; const gy = floorY(st.f); dust(st.f.x, gy, 5, 0, { speed: 130, size: 20, a: 0.4 }); sparks(st.f.x, st.f.cy, 5, { col: [1, 0.88, 0.6], cool: [0.6, 0.3, 0.1], speed: 220, life: 0.25, floor: gy }); } if (o.tick) o.tick(st, dt); } };
   },
   /** a static cage: meridian arcs round him, re-jagged on holds */
@@ -217,8 +220,8 @@ const SPEC = {
 };
 const tint3 = (c, k) => [c[0] * k, c[1] * k, c[2] * k];
 // the Lancer's guard: his 3D shields (gfx/shields3d.js) circling wide of him, facing out from the ring; the flat kite where 3D cannot draw
-const lancerPlates = (name) => { const v = LANCER_SHIELD[name] || 'kite'; return { n: 4, R: 92, sp: 1.1, drop: 80, draw(rd, st, i, x, y, z, an, a, near) {
-  if (drawShield3D(rd, v, x, y, { k: 1.05 * (0.9 + 0.1 * z), yaw: PI / 2 - an, tilt: 0.15, alpha: a })) return;
+const lancerPlates = (name) => { const v = LANCER_SHIELD[name] || 'kite'; return { n: 4, R: 140, sq: 0.2, sp: 1.1, drop: 80, draw(rd, st, i, x, y, z, an, a, near) {
+  if (drawShield3D(rd, v, x, y, { k: 1.05 * (0.86 + 0.14 * z), yaw: PI / 2 - an, tilt: 0.15, alpha: a })) return;
   PLATE.kite.draw(rd, st, i, x, y, z, an, a, near); } }; };
 const PLATE = {
   scale: { n: 8, R: 36, sp: -0.9, dy: (i) => (i % 2 ? -20 : 14), draw(rd, st, i, x, y, z, an, a, near) { const s = 0.82 + 0.18 * z, w = 19 * s * (0.45 + 0.55 * Math.abs(z)); spr(rd, S.au_scale, x, y, w, 23 * s, 0.25 * Math.cos(an), tint3([0.78, 0.27, 0.13], near ? 1 : 0.55), a, 0); if (near) { spr(rd, S.au_scale, x, y, w, 23 * s, 0.25 * Math.cos(an), PAL.fire.body, 0.22 * a, 1); glow(rd, x, y + 9, 5, PAL.fire.core, 0.35 * a); } },
